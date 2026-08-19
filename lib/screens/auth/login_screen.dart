@@ -1,8 +1,71 @@
 import 'package:flutter/material.dart';
 import 'otp_screen.dart';
 
-class LoginScreen extends StatelessWidget {
+class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
+
+  @override
+  State<LoginScreen> createState() => _LoginScreenState();
+}
+
+class _LoginScreenState extends State<LoginScreen> {
+  final TextEditingController phoneController = TextEditingController();
+
+  bool isLoading = false;
+
+  void continueToOtp() {
+    final phone = phoneController.text.trim();
+
+    if (phone.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please enter your mobile number"),
+        ),
+      );
+      return;
+    }
+
+    if (phone.length != 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Please enter a valid 10-digit mobile number"),
+        ),
+      );
+      return;
+    }
+
+    setState(() {
+      isLoading = true;
+    });
+
+    // Fake login for development/testing.
+    // No SMS is actually sent.
+
+    Future.delayed(const Duration(milliseconds: 500), () {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+
+      final formattedPhone = "+91$phone";
+
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => OtpScreen(
+            phoneNumber: formattedPhone,
+          ),
+        ),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    phoneController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -26,26 +89,39 @@ class LoginScreen extends StatelessWidget {
 
               const Text(
                 "Welcome Back",
-                style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                  fontSize: 30,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
 
               const SizedBox(height: 10),
 
               const Text(
                 "Login to continue your journey",
-                style: TextStyle(color: Colors.grey, fontSize: 16),
+                style: TextStyle(
+                  color: Colors.grey,
+                  fontSize: 16,
+                ),
               ),
 
               const SizedBox(height: 40),
 
               TextField(
+                controller: phoneController,
                 keyboardType: TextInputType.phone,
+                maxLength: 10,
+
                 decoration: InputDecoration(
                   prefixIcon: const Icon(Icons.phone),
+                  prefixText: "+91 ",
                   hintText: "Enter Mobile Number",
+
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),
+
+                  counterText: "",
                 ),
               ),
 
@@ -54,16 +130,19 @@ class LoginScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 height: 55,
+
                 child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => const OtpScreen(),
-                      ),
-                    );
-                  },
-                  child: const Text("Continue"),
+                  onPressed: isLoading ? null : continueToOtp,
+
+                  child: isLoading
+                      ? const SizedBox(
+                          height: 24,
+                          width: 24,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                          ),
+                        )
+                      : const Text("Continue"),
                 ),
               ),
 
@@ -76,10 +155,23 @@ class LoginScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 height: 55,
+
                 child: OutlinedButton.icon(
-                  onPressed: () {},
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          "Google login will be added later.",
+                        ),
+                      ),
+                    );
+                  },
+
                   icon: const Icon(Icons.login),
-                  label: const Text("Continue with Google"),
+
+                  label: const Text(
+                    "Continue with Google",
+                  ),
                 ),
               ),
             ],

@@ -1,0 +1,877 @@
+import 'package:flutter/material.dart';
+
+import '../../models/hotel_model.dart';
+import '../../data/hotel_data.dart';
+import '../../models/trip_plan_model.dart';
+
+class HotelSelectionScreen extends StatefulWidget {
+  final TripPlan trip;
+
+  const HotelSelectionScreen({super.key, required this.trip});
+
+  @override
+  State<HotelSelectionScreen> createState() => _HotelSelectionScreenState();
+}
+
+class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
+  // ============================================================
+  // STATE
+  // ============================================================
+
+  int selectedHotel = -1;
+
+  late List<Hotel> allHotels;
+  late List<Hotel> hotels;
+
+  final TextEditingController searchController = TextEditingController();
+
+  String selectedFilter = 'All';
+
+  // ============================================================
+  // INIT
+  // ============================================================
+
+  @override
+  void initState() {
+    super.initState();
+
+    allHotels = hotelList;
+
+    _searchHotels();
+
+    searchController.addListener(_searchHotels);
+  }
+
+  // ============================================================
+  // DISPOSE
+  // ============================================================
+
+  @override
+  void dispose() {
+    searchController.removeListener(_searchHotels);
+    searchController.dispose();
+    super.dispose();
+  }
+
+  // ============================================================
+  // NORMALIZE
+  // ============================================================
+
+  String _normalize(String value) {
+    return value.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
+  }
+
+  // ============================================================
+  // SEARCH + FILTER
+  // ============================================================
+
+  void _searchHotels() {
+    final String query = searchController.text.trim().toLowerCase();
+
+    final String tripDestination = _normalize(widget.trip.destination);
+
+    final List<Hotel> filtered = allHotels.where((hotel) {
+      // --------------------------------------------------------
+      // DESTINATION
+      // --------------------------------------------------------
+
+      final String hotelDestination = _normalize(hotel.destination);
+
+      final bool destinationMatch =
+          hotelDestination == tripDestination ||
+          hotelDestination.contains(tripDestination) ||
+          tripDestination.contains(hotelDestination);
+
+      if (!destinationMatch) {
+        return false;
+      }
+
+      // --------------------------------------------------------
+      // SEARCH
+      // --------------------------------------------------------
+
+      final bool searchMatch =
+          query.isEmpty ||
+          hotel.name.toLowerCase().contains(query) ||
+          hotel.type.toLowerCase().contains(query) ||
+          hotel.destination.toLowerCase().contains(query);
+
+      if (!searchMatch) {
+        return false;
+      }
+
+      // --------------------------------------------------------
+      // FILTER
+      // --------------------------------------------------------
+
+      switch (selectedFilter) {
+        case 'Hotel':
+          return hotel.type.toLowerCase() == 'hotel';
+
+        case 'Resort':
+          return hotel.type.toLowerCase() == 'resort';
+
+        case 'Homestay':
+          return hotel.type.toLowerCase() == 'homestay';
+
+        case 'Camping':
+          return hotel.type.toLowerCase() == 'camping';
+
+        case 'Budget':
+          return hotel.price <= 2000;
+
+        case 'Breakfast':
+          return hotel.freeBreakfast;
+
+        case 'All':
+        default:
+          return true;
+      }
+    }).toList();
+
+    if (!mounted) {
+      hotels = filtered;
+      return;
+    }
+
+    setState(() {
+      hotels = filtered;
+    });
+  }
+
+  // ============================================================
+  // CHANGE FILTER
+  // ============================================================
+
+  void _changeFilter(String filter) {
+    setState(() {
+      selectedFilter = filter;
+      selectedHotel = -1;
+    });
+
+    _searchHotels();
+  }
+
+  // ============================================================
+  // RESET
+  // ============================================================
+
+  void _resetSearch() {
+    searchController.clear();
+
+    setState(() {
+      selectedFilter = 'All';
+      selectedHotel = -1;
+    });
+
+    _searchHotels();
+  }
+
+  // ============================================================
+  // TRIP NIGHTS
+  // ============================================================
+
+  int get tripNights {
+    if (widget.trip.tripDays <= 1) {
+      return 1;
+    }
+
+    return widget.trip.tripDays - 1;
+  }
+
+  // ============================================================
+  // HOTEL TOTAL
+  // ============================================================
+
+  double calculateHotelTotal(double pricePerNight) {
+    return pricePerNight * tripNights;
+  }
+
+  // ============================================================
+  // SELECT HOTEL
+  // ============================================================
+
+  void selectHotel(int index) {
+    final Hotel hotel = hotels[index];
+
+    final double totalCost = calculateHotelTotal(hotel.price.toDouble());
+
+    setState(() {
+      selectedHotel = index;
+
+      widget.trip.hotel = hotel.name;
+      widget.trip.hotelCost = totalCost;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('${hotel.name} selected successfully.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  // ============================================================
+  // CONTINUE
+  // ============================================================
+
+  void continueWithHotel() {
+    if (selectedHotel == -1) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please select a hotel first.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+
+      return;
+    }
+
+    final Hotel hotel = hotels[selectedHotel];
+
+    final Map<String, dynamic> result = {
+      'hotel': hotel,
+      'name': hotel.name,
+      'pricePerNight': hotel.price.toDouble(),
+      'totalPrice': widget.trip.hotelCost,
+      'nights': tripNights,
+    };
+
+    Navigator.pop(context, result);
+  }
+
+  // ============================================================
+  // BUILD
+  // ============================================================
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F8FC),
+
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        centerTitle: true,
+        title: const Text(
+          'Choose Stay',
+          style: TextStyle(
+            fontWeight: FontWeight.w800,
+            color: Color(0xFF172033),
+          ),
+        ),
+      ),
+
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(child: _buildBody()),
+
+            // ==================================================
+            // CONTINUE
+            // ==================================================
+            Container(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                boxShadow: [
+                  BoxShadow(
+                    blurRadius: 12,
+                    offset: const Offset(0, -3),
+                    color: Colors.black.withValues(alpha: 0.06),
+                  ),
+                ],
+              ),
+              child: SizedBox(
+                width: double.infinity,
+                height: 55,
+                child: ElevatedButton.icon(
+                  onPressed: selectedHotel == -1 ? null : continueWithHotel,
+                  icon: const Icon(Icons.arrow_forward),
+                  label: const Text(
+                    'Continue',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF2563EB),
+                    foregroundColor: Colors.white,
+                    disabledBackgroundColor: Colors.grey.shade300,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(15),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // BODY
+  // ============================================================
+
+  Widget _buildBody() {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 25),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // ==================================================
+          // HEADER
+          // ==================================================
+          const Text(
+            'Choose Your Stay',
+            style: TextStyle(
+              fontSize: 24,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF172033),
+            ),
+          ),
+
+          const SizedBox(height: 6),
+
+          Text(
+            'Find a comfortable stay in '
+            '${widget.trip.destination}.',
+            style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+          ),
+
+          const SizedBox(height: 16),
+
+          // ==================================================
+          // SEARCH
+          // ==================================================
+          _buildSearchBar(),
+
+          const SizedBox(height: 14),
+
+          // ==================================================
+          // FILTERS
+          // ==================================================
+          _buildFilters(),
+
+          const SizedBox(height: 16),
+
+          // ==================================================
+          // STAY SUMMARY
+          // ==================================================
+          _buildStaySummary(),
+
+          const SizedBox(height: 20),
+
+          // ==================================================
+          // RESULTS
+          // ==================================================
+          if (hotels.isEmpty)
+            _buildEmptyState()
+          else
+            ...hotels.asMap().entries.map((entry) {
+              final int index = entry.key;
+              final Hotel hotel = entry.value;
+
+              return _buildHotelCard(hotel: hotel, index: index);
+            }),
+
+          const SizedBox(height: 10),
+
+          _buildDemoNotice(),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // SEARCH BAR
+  // ============================================================
+
+  Widget _buildSearchBar() {
+    return Container(
+      height: 52,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: TextField(
+        controller: searchController,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          hintText: 'Search hotel, resort or stay',
+          hintStyle: TextStyle(color: Colors.grey.shade600, fontSize: 14),
+          prefixIcon: const Icon(Icons.search, color: Colors.grey),
+          suffixIcon: searchController.text.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.clear),
+                  onPressed: () {
+                    searchController.clear();
+                  },
+                ),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(
+            vertical: 15,
+            horizontal: 10,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // FILTERS
+  // ============================================================
+
+  Widget _buildFilters() {
+    final List<String> filters = [
+      'All',
+      'Hotel',
+      'Resort',
+      'Homestay',
+      'Camping',
+      'Budget',
+      'Breakfast',
+    ];
+
+    return SizedBox(
+      height: 43,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: filters.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        itemBuilder: (context, index) {
+          final String filter = filters[index];
+
+          final bool selected = selectedFilter == filter;
+
+          return ChoiceChip(
+            label: Text(filter),
+            selected: selected,
+            onSelected: (_) {
+              _changeFilter(filter);
+            },
+            selectedColor: const Color(0xFF2563EB),
+            backgroundColor: Colors.white,
+            side: BorderSide(
+              color: selected ? const Color(0xFF2563EB) : Colors.grey.shade300,
+            ),
+            labelStyle: TextStyle(
+              color: selected ? Colors.white : const Color(0xFF172033),
+              fontWeight: FontWeight.w700,
+              fontSize: 13,
+            ),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            showCheckmark: selected,
+            checkmarkColor: Colors.white,
+          );
+        },
+      ),
+    );
+  }
+
+  // ============================================================
+  // STAY SUMMARY
+  // ============================================================
+
+  Widget _buildStaySummary() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: Colors.blue.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const Icon(Icons.hotel_outlined, color: Colors.blue),
+          ),
+
+          const SizedBox(width: 12),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Stay duration',
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  '$tripNights '
+                  '${tripNights == 1 ? 'night' : 'nights'}',
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                ),
+              ],
+            ),
+          ),
+
+          Text(
+            '${widget.trip.tripDays} '
+            '${widget.trip.tripDays == 1 ? 'day' : 'days'}',
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: Colors.blue,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // EMPTY STATE
+  // ============================================================
+
+  Widget _buildEmptyState() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 55, horizontal: 25),
+      child: Column(
+        children: [
+          Container(
+            width: 70,
+            height: 70,
+            decoration: BoxDecoration(
+              color: Colors.blue.withValues(alpha: 0.06),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(
+              Icons.hotel_outlined,
+              size: 38,
+              color: Colors.blueGrey,
+            ),
+          ),
+
+          const SizedBox(height: 18),
+
+          const Text(
+            'No hotels found',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF172033),
+            ),
+          ),
+
+          const SizedBox(height: 7),
+
+          Text(
+            searchController.text.isNotEmpty
+                ? 'We couldn\'t find a hotel '
+                      'matching your search.'
+                : 'We couldn\'t find a hotel '
+                      'matching your destination '
+                      'or filter.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+          ),
+
+          const SizedBox(height: 16),
+
+          OutlinedButton.icon(
+            onPressed: _resetSearch,
+            icon: const Icon(Icons.refresh, size: 18),
+            label: const Text('Reset Search'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: const Color(0xFF2563EB),
+              side: const BorderSide(color: Color(0xFF2563EB)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // HOTEL CARD
+  // ============================================================
+
+  Widget _buildHotelCard({required Hotel hotel, required int index}) {
+    final bool selected = selectedHotel == index;
+
+    final double totalCost = calculateHotelTotal(hotel.price.toDouble());
+
+    return GestureDetector(
+      onTap: () {
+        selectHotel(index);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: selected ? Colors.blue.withValues(alpha: 0.04) : Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: selected ? Colors.blue : Colors.grey.shade200,
+            width: selected ? 1.5 : 1,
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ==================================================
+            // IMAGE
+            // ==================================================
+            _buildHotelImage(hotel),
+
+            const SizedBox(height: 15),
+
+            // ==================================================
+            // NAME
+            // ==================================================
+            Text(
+              hotel.name,
+              style: const TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.bold,
+                color: Color(0xFF172033),
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            // ==================================================
+            // TYPE
+            // ==================================================
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.blue.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                hotel.type,
+                style: const TextStyle(
+                  color: Colors.blue,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            // ==================================================
+            // RATING
+            // ==================================================
+            Row(
+              children: [
+                const Icon(Icons.star, color: Colors.orange, size: 18),
+                const SizedBox(width: 5),
+                Text(
+                  hotel.rating.toString(),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 9),
+
+            // ==================================================
+            // DISTANCE
+            // ==================================================
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Icon(Icons.location_on, color: Colors.red, size: 18),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Text(
+                    hotel.distance,
+                    style: TextStyle(color: Colors.grey.shade700, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 15),
+
+            // ==================================================
+            // FACILITIES
+            // ==================================================
+            Wrap(
+              spacing: 7,
+              runSpacing: 7,
+              children: [
+                if (hotel.freeBreakfast) _buildFacilityChip('🍳 Breakfast'),
+                if (hotel.freeWifi) _buildFacilityChip('📶 Free Wi-Fi'),
+                if (hotel.parking) _buildFacilityChip('🚗 Parking'),
+              ],
+            ),
+
+            const SizedBox(height: 18),
+
+            // ==================================================
+            // PRICE
+            // ==================================================
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '₹${hotel.price}/night',
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.green,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        '₹${totalCost.round()} total '
+                        'for $tripNights '
+                        '${tripNights == 1 ? 'night' : 'nights'}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Colors.grey.shade600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(width: 10),
+
+                ElevatedButton(
+                  onPressed: () {
+                    selectHotel(index);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: selected ? Colors.green : Colors.blue,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                  ),
+                  child: Text(
+                    selected ? 'Selected' : 'Select',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // HOTEL IMAGE
+  // ============================================================
+
+  Widget _buildHotelImage(Hotel hotel) {
+    return Container(
+      height: 180,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.blue.shade50,
+        borderRadius: BorderRadius.circular(15),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: hotel.image.isEmpty
+          ? const Icon(Icons.hotel, size: 70, color: Colors.blue)
+          : Image.asset(
+              hotel.image,
+              width: double.infinity,
+              height: double.infinity,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) {
+                return Container(
+                  color: Colors.blue.shade50,
+                  child: const Center(
+                    child: Icon(Icons.hotel, size: 70, color: Colors.blue),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+
+  // ============================================================
+  // FACILITY CHIP
+  // ============================================================
+
+  Widget _buildFacilityChip(String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          fontSize: 11,
+          color: Colors.grey.shade700,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // DEMO NOTICE
+  // ============================================================
+
+  Widget _buildDemoNotice() {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.orange.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.orange.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(Icons.info_outline, color: Colors.orange, size: 20),
+
+          const SizedBox(width: 9),
+
+          Expanded(
+            child: Text(
+              'These are demonstration hotel '
+              'options for the current UI. '
+              'Live hotel availability and pricing '
+              'will be connected through an approved '
+              'hotel API later.',
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.4,
+                color: Colors.grey.shade700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
