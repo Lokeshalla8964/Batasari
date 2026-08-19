@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'screens/splash/splash_screen.dart';
 
 void main() {

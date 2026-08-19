@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'home_page.dart';
 import '../planner/trip_planner_screen.dart';
 
@@ -12,10 +13,20 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
-  final List<Widget> _pages = const [
+  static const List<String> _titles = [
+    "TripConnect",
+    "Explore",
+    "AI Trip Planner",
+    "Chat",
+    "Profile",
+  ];
+
+  // The planner is embedded here, so it leaves its own app bar off and uses
+  // the one above instead.
+  static const List<Widget> _pages = [
     HomePage(),
     Center(child: Text("🔍 Explore", style: TextStyle(fontSize: 24))),
-    TripPlannerScreen(),
+    TripPlannerScreen(embedded: true),
     Center(child: Text("💬 Chat", style: TextStyle(fontSize: 24))),
     Center(child: Text("👤 Profile", style: TextStyle(fontSize: 24))),
   ];
@@ -23,8 +34,11 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("TripConnect")),
-      body: _pages[_selectedIndex],
+      appBar: AppBar(title: Text(_titles[_selectedIndex])),
+
+      // IndexedStack keeps each tab alive, so a half-filled planner survives a
+      // trip to another tab and back.
+      body: IndexedStack(index: _selectedIndex, children: _pages),
 
       bottomNavigationBar: BottomNavigationBar(
         type: BottomNavigationBarType.fixed,

@@ -9,7 +9,15 @@ class TripPlannerScreen extends StatefulWidget {
   /// on the home screen.
   final String? initialDestination;
 
-  const TripPlannerScreen({super.key, this.initialDestination});
+  /// True when the planner sits inside the home screen's tab bar, which
+  /// already provides an app bar of its own.
+  final bool embedded;
+
+  const TripPlannerScreen({
+    super.key,
+    this.initialDestination,
+    this.embedded = false,
+  });
 
   @override
   State<TripPlannerScreen> createState() => _TripPlannerScreenState();
@@ -202,7 +210,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("AI Trip Planner"), centerTitle: true),
+      appBar: widget.embedded
+          ? null
+          : AppBar(title: const Text("AI Trip Planner")),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(

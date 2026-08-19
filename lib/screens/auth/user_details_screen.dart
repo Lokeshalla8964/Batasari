@@ -33,9 +33,12 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
   void _submit() {
     if (!_formKey.currentState!.validate()) return;
 
-    Navigator.pushReplacement(
+    // Clear the whole auth stack: the back button from home should leave the
+    // app, not walk back into the login screen.
+    Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => const HomeScreen()),
+      (route) => false,
     );
   }
 
