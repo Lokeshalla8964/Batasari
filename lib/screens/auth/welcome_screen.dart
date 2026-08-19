@@ -1,13 +1,20 @@
 import 'package:flutter/material.dart';
 
+import 'login_screen.dart';
+
 class WelcomeScreen extends StatelessWidget {
   const WelcomeScreen({super.key});
+
+  void _openLogin(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(24),
@@ -41,9 +48,10 @@ class WelcomeScreen extends StatelessWidget {
 
               SizedBox(
                 width: double.infinity,
+                height: 55,
 
                 child: ElevatedButton(
-                  onPressed: () {},
+                  onPressed: () => _openLogin(context),
                   child: const Text("Get Started"),
                 ),
               ),
@@ -52,9 +60,10 @@ class WelcomeScreen extends StatelessWidget {
 
               SizedBox(
                 width: double.infinity,
+                height: 55,
 
                 child: OutlinedButton(
-                  onPressed: () {},
+                  onPressed: () => _openLogin(context),
                   child: const Text("Login"),
                 ),
               ),
@@ -63,9 +72,16 @@ class WelcomeScreen extends StatelessWidget {
 
               SizedBox(
                 width: double.infinity,
+                height: 55,
 
                 child: OutlinedButton.icon(
-                  onPressed: () {},
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text("Google sign-in isn't connected yet."),
+                      ),
+                    );
+                  },
                   icon: const Icon(Icons.login),
                   label: const Text("Continue with Google"),
                 ),

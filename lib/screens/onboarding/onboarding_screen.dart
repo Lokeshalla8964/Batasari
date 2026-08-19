@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../auth/login_screen.dart';
+import '../auth/welcome_screen.dart';
 import 'page_one.dart';
 import 'page_two.dart';
 import 'page_three.dart';
@@ -15,6 +15,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final PageController _controller = PageController();
 
   int currentPage = 0;
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +39,26 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
 
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: List.generate(3, (index) {
+              final active = index == currentPage;
+
+              return AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                margin: const EdgeInsets.symmetric(horizontal: 4),
+                height: 8,
+                width: active ? 24 : 8,
+                decoration: BoxDecoration(
+                  color: active
+                      ? Theme.of(context).colorScheme.primary
+                      : Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              );
+            }),
+          ),
+
           Padding(
             padding: const EdgeInsets.all(20),
             child: ElevatedButton(
@@ -48,7 +74,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 } else {
                   Navigator.pushReplacement(
                     context,
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    MaterialPageRoute(builder: (_) => const WelcomeScreen()),
                   );
                 }
               },

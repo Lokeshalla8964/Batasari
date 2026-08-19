@@ -1,8 +1,15 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../models/trip_plan.dart';
 import '../trip_results_screen.dart';
 
 class TripPlannerScreen extends StatefulWidget {
-  const TripPlannerScreen({super.key});
+  /// Pre-fills the destination when the planner is opened from a suggestion
+  /// on the home screen.
+  final String? initialDestination;
+
+  const TripPlannerScreen({super.key, this.initialDestination});
 
   @override
   State<TripPlannerScreen> createState() => _TripPlannerScreenState();
@@ -35,6 +42,19 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   final TextEditingController budgetController = TextEditingController();
 
+  final TextEditingController departureDateController = TextEditingController();
+
+  final TextEditingController returnDateController = TextEditingController();
+
+  static const List<String> destinationOptions = [
+    "Goa",
+    "Manali",
+    "Kerala",
+    "Ooty",
+    "Jaipur",
+    "Rishikesh",
+  ];
+
   final List<String> interestOptions = [
     "🏖 Beaches",
     "🏔 Mountains",
@@ -50,10 +70,37 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     "👨‍👩‍👧 Family Fun",
   ];
 
+  @override
+  void initState() {
+    super.initState();
+
+    final initial = widget.initialDestination?.trim();
+    if (initial == null || initial.isEmpty) return;
+
+    if (destinationOptions.contains(initial)) {
+      destination = initial;
+    } else {
+      destination = "Custom";
+      customDestinationController.text = initial;
+    }
+  }
+
+  @override
+  void dispose() {
+    customFromCityController.dispose();
+    customDestinationController.dispose();
+    budgetController.dispose();
+    departureDateController.dispose();
+    returnDateController.dispose();
+    super.dispose();
+  }
+
+  String _formatDate(DateTime date) => "${date.day}/${date.month}/${date.year}";
+
   Future<void> _selectDepartureDate() async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: DateTime.now(),
+      initialDate: departureDate ?? DateTime.now(),
       firstDate: DateTime.now(),
       lastDate: DateTime(2035),
     );
@@ -61,9 +108,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     if (picked != null) {
       setState(() {
         departureDate = picked;
+        departureDateController.text = _formatDate(picked);
 
         if (returnDate != null && returnDate!.isBefore(departureDate!)) {
           returnDate = null;
+          returnDateController.clear();
         }
       });
     }
@@ -79,7 +128,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
     final picked = await showDatePicker(
       context: context,
-      initialDate: departureDate!,
+      initialDate: returnDate ?? departureDate!,
       firstDate: departureDate!,
       lastDate: DateTime(2035),
     );
@@ -87,8 +136,67 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     if (picked != null) {
       setState(() {
         returnDate = picked;
+        returnDateController.text = _formatDate(picked);
       });
     }
+  }
+
+  void _showMessage(String message) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _generateTrip() {
+    final from = fromCity == "Custom"
+        ? customFromCityController.text.trim()
+        : fromCity ?? "";
+
+    final to = destination == "Custom"
+        ? customDestinationController.text.trim()
+        : destination ?? "";
+
+    if (from.isEmpty) {
+      _showMessage("Please choose the city you are travelling from.");
+      return;
+    }
+
+    if (to.isEmpty) {
+      _showMessage("Please choose a destination.");
+      return;
+    }
+
+    final budget = int.tryParse(budgetController.text.trim()) ?? 0;
+    if (budget <= 0) {
+      _showMessage("Please enter a budget greater than 0.");
+      return;
+    }
+
+    if (departureDate == null || returnDate == null) {
+      _showMessage("Please pick both a departure and a return date.");
+      return;
+    }
+
+    final plan = TripPlan(
+      fromCity: from,
+      destination: to,
+      budget: budget.toString(),
+      departureDate: departureDate!,
+      returnDate: returnDate!,
+      tripType: tripType,
+      adults: adults,
+      children: children,
+      infants: infants,
+      stayPreference: stayPreference,
+      transportPreference: transportPreference,
+      foodPreference: foodPreference,
+      interests: interests,
+    );
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => TripResultsScreen(plan: plan)),
+    );
   }
 
   @override
@@ -156,7 +264,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
             // Destination
             DropdownButtonFormField<String>(
-             initialValue: destination,
+              initialValue: destination,
               decoration: InputDecoration(
                 labelText: "Destination",
                 prefixIcon: const Icon(Icons.location_on),
@@ -164,12 +272,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                   borderRadius: BorderRadius.circular(15),
                 ),
               ),
-              items: const [
-                DropdownMenuItem(value: "Goa", child: Text("Goa")),
-                DropdownMenuItem(value: "Manali", child: Text("Manali")),
-                DropdownMenuItem(value: "Kerala", child: Text("Kerala")),
-                DropdownMenuItem(value: "Ooty", child: Text("Ooty")),
-                DropdownMenuItem(
+              items: [
+                for (final option in destinationOptions)
+                  DropdownMenuItem(value: option, child: Text(option)),
+                const DropdownMenuItem(
                   value: "Custom",
                   child: Text("Custom Destination"),
                 ),
@@ -201,6 +307,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             TextField(
               controller: budgetController,
               keyboardType: TextInputType.number,
+              inputFormatters: [
+                FilteringTextInputFormatter.digitsOnly,
+                LengthLimitingTextInputFormatter(8),
+              ],
               decoration: InputDecoration(
                 labelText: "Budget",
                 hintText: "Example: 7000",
@@ -214,22 +324,16 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
             const SizedBox(height: 20),
             // Departure Date
-            GestureDetector(
+            TextField(
+              controller: departureDateController,
+              readOnly: true,
               onTap: _selectDepartureDate,
-              child: AbsorbPointer(
-                child: TextFormField(
-                  controller: TextEditingController(
-                    text: departureDate == null
-                        ? ""
-                        : "${departureDate!.day}/${departureDate!.month}/${departureDate!.year}",
-                  ),
-                  decoration: InputDecoration(
-                    labelText: "Departure Date",
-                    prefixIcon: const Icon(Icons.calendar_today),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                  ),
+              decoration: InputDecoration(
+                labelText: "Departure Date",
+                hintText: "Tap to pick a date",
+                prefixIcon: const Icon(Icons.calendar_today),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
                 ),
               ),
             ),
@@ -237,22 +341,16 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             const SizedBox(height: 20),
 
             // Return Date
-            GestureDetector(
+            TextField(
+              controller: returnDateController,
+              readOnly: true,
               onTap: _selectReturnDate,
-              child: AbsorbPointer(
-                child: TextFormField(
-                  controller: TextEditingController(
-                    text: returnDate == null
-                        ? ""
-                        : "${returnDate!.day}/${returnDate!.month}/${returnDate!.year}",
-                  ),
-                  decoration: InputDecoration(
-                    labelText: "Return Date",
-                    prefixIcon: const Icon(Icons.event),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                  ),
+              decoration: InputDecoration(
+                labelText: "Return Date",
+                hintText: "Tap to pick a date",
+                prefixIcon: const Icon(Icons.event),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
                 ),
               ),
             ),
@@ -548,48 +646,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                     borderRadius: BorderRadius.circular(15),
                   ),
                 ),
-                onPressed: () {
-                  if ((fromCity == null ||
-                          (fromCity == "Custom" &&
-                              customFromCityController.text.isEmpty)) ||
-                      (destination == null ||
-                          (destination == "Custom" &&
-                              customDestinationController.text.isEmpty)) ||
-                      budgetController.text.isEmpty ||
-                      departureDate == null ||
-                      returnDate == null) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text("Please complete all required fields."),
-                      ),
-                    );
-                    return;
-                  }
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => TripResultsScreen(
-                        fromCity: fromCity == "Custom"
-                            ? customFromCityController.text
-                            : fromCity!,
-                        destination: destination == "Custom"
-                            ? customDestinationController.text
-                            : destination!,
-                        budget: budgetController.text,
-                        departureDate: departureDate!,
-                        returnDate: returnDate!,
-                        tripType: tripType,
-                        adults: adults,
-                        children: children,
-                        infants: infants,
-                        stayPreference: stayPreference,
-                        transportPreference: transportPreference,
-                        foodPreference: foodPreference,
-                        interests: interests,
-                      ),
-                    ),
-                  );
-                },
+                onPressed: _generateTrip,
               ),
             ),
 
