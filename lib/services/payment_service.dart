@@ -32,7 +32,7 @@ class PaymentService {
       // --------------------------------------------------
 
       final response = await http.post(
-        Uri.parse("http://10.0.2.2.3000/api/payment/create-order"),
+        Uri.parse("http://10.0.2.2:3000/api/payment/create-order"),
         headers: {"Content-Type": "application/json"},
         body: jsonEncode({"amount": amount}),
       );
