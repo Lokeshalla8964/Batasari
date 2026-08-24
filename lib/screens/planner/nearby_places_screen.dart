@@ -67,7 +67,7 @@ class _NearbyPlacesScreenState extends State<NearbyPlacesScreen> {
                   child: const Text(
                     "Select the places you want to visit during your trip.\n\n"
                     "Some attractions may charge an entry fee or activity fee at the location. "
-                    "Those charges are collected directly by the destination operator, not by TripConnect.",
+                    "Those charges are collected directly by the destination operator, not by Batasari.",
                     style: TextStyle(fontSize: 15),
                   ),
                 ),

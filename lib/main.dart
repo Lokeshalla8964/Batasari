@@ -11,17 +11,17 @@ Future<void> main() async {
     publishableKey: 'YOUR_SUPABASE_PUBLISHABLE_KEY',
   );
 
-  runApp(const TripConnect());
+  runApp(const Batasari());
 }
 
-class TripConnect extends StatelessWidget {
-  const TripConnect({super.key});
+class Batasari extends StatelessWidget {
+  const Batasari({super.key});
 
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      title: 'TripConnect',
+      title: 'Batasari',
       home: const SplashScreen(),
     );
   }

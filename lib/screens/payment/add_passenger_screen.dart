@@ -409,7 +409,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
 
                       Expanded(
                         child: Text(
-                          "TripConnect will not ask for the same "
+                          "Batasari will not ask for the same "
                           "information repeatedly. Additional details "
                           "will only be requested when a selected "
                           "booking provider requires them.",

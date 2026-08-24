@@ -65,7 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
           centerTitle: true,
 
           title: const Text(
-            "TripConnect",
+            "Batasari",
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,

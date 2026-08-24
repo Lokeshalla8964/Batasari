@@ -1,4 +1,4 @@
-package com.example.tripconnect
+package com.example.batasari
 
 import io.flutter.embedding.android.FlutterActivity
 

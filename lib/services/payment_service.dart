@@ -28,7 +28,7 @@ class PaymentService {
 
     try {
       // --------------------------------------------------
-      // CREATE ORDER THROUGH YOUR TRIPCONNECT BACKEND
+      // CREATE ORDER THROUGH YOUR BATASARI BACKEND
       // --------------------------------------------------
 
       final response = await http.post(
@@ -60,8 +60,8 @@ class PaymentService {
         "amount": orderAmount,
         "currency": "INR",
         "order_id": orderId,
-        "name": "TripConnect",
-        "description": "TripConnect Booking",
+        "name": "Batasari",
+        "description": "Batasari Booking",
         "prefill": {"name": name, "email": email, "contact": phone},
         "theme": {"color": "#000000"},
       };

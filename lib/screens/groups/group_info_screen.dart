@@ -376,7 +376,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
             // VERSION
             // ============================================================
             const Text(
-              "TripConnect v1.0",
+              "Batasari v1.0",
               style: TextStyle(color: Colors.grey, fontSize: 12),
             ),
 

@@ -436,7 +436,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
       debugPrint("==========================================");
 
-      debugPrint("CONNECTING TO TRIPCONNECT BACKEND");
+      debugPrint("CONNECTING TO BATASARI BACKEND");
 
       debugPrint("==========================================");
 
@@ -755,7 +755,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                   const SizedBox(height: 4),
 
                   Text(
-                    "Let TripConnect organize "
+                    "Let Batasari organize "
                     "your journey around your "
                     "selected services.",
                     style: TextStyle(
@@ -970,7 +970,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                   SizedBox(height: 8),
 
                   Text(
-                    "Tell TripConnect what "
+                    "Tell Batasari what "
                     "you need. You don't "
                     "have to book everything.",
                     style: TextStyle(color: Colors.black54, fontSize: 14),
@@ -1216,7 +1216,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             // ==================================================
             sectionTitle(
               "What do you need?",
-              "Select only the services you want from TripConnect.",
+              "Select only the services you want from Batasari.",
             ),
 
             const SizedBox(height: 15),
@@ -1299,7 +1299,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             // ==================================================
             sectionTitle(
               "How would you like to plan?",
-              "Choose how much help you want from TripConnect.",
+              "Choose how much help you want from Batasari.",
             ),
 
             const SizedBox(height: 15),
@@ -1359,7 +1359,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    "Your TripConnect plan",
+                    "Your Batasari plan",
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
 
@@ -1440,7 +1440,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             Center(
               child: Text(
                 aiPlanning
-                    ? "TripConnect will build your plan around your selected services."
+                    ? "Batasari will build your plan around your selected services."
                     : "You stay in control. Choose your services yourself.",
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),

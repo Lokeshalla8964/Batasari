@@ -595,7 +595,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Expanded(
             child: Text(
               "Your payment details are handled securely. "
-              "TripConnect does not automatically book anything "
+              "Batasari does not automatically book anything "
               "until you complete the payment step.",
               style: TextStyle(
                 fontSize: 12,

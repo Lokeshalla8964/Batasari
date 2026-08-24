@@ -64,7 +64,7 @@ class _QuietHoursScreenState extends State<QuietHoursScreen> {
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               subtitle: const Text(
-                "Silence TripConnect notifications during selected hours.",
+                "Silence Batasari notifications during selected hours.",
               ),
             ),
           ),

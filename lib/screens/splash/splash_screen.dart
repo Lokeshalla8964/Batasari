@@ -33,7 +33,7 @@ class _SplashScreenState extends State<SplashScreen> {
             Icon(Icons.flight_takeoff, color: Colors.white, size: 80),
             SizedBox(height: 20),
             Text(
-              "TripConnect",
+              "Batasari",
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 34,

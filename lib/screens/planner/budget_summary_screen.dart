@@ -189,7 +189,7 @@ class BudgetSummaryScreen extends StatelessWidget {
 
             Center(
               child: Text(
-                "Thank you for choosing TripConnect ❤️",
+                "Thank you for choosing Batasari ❤️",
                 style: TextStyle(
                   color: Colors.grey.shade600,
                   fontWeight: FontWeight.w500,

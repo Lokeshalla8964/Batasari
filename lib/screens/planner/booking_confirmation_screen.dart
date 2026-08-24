@@ -109,7 +109,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                   const SizedBox(height: 8),
 
                   Text(
-                    "Your TripConnect journey is ready.",
+                    "Your Batasari journey is ready.",
                     textAlign: TextAlign.center,
 
                     style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
@@ -249,7 +249,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                       icon: const Icon(Icons.home_outlined),
 
                       label: const Text(
-                        "Back to TripConnect",
+                        "Back to Batasari",
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,

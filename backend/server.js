@@ -26,7 +26,7 @@ app.use(express.json());
 app.get("/", (req, res) => {
   res.json({
     success: true,
-    message: "TripConnect backend is running",
+    message: "Batasari backend is running",
   });
 });
 
@@ -79,7 +79,7 @@ app.post("/api/payment/create-order", async (req, res) => {
     const options = {
       amount: amountInPaise,
       currency: "INR",
-      receipt: `tripconnect_${Date.now()}`,
+      receipt: `batasari_${Date.now()}`,
     };
 
     // Create Razorpay order
@@ -577,8 +577,8 @@ app.get("/api/transport", (req, res) => {
       {
         id: "cab_hyd_ananthagiri_001",
 
-        provider: "TripConnect",
-        operatorName: "TripConnect Cab",
+        provider: "Batasari",
+        operatorName: "Batasari Cab",
 
         transportType: "Car/Cab",
         vehicleType: "Sedan",
@@ -601,8 +601,8 @@ app.get("/api/transport", (req, res) => {
       {
         id: "cab_hyd_ananthagiri_002",
 
-        provider: "TripConnect",
-        operatorName: "TripConnect SUV",
+        provider: "Batasari",
+        operatorName: "Batasari SUV",
 
         transportType: "Car/Cab",
         vehicleType: "SUV",
@@ -873,7 +873,7 @@ const PORT = 3000;
 app.listen(PORT, () => {
   console.log("");
   console.log("==============================================");
-  console.log("TripConnect backend is running");
+  console.log("Batasari backend is running");
   console.log(`http://localhost:${PORT}`);
   console.log("==============================================");
 });

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:tripconnect/screens/trip/my_trips_screen.dart';
+import 'package:batasari/screens/trip/my_trips_screen.dart';
 
 class PaymentSuccessScreen extends StatelessWidget {
   final double amount;

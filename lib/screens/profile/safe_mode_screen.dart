@@ -24,7 +24,7 @@ class _SafeModeScreenState extends State<SafeModeScreen> {
 
           SwitchListTile(
             title: const Text("Enable Safe Mode"),
-            subtitle: const Text("Activate TripConnect safety features"),
+            subtitle: const Text("Activate Batasari safety features"),
             value: safeMode,
             onChanged: (value) {
               setState(() {

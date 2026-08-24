@@ -25,7 +25,7 @@ class WelcomeScreen extends StatelessWidget {
               const SizedBox(height: 20),
 
               const Text(
-                "Welcome to TripConnect",
+                "Welcome to Batasari",
                 style: TextStyle(fontSize: 30, fontWeight: FontWeight.bold),
               ),
 

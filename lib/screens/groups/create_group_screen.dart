@@ -261,7 +261,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                 value: acceptedRules,
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
-                  'I agree to TripConnect Community Guidelines',
+                  'I agree to Batasari Community Guidelines',
                 ),
                 onChanged: (value) {
                   setState(() {
@@ -322,7 +322,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please accept the TripConnect Community Guidelines.'),
+          content: Text('Please accept the Batasari Community Guidelines.'),
         ),
       );
 

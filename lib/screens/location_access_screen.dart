@@ -25,7 +25,7 @@ class LocationAccessScreen extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: const Text("Location Access Required"),
         content: const Text(
-          "TripConnect requires location access to connect you with nearby travelers and provide safety features.\n\nPlease enable location access in your device settings.",
+          "Batasari requires location access to connect you with nearby travelers and provide safety features.\n\nPlease enable location access in your device settings.",
         ),
         actions: [
           TextButton(
@@ -63,7 +63,7 @@ class LocationAccessScreen extends StatelessWidget {
                   const SizedBox(height: 16),
 
                   const Text(
-                    "TripConnect uses your location to:",
+                    "Batasari uses your location to:",
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 17, color: Colors.black87),
                   ),

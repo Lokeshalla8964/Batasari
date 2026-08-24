@@ -166,7 +166,7 @@ class TripResultsScreen extends StatelessWidget {
 
   String get stayReason {
     if (stayPreference == "No Preference") {
-      return "TripConnect selected a budget-friendly stay.";
+      return "Batasari selected a budget-friendly stay.";
     }
 
     if (stayPreference == "Hostel") {
@@ -551,7 +551,7 @@ class TripResultsScreen extends StatelessWidget {
                   // ==================================================
                   _sectionHeader(
                     Icons.lightbulb_outline,
-                    "TripConnect Recommendations",
+                    "Batasari Recommendations",
                     "Suggestions based on your selected preferences.",
                   ),
 
@@ -646,7 +646,7 @@ class TripResultsScreen extends StatelessWidget {
 
                   children: [
                     const Text(
-                      "TripConnect AI Plan",
+                      "Batasari AI Plan",
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -924,7 +924,7 @@ class TripResultsScreen extends StatelessWidget {
                 const SizedBox(height: 5),
 
                 Text(
-                  "TripConnect has organized your "
+                  "Batasari has organized your "
                   "$tripDays-day journey using your "
                   "travel dates and selected preferences.",
                   style: TextStyle(

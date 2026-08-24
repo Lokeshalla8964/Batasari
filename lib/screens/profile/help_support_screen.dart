@@ -7,8 +7,8 @@ class HelpSupportScreen extends StatelessWidget {
   Future<void> _openEmail() async {
     final Uri emailUri = Uri(
       scheme: 'mailto',
-      path: 'support@tripconnect.com',
-      queryParameters: {'subject': 'TripConnect Support Request'},
+      path: 'support@batasariapp.com',
+      queryParameters: {'subject': 'Batasari Support Request'},
     );
 
     if (await canLaunchUrl(emailUri)) {
@@ -309,7 +309,7 @@ class HelpSupportScreen extends StatelessWidget {
                 'Email Support',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              subtitle: const Text('support@tripconnect.com'),
+              subtitle: const Text('support@batasariapp.com'),
               trailing: const Icon(Icons.arrow_forward_ios, size: 18),
               onTap: _openEmail,
             ),
@@ -386,12 +386,12 @@ class HelpSupportScreen extends StatelessWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.help_outline),
-              title: const Text('How do I contact TripConnect?'),
+              title: const Text('How do I contact Batasari?'),
               trailing: const Icon(Icons.arrow_forward_ios, size: 18),
               onTap: () {
                 _showFaqDialog(
                   context,
-                  'How do I contact TripConnect?',
+                  'How do I contact Batasari?',
                   'You can contact us through email or call support from the Contact Us section.',
                 );
               },

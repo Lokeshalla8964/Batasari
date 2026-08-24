@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:tripconnect/screens/payment/payment_success_screen.dart';
+import 'package:batasari/screens/payment/payment_success_screen.dart';
 
 class PaymentMethodScreen extends StatefulWidget {
   final double amount;
