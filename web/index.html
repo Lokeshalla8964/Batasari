@@ -31,6 +31,15 @@
 
   <title>Batasari</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Vercel Speed Insights.
+       The @vercel/speed-insights npm package is not usable here: it is a
+       JS module meant to be imported by React/Next/Vue, and this app is
+       compiled from Dart, so nothing can import it. Vercel serves this
+       script from the deployment itself once Speed Insights is enabled
+       for the project, which is the supported route for a plain HTML
+       entry point. It 404s harmlessly in local development. -->
+  <script defer src="/_vercel/speed-insights/script.js"></script>
 </head>
 <body>
   <!--
