@@ -12,12 +12,16 @@ class PersonalChatScreen extends StatefulWidget {
 class _PersonalChatScreenState extends State<PersonalChatScreen> {
   final TextEditingController _messageController = TextEditingController();
 
-  final List<Map<String, dynamic>> messages = [
-    {"text": "Hey! 👋", "time": "10:20 AM", "isMe": false},
-    {"text": "Hello Rahul!", "time": "10:21 AM", "isMe": true},
-    {"text": "Ready for Goa trip?", "time": "10:22 AM", "isMe": false},
-    {"text": "Yes! I'm excited 😄", "time": "10:23 AM", "isMe": true},
-  ];
+  // Starts empty. This used to open with a scripted exchange about a
+  // Goa trip that the user had never had, with a person who does not
+  // exist.
+  final List<Map<String, dynamic>> messages = [];
+
+  @override
+  void dispose() {
+    _messageController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -88,7 +92,7 @@ class _PersonalChatScreenState extends State<PersonalChatScreen> {
                   const SizedBox(height: 2),
 
                   const Text(
-                    "📍 Goa Beach Trip • Online",
+                    "Online",
                     style: TextStyle(color: Colors.grey, fontSize: 12),
                   ),
                 ],

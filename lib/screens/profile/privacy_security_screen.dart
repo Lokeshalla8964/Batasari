@@ -236,9 +236,19 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
 
           ElevatedButton.icon(
             onPressed: () {
+              // Nothing here is persisted - hidePhone, hideEmail,
+              // shareLiveLocation, twoFactorAuthentication and
+              // profileVisibility are all local setState. Telling a
+              // user their 2FA and location-sharing choices were
+              // saved, when they vanish on close, is a security lie.
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text("Privacy settings saved successfully."),
+                  content: Text(
+                    "Privacy settings are not saved yet. This will "
+                    "work once accounts are enabled.",
+                  ),
+                  behavior: SnackBarBehavior.floating,
+                  duration: Duration(seconds: 4),
                 ),
               );
             },

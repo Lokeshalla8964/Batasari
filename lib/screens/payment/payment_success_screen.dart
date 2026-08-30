@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
-import 'package:tripconnect/screens/trip/my_trips_screen.dart';
+import 'package:batasari/screens/trip/my_trips_screen.dart';
 
 class PaymentSuccessScreen extends StatelessWidget {
   final double amount;
   final String paymentMethod;
 
   final String fromCity;
-final String destination;
-final DateTime departureDate;
-final DateTime returnDate;
-final int totalPassengers;
+  final String destination;
+  final DateTime departureDate;
+  final DateTime returnDate;
+  final int totalPassengers;
 
   const PaymentSuccessScreen({
     super.key,

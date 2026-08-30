@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../services/auth_service.dart';
+import '../../services/photo_picker_service.dart';
+import '../../widgets/user_avatar.dart';
+
 class EditProfileScreen extends StatefulWidget {
   final String userName;
   final String email;
@@ -32,6 +36,47 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late TextEditingController destinationController;
   late TextEditingController languageController;
   late TextEditingController interestController;
+
+  bool _isUploadingPhoto = false;
+
+  /// Pick, upload, and point the profile at the new photo. Every avatar
+  /// in the app updates on its own - they all listen to
+  /// AuthService.avatarUrl.
+  Future<void> _changePhoto() async {
+    if (_isUploadingPhoto) {
+      return;
+    }
+
+    final picked = await PhotoPickerService.pick(context);
+
+    if (picked == null || !mounted) {
+      return;
+    }
+
+    setState(() => _isUploadingPhoto = true);
+
+    final url = await AuthService.uploadAvatar(
+      bytes: picked.bytes,
+      fileName: picked.fileName,
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() => _isUploadingPhoto = false);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          url == null
+              ? "Could not update your photo. Please try again."
+              : "Profile photo updated.",
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -93,26 +138,29 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         padding: const EdgeInsets.all(18),
         child: Column(
           children: [
+            // Real photo with a working camera badge. This used to be a
+            // generic person icon plus a camera button whose onPressed
+            // was an empty no-op, so there was no way to set a photo.
             Stack(
-              alignment: Alignment.bottomRight,
+              alignment: Alignment.center,
               children: [
-                const CircleAvatar(
-                  radius: 55,
-                  backgroundImage: AssetImage("assets/profile.jpg"),
-                ),
+                UserAvatar(radius: 55, onEdit: _changePhoto),
 
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: Colors.blue,
-                  child: IconButton(
-                    icon: const Icon(
-                      Icons.camera_alt,
-                      size: 18,
-                      color: Colors.white,
+                if (_isUploadingPhoto)
+                  Container(
+                    width: 110,
+                    height: 110,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Colors.black.withValues(alpha: 0.45),
                     ),
-                    onPressed: () {},
+                    child: const Center(
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Colors.white,
+                      ),
+                    ),
                   ),
-                ),
               ],
             ),
 

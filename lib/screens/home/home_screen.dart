@@ -4,10 +4,20 @@ import '../explore/explore_screen.dart';
 import '../planner/trip_planner_screen.dart';
 import '../chat/chat_screen.dart';
 import '../chat/connect_screen.dart';
+import '../premium/premium_upsell_dialog.dart';
 import '../profile/profile_screen.dart';
+import '../../services/auth_service.dart';
+import '../../services/premium_upsell_service.dart';
+import '../../widgets/user_avatar.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  /// True only when this screen was just reached via a fresh
+  /// sign-in (see otp_screen.dart) - not on a cold-start session
+  /// restore via SplashScreen, which always leaves this false. Drives
+  /// the one-time premium upsell popup below.
+  final bool justLoggedIn;
+
+  const HomeScreen({super.key, this.justLoggedIn = false});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -16,13 +26,67 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
-  final List<Widget> _pages = [
-    const HomePage(),
+  @override
+  void initState() {
+    super.initState();
+
+    // Loads the user's photo into AuthService.avatarUrl once, here at
+    // the app's entry point, so every avatar in the app has it without
+    // each screen fetching the profile row itself.
+    AuthService.refreshAvatar();
+
+    if (widget.justLoggedIn) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _maybeShowPremiumUpsell(),
+      );
+    }
+  }
+
+  /// How long after landing on Home the upsell waits before appearing.
+  ///
+  /// Deliberately not immediate: a dialog thrown up the instant a user
+  /// finishes signing in blocks them from the app before they have
+  /// seen any of it, which reads as a paywall rather than an offer.
+  /// Letting them land, look around, and only then offering premium
+  /// means the pitch lands on someone who has actually seen what they
+  /// would be paying to improve.
+  static const Duration _upsellDelay = Duration(seconds: 45);
+
+  Future<void> _maybeShowPremiumUpsell() async {
+    if (await PremiumUpsellService.hasShown()) {
+      return;
+    }
+
+    await Future<void>.delayed(_upsellDelay);
+
+    // They may have signed out, been navigated away, or closed the app
+    // during the wait.
+    if (!mounted) {
+      return;
+    }
+
+    // Marked shown regardless of what happens below, so a later
+    // failure (or the user already being premium) can't cause a
+    // repeat prompt on a future login.
+    await PremiumUpsellService.markShown();
+
+    if (await AuthService.isPremium()) {
+      return;
+    }
+
+    if (!mounted) {
+      return;
+    }
+
+    PremiumUpsellDialog.show(context);
+  }
+
+  late final List<Widget> _pages = [
+    HomePage(onOpenExplore: () => setState(() => _selectedIndex = 1)),
     const ExploreScreen(),
     const ConnectScreen(),
     const TripPlannerScreen(),
     const ChatScreen(),
-    const ProfileScreen(),
   ];
 
   // ============================================================
@@ -30,17 +94,17 @@ class _HomeScreenState extends State<HomeScreen> {
   // ============================================================
 
   void _handleBack() {
-    // If user is on any tab other than Home,
-    // pressing Back should return to Home.
+    // Only reached when canPop is false, i.e. the user is not on the
+    // Home tab - so send them to Home.
+    //
+    // This used to fall through to Navigator.pop() on the Home tab,
+    // which popped Home off the stack and revealed the login screen.
+    // Home is now the only route, so the system handles back there.
     if (_selectedIndex != 0) {
       setState(() {
         _selectedIndex = 0;
       });
-      return;
     }
-
-    // If already on Home, allow normal system back behavior.
-    Navigator.of(context).pop();
   }
 
   @override
@@ -58,14 +122,14 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Scaffold(
         backgroundColor: const Color(0xFFF5F7FA),
 
-        appBar: AppBar(
+        appBar: _selectedIndex == 0 ? null : AppBar(
           elevation: 0,
           backgroundColor: Colors.white,
           foregroundColor: Colors.black,
           centerTitle: true,
 
           title: const Text(
-            "TripConnect",
+            "Batasari",
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,
@@ -85,11 +149,10 @@ class _HomeScreenState extends State<HomeScreen> {
                   );
                 },
 
-                child: const CircleAvatar(
-                  radius: 18,
-                  backgroundColor: Colors.blue,
-                  child: Icon(Icons.person, color: Colors.white),
-                ),
+                // Was a generic person icon, so the same user looked
+                // different here than on the Home tab. Now both show
+                // the real photo (or their initials).
+                child: const UserAvatar(radius: 18),
               ),
             ),
           ],

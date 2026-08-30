@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Where ShareService writes the downloaded image before handing
+         it to Instagram or the share sheet. -->
+    <cache-path name="shared_images" path="." />
+    <external-cache-path name="external_shared_images" path="." />
+</paths>

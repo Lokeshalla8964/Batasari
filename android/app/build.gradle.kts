@@ -1,15 +1,42 @@
+import java.util.Properties
+import java.io.FileInputStream
+
+// Signing credentials live in android/key.properties, which is
+// gitignored and never committed. Absent that file the build falls
+// back to the debug key so day-to-day work still runs - but a
+// debug-signed bundle is rejected by Play, so a real release needs the
+// file present.
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+val hasReleaseKey = keystorePropertiesFile.exists()
+
+if (hasReleaseKey) {
+    keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+}
+
 plugins {
     id("com.android.application")
-    // START: FlutterFire Configuration
-    id("com.google.gms.google-services")
-    // END: FlutterFire Configuration
+    // The Google Services (Firebase) plugin was removed: this project
+    // has no firebase dependency, no Firebase code, and no
+    // google-services.json - it uses Supabase. The leftover plugin
+    // failed every Android build with "File google-services.json is
+    // missing". Re-add it alongside a real google-services.json if
+    // Firebase is ever adopted.
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
 
 android {
-    namespace = "com.example.tripconnect"
-    compileSdk = flutter.compileSdkVersion
+    namespace = "com.batasari.app"
+
+    // permission_handler v13 requires compileSdk 37.
+    //
+    // Google now publishes the platform only under a versioned name
+    // ("android-37.0"), while AGP resolves the plain "android-37".
+    // The SDK folder was copied to that name so the target resolves;
+    // remove that copy once AGP understands the 37.x naming.
+    compileSdk = 37
+
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -18,8 +45,9 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "com.example.tripconnect"
+        // Permanent. Play rejects com.example, and an application id
+        // cannot be changed once the app is published.
+        applicationId = "com.batasari.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -28,11 +56,45 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseKey) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (hasReleaseKey) {
+                signingConfigs.getByName("release")
+            } else {
+                // Debug-signed builds install fine by sideloading but
+                // Play refuses them. Create key.properties to sign
+                // properly - see docs/RELEASE.md.
+                signingConfigs.getByName("debug")
+            }
+
+            // Code shrinking is deliberately OFF for now.
+            //
+            // R8 strips classes that are only reached by reflection, and
+            // Razorpay's checkout is one of them - the payment sheet
+            // silently never opens. The payment path is already unproven
+            // (the keys return 401), so enabling this would make a
+            // failure ambiguous: bad key, or stripped class?
+            //
+            // proguard-rules.pro already has the keep rules. Turn these
+            // two lines on once payments demonstrably work, then test a
+            // real payment on the release build before shipping.
+            isMinifyEnabled = false
+            isShrinkResources = false
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
 }

@@ -1,15 +1,18 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import '../models/transport_model.dart';
+import 'api_config.dart';
 
 class TransportService {
   // ============================================================
   // BACKEND URL
   // ============================================================
 
-  static const String baseUrl = 'http://localhost:3000';
+  // Resolved per platform. See ApiConfig.
+  static String get baseUrl => ApiConfig.baseUrl;
 
   // ============================================================
   // GET TRANSPORT OPTIONS
@@ -35,17 +38,24 @@ class TransportService {
         },
       );
 
-      print('Transport API request: $uri');
+      debugPrint('Transport API request: $uri');
 
       // --------------------------------------------------------
       // CALL BACKEND
       // --------------------------------------------------------
 
+      // 15s, not 10s: some requests now involve a real outbound call
+      // to a live provider (RailRadar/flight API) plus mobile network
+      // latency both ways, not just an in-process demo lookup. 20s
+      // gives headroom above the backend's own 12s per-provider
+      // budget (SkyFare, the flight provider, measured at ~5.2s on
+      // its own for a real request - a meta-search aggregator is
+      // inherently slower than a direct lookup).
       final response = await http
           .get(uri, headers: {'Accept': 'application/json'})
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 20));
 
-      print('Transport API status: ${response.statusCode}');
+      debugPrint('Transport API status: ${response.statusCode}');
 
       // --------------------------------------------------------
       // SUCCESS
@@ -71,7 +81,7 @@ class TransportService {
         'Transport API failed with status ${response.statusCode}',
       );
     } catch (e) {
-      print('Transport API error: $e');
+      debugPrint('Transport API error: $e');
 
       rethrow;
     }
@@ -144,6 +154,10 @@ class TransportService {
       providerBookingUrl: json['providerBookingUrl']?.toString(),
 
       isGovernment: json['isGovernment'] == true,
+
+      isLive: json['isLive'] == true,
+
+      routeNote: json['routeNote']?.toString(),
 
       boardingPoints: boardingPoints,
 

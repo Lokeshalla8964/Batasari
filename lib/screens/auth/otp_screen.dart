@@ -1,307 +1,324 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import '../location_access_screen.dart';
+import 'package:flutter/services.dart';
 
+import '../../services/auth_service.dart';
+import '../../theme/app_theme.dart';
+import '../home/home_screen.dart';
+import 'user_details_screen.dart';
+
+/// Verifies the emailed code.
+///
+/// The old version compared against a hardcoded `testOtp = "123456"`,
+/// so anyone typing six ones got in as nobody. Verification now happens
+/// on Supabase's servers, and a real session comes back.
 class OtpScreen extends StatefulWidget {
-  final String phoneNumber;
+  final String email;
 
-  const OtpScreen({super.key, required this.phoneNumber});
+  const OtpScreen({super.key, required this.email});
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
 }
 
 class _OtpScreenState extends State<OtpScreen> {
-  final TextEditingController otpController = TextEditingController();
+  final TextEditingController codeController = TextEditingController();
 
   bool isLoading = false;
 
-  // ============================================================
-  // DEVELOPMENT OTP
-  // ============================================================
+  bool isResending = false;
 
-  // Development-only fake OTP.
-  // Real OTP will be connected later.
-  static const String testOtp = "123456";
+  String? error;
 
-  // ============================================================
-  // VERIFY OTP
-  // ============================================================
+  /// Seconds until "Resend" becomes available. Supabase rate-limits
+  /// sends, so offering resend immediately would just produce errors.
+  int cooldown = 45;
 
-  void verifyOtp() {
-    final otp = otpController.text.trim();
+  Timer? timer;
 
-    // Empty OTP
-    if (otp.isEmpty) {
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text("Please enter the OTP")));
-      return;
-    }
+  @override
+  void initState() {
+    super.initState();
+    _startCooldown();
+  }
 
-    // Invalid length
-    if (otp.length != 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Please enter the 6-digit OTP")),
-      );
-      return;
-    }
+  @override
+  void dispose() {
+    timer?.cancel();
+    codeController.dispose();
+    super.dispose();
+  }
 
-    setState(() {
-      isLoading = true;
-    });
+  void _startCooldown() {
+    timer?.cancel();
 
-    // ==========================================================
-    // FAKE OTP VERIFICATION
-    // ==========================================================
+    setState(() => cooldown = 45);
 
-    Future.delayed(const Duration(milliseconds: 500), () {
-      if (!mounted) return;
+    timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
 
-      if (otp == testOtp) {
-        // ======================================================
-        // OTP SUCCESS
-        // ======================================================
-
-        Navigator.pushReplacement(
-          context,
-          MaterialPageRoute(builder: (_) => const LocationAccessScreen()),
-        );
+      if (cooldown <= 1) {
+        t.cancel();
+        setState(() => cooldown = 0);
       } else {
-        // ======================================================
-        // OTP FAILED
-        // ======================================================
-
-        setState(() {
-          isLoading = false;
-        });
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Invalid OTP. For testing, use 123456."),
-          ),
-        );
+        setState(() => cooldown--);
       }
     });
   }
 
   // ============================================================
-  // DISPOSE
+  // VERIFY
   // ============================================================
 
-  @override
-  void dispose() {
-    otpController.dispose();
-    super.dispose();
+  Future<void> _verify() async {
+    final code = codeController.text.trim();
+
+    if (code.length < 4) {
+      setState(() => error = "Enter the code from your email");
+      return;
+    }
+
+    setState(() {
+      isLoading = true;
+      error = null;
+    });
+
+    try {
+      await AuthService.verifyCode(email: widget.email, code: code);
+
+      // A first-time account has no name yet, so ask for it before
+      // dropping them on Home - otherwise the app greets them by the
+      // part of their email before the "@" forever. Returning users
+      // skip straight through.
+      final row = await AuthService.profile();
+      final storedName = row?["full_name"];
+      final needsDetails =
+          storedName is! String || storedName.trim().isEmpty;
+
+      if (!mounted) {
+        return;
+      }
+
+      // Whole stack replaced: back from Home must not return to a
+      // login screen for someone who is already signed in.
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => needsDetails
+              ? const UserDetailsScreen()
+              : const HomeScreen(justLoggedIn: true),
+        ),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        isLoading = false;
+        error = AuthService.readableError(e);
+      });
+    }
   }
 
-  // ============================================================
-  // BUILD
-  // ============================================================
+  Future<void> _resend() async {
+    // Guards against rapid taps firing several signInWithOtp calls
+    // straight into Supabase's rate limiter, which then rejects the
+    // user's next legitimate attempt.
+    if (isResending) {
+      return;
+    }
+
+    setState(() {
+      error = null;
+      isResending = true;
+    });
+
+    try {
+      await AuthService.sendCode(widget.email);
+
+      if (!mounted) {
+        return;
+      }
+
+      setState(() => isResending = false);
+
+      _startCooldown();
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("New code sent")),
+      );
+    } catch (e) {
+      if (!mounted) {
+        return;
+      }
+
+      setState(() {
+        isResending = false;
+        error = AuthService.readableError(e);
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
 
-      // ========================================================
-      // APP BAR
-      // ========================================================
-      appBar: AppBar(
-        title: const Text("Verify OTP"),
-        centerTitle: true,
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        elevation: 0,
-      ),
+      appBar: AppBar(backgroundColor: Colors.white, elevation: 0),
 
-      // ========================================================
-      // RESPONSIVE BODY
-      // ========================================================
-      body: SafeArea(
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            return SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-
-              child: ConstrainedBox(
-                constraints: BoxConstraints(minHeight: constraints.maxHeight),
-
-                child: IntrinsicHeight(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.center,
-                    children: [
-                      // ==================================================
-                      // TOP SPACING
-                      // ==================================================
-                      const SizedBox(height: 30),
-
-                      // ==================================================
-                      // OTP ICON
-                      // ==================================================
-                      const Icon(Icons.sms, size: 80, color: Color(0xFF1976D2)),
-
-                      const SizedBox(height: 20),
-
-                      // ==================================================
-                      // TITLE
-                      // ==================================================
-                      const Text(
-                        "OTP Verification",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      // ==================================================
-                      // PHONE NUMBER
-                      // ==================================================
-                      Text(
-                        "Enter the 6-digit OTP for\n${widget.phoneNumber}",
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          fontSize: 15,
-                          color: Colors.black87,
-                        ),
-                      ),
-
-                      const SizedBox(height: 30),
-
-                      // ==================================================
-                      // DEVELOPMENT OTP MESSAGE
-                      // ==================================================
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(12),
-
-                        decoration: BoxDecoration(
-                          color: Colors.blue.withValues(alpha: 0.08),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-
-                        child: const Text(
-                          "Development mode\nTest OTP: 123456",
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            color: Colors.black87,
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 25),
-
-                      // ==================================================
-                      // OTP INPUT
-                      // ==================================================
-                      TextField(
-                        controller: otpController,
-                        keyboardType: TextInputType.number,
-                        maxLength: 6,
-
-                        decoration: InputDecoration(
-                          hintText: "Enter OTP",
-                          prefixIcon: const Icon(Icons.lock_outline),
-
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-
-                          enabledBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: BorderSide(color: Colors.grey.shade400),
-                          ),
-
-                          focusedBorder: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(12),
-                            borderSide: const BorderSide(
-                              color: Color(0xFF1976D2),
-                              width: 1.5,
-                            ),
-                          ),
-
-                          counterText: "",
-                        ),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      // ==================================================
-                      // VERIFY BUTTON
-                      // ==================================================
-                      SizedBox(
-                        width: double.infinity,
-                        height: 55,
-
-                        child: ElevatedButton(
-                          onPressed: isLoading ? null : verifyOtp,
-
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF1976D2),
-                            foregroundColor: Colors.white,
-
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-
-                          child: isLoading
-                              ? const SizedBox(
-                                  height: 24,
-                                  width: 24,
-
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Text(
-                                  "Verify OTP",
-                                  style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      // ==================================================
-                      // RESEND OTP
-                      // ==================================================
-                      TextButton(
-                        onPressed: () {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                "OTP resend will be connected later.",
-                              ),
-                            ),
-                          );
-                        },
-
-                        child: const Text(
-                          "Resend OTP",
-                          style: TextStyle(fontSize: 15),
-                        ),
-                      ),
-
-                      // ==================================================
-                      // BOTTOM FLEXIBLE SPACE
-                      // ==================================================
-                      const Spacer(),
-
-                      const SizedBox(height: 20),
-                    ],
-                  ),
-                ),
+      body: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          8,
+          24,
+          24 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 54,
+              height: 54,
+              decoration: BoxDecoration(
+                color: const Color(0xFFEFF6FF),
+                borderRadius: BorderRadius.circular(17),
               ),
-            );
-          },
+              child: const Icon(
+                Icons.mark_email_unread_outlined,
+                color: AppTheme.primary,
+                size: 27,
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            const Text(
+              "Check your email",
+              style: TextStyle(
+                fontSize: 25,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+                letterSpacing: -0.3,
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            RichText(
+              text: TextSpan(
+                style: const TextStyle(
+                  fontFamily: "Inter",
+                  fontSize: 13.5,
+                  height: 1.5,
+                  color: AppTheme.muted,
+                ),
+                children: [
+                  const TextSpan(text: "We sent a code to "),
+                  TextSpan(
+                    text: widget.email,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.ink,
+                    ),
+                  ),
+                  const TextSpan(text: ". It expires in an hour."),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 26),
+
+            TextField(
+              controller: codeController,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              autofocus: true,
+              enabled: !isLoading,
+              maxLength: 10,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: const TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 8,
+                color: AppTheme.ink,
+              ),
+              onChanged: (value) {
+                if (error != null) {
+                  setState(() => error = null);
+                }
+
+                // No auto-submit on a fixed length: the code length is
+                // a server setting and can change without the app
+                // knowing. Verify is an explicit tap.
+              },
+              decoration: InputDecoration(
+                counterText: "",
+                hintText: "Code",
+                hintStyle: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 8,
+                  color: Colors.grey.shade300,
+                ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 20),
+                errorText: error,
+                errorMaxLines: 2,
+                errorStyle: const TextStyle(fontSize: 12.5),
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            SizedBox(
+              width: double.infinity,
+              height: 54,
+              child: ElevatedButton(
+                onPressed: isLoading ? null : _verify,
+                child: isLoading
+                    ? const SizedBox(
+                        height: 20,
+                        width: 20,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Text("Verify and continue"),
+              ),
+            ),
+
+            const SizedBox(height: 18),
+
+            Center(
+              child: cooldown > 0
+                  ? Text(
+                      "Resend code in ${cooldown}s",
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: AppTheme.muted,
+                      ),
+                    )
+                  : TextButton(
+                      onPressed: _resend,
+                      child: const Text("Send a new code"),
+                    ),
+            ),
+
+            const SizedBox(height: 8),
+
+            Center(
+              child: Text(
+                "Not in your inbox? Check spam.",
+                style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+              ),
+            ),
+          ],
         ),
       ),
     );

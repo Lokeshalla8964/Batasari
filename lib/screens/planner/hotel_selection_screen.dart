@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../models/hotel_model.dart';
 import '../../data/hotel_data.dart';
 import '../../models/trip_plan_model.dart';
+import '../../widgets/network_photo.dart';
+import 'hotel_details_screen.dart';
 
 class HotelSelectionScreen extends StatefulWidget {
   final TripPlan trip;
@@ -191,6 +193,29 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
   // SELECT HOTEL
   // ============================================================
 
+  // ============================================================
+  // HOTEL DETAILS
+  // ============================================================
+
+  Future<void> openHotelDetails(Hotel hotel, int index) async {
+    final chosen = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => HotelDetailsScreen(
+          hotel: hotel,
+          nights: tripNights,
+          isSelected: selectedHotel == index,
+        ),
+      ),
+    );
+
+    if (!mounted || chosen != true) return;
+
+    // The details screen only reports intent. Selection stays here so
+    // the pop-result contract this screen owns cannot drift.
+    selectHotel(index);
+  }
+
   void selectHotel(int index) {
     final Hotel hotel = hotels[index];
 
@@ -203,9 +228,21 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
       widget.trip.hotelCost = totalCost;
     });
 
+    // Tell them immediately if this choice pushes the trip past the
+    // budget they set, while they are still looking at the
+    // alternatives - not at the payment screen when it is awkward to
+    // go back and change.
+    final over = widget.trip.isOverBudget;
+
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('${hotel.name} selected successfully.'),
+        content: Text(
+          over
+              ? '${hotel.name} selected - this puts you '
+                    '₹${widget.trip.overBudgetBy.round()} over your budget.'
+              : '${hotel.name} selected successfully.',
+        ),
+        backgroundColor: over ? const Color(0xFFDC2626) : null,
         behavior: SnackBarBehavior.floating,
       ),
     );
@@ -442,7 +479,7 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: filters.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, index) {
           final String filter = filters[index];
 
@@ -611,8 +648,10 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
     final double totalCost = calculateHotelTotal(hotel.price.toDouble());
 
     return GestureDetector(
+      // Tapping the card opens the details + photo gallery. The
+      // explicit "Select" button below still selects in one tap.
       onTap: () {
-        selectHotel(index);
+        openHotelDetails(hotel, index);
       },
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
@@ -788,30 +827,50 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
   // ============================================================
 
   Widget _buildHotelImage(Hotel hotel) {
-    return Container(
-      height: 180,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        color: Colors.blue.shade50,
-        borderRadius: BorderRadius.circular(15),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: hotel.image.isEmpty
-          ? const Icon(Icons.hotel, size: 70, color: Colors.blue)
-          : Image.asset(
-              hotel.image,
-              width: double.infinity,
-              height: double.infinity,
-              fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) {
-                return Container(
-                  color: Colors.blue.shade50,
-                  child: const Center(
-                    child: Icon(Icons.hotel, size: 70, color: Colors.blue),
+    return Stack(
+      children: [
+        NetworkPhoto(
+          url: hotel.coverImage,
+          height: 180,
+          width: double.infinity,
+          fallbackIcon: Icons.hotel,
+        ),
+
+        // Hint that there is more to see behind the card.
+        if (hotel.images.length > 1)
+          Positioned(
+            bottom: 10,
+            right: 10,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.photo_library_outlined,
+                    size: 13,
+                    color: Colors.white,
                   ),
-                );
-              },
+
+                  const SizedBox(width: 5),
+
+                  Text(
+                    "${hotel.images.length} photos",
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
             ),
+          ),
+      ],
     );
   }
 

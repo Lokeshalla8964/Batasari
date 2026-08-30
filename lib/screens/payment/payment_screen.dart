@@ -1,6 +1,9 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
+import '../../services/auth_service.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/trip_plan_model.dart';
+import '../../services/payment_service.dart';
 import '../planner/booking_confirmation_screen.dart';
 
 class PaymentScreen extends StatefulWidget {
@@ -16,6 +19,91 @@ class _PaymentScreenState extends State<PaymentScreen> {
   String? selectedPayment = "UPI";
 
   bool isProcessing = false;
+
+  /// Loaded from the signed-in account so Razorpay receives the real
+  /// payer. Every payment used to be sent as "Batasari Traveller" /
+  /// traveller@batasari.app, which meant receipts went nowhere and the
+  /// Razorpay dashboard could not tell one customer from another.
+  String? profilePhone;
+
+  /// The fee-inclusive breakdown from the backend - base fare, service
+  /// fee, total. Null while loading or if the preview call failed;
+  /// either way the amount card falls back to the trip's raw estimate
+  /// until a real quote arrives. This is a PREVIEW only - the amount
+  /// actually charged always comes from create-order at Pay time.
+  Map<String, dynamic>? quote;
+
+  /// Bundles a Batasari Premium purchase onto this trip's payment.
+  bool addMembership = false;
+
+  /// The live membership price, fetched once purely to label the
+  /// checkbox before it's ever checked - independent of `quote`,
+  /// which only carries a non-zero `membership` value once the box
+  /// is actually checked.
+  num? membershipPrice;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadProfile();
+    _loadQuote();
+    _loadMembershipPrice();
+  }
+
+  Future<void> _loadMembershipPrice() async {
+    final result = await _paymentService.fetchQuote(
+      standalone: true,
+      addMembership: true,
+    );
+
+    if (!mounted || result == null) {
+      return;
+    }
+
+    setState(() => membershipPrice = result["membership"] as num?);
+  }
+
+  Future<void> _loadProfile() async {
+    final row = await AuthService.profile();
+
+    if (!mounted || row == null) {
+      return;
+    }
+
+    final phone = row["phone"]?.toString();
+
+    if (phone != null && phone.trim().isNotEmpty) {
+      setState(() => profilePhone = phone.trim());
+    }
+  }
+
+  Future<void> _loadQuote() async {
+    final result = await _paymentService.fetchQuote(
+      baseAmount: widget.trip.estimatedTotal,
+      addMembership: addMembership,
+    );
+
+    if (!mounted || result == null) {
+      return;
+    }
+
+    setState(() => quote = result);
+  }
+
+  void _toggleMembership(bool? value) {
+    setState(() => addMembership = value ?? false);
+
+    _loadQuote();
+  }
+
+  final PaymentService _paymentService = PaymentService();
+
+  @override
+  void dispose() {
+    // Razorpay holds native event listeners that leak without this.
+    _paymentService.dispose();
+    super.dispose();
+  }
 
   // ============================================================
   // FORMAT MONEY
@@ -41,35 +129,76 @@ class _PaymentScreenState extends State<PaymentScreen> {
       return;
     }
 
-    setState(() {
-      isProcessing = true;
-    });
+    // razorpay_flutter declares only android and ios - there is no
+    // web implementation, so opening checkout here throws
+    // MissingPluginException. Say so, rather than pretending.
+    if (kIsWeb) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            "Payments are only available in the Android or iOS app. "
+            "Card details cannot be taken in the browser.",
+          ),
+          behavior: SnackBarBehavior.floating,
+          duration: Duration(seconds: 5),
+        ),
+      );
 
-    // ----------------------------------------------------------
-    // DEMO PAYMENT
-    // ----------------------------------------------------------
-    //
-    // This is currently a prototype/demo payment flow.
-    // Later we can connect Razorpay, Stripe or another
-    // supported payment gateway.
-    //
-    // ----------------------------------------------------------
-
-    await Future.delayed(const Duration(seconds: 2));
-
-    if (!mounted) {
       return;
     }
 
     setState(() {
-      isProcessing = false;
+      isProcessing = true;
     });
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(
-        builder: (_) => BookingConfirmationScreen(trip: widget.trip),
-      ),
+    // Real Razorpay checkout. Confirmation only happens after the
+    // backend verifies the signature - this used to be a 2 second
+    // delay that confirmed every booking for free.
+    await _paymentService.startPayment(
+      context: context,
+      baseAmount: widget.trip.estimatedTotal,
+      addMembership: addMembership,
+      name: AuthService.displayName,
+      // Razorpay prefills its checkout from these and puts them on the
+      // receipt, so a placeholder here is a real problem, not cosmetic.
+      email: AuthService.email ?? "",
+      phone: profilePhone ?? "",
+      // Reconciles the preview with the authoritative numbers the
+      // backend just priced, right before checkout opens.
+      onQuote: (base, fee, membership, total) {
+        if (!mounted) return;
+
+        setState(() {
+          quote = {
+            ...?quote,
+            "base": base,
+            "fee": fee,
+            "membership": membership,
+            "total": total,
+          };
+        });
+      },
+      onVerified: (paymentId) {
+        if (!mounted) return;
+
+        setState(() {
+          isProcessing = false;
+        });
+
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => BookingConfirmationScreen(trip: widget.trip),
+          ),
+        );
+      },
+      onFailed: (_) {
+        if (!mounted) return;
+
+        setState(() {
+          isProcessing = false;
+        });
+      },
     );
   }
 
@@ -159,6 +288,10 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   // ==================================================
                   _buildAmountCard(trip),
 
+                  const SizedBox(height: 14),
+
+                  _buildMembershipCheckbox(),
+
                   const SizedBox(height: 25),
 
                   // ==================================================
@@ -245,7 +378,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                 const SizedBox(width: 9),
 
                                 Text(
-                                  "Pay ${formatMoney(trip.estimatedTotal)}",
+                                  "Pay ${formatMoney(quote != null ? (quote!["total"] as num).toDouble() : trip.estimatedTotal)}",
                                   style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.w800,
@@ -264,7 +397,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
                   Center(
                     child: Text(
-                      "This is currently a demo payment flow.",
+                      "Payments are processed securely through Razorpay.",
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 11,
@@ -346,6 +479,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
   // ============================================================
 
   Widget _buildAmountCard(TripPlan trip) {
+    final currentQuote = quote;
+
     return Container(
       width: double.infinity,
 
@@ -363,36 +498,173 @@ class _PaymentScreenState extends State<PaymentScreen> {
         border: Border.all(color: const Color(0xFFDDE6FA)),
       ),
 
-      child: Column(
-        children: [
-          const Text(
-            "Estimated total",
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF64748B),
+      child: currentQuote == null
+          ? Column(
+              children: [
+                const Text(
+                  "Estimated total",
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+
+                const SizedBox(height: 8),
+
+                Text(
+                  formatMoney(trip.estimatedTotal),
+                  style: const TextStyle(
+                    fontSize: 32,
+                    fontWeight: FontWeight.w900,
+                    color: Color(0xFF172033),
+                  ),
+                ),
+
+                const SizedBox(height: 8),
+
+                Text(
+                  "Final provider prices may vary.",
+                  style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                ),
+              ],
+            )
+          : Column(
+              children: [
+                _amountRow("Trip fare", currentQuote["base"] as num),
+
+                const SizedBox(height: 6),
+
+                _amountRow(
+                  "Service fee (${currentQuote["feePercent"]}%)",
+                  currentQuote["fee"] as num,
+                ),
+
+                // Only present when ticking the box actually lowered
+                // the rate, so it never claims a saving of zero.
+                if (_feeSaving(currentQuote) != null) ...[
+                  const SizedBox(height: 4),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      "Premium saves ${formatMoney(_feeSaving(currentQuote)!)} "
+                      "on this booking's fee",
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF15803D),
+                      ),
+                    ),
+                  ),
+                ],
+
+                if ((currentQuote["membership"] as num? ?? 0) > 0) ...[
+                  const SizedBox(height: 6),
+                  _amountRow(
+                    currentQuote["membershipLabel"]?.toString() ??
+                        "Batasari Premium",
+                    currentQuote["membership"] as num,
+                  ),
+                ],
+
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 10),
+                  child: Divider(height: 1, color: Color(0xFFDDE6FA)),
+                ),
+
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      "Total",
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF172033),
+                      ),
+                    ),
+
+                    Text(
+                      formatMoney((currentQuote["total"] as num).toDouble()),
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF172033),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
-          ),
+    );
+  }
 
-          const SizedBox(height: 8),
+  Widget _buildMembershipCheckbox() {
+    final priceText = membershipPrice == null
+        ? "..."
+        : formatMoney(membershipPrice!.toDouble());
 
-          Text(
-            formatMoney(trip.estimatedTotal),
-            style: const TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.w900,
-              color: Color(0xFF172033),
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          Text(
-            "Final provider prices may vary.",
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-          ),
-        ],
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
       ),
+      child: CheckboxListTile(
+        value: addMembership,
+        onChanged: _toggleMembership,
+        controlAffinity: ListTileControlAffinity.leading,
+        activeColor: const Color(0xFF2563EB),
+        title: const Text(
+          "Add Batasari Premium",
+          style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+        ),
+        subtitle: Text(
+          "$priceText this month - 10% booking fee instead of 12%, "
+          "faster support, instant notifications.",
+          style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+        ),
+      ),
+    );
+  }
+
+  /// How much ticking Premium took off this booking's service fee, or
+  /// null when there is no comparison to draw.
+  ///
+  /// The server sends what the fee would have been at the non-member
+  /// rate; the two percentages stay in pricing.js so the app never
+  /// hardcodes a rate it could get wrong.
+  double? _feeSaving(Map<String, dynamic> quote) {
+    final standard = quote["feeWithoutMembership"] as num?;
+    final charged = quote["fee"] as num?;
+
+    if (standard == null || charged == null) {
+      return null;
+    }
+
+    final saving = standard - charged;
+
+    return saving > 0 ? saving.toDouble() : null;
+  }
+
+  Widget _amountRow(String label, num amount) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          label,
+          style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+        ),
+
+        Text(
+          formatMoney(amount.toDouble()),
+          style: const TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: Color(0xFF172033),
+          ),
+        ),
+      ],
     );
   }
 
@@ -412,69 +684,82 @@ class _PaymentScreenState extends State<PaymentScreen> {
         border: Border.all(color: const Color(0xFFE5E7EB)),
       ),
 
-      child: Column(
-        children: [
-          _paymentOption(
-            value: "UPI",
-            title: "UPI",
-            subtitle: "Pay using any UPI app",
-            icon: Icons.qr_code_2,
-          ),
+      // RadioGroup owns the selection for every _paymentOption
+      // below; Radio.groupValue/onChanged were deprecated after
+      // Flutter 3.32.
+      child: RadioGroup<String>(
+        groupValue: selectedPayment,
 
-          _divider(),
+        onChanged: (newValue) {
+          setState(() {
+            selectedPayment = newValue;
+          });
+        },
 
-          _paymentOption(
-            value: "Google Pay",
-            title: "Google Pay",
-            subtitle: "Fast and secure payment",
-            icon: Icons.account_balance_wallet_outlined,
-          ),
+        child: Column(
+          children: [
+            _paymentOption(
+              value: "UPI",
+              title: "UPI",
+              subtitle: "Pay using any UPI app",
+              icon: Icons.qr_code_2,
+            ),
 
-          _divider(),
+            _divider(),
 
-          _paymentOption(
-            value: "PhonePe",
-            title: "PhonePe",
-            subtitle: "Pay through PhonePe",
-            icon: Icons.phone_android_outlined,
-          ),
+            _paymentOption(
+              value: "Google Pay",
+              title: "Google Pay",
+              subtitle: "Fast and secure payment",
+              icon: Icons.account_balance_wallet_outlined,
+            ),
 
-          _divider(),
+            _divider(),
 
-          _paymentOption(
-            value: "Paytm",
-            title: "Paytm",
-            subtitle: "Pay through Paytm",
-            icon: Icons.account_balance_wallet,
-          ),
+            _paymentOption(
+              value: "PhonePe",
+              title: "PhonePe",
+              subtitle: "Pay through PhonePe",
+              icon: Icons.phone_android_outlined,
+            ),
 
-          _divider(),
+            _divider(),
 
-          _paymentOption(
-            value: "Credit Card",
-            title: "Credit Card",
-            subtitle: "Visa, Mastercard and more",
-            icon: Icons.credit_card,
-          ),
+            _paymentOption(
+              value: "Paytm",
+              title: "Paytm",
+              subtitle: "Pay through Paytm",
+              icon: Icons.account_balance_wallet,
+            ),
 
-          _divider(),
+            _divider(),
 
-          _paymentOption(
-            value: "Debit Card",
-            title: "Debit Card",
-            subtitle: "Use your debit card",
-            icon: Icons.credit_card_outlined,
-          ),
+            _paymentOption(
+              value: "Credit Card",
+              title: "Credit Card",
+              subtitle: "Visa, Mastercard and more",
+              icon: Icons.credit_card,
+            ),
 
-          _divider(),
+            _divider(),
 
-          _paymentOption(
-            value: "Net Banking",
-            title: "Net Banking",
-            subtitle: "Pay through your bank",
-            icon: Icons.account_balance,
-          ),
-        ],
+            _paymentOption(
+              value: "Debit Card",
+              title: "Debit Card",
+              subtitle: "Use your debit card",
+              icon: Icons.credit_card_outlined,
+            ),
+
+            _divider(),
+
+            _paymentOption(
+              value: "Net Banking",
+              title: "Net Banking",
+              subtitle: "Pay through your bank",
+              icon: Icons.account_balance,
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -551,15 +836,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
             ),
 
-            Radio<String>(
-              value: value,
-              groupValue: selectedPayment,
-              onChanged: (newValue) {
-                setState(() {
-                  selectedPayment = newValue;
-                });
-              },
-            ),
+            Radio<String>(value: value),
           ],
         ),
       ),
@@ -595,7 +872,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           Expanded(
             child: Text(
               "Your payment details are handled securely. "
-              "TripConnect does not automatically book anything "
+              "Batasari does not automatically book anything "
               "until you complete the payment step.",
               style: TextStyle(
                 fontSize: 12,

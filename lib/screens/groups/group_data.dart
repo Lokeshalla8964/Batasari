@@ -1,13 +1,12 @@
 import '../groups/group_model.dart';
 
-List<GroupModel> groups = [
-  GroupModel(name: "Goa Backpackers", isPublic: true, members: "240 Members"),
-
-  GroupModel(name: "Hyderabad Riders", isPublic: true, members: "98 Members"),
-
-  GroupModel(name: "Leh Bike Trip", isPublic: true, members: "180 Members"),
-
-  GroupModel(name: "Family Goa Trip", isPublic: false, members: "8 Members"),
-
-  GroupModel(name: "Office Tour", isPublic: false, members: "14 Members"),
-];
+/// Travel groups.
+///
+/// Empty until real groups exist. This used to hold five invented
+/// groups ("Goa Backpackers · 240 Members", "Leh Bike Trip · 180
+/// Members" and so on) that every user saw as though they were real
+/// communities they could join - tapping one led nowhere.
+///
+/// Groups a user creates are added here at runtime by
+/// create_group_screen.
+List<GroupModel> groups = [];

@@ -85,28 +85,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           ListTile(
             leading: const Icon(Icons.star_rate),
-            title: const Text("Rate TripConnect"),
+            title: const Text("Rate Batasari"),
             trailing: const Icon(Icons.arrow_forward_ios, size: 18),
             onTap: showComingSoon,
           ),
 
           ListTile(
             leading: const Icon(Icons.share),
-            title: const Text("Share TripConnect"),
+            title: const Text("Share Batasari"),
             trailing: const Icon(Icons.arrow_forward_ios, size: 18),
             onTap: showComingSoon,
           ),
 
           ListTile(
             leading: const Icon(Icons.info_outline),
-            title: const Text("About TripConnect"),
+            title: const Text("About Batasari"),
             trailing: const Icon(Icons.arrow_forward_ios, size: 18),
             onTap: () {
               showAboutDialog(
                 context: context,
-                applicationName: "TripConnect",
+                applicationName: "Batasari",
                 applicationVersion: "1.0.0",
-                applicationLegalese: "© 2026 TripConnect. All rights reserved.",
+                applicationLegalese: "© 2026 Batasari. All rights reserved.",
               );
             },
           ),

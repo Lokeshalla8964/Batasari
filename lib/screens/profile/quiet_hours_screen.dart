@@ -64,7 +64,7 @@ class _QuietHoursScreenState extends State<QuietHoursScreen> {
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               subtitle: const Text(
-                "Silence TripConnect notifications during selected hours.",
+                "Silence Batasari notifications during selected hours.",
               ),
             ),
           ),
@@ -155,9 +155,17 @@ class _QuietHoursScreenState extends State<QuietHoursScreen> {
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () {
+                // These settings live in setState only - they are
+                // gone when the screen closes. Saying "saved
+                // successfully" was simply untrue.
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text("Quiet Hours settings saved successfully."),
+                    content: Text(
+                      "Quiet Hours are not saved yet. This will work "
+                      "once accounts are enabled.",
+                    ),
+                    behavior: SnackBarBehavior.floating,
+                    duration: Duration(seconds: 4),
                   ),
                 );
               },

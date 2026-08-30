@@ -1,0 +1,134 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+
+/// Sharing a post out of the app.
+///
+/// What is actually possible, so the UI never promises more:
+///
+///  - **Instagram Stories** - a direct intent hands Instagram the image
+///    and it opens with that image already loaded in the Story editor.
+///    The user taps "Your story" to publish.
+///  - **Everything else** (Instagram feed, Facebook, WhatsApp) - the
+///    system share sheet. The user picks the app, then confirms there.
+///
+/// What is NOT possible: publishing to someone's Instagram or Facebook
+/// feed without them confirming inside that app. Meta closed that to
+/// third parties. Nothing here should imply otherwise.
+class ShareService {
+  ShareService._();
+
+  static const MethodChannel _channel = MethodChannel(
+    "batasari/share",
+  );
+
+  // ============================================================
+  // IMAGE FETCH
+  // ============================================================
+
+  /// Downloads a remote image to a temp file.
+  ///
+  /// Both share paths need a real file on disk - neither Instagram nor
+  /// the share sheet accepts a bare https URL as an image.
+  static Future<File?> _download(String url) async {
+    try {
+      final response = await http
+          .get(Uri.parse(url))
+          .timeout(const Duration(seconds: 20));
+
+      if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
+        return null;
+      }
+
+      final dir = await getTemporaryDirectory();
+
+      final file = File(
+        "${dir.path}/batasari_share_"
+        "${DateTime.now().millisecondsSinceEpoch}.jpg",
+      );
+
+      await file.writeAsBytes(response.bodyBytes);
+
+      return file;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ============================================================
+  // SHARE SHEET
+  // ============================================================
+
+  /// Opens the system share sheet. Instagram, Facebook, WhatsApp and
+  /// everything else the phone has appear here.
+  ///
+  /// Returns false when the image could not be fetched, so the caller
+  /// can say so rather than opening an empty sheet.
+  static Future<bool> shareImage({
+    required String imageUrl,
+    required String caption,
+  }) async {
+    final file = await _download(imageUrl);
+
+    if (file == null) {
+      return false;
+    }
+
+    try {
+      await Share.shareXFiles(
+        [XFile(file.path)],
+        text: "$caption\n\nvia Batasari",
+      );
+
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ============================================================
+  // INSTAGRAM STORIES
+  // ============================================================
+
+  /// Hands the image straight to Instagram's Story editor.
+  ///
+  /// Returns false when Instagram is not installed or the intent is
+  /// refused, so the caller can fall back to [shareImage].
+  static Future<bool> shareToInstagramStory({
+    required String imageUrl,
+  }) async {
+    final file = await _download(imageUrl);
+
+    if (file == null) {
+      return false;
+    }
+
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        "instagramStory",
+        {"path": file.path},
+      );
+
+      return ok ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// Whether Instagram is installed, so the button can be hidden when
+  /// tapping it could only fail.
+  static Future<bool> hasInstagram() async {
+    try {
+      final ok = await _channel.invokeMethod<bool>("hasInstagram");
+
+      return ok ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+}

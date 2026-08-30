@@ -25,6 +25,26 @@ class TripResultsScreen extends StatelessWidget {
 
   final Map<String, dynamic>? selectedTransport;
 
+  /// Entry fees for the activities actually chosen. Null means the
+  /// user skipped the activities step, in which case we fall back to
+  /// the old flat estimate.
+  final double? activitiesCost;
+
+  /// Real total for the selected hotel. Null when no hotel was
+  /// chosen, in which case the stay-type estimate is used.
+  final double? hotelCost;
+
+  /// Real total for the selected transport.
+  final double? transportCost;
+
+  /// Real AI-generated itinerary, one entry per day, shaped like
+  /// backend/trip-planner.js's `days` response
+  /// (`{"day": 1, "entries": [{"time","placeName","note"}]}`). Null
+  /// when AI planning wasn't available for this destination/date - the
+  /// screen falls back to its own generic itinerary in that case, so
+  /// this is never required.
+  final List<dynamic>? aiItinerary;
+
   const TripResultsScreen({
     super.key,
     required this.fromCity,
@@ -39,6 +59,10 @@ class TripResultsScreen extends StatelessWidget {
     required this.transportPreference,
     required this.interests,
     this.selectedTransport,
+    this.activitiesCost,
+    this.hotelCost,
+    this.transportCost,
+    this.aiItinerary,
   });
 
   // ============================================================
@@ -166,7 +190,7 @@ class TripResultsScreen extends StatelessWidget {
 
   String get stayReason {
     if (stayPreference == "No Preference") {
-      return "TripConnect selected a budget-friendly stay.";
+      return "Batasari selected a budget-friendly stay.";
     }
 
     if (stayPreference == "Hostel") {
@@ -205,6 +229,13 @@ class TripResultsScreen extends StatelessWidget {
   // ============================================================
 
   double get estimatedTransportCost {
+    // Same problem as the hotel: recommendedTransport holds the
+    // operator name ("TGSRTC Express"), which matches none of the
+    // "bus"/"train"/"flight" cases below, so the fallback returned 0.
+    if (transportCost != null && transportCost! > 0) {
+      return transportCost!;
+    }
+
     if (recommendedTransport == "Not Selected") {
       return 0;
     }
@@ -355,6 +386,16 @@ class TripResultsScreen extends StatelessWidget {
   // ============================================================
 
   double get estimatedHotelCost {
+    // The real total for the hotel the user actually picked.
+    //
+    // Without this the switch below ran on `recommendedStay`, which
+    // holds the hotel NAME ("Novotel", "Green Valley Camp"). No name
+    // matches any case, so every stay fell through to the ₹1200
+    // default - a ₹2800 hotel and a ₹900 camp were billed the same.
+    if (hotelCost != null && hotelCost! > 0) {
+      return hotelCost!;
+    }
+
     if (recommendedStay == "Not Selected") {
       return 0;
     }
@@ -363,6 +404,8 @@ class TripResultsScreen extends StatelessWidget {
 
     double pricePerNight;
 
+    // Fallback for entry points that pass a stay TYPE rather than a
+    // chosen hotel.
     switch (recommendedStay.toLowerCase()) {
       case "hostel":
         pricePerNight = 600;
@@ -404,10 +447,17 @@ class TripResultsScreen extends StatelessWidget {
   // ============================================================
 
   double get estimatedActivitiesCost {
+    // Real entry fees when the user picked places on
+    // NearbyPlacesScreen.
+    if (activitiesCost != null) {
+      return activitiesCost!;
+    }
+
     if (interests.isEmpty) {
       return 0;
     }
 
+    // Fallback for entry points that skip the activities step.
     return 500.0 * totalTravelers * tripDays;
   }
 
@@ -551,7 +601,7 @@ class TripResultsScreen extends StatelessWidget {
                   // ==================================================
                   _sectionHeader(
                     Icons.lightbulb_outline,
-                    "TripConnect Recommendations",
+                    "Batasari Recommendations",
                     "Suggestions based on your selected preferences.",
                   ),
 
@@ -646,7 +696,7 @@ class TripResultsScreen extends StatelessWidget {
 
                   children: [
                     const Text(
-                      "TripConnect AI Plan",
+                      "Batasari AI Plan",
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -924,7 +974,7 @@ class TripResultsScreen extends StatelessWidget {
                 const SizedBox(height: 5),
 
                 Text(
-                  "TripConnect has organized your "
+                  "Batasari has organized your "
                   "$tripDays-day journey using your "
                   "travel dates and selected preferences.",
                   style: TextStyle(
@@ -1179,11 +1229,50 @@ class TripResultsScreen extends StatelessWidget {
   // DAY ACTIVITIES
   // ============================================================
 
+  /// Maps one day of the real AI itinerary (if present) into the same
+  /// {time, title, subtitle, icon} shape the hardcoded fallback below
+  /// already renders - so `_buildDayCard` doesn't need to know which
+  /// source it's drawing from.
+  List<Map<String, dynamic>>? _aiEntriesForDay(int day) {
+    final itinerary = aiItinerary;
+
+    if (itinerary == null) {
+      return null;
+    }
+
+    final match = itinerary.firstWhere(
+      (d) => d is Map && d["day"] == day,
+      orElse: () => null,
+    );
+
+    if (match == null || match["entries"] is! List) {
+      return null;
+    }
+
+    return (match["entries"] as List)
+        .whereType<Map>()
+        .map(
+          (e) => {
+            "time": (e["time"] ?? "").toString(),
+            "title": (e["placeName"] ?? "").toString(),
+            "subtitle": (e["note"] ?? "").toString(),
+            "icon": Icons.place_outlined,
+          },
+        )
+        .toList();
+  }
+
   List<Map<String, dynamic>> _activitiesForDay(
     int day,
     bool firstDay,
     bool lastDay,
   ) {
+    final aiDay = _aiEntriesForDay(day);
+
+    if (aiDay != null && aiDay.isNotEmpty) {
+      return aiDay;
+    }
+
     if (firstDay && lastDay) {
       return [
         {
@@ -1596,7 +1685,6 @@ class TripResultsScreen extends StatelessWidget {
       // ========================================================
       // FOOD IS REMOVED FROM CURRENT VERSION
       // ========================================================
-
       activitiesCost: estimatedActivitiesCost,
 
       autoBooking: false,

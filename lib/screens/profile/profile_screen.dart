@@ -9,6 +9,11 @@ import 'settings_screen.dart';
 import '../splash/splash_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'help_support_screen.dart';
+import '../premium/premium_checkout_screen.dart';
+import '../../services/auth_service.dart';
+import '../../services/photo_picker_service.dart';
+import '../../services/trip_store.dart';
+import '../../widgets/user_avatar.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -18,22 +23,49 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  String userName = "Loki";
-  String email = "lokesh@gmail.com";
-  String phone = "+91 9876543210";
-  String city = "Hyderabad";
-  String favouriteDestination = "Goa";
-  String languages = "English, Telugu";
-  String travelInterests = "Road Trips, Beaches, Trekking";
+  // Real signed-in identity, loaded in initState. These used to be
+  // hardcoded to "Loki"/"lokesh@gmail.com"/"TC100001", which every
+  // user saw regardless of who they were - and which contradicted the
+  // real name the home screen was already showing.
+  String userName = "";
+  String email = "";
+  String phone = "";
+  String city = "";
+  String favouriteDestination = "";
+  String languages = "";
+  String travelInterests = "";
 
-  double rating = 4.9;
-  int tripsCompleted = 24;
-  int connectionsMade = 58;
+  bool isVerified = false;
+  bool isLoading = true;
 
-  String userId = "TC100001";
-  String travelLevel = "Gold Explorer";
+  /// Photo upload in progress - blocks a second tap and shows a spinner
+  /// over the avatar.
+  bool isUploadingPhoto = false;
 
   bool safeMode = false;
+
+  /// Trips the user has actually taken, from the same store the My
+  /// Trips screen reads. Previously a hardcoded 24.
+  int get tripsCompleted => TripStore.past.length;
+
+  /// Previously "Connections Made: 58" - there is no connections
+  /// feature in the app, so nothing could ever make that number true.
+  /// Upcoming trips is a real number the user can act on.
+  int get upcomingTrips => TripStore.upcoming.length;
+
+  /// Short, stable, and actually this user's - derived from the real
+  /// Supabase uid instead of the invented "TC100001".
+  String get userId => AuthService.shortUserId;
+
+  /// Earned from real trips rather than hardcoded to "Gold Explorer".
+  String get travelLevel {
+    final trips = tripsCompleted;
+
+    if (trips >= 15) return "Gold Explorer";
+    if (trips >= 5) return "Silver Explorer";
+
+    return "Bronze Explorer";
+  }
 
   Color get levelColor {
     switch (travelLevel) {
@@ -46,6 +78,86 @@ class _ProfileScreenState extends State<ProfileScreen> {
       default:
         return Colors.blue;
     }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    _load();
+  }
+
+  /// Pulls the real profile row. Falls back to the auth session's own
+  /// name/email so the screen still shows the right person if the
+  /// profiles row hasn't been filled in yet.
+  Future<void> _load() async {
+    await TripStore.load();
+
+    final row = await AuthService.profile();
+
+    if (!mounted) {
+      return;
+    }
+
+    String value(String key) {
+      final v = row?[key];
+      return (v is String && v.trim().isNotEmpty) ? v.trim() : "";
+    }
+
+    setState(() {
+      userName = value("full_name").isNotEmpty
+          ? value("full_name")
+          : AuthService.displayName;
+      email = value("email").isNotEmpty ? value("email") : (AuthService.email ?? "");
+      phone = value("phone");
+      city = value("home_city");
+      favouriteDestination = value("favourite_destination");
+      languages = value("languages");
+      travelInterests = value("travel_interests");
+      isVerified = row?["is_verified"] == true;
+      isLoading = false;
+    });
+
+    await AuthService.refreshAvatar();
+  }
+
+  /// Pick a photo (camera or gallery), upload it, point the profile at
+  /// it. Every avatar in the app updates automatically because they all
+  /// listen to AuthService.avatarUrl.
+  Future<void> _changePhoto() async {
+    if (isUploadingPhoto) {
+      return;
+    }
+
+    final picked = await PhotoPickerService.pick(context);
+
+    if (picked == null || !mounted) {
+      return;
+    }
+
+    setState(() => isUploadingPhoto = true);
+
+    final url = await AuthService.uploadAvatar(
+      bytes: picked.bytes,
+      fileName: picked.fileName,
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() => isUploadingPhoto = false);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          url == null
+              ? "Could not update your photo. Please try again."
+              : "Profile photo updated.",
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   Future<void> openEditProfile() async {
@@ -64,16 +176,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
     );
 
-    if (result != null) {
-      setState(() {
-        userName = result["userName"];
-        email = result["email"];
-        phone = result["phone"];
-        city = result["city"];
-        favouriteDestination = result["favouriteDestination"];
-        languages = result["languages"];
-        travelInterests = result["travelInterests"];
-      });
+    if (result == null || !mounted) {
+      return;
+    }
+
+    setState(() {
+      userName = result["userName"] ?? userName;
+      email = result["email"] ?? email;
+      phone = result["phone"] ?? phone;
+      city = result["city"] ?? city;
+      favouriteDestination =
+          result["favouriteDestination"] ?? favouriteDestination;
+      languages = result["languages"] ?? languages;
+      travelInterests = result["travelInterests"] ?? travelInterests;
+    });
+
+    // Previously the edit only lived in this widget's State, so every
+    // change was silently lost the next time the screen was opened
+    // (home_page pushes a fresh const ProfileScreen each time). Persist
+    // it for real.
+    final saved = await AuthService.updateProfile(
+      displayName: userName,
+      homeCity: city,
+      phone: phone,
+    );
+
+    if (!mounted) {
+      return;
+    }
+
+    if (!saved) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Could not save your profile. Please try again."),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 
@@ -137,9 +275,35 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         border: Border.all(color: levelColor, width: 4),
                       ),
 
-                      child: const CircleAvatar(
-                        radius: 50,
-                        backgroundImage: AssetImage("assets/profile.jpg"),
+                      // Real photo when the user has set one, initials
+                      // otherwise. Tapping (or the camera badge) opens
+                      // the camera/gallery picker.
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          UserAvatar(
+                            radius: 50,
+                            onEdit: _changePhoto,
+                            backgroundColor: levelColor.withValues(alpha: 0.15),
+                            foregroundColor: levelColor,
+                          ),
+
+                          if (isUploadingPhoto)
+                            Container(
+                              width: 100,
+                              height: 100,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.black.withValues(alpha: 0.45),
+                              ),
+                              child: const Center(
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
 
@@ -170,17 +334,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           borderRadius: BorderRadius.circular(20),
                         ),
 
-                        child: const Row(
+                        child: Row(
                           mainAxisSize: MainAxisSize.min,
 
                           children: [
-                            Icon(Icons.verified, color: Colors.green, size: 18),
+                            Icon(
+                              isVerified
+                                  ? Icons.verified
+                                  : Icons.verified_outlined,
+                              color: Colors.green,
+                              size: 18,
+                            ),
 
-                            SizedBox(width: 6),
+                            const SizedBox(width: 6),
 
                             Text(
-                              "Verified Traveler",
-                              style: TextStyle(
+                              isVerified
+                                  ? "Verified Traveler"
+                                  : "Not verified yet",
+                              style: const TextStyle(
                                 color: Colors.green,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -194,21 +366,31 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                     Row(
                       children: [
+                        // Was a hardcoded 4.9 "Rating" - the app has no
+                        // way for anyone to rate a traveller, so that
+                        // number could never become true. Upcoming
+                        // trips is real and actionable.
                         Expanded(
                           child: Column(
                             children: [
-                              const Icon(Icons.star, color: Colors.orange),
+                              const Icon(
+                                Icons.event_available,
+                                color: Colors.orange,
+                              ),
 
                               const SizedBox(height: 4),
 
                               Text(
-                                rating.toString(),
+                                "$upcomingTrips",
                                 style: const TextStyle(
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
 
-                              const Text("Rating"),
+                              const Text(
+                                "Upcoming",
+                                textAlign: TextAlign.center,
+                              ),
                             ],
                           ),
                         ),
@@ -337,7 +519,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       child: Column(
                         children: [
                           const Icon(
-                            Icons.people,
+                            Icons.event_available,
                             color: Colors.green,
                             size: 32,
                           ),
@@ -345,7 +527,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           const SizedBox(height: 10),
 
                           Text(
-                            "$connectionsMade",
+                            "$upcomingTrips",
                             style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
@@ -355,7 +537,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           const SizedBox(height: 4),
 
                           const Text(
-                            "Connections Made",
+                            "Upcoming Trips",
                             textAlign: TextAlign.center,
                           ),
                         ],
@@ -475,6 +657,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               child: Column(
                 children: [
+                  menuTile(Icons.workspace_premium, "Batasari Premium"),
+
+                  const Divider(height: 1),
+
                   menuTile(Icons.people, "Emergency Contacts"),
 
                   const Divider(height: 1),
@@ -484,6 +670,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   const Divider(height: 1),
 
                   menuTile(Icons.lock, "Privacy & Security"),
+
+                  const Divider(height: 1),
+
+                  menuTile(Icons.card_giftcard, "Invite & Earn"),
 
                   const Divider(height: 1),
 
@@ -559,6 +749,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       onTap: () {
         switch (title) {
+          case "Batasari Premium":
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const PremiumCheckoutScreen()),
+            );
+
+            break;
+
           case "Emergency Contacts":
             Navigator.push(
               context,
@@ -581,6 +779,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()),
+            );
+
+            break;
+
+          // Referrals live here rather than on Home: a referral code
+          // needs a real account, and accounts are Stage 2. On Home it
+          // would be a dead button.
+          case "Invite & Earn":
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text(
+                  "Invite & Earn opens once real accounts are in - "
+                  "a referral code needs an account behind it.",
+                ),
+              ),
             );
 
             break;
@@ -621,13 +834,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   ElevatedButton(
                     onPressed: () async {
-                      Navigator.pop(context);
+                      // Capture the navigator BEFORE popping and
+                      // awaiting. `context` here belongs to the
+                      // dialog, which is gone by the time signOut
+                      // resolves, so it cannot be used to navigate.
+                      final navigator = Navigator.of(
+                        context,
+                        rootNavigator: true,
+                      );
+
+                      navigator.pop();
 
                       await Supabase.instance.client.auth.signOut();
 
-                      Navigator.pushAndRemoveUntil(
-                        context,
-
+                      navigator.pushAndRemoveUntil(
                         MaterialPageRoute(builder: (_) => const SplashScreen()),
 
                         (route) => false,

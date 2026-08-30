@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../services/premium_gate.dart';
+import '../notifications/notifications_screen.dart';
 import 'personal_chat_screen.dart';
 import '../groups/create_group_screen.dart';
 import '../groups/group_data.dart';
@@ -17,37 +19,11 @@ class _ChatScreenState extends State<ChatScreen>
 
   final TextEditingController _searchController = TextEditingController();
 
-  final List<Map<String, dynamic>> chats = [
-    {
-      "name": "Rahul",
-      "trip": "Goa Beach Trip",
-      "message": "Hey! Are you ready?",
-      "time": "2:45 PM",
-      "unread": 2,
-      "verified": true,
-      "online": true,
-    },
-
-    {
-      "name": "Priya",
-      "trip": "Manali Adventure",
-      "message": "See you tomorrow 😊",
-      "time": "Yesterday",
-      "unread": 0,
-      "verified": true,
-      "online": false,
-    },
-
-    {
-      "name": "Arjun",
-      "trip": "Hyderabad Riders",
-      "message": "Let's plan together.",
-      "time": "Monday",
-      "unread": 5,
-      "verified": false,
-      "online": true,
-    },
-  ];
+  // Empty until real conversations exist. This used to hold three
+  // invented chats ("Rahul", "Priya", "Arjun") with fake unread
+  // counts and online dots, shown to every user as if real people
+  // were messaging them.
+  final List<Map<String, dynamic>> chats = [];
 
   @override
   void initState() {
@@ -76,7 +52,10 @@ class _ChatScreenState extends State<ChatScreen>
 
         actions: [
           IconButton(
-            onPressed: () {},
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+            ),
             icon: const Icon(Icons.notifications_none),
           ),
 
@@ -179,7 +158,35 @@ class _ChatScreenState extends State<ChatScreen>
     );
   }
 
+  /// Private messaging is a premium feature. Free accounts can see
+  /// that conversations exist but must upgrade to open one.
+  Future<void> _openChat(Map<String, dynamic> chat) async {
+    final allowed = await PremiumGate.require(
+      context,
+      feature: "private messages",
+      benefit:
+          "Message other travellers directly, one to one. Free accounts "
+          "can join group trip chats; private conversations are part of "
+          "Premium.",
+    );
+
+    if (!allowed || !mounted) {
+      return;
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PersonalChatScreen(name: chat["name"]),
+      ),
+    );
+  }
+
   Widget _buildPersonalTab() {
+    if (chats.isEmpty) {
+      return _emptyChats();
+    }
+
     return ListView.builder(
       padding: const EdgeInsets.only(bottom: 90),
       itemCount: chats.length,
@@ -187,14 +194,7 @@ class _ChatScreenState extends State<ChatScreen>
         final chat = chats[index];
 
         return InkWell(
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => PersonalChatScreen(name: chat["name"]),
-              ),
-            );
-          },
+          onTap: () => _openChat(chat),
 
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 15, vertical: 6),
@@ -381,6 +381,44 @@ class _ChatScreenState extends State<ChatScreen>
           ),
         );
       },
+    );
+  }
+
+  Widget _emptyChats() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.forum_outlined,
+              size: 50,
+              color: Colors.grey.shade400,
+            ),
+
+            const SizedBox(height: 14),
+
+            const Text(
+              "No conversations yet",
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            ),
+
+            const SizedBox(height: 8),
+
+            Text(
+              "When you connect with other travellers, your chats "
+              "will appear here.",
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.5,
+                color: Colors.grey.shade600,
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

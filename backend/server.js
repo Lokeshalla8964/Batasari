@@ -1,11 +1,37 @@
 const express = require("express");
 const cors = require("cors");
 const Razorpay = require ("razorpay")
+
+// validatePaymentVerification is NOT exposed as a static on the
+// Razorpay class (only validateWebhookSignature is) - it lives in
+// the utils module. Calling Razorpay.validatePaymentVerification
+// throws "is not a function".
+const {
+  validatePaymentVerification,
+} = require("razorpay/dist/utils/razorpay-utils");
+
 require("dotenv").config();
 const app = express();
+
+const { resolveLocation } = require("./providers/locationCodes");
+const railradar = require("./providers/railradar");
+const flightProvider = require("./providers/flight");
 // ============================================================
 // RAZORPAY
 // ============================================================
+
+// Fail fast with a clear message. Without this, the Razorpay
+// constructor throws "`key_id` or `oauthToken` is mandatory",
+// which never mentions the missing .env file.
+if (!process.env.RAZORPAY_KEY_ID || !process.env.RAZORPAY_KEY_SECRET) {
+  console.error("");
+  console.error("==============================================");
+  console.error("MISSING RAZORPAY CREDENTIALS");
+  console.error("Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET");
+  console.error("in backend/.env before starting the server.");
+  console.error("==============================================");
+  process.exit(1);
+}
 
 const razorpay = new Razorpay({
   key_id: process.env.RAZORPAY_KEY_ID,
@@ -13,11 +39,213 @@ const razorpay = new Razorpay({
 });
 
 // ============================================================
+// SUPABASE (server-side tier resolution, for pricing only)
+// ============================================================
+//
+// Used for one thing: given an access token from the app,
+// authoritatively resolve who sent it and what tier they are, so the
+// booking service fee (pricing.js) can never be spoofed by a client
+// claiming "isPremium: true". service_role bypasses RLS - safe here
+// because this client only ever runs on this server, and only ever
+// reads (auth.getUser, then the user_tier RPC), never writes.
+if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+  console.error("");
+  console.error("==============================================");
+  console.error("MISSING SUPABASE CREDENTIALS");
+  console.error("Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY");
+  console.error("in backend/.env before starting the server.");
+  console.error("Without these, booking amounts cannot be priced");
+  console.error("correctly - there is no safe fallback amount.");
+  console.error("==============================================");
+  process.exit(1);
+}
+
+const { createClient } = require("@supabase/supabase-js");
+const pricing = require("./pricing.js");
+
+const supabaseAdmin = createClient(
+  process.env.SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY
+);
+
+// Resolves an access token to a user id and tier. Fails closed to
+// {userId: null, tier: "free"} on anything short of a clean answer -
+// missing token, invalid/expired token, RPC error, or an unexpected
+// exception. Must NEVER fail closed to "premium" (lets anyone
+// underpay by omitting or corrupting a token) and must NEVER throw
+// (a Supabase hiccup must not block a payment - it just prices at
+// the free rate, which is always a safe amount to charge). Mirrors
+// AuthService.tier()'s own "fails closed" philosophy on the Flutter
+// side. userId is needed (not just tier) so a membership purchase
+// can be attributed to someone at verify time - see the Razorpay
+// order notes handling in create-order/verify below.
+async function resolveUser(accessToken) {
+  if (!accessToken || typeof accessToken !== "string") {
+    return { userId: null, tier: "free" };
+  }
+
+  try {
+    const { data: userData, error: userErr } =
+      await supabaseAdmin.auth.getUser(accessToken);
+
+    if (userErr || !userData?.user?.id) {
+      return { userId: null, tier: "free" };
+    }
+
+    const { data: tier, error: tierErr } = await supabaseAdmin.rpc(
+      "user_tier",
+      { uid: userData.user.id }
+    );
+
+    if (tierErr) {
+      return { userId: userData.user.id, tier: "free" };
+    }
+
+    return { userId: userData.user.id, tier: tier === "premium" ? "premium" : "free" };
+  } catch (err) {
+    console.warn("resolveUser failed, defaulting to free/null:", err.message);
+    return { userId: null, tier: "free" };
+  }
+}
+
+// How many people have ever held a membership.
+//
+// Drives founding-member pricing (see pricing.js): the first
+// INTRO_MEMBER_LIMIT pay the intro rate, everyone after pays
+// standard. Counts every subscription row, not just currently-active
+// ones - a founding seat is used up once someone takes it, whether or
+// not they later lapse, otherwise the intro price would come back
+// every time a member churned.
+//
+// Cached briefly because this runs on every quote and order: the
+// count changes rarely (only on a real purchase) and a stale read for
+// a few seconds cannot mis-price anyone except exactly at the
+// boundary, where either price is defensible.
+let _memberCountCache = { value: null, at: 0 };
+
+const MEMBER_COUNT_TTL_MS = 30_000;
+
+async function membershipMemberCount() {
+  const now = Date.now();
+
+  if (
+    _memberCountCache.value !== null &&
+    now - _memberCountCache.at < MEMBER_COUNT_TTL_MS
+  ) {
+    return _memberCountCache.value;
+  }
+
+  try {
+    const { count, error } = await supabaseAdmin
+      .from("subscriptions")
+      .select("user_id", { count: "exact", head: true });
+
+    if (error) {
+      throw error;
+    }
+
+    _memberCountCache = { value: count || 0, at: now };
+
+    return _memberCountCache.value;
+  } catch (err) {
+    console.warn("member count lookup failed:", err.message);
+
+    // Fails to intro pricing (the cheaper rate). Charging the lower
+    // price on a lookup failure is the safe direction: it can cost
+    // Batasari a little revenue, where failing the other way would
+    // overcharge a customer.
+    return _memberCountCache.value ?? 0;
+  }
+}
+
+// Shared by create-order and the quote endpoint so there is exactly
+// one code path that turns (baseAmount, accessToken, options) into a
+// priced total - never two implementations that could drift apart.
+async function priceOrder(
+  baseAmount,
+  accessToken,
+  { addMembership = false, standalone = false, planId = "1m" } = {}
+) {
+  const { userId, tier } = await resolveUser(accessToken);
+
+  // Only looked up when a membership is actually being priced.
+  const memberCount =
+    addMembership || standalone ? await membershipMemberCount() : 0;
+
+  const quote = pricing.priceCheckout({
+    baseAmount: Number(baseAmount),
+    isPremium: tier === "premium",
+    addMembership,
+    standalone,
+    planId,
+    memberCount,
+  });
+
+  return { userId, tier, quote };
+}
+
+// ============================================================
 // MIDDLEWARE
 // ============================================================
 
 app.use(cors());
+
+// IMPORTANT: any webhook route must be mounted with
+// express.raw() BEFORE the global JSON parser below. HMAC
+// verification needs the exact raw bytes Razorpay signed - once
+// express.json() has parsed and re-serialised the body, the
+// signature will never match. Subscription webhooks go here.
+app.use("/api/webhook", express.raw({ type: "application/json" }));
+
 app.use(express.json());
+
+// ============================================================
+// SUPPORT ASSISTANT
+// ============================================================
+// Mounted after the JSON parser: this route reads a normal JSON body,
+// unlike the webhook above which needs the raw bytes.
+const { registerSupportBot } = require("./support-bot.js");
+registerSupportBot(app);
+
+const { registerTripPlanner } = require("./trip-planner.js");
+registerTripPlanner(app);
+
+// ============================================================
+// SEAT MAP
+// ============================================================
+// Served separately from /api/transport so the seat map is only built
+// for the one bus a user actually opens, rather than for every option
+// in the list.
+
+const { buildSeatLayout } = require("./seat-layout.js");
+
+app.get("/api/transport/:busId/seats", (req, res) => {
+  const { busId } = req.params;
+  const { price, vehicleType } = req.query;
+
+  const basePrice = Number(price);
+
+  if (!busId || !Number.isFinite(basePrice) || basePrice <= 0) {
+    return res.status(400).json({
+      success: false,
+      message: "busId and a valid price are required.",
+    });
+  }
+
+  const seats = buildSeatLayout(busId, basePrice, vehicleType || "");
+
+  return res.json({
+    success: true,
+    busId,
+    seats,
+    // Said plainly so the app can show it rather than implying these
+    // are live seats.
+    demo: true,
+    note:
+      "Seat availability is demonstration data. Live availability needs "
+      + "an operator booking integration.",
+  });
+});
 
 // ============================================================
 // HOME
@@ -26,7 +254,7 @@ app.use(express.json());
 app.get("/", (req, res) => {
   res.json({
     success: true,
-    message: "TripConnect backend is running",
+    message: "Batasari backend is running",
   });
 });
 
@@ -61,25 +289,83 @@ function isValidDate(dateString) {
 // ------------------------------------------------------------
 app.post("/api/payment/create-order", async (req, res) => {
   try {
-    const { amount } = req.body;
+    const { baseAmount, accessToken, addMembership, standalone, planId } =
+      req.body;
 
-    // Amount received from Flutter is in RUPEES.
-    // Example: ₹100 = 100 rupees.
-    if (amount === undefined || amount === null || Number(amount) <= 0) {
+    const isStandalone = standalone === true;
+    const wantsMembership = addMembership === true || isStandalone;
+
+    // baseAmount is what the transport/hotel provider charges, in
+    // RUPEES, BEFORE Batasari's service fee. Not required for a
+    // standalone membership purchase, which ignores it entirely.
+    // Number.isFinite rejects NaN/Infinity, which a plain "<= 0"
+    // check lets through (Number("abc") is NaN, and NaN <= 0 is
+    // false).
+    const baseAmountInRupees = Number(baseAmount);
+
+    if (!isStandalone && (!Number.isFinite(baseAmountInRupees) || baseAmountInRupees <= 0)) {
       return res.status(400).json({
         success: false,
-        message: "A valid payment amount is required.",
+        message: "A valid baseAmount is required.",
+      });
+    }
+
+    const { userId, tier, quote } = await priceOrder(baseAmountInRupees, accessToken, {
+      addMembership: addMembership === true,
+      standalone: isStandalone,
+      planId,
+    });
+
+    if (!quote.ok) {
+      return res.status(400).json({ success: false, message: quote.message });
+    }
+
+    // A membership grant must always be attributable to someone - a
+    // signed-out request can still book a plain trip (unchanged), but
+    // can never buy or bundle premium.
+    if (wantsMembership && !userId) {
+      return res.status(400).json({
+        success: false,
+        message: "Sign in required to purchase membership.",
       });
     }
 
     // Convert rupees to paise.
     // Example: ₹100 → 10000 paise.
-    const amountInPaise = Math.round(Number(amount) * 100);
+    const amountInPaise = Math.round(quote.total * 100);
+
+    // Razorpay rejects anything under 100 paise (₹1). Caught here so
+    // the caller gets a clear 400 rather than a generic gateway 500
+    // from the orders API. Only reachable on a sub-rupee base amount,
+    // which no real fare is, but the check costs nothing.
+    if (amountInPaise < 100) {
+      return res.status(400).json({
+        success: false,
+        message: "Payment amount must be at least ₹1.",
+      });
+    }
 
     const options = {
       amount: amountInPaise,
       currency: "INR",
-      receipt: `tripconnect_${Date.now()}`,
+      receipt: `batasari_${Date.now()}`,
+      // Read back at verify time to decide whether to grant premium -
+      // authoritative because Razorpay stores this at order creation
+      // and it cannot be rewritten afterward, unlike anything the
+      // client could send fresh in the verify request.
+      notes: {
+        addMembership: wantsMembership ? "true" : "false",
+        userId: userId || "",
+        // The plan actually paid for, so verify grants exactly the
+        // duration bought. Read back from Razorpay at verify time
+        // rather than trusted from the client, same as the flag above.
+        membershipMonths: wantsMembership
+          ? String(quote.membershipPlan?.months ?? 1)
+          : "0",
+        membershipPlanId: wantsMembership
+          ? String(quote.membershipPlan?.id ?? "1m")
+          : "",
+      },
     };
 
     // Create Razorpay order
@@ -89,7 +375,11 @@ app.post("/api/payment/create-order", async (req, res) => {
     console.log("==============================================");
     console.log("RAZORPAY ORDER CREATED");
     console.log("Order ID:", order.id);
-    console.log("Amount:", order.amount);
+    console.log(
+      `Base: ${quote.base}  Fee: ${quote.fee} (${quote.feePercent}%)  ` +
+        `Membership: ${quote.membership}  Total: ${quote.total}`
+    );
+    console.log("Tier used for pricing:", tier);
     console.log("Currency:", order.currency);
     console.log("==============================================");
 
@@ -99,14 +389,30 @@ app.post("/api/payment/create-order", async (req, res) => {
       amount: order.amount,
       currency: order.currency,
       keyId: process.env.RAZORPAY_KEY_ID,
+      base: quote.base,
+      feePercent: quote.feePercent,
+      fee: quote.fee,
+      membership: quote.membership,
+      membershipLabel: quote.membershipLabel,
+      standalone: isStandalone,
+      total: quote.total,
     });
 
   } catch (error) {
+    // The Razorpay SDK nests API failures as error.error, so
+    // error.message / error.description are undefined for them.
+    // Reading only the top level turned "Authentication failed"
+    // into an unhelpful "Unknown Razorpay error".
+    const apiError = error.error || {};
+
+    const reason =
+      apiError.description || error.message || "Unknown Razorpay error";
+
     console.error("");
     console.error("==============================================");
     console.error("RAZORPAY ORDER CREATION ERROR");
-    console.error("Message:", error.message);
-    console.error("Description:", error.description);
+    console.error("Reason:", reason);
+    console.error("Code:", apiError.code || null);
     console.error("Status Code:", error.statusCode);
     console.error("Full Error:", error);
     console.error("==============================================");
@@ -114,8 +420,242 @@ app.post("/api/payment/create-order", async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to create Razorpay order.",
-      error: error.message || "Unknown Razorpay error",
-      description: error.description || null,
+      error: reason,
+      description: apiError.code || null,
+    });
+  }
+});
+
+// ------------------------------------------------------------
+// QUOTE (pre-checkout preview - NOT what gets charged)
+// ------------------------------------------------------------
+// Same formula, same inputs as create-order (see priceOrder above),
+// so the number shown here and the number charged moments later
+// come from the exact same code, not two hand-synced copies.
+app.post("/api/payment/quote", async (req, res) => {
+  try {
+    const { baseAmount, accessToken, addMembership, standalone, planId } =
+      req.body;
+
+    const isStandalone = standalone === true;
+    const baseAmountInRupees = Number(baseAmount);
+
+    if (!isStandalone && (!Number.isFinite(baseAmountInRupees) || baseAmountInRupees <= 0)) {
+      return res.status(400).json({
+        success: false,
+        message: "A valid baseAmount is required.",
+      });
+    }
+
+    const { quote } = await priceOrder(baseAmountInRupees, accessToken, {
+      addMembership: addMembership === true,
+      standalone: isStandalone,
+      planId,
+    });
+
+    if (!quote.ok) {
+      return res.status(400).json({ success: false, message: quote.message });
+    }
+
+    return res.json({
+      success: true,
+      base: quote.base,
+      feePercent: quote.feePercent,
+      fee: quote.fee,
+      membership: quote.membership,
+      membershipLabel: quote.membershipLabel,
+      membershipPlan: quote.membershipPlan || null,
+      total: quote.total,
+    });
+  } catch (error) {
+    console.error("Quote error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Could not calculate a quote.",
+    });
+  }
+});
+
+// ------------------------------------------------------------
+// MEMBERSHIP PLANS
+// ------------------------------------------------------------
+// What premium costs right now and which plans are on offer. The app
+// renders whatever this returns rather than hardcoding prices, so
+// the founding-member switch (and any future price change) needs no
+// app release to take effect.
+app.get("/api/membership/plans", async (req, res) => {
+  try {
+    const memberCount = await membershipMemberCount();
+
+    const offer = pricing.membershipPricing(memberCount);
+
+    return res.json({
+      success: true,
+      isIntro: offer.isIntro,
+      monthlyPrice: offer.monthlyPrice,
+      standardPrice: offer.standardPrice,
+      introSeatsLeft: offer.introSeatsLeft,
+      plans: offer.plans,
+    });
+  } catch (error) {
+    console.error("Membership plans error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Could not load membership plans.",
+    });
+  }
+});
+
+// ------------------------------------------------------------
+// VERIFY RAZORPAY PAYMENT
+// ------------------------------------------------------------
+//
+// Until now the app treated Razorpay's client-side success
+// callback as proof of payment. That callback is just JavaScript
+// running on the user's device - anyone could call it with made
+// up values and get a free booking.
+//
+// The signature is an HMAC of "order_id|payment_id" using the key
+// secret, which only the server knows. If it matches, the payment
+// is real.
+app.post("/api/payment/verify", async (req, res) => {
+  try {
+    const { razorpay_order_id, razorpay_payment_id, razorpay_signature } =
+      req.body;
+
+    if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
+      return res.status(400).json({
+        success: false,
+        verified: false,
+        message:
+          "razorpay_order_id, razorpay_payment_id and " +
+          "razorpay_signature are all required.",
+      });
+    }
+
+    const isValid = validatePaymentVerification(
+      {
+        order_id: razorpay_order_id,
+        payment_id: razorpay_payment_id,
+      },
+      razorpay_signature,
+      process.env.RAZORPAY_KEY_SECRET
+    );
+
+    if (!isValid) {
+      console.error("");
+      console.error("==============================================");
+      console.error("PAYMENT SIGNATURE REJECTED");
+      console.error("Order ID:", razorpay_order_id);
+      console.error("Payment ID:", razorpay_payment_id);
+      console.error("==============================================");
+
+      return res.status(400).json({
+        success: false,
+        verified: false,
+        message: "Payment could not be verified.",
+      });
+    }
+
+    console.log("");
+    console.log("==============================================");
+    console.log("PAYMENT VERIFIED");
+    console.log("Order ID:", razorpay_order_id);
+    console.log("Payment ID:", razorpay_payment_id);
+    console.log("==============================================");
+
+    // Grant membership if this order was stamped for it at creation
+    // time (see create-order's notes) - never from anything the
+    // client asserts in this request, since that would let a real
+    // booking payment be relabeled as a membership purchase after
+    // the fact. A failure here must not undo a real, already-verified
+    // payment, so it's isolated in its own try/catch and never flips
+    // verified to false.
+    let membershipGranted = false;
+
+    try {
+      const order = await razorpay.orders.fetch(razorpay_order_id);
+      const notes = order.notes || {};
+      const userId = notes.userId;
+
+      if (notes.addMembership === "true" && userId) {
+        const { data: existing } = await supabaseAdmin
+          .from("subscriptions")
+          .select("razorpay_subscription_id")
+          .eq("user_id", userId)
+          .maybeSingle();
+
+        // Idempotent: a retried verify() call for the same
+        // already-granted payment must not push expires_at another
+        // month out.
+        if (existing?.razorpay_subscription_id === razorpay_payment_id) {
+          membershipGranted = true;
+        } else {
+          // Duration comes from the order's own notes (stamped at
+          // creation, unrewritable afterwards), so a 3-month purchase
+          // grants 3 months rather than always defaulting to one.
+          const months = Number(notes.membershipMonths);
+
+          const grantMonths =
+            Number.isFinite(months) && months > 0 ? Math.floor(months) : 1;
+
+          const startedAt = new Date();
+          const expiresAt = new Date(startedAt);
+          expiresAt.setMonth(expiresAt.getMonth() + grantMonths);
+
+          const { error: upsertErr } = await supabaseAdmin
+            .from("subscriptions")
+            .upsert(
+              {
+                user_id: userId,
+                tier: "premium",
+                status: "active",
+                started_at: startedAt.toISOString(),
+                expires_at: expiresAt.toISOString(),
+                // A one-time Orders-API payment, not Razorpay's real
+                // recurring Subscriptions API (unused here). Kept
+                // populated with the payment id, not left null,
+                // purely for support/audit traceability of which
+                // charge granted this period.
+                razorpay_subscription_id: razorpay_payment_id,
+              },
+              { onConflict: "user_id" }
+            );
+
+          if (upsertErr) {
+            console.error(
+              "Membership grant failed after a verified payment:",
+              upsertErr.message,
+              razorpay_order_id
+            );
+          } else {
+            membershipGranted = true;
+          }
+        }
+      }
+    } catch (notesErr) {
+      console.error(
+        "Could not fetch order notes / grant membership:",
+        notesErr.message
+      );
+    }
+
+    return res.json({
+      success: true,
+      verified: true,
+      orderId: razorpay_order_id,
+      paymentId: razorpay_payment_id,
+      membershipGranted,
+    });
+  } catch (error) {
+    console.error("Payment verification error:", error);
+
+    return res.status(500).json({
+      success: false,
+      verified: false,
+      message: "Could not verify the payment.",
     });
   }
 });
@@ -187,6 +727,13 @@ app.post("/api/trips", (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Valid returnDate is required.",
+      });
+    }
+
+    if (new Date(returnDate) < new Date(departureDate)) {
+      return res.status(400).json({
+        success: false,
+        message: "returnDate cannot be before departureDate.",
       });
     }
 
@@ -319,7 +866,26 @@ app.get("/api/trips/:tripId", (req, res) => {
 // TRANSPORT API
 // ============================================================
 
-app.get("/api/transport", (req, res) => {
+// Wraps a live-provider call so a slow/hung RailRadar or flight API
+// can't stall the request past Flutter's client timeout or the
+// serverless function's own limit - aborts and lets the caller fall
+// back to demo data instead of hanging.
+function withTimeout(promiseFactory, ms) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ms);
+
+  return promiseFactory(controller.signal).finally(() => clearTimeout(timer));
+}
+
+// Only train/flight have a live provider - bus and car/cab have no
+// self-serve API in this market (every option requires a business
+// partnership) and always use the demo catalogue below.
+const LIVE_PROVIDERS = {
+  train: railradar,
+  flight: flightProvider,
+};
+
+app.get("/api/transport", async (req, res) => {
   const {
     fromCity,
     destination,
@@ -364,6 +930,262 @@ app.get("/api/transport", (req, res) => {
   const to = normalize(destination);
   const type = normalize(transportType);
 
+  // ----------------------------------------------------------
+  // LIVE PROVIDER (train/flight only)
+  // ----------------------------------------------------------
+  // Falls back to the demo catalogue below on a missing/disabled
+  // key, an unresolvable city, no departureDate, or any live-call
+  // failure (network, timeout, unexpected response). A genuinely
+  // empty live result is returned as-is, not overridden by demo -
+  // a real "no trains today" answer must not be replaced by
+  // misleading demo fares for that specific date.
+
+  const provider = LIVE_PROVIDERS[type];
+
+  if (provider && provider.isEnabled && departureDate) {
+    const origin = resolveLocation(from);
+    const dest = resolveLocation(to);
+
+    const originCode =
+      type === "train" ? origin?.stationCode : origin?.airportCode;
+    const destCode =
+      type === "train" ? dest?.stationCode : dest?.airportCode;
+
+    if (originCode && destCode) {
+      try {
+        const searchFn =
+          type === "train" ? provider.searchTrains : provider.searchFlights;
+
+        const liveOptions = await withTimeout(
+          (signal) =>
+            searchFn({ originCode, destCode, date: departureDate, signal }),
+          // SkyFare (flights) measured at ~5.2s for a real request on
+          // its own - a meta-search aggregator querying multiple
+          // upstream providers is inherently slower than RailRadar's
+          // direct lookup. 12s leaves real headroom above that,
+          // within the Flutter client's 20s budget (see
+          // transport_service.dart).
+          12000
+        );
+
+        return res.json(liveOptions);
+      } catch (err) {
+        console.warn(
+          `[${type}] live lookup failed, falling back to demo:`,
+          err.message
+        );
+      }
+    }
+  }
+
+  return res.json(getDemoOptions(from, to, type));
+});
+
+// ==============================================================
+// DEMO TRANSPORT CATALOGUE
+// ==============================================================
+// The app offers three destinations but only Ananthagiri had any
+// transport, so Tirupati and Araku returned an empty list and the
+// planner dead-ended with "unable to load transport options" - two
+// thirds of the catalogue unbookable.
+//
+// Kept as data rather than more if-blocks so another destination is
+// a few lines, not another 150.
+//
+// Origins are matched loosely: the old exact-string check on
+// "hyderabad" meant "Secunderabad" or "Hyd" returned nothing.
+//
+// Used as the sole source for Bus/Car (no live provider exists for
+// those) and as the fallback for Train/Flight - see the live-provider
+// block in the route above.
+function getDemoOptions(from, to, type) {
+  const HYDERABAD = [
+    "hyderabad", "hyderabad, telangana", "hyd",
+    "secunderabad", "hitech city", "gachibowli",
+  ];
+
+  const CATALOGUE = [
+    {
+      origins: HYDERABAD,
+      destinations: ["tirupati", "tirumala", "tirupati, andhra pradesh"],
+      bus: [
+        {
+          id: "bus_hyd_tpt_001",
+          provider: "APSRTC",
+          operatorName: "APSRTC Garuda Plus",
+          transportType: "Bus",
+          vehicleType: "AC Sleeper",
+          departure: "6:00 PM",
+          arrival: "6:30 AM",
+          duration: "12h 30m",
+          price: 1250,
+          isGovernment: true,
+          boardingPoints: [
+            { id: "hyd_b1", name: "MGBS Hyderabad", time: "6:00 PM" },
+            { id: "hyd_b2", name: "LB Nagar", time: "6:40 PM" },
+          ],
+          droppingPoints: [
+            { id: "tpt_d1", name: "Tirupati Bus Stand", time: "6:30 AM" },
+          ],
+          routeNote:
+            "Overnight journey. Tirumala is a further 22 km uphill by APSRTC ghat bus or taxi.",
+        },
+        {
+          id: "bus_hyd_tpt_002",
+          provider: "TGSRTC",
+          operatorName: "TGSRTC Rajadhani",
+          transportType: "Bus",
+          vehicleType: "AC Semi-Sleeper",
+          departure: "8:30 PM",
+          arrival: "8:45 AM",
+          duration: "12h 15m",
+          price: 980,
+          isGovernment: true,
+          boardingPoints: [
+            { id: "hyd_b3", name: "MGBS Hyderabad", time: "8:30 PM" },
+            { id: "hyd_b4", name: "Dilsukhnagar", time: "9:00 PM" },
+          ],
+          droppingPoints: [
+            { id: "tpt_d2", name: "Tirupati Bus Stand", time: "8:45 AM" },
+          ],
+          routeNote: "Overnight journey. Carry a light blanket - AC runs cold.",
+        },
+      ],
+      train: [
+        {
+          id: "train_hyd_tpt_001",
+          provider: "Indian Railways",
+          operatorName: "Narayanadri Express (12734)",
+          transportType: "Train",
+          vehicleType: "Sleeper / 3A",
+          departure: "6:05 PM",
+          arrival: "6:20 AM",
+          duration: "12h 15m",
+          price: 545,
+          isGovernment: true,
+          boardingPoints: [
+            { id: "hyd_t1", name: "Secunderabad Junction", time: "6:05 PM" },
+            { id: "hyd_t2", name: "Kacheguda", time: "6:35 PM" },
+          ],
+          droppingPoints: [
+            { id: "tpt_t1", name: "Tirupati Main", time: "6:20 AM" },
+          ],
+          routeNote:
+            "Book well ahead - this route fills fast during festival weeks.",
+        },
+      ],
+      flight: [
+        {
+          id: "flight_hyd_tpt_001",
+          provider: "IndiGo",
+          operatorName: "IndiGo 6E-7431",
+          transportType: "Flight",
+          vehicleType: "Economy",
+          departure: "7:20 AM",
+          arrival: "8:35 AM",
+          duration: "1h 15m",
+          price: 4100,
+          isGovernment: false,
+          boardingPoints: [
+            { id: "hyd_f1", name: "Rajiv Gandhi Intl (HYD)", time: "5:50 AM" },
+          ],
+          droppingPoints: [
+            { id: "tpt_f1", name: "Tirupati Airport (TIR)", time: "8:35 AM" },
+          ],
+          routeNote: "Airport is 15 km from Tirupati town.",
+        },
+      ],
+    },
+    {
+      origins: HYDERABAD,
+      destinations: ["araku", "araku valley", "araku valley, andhra pradesh"],
+      bus: [
+        {
+          id: "bus_hyd_araku_001",
+          provider: "APSRTC",
+          operatorName: "APSRTC Indra AC",
+          transportType: "Bus",
+          vehicleType: "AC Sleeper",
+          departure: "5:30 PM",
+          arrival: "7:00 AM",
+          duration: "13h 30m",
+          price: 1400,
+          isGovernment: true,
+          boardingPoints: [
+            { id: "hyd_ab1", name: "MGBS Hyderabad", time: "5:30 PM" },
+            { id: "hyd_ab2", name: "Uppal", time: "6:10 PM" },
+          ],
+          droppingPoints: [
+            { id: "vtz_d1", name: "Visakhapatnam RTC Complex", time: "7:00 AM" },
+          ],
+          routeNote:
+            "Bus reaches Visakhapatnam. Araku is a further 115 km - the hill train or a taxi covers it in about 3 hours.",
+        },
+      ],
+      train: [
+        {
+          id: "train_hyd_araku_001",
+          provider: "Indian Railways",
+          operatorName: "Godavari Express (12728) + Kirandul Passenger",
+          transportType: "Train",
+          vehicleType: "Sleeper",
+          departure: "5:15 PM",
+          arrival: "1:30 PM",
+          duration: "20h 15m",
+          price: 610,
+          isGovernment: true,
+          boardingPoints: [
+            { id: "hyd_at1", name: "Secunderabad Junction", time: "5:15 PM" },
+          ],
+          droppingPoints: [
+            { id: "araku_t1", name: "Araku Station", time: "1:30 PM" },
+          ],
+          routeNote:
+            "Change at Visakhapatnam for the Kirandul Passenger - 58 tunnels and 84 bridges through the Eastern Ghats. Sit on the left for the best views.",
+        },
+      ],
+      flight: [
+        {
+          id: "flight_hyd_araku_001",
+          provider: "IndiGo",
+          operatorName: "IndiGo 6E-267",
+          transportType: "Flight",
+          vehicleType: "Economy",
+          departure: "9:10 AM",
+          arrival: "10:25 AM",
+          duration: "1h 15m",
+          price: 3850,
+          isGovernment: false,
+          boardingPoints: [
+            { id: "hyd_af1", name: "Rajiv Gandhi Intl (HYD)", time: "7:40 AM" },
+          ],
+          droppingPoints: [
+            { id: "vtz_f1", name: "Visakhapatnam Airport (VTZ)", time: "10:25 AM" },
+          ],
+          routeNote:
+            "Flight lands at Visakhapatnam. Araku is a further 115 km by road, roughly 3 hours.",
+        },
+      ],
+    },
+  ];
+
+  for (const route of CATALOGUE) {
+    const originMatches = route.origins.some((o) => from === o || from.startsWith(o));
+    const destMatches = route.destinations.some((d) => to === d || to.startsWith(d));
+
+    if (originMatches && destMatches) {
+      const options = route[type];
+
+      if (options && options.length) {
+        return options;
+      }
+
+      // The pair is known but not by this mode - say so rather than
+      // returning an empty list the app reads as a failure.
+      return [];
+    }
+  }
+
   // ==========================================================
   // HYDERABAD → ANANTHAGIRI HILLS
   // ==========================================================
@@ -381,7 +1203,7 @@ app.get("/api/transport", (req, res) => {
   // ----------------------------------------------------------
 
   if (isHyderabadToAnanthagiri && type === "bus") {
-    return res.json([
+    return [
       {
         id: "bus_hyd_vikarabad_001",
         provider: "TGSRTC",
@@ -506,7 +1328,7 @@ app.get("/api/transport", (req, res) => {
         routeNote:
           "Bus reaches Vikarabad. An additional local taxi/cab may be required to reach Ananthagiri Hills.",
       },
-    ]);
+    ];
   }
 
   // ==========================================================
@@ -515,7 +1337,7 @@ app.get("/api/transport", (req, res) => {
   // ==========================================================
 
   if (isHyderabadToAnanthagiri && type === "train") {
-    return res.json([
+    return [
       {
         id: "train_hyd_vikarabad_001",
 
@@ -552,7 +1374,7 @@ app.get("/api/transport", (req, res) => {
         routeNote:
           "From Vikarabad Junction, local transport may be required to reach Ananthagiri Hills.",
       },
-    ]);
+    ];
   }
 
   // ==========================================================
@@ -561,7 +1383,7 @@ app.get("/api/transport", (req, res) => {
   // ==========================================================
 
   if (isHyderabadToAnanthagiri && type === "flight") {
-    return res.json([]);
+    return [];
   }
 
   // ==========================================================
@@ -573,12 +1395,12 @@ app.get("/api/transport", (req, res) => {
     isHyderabadToAnanthagiri &&
     (type === "car/cab" || type === "cab" || type === "car")
   ) {
-    return res.json([
+    return [
       {
         id: "cab_hyd_ananthagiri_001",
 
-        provider: "TripConnect",
-        operatorName: "TripConnect Cab",
+        provider: "Batasari",
+        operatorName: "Batasari Cab",
 
         transportType: "Car/Cab",
         vehicleType: "Sedan",
@@ -601,8 +1423,8 @@ app.get("/api/transport", (req, res) => {
       {
         id: "cab_hyd_ananthagiri_002",
 
-        provider: "TripConnect",
-        operatorName: "TripConnect SUV",
+        provider: "Batasari",
+        operatorName: "Batasari SUV",
 
         transportType: "Car/Cab",
         vehicleType: "SUV",
@@ -621,7 +1443,7 @@ app.get("/api/transport", (req, res) => {
         routeNote:
           "Private SUV from Hyderabad to Ananthagiri Hills.",
       },
-    ]);
+    ];
   }
 
   // ==========================================================
@@ -640,7 +1462,7 @@ app.get("/api/transport", (req, res) => {
   // ----------------------------------------------------------
 
   if (isHyderabadToVijayawada && type === "bus") {
-    return res.json([
+    return [
       {
         id: "apsrtc_hyd_vij_001",
 
@@ -826,7 +1648,7 @@ app.get("/api/transport", (req, res) => {
           },
         ],
       },
-    ]);
+    ];
   }
 
   // ==========================================================
@@ -834,11 +1656,11 @@ app.get("/api/transport", (req, res) => {
   // ==========================================================
 
   console.log(
-    `No demo transport available for ${fromCity} → ${destination} (${transportType})`
+    `No demo transport available for ${from} → ${to} (${type})`
   );
 
-  return res.json([]);
-});
+  return [];
+}
 
 // ============================================================
 // 404 HANDLER
@@ -868,12 +1690,19 @@ app.use((err, req, res, next) => {
 // SERVER
 // ============================================================
 
-const PORT = 3000;
+const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
-  console.log("");
-  console.log("==============================================");
-  console.log("TripConnect backend is running");
-  console.log(`http://localhost:${PORT}`);
-  console.log("==============================================");
-});
+// On Vercel the platform owns the listener: the app is exported and
+// invoked per request. Calling listen() there would bind a port nobody
+// is listening to. Locally, `node server.js` still starts a server.
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log("");
+    console.log("==============================================");
+    console.log("Batasari backend is running");
+    console.log(`http://localhost:${PORT}`);
+    console.log("==============================================");
+  });
+}
+
+module.exports = app;

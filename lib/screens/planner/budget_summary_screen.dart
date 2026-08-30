@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../models/trip_plan_model.dart';
+import '../../widgets/budget_bar.dart';
+import '../../routing/route_names.dart';
 import 'payment_screen.dart';
 
 class BudgetSummaryScreen extends StatelessWidget {
@@ -25,7 +27,14 @@ class BudgetSummaryScreen extends StatelessWidget {
               style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+
+            // Sits above the breakdown so the traveller sees where
+            // they stand against their own number before reading the
+            // line items.
+            BudgetBar(trip: trip),
+
+            SizedBox(height: trip.hasBudget ? 16 : 4),
 
             Card(
               elevation: 3,
@@ -178,6 +187,7 @@ class BudgetSummaryScreen extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
+                      settings: const RouteSettings(name: kPaymentRouteName),
                       builder: (_) => PaymentScreen(trip: trip),
                     ),
                   );
@@ -189,7 +199,7 @@ class BudgetSummaryScreen extends StatelessWidget {
 
             Center(
               child: Text(
-                "Thank you for choosing TripConnect ❤️",
+                "Thank you for choosing Batasari ❤️",
                 style: TextStyle(
                   color: Colors.grey.shade600,
                   fontWeight: FontWeight.w500,

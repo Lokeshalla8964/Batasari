@@ -1,13 +1,16 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+
+import 'api_config.dart';
 
 class ApiServices {
   // ============================================================
   // BACKEND URL
   // ============================================================
 
-  // Flutter Web / Chrome
-  static const String baseUrl = 'http://localhost:3000';
+  // Resolved per platform. See ApiConfig.
+  static String get baseUrl => ApiConfig.baseUrl;
 
   // ============================================================
   // COMMON HEADERS
@@ -28,17 +31,17 @@ class ApiServices {
           .get(Uri.parse('$baseUrl/'), headers: _headers)
           .timeout(const Duration(seconds: 10));
 
-      print('================================');
-      print('BACKEND STATUS: ${response.statusCode}');
-      print('BACKEND RESPONSE: ${response.body}');
-      print('================================');
+      debugPrint('================================');
+      debugPrint('BACKEND STATUS: ${response.statusCode}');
+      debugPrint('BACKEND RESPONSE: ${response.body}');
+      debugPrint('================================');
 
       return response.statusCode >= 200 && response.statusCode < 300;
     } catch (e) {
-      print('================================');
-      print('BACKEND CONNECTION ERROR');
-      print(e);
-      print('================================');
+      debugPrint('================================');
+      debugPrint('BACKEND CONNECTION ERROR');
+      debugPrint(e.toString());
+      debugPrint('================================');
 
       return false;
     }
@@ -82,8 +85,8 @@ class ApiServices {
           )
           .timeout(const Duration(seconds: 15));
 
-      print('Create Trip Status: ${response.statusCode}');
-      print('Create Trip Response: ${response.body}');
+      debugPrint('Create Trip Status: ${response.statusCode}');
+      debugPrint('Create Trip Response: ${response.body}');
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = jsonDecode(response.body);
@@ -99,8 +102,55 @@ class ApiServices {
         'Backend returned ${response.statusCode}: ${response.body}',
       );
     } catch (e) {
-      print('Create trip error: $e');
+      debugPrint('Create trip error: $e');
       rethrow;
+    }
+  }
+
+  // ============================================================
+  // AI TRIP PLAN
+  // ============================================================
+
+  /// Real AI-generated itinerary for the destination, or
+  /// `{"available": false}` when the destination has no activity data
+  /// yet, the AI call failed, or ANTHROPIC_API_KEY isn't configured.
+  /// Callers must treat `available: false` as a normal outcome and
+  /// fall back to their own default itinerary, not an error.
+  static Future<Map<String, dynamic>> getTripPlan({
+    required String destination,
+    required DateTime departureDate,
+    required DateTime returnDate,
+    required List<String> interests,
+    required double activityBudget,
+  }) async {
+    try {
+      final response = await http
+          .post(
+            Uri.parse('$baseUrl/api/trip-plan'),
+            headers: _headers,
+            body: jsonEncode({
+              'destination': destination,
+              'departureDate': departureDate.toIso8601String().split('T').first,
+              'returnDate': returnDate.toIso8601String().split('T').first,
+              'interests': interests,
+              'activityBudget': activityBudget,
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
+
+      if (response.statusCode >= 200 && response.statusCode < 300) {
+        final decoded = jsonDecode(response.body);
+
+        if (decoded is Map<String, dynamic>) {
+          return decoded;
+        }
+      }
+
+      return {'success': false, 'available': false};
+    } catch (e) {
+      debugPrint('Trip plan error: $e');
+
+      return {'success': false, 'available': false};
     }
   }
 
@@ -114,8 +164,8 @@ class ApiServices {
           .get(Uri.parse('$baseUrl/api/trips/$tripId'), headers: _headers)
           .timeout(const Duration(seconds: 15));
 
-      print('Get Trip Status: ${response.statusCode}');
-      print('Get Trip Response: ${response.body}');
+      debugPrint('Get Trip Status: ${response.statusCode}');
+      debugPrint('Get Trip Response: ${response.body}');
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = jsonDecode(response.body);
@@ -131,7 +181,7 @@ class ApiServices {
         'Backend returned ${response.statusCode}: ${response.body}',
       );
     } catch (e) {
-      print('Get trip error: $e');
+      debugPrint('Get trip error: $e');
       rethrow;
     }
   }
@@ -146,8 +196,8 @@ class ApiServices {
           .get(Uri.parse('$baseUrl/api/trips'), headers: _headers)
           .timeout(const Duration(seconds: 15));
 
-      print('Get Trips Status: ${response.statusCode}');
-      print('Get Trips Response: ${response.body}');
+      debugPrint('Get Trips Status: ${response.statusCode}');
+      debugPrint('Get Trips Response: ${response.body}');
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = jsonDecode(response.body);
@@ -167,7 +217,7 @@ class ApiServices {
         'Backend returned ${response.statusCode}: ${response.body}',
       );
     } catch (e) {
-      print('Get trips error: $e');
+      debugPrint('Get trips error: $e');
       rethrow;
     }
   }
@@ -197,17 +247,17 @@ class ApiServices {
         '$baseUrl/api/transport',
       ).replace(queryParameters: queryParameters);
 
-      print('================================');
-      print('TRANSPORT REQUEST');
-      print('URL: $uri');
-      print('================================');
+      debugPrint('================================');
+      debugPrint('TRANSPORT REQUEST');
+      debugPrint('URL: $uri');
+      debugPrint('================================');
 
       final response = await http
           .get(uri, headers: _headers)
           .timeout(const Duration(seconds: 15));
 
-      print('Transport Status: ${response.statusCode}');
-      print('Transport Response: ${response.body}');
+      debugPrint('Transport Status: ${response.statusCode}');
+      debugPrint('Transport Response: ${response.body}');
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = jsonDecode(response.body);
@@ -227,7 +277,7 @@ class ApiServices {
         'Backend returned ${response.statusCode}: ${response.body}',
       );
     } catch (e) {
-      print('Transport error: $e');
+      debugPrint('Transport error: $e');
       rethrow;
     }
   }
@@ -265,8 +315,8 @@ class ApiServices {
           )
           .timeout(const Duration(seconds: 15));
 
-      print('Booking Status: ${response.statusCode}');
-      print('Booking Response: ${response.body}');
+      debugPrint('Booking Status: ${response.statusCode}');
+      debugPrint('Booking Response: ${response.body}');
 
       if (response.statusCode >= 200 && response.statusCode < 300) {
         final decoded = jsonDecode(response.body);
@@ -282,7 +332,7 @@ class ApiServices {
         'Backend returned ${response.statusCode}: ${response.body}',
       );
     } catch (e) {
-      print('Booking error: $e');
+      debugPrint('Booking error: $e');
       rethrow;
     }
   }

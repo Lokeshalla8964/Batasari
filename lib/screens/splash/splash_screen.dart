@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'dart:async';
+import '../../services/auth_service.dart';
+import '../home/home_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -15,9 +17,20 @@ class _SplashScreenState extends State<SplashScreen> {
     super.initState();
 
     Timer(const Duration(seconds: 2), () {
+      if (!mounted) {
+        return;
+      }
+
+      // Supabase restores a stored session during initialize(), so by
+      // now this is the real answer.
+      final signedIn = AuthService.isSignedIn;
+
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => const OnboardingScreen()),
+        MaterialPageRoute(
+          builder: (_) =>
+              signedIn ? const HomeScreen() : const OnboardingScreen(),
+        ),
       );
     });
   }
@@ -25,15 +38,24 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF1976D2),
+      // Brand navy rather than the old generic Material blue, so the
+      // first screen of the app matches the mark and the rest of the
+      // identity.
+      backgroundColor: const Color(0xFF132A4C),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: const [
-            Icon(Icons.flight_takeoff, color: Colors.white, size: 80),
-            SizedBox(height: 20),
+            // White variant: the mark is navy, which would disappear
+            // against this background.
+            Image(
+              image: AssetImage("assets/brand/logo_white.png"),
+              width: 110,
+              filterQuality: FilterQuality.high,
+            ),
+            SizedBox(height: 22),
             Text(
-              "TripConnect",
+              "Batasari",
               style: TextStyle(
                 color: Colors.white,
                 fontSize: 34,

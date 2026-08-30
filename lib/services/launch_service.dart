@@ -1,0 +1,92 @@
+import 'package:url_launcher/url_launcher.dart';
+
+/// Every outbound link in the app goes through here.
+class LaunchService {
+  const LaunchService._();
+
+  /// Opens Google Maps at [placeName] in [destination].
+  ///
+  /// Uses the Maps URL API, which needs no API key and no latitude or
+  /// longitude - it searches by text. That is why none of our models
+  /// carry coordinates.
+  ///
+  /// https://developers.google.com/maps/documentation/urls/get-started
+  static Future<bool> openMap({
+    required String placeName,
+    String? destination,
+  }) {
+    final query = [
+      placeName,
+      if (destination != null && destination.trim().isNotEmpty) destination,
+    ].join(", ");
+
+    final url =
+        "https://www.google.com/maps/search/?api=1"
+        "&query=${Uri.encodeComponent(query)}";
+
+    return _open(url);
+  }
+
+  /// Opens a provider's booking page.
+  ///
+  /// Deep-link only. Booking inside the app would need a partner API
+  /// account, which is a separate piece of work - keeping it behind
+  /// this method means the UI does not change when that lands.
+  static Future<bool> openBooking(String? url) {
+    if (url == null || url.trim().isEmpty) {
+      return Future.value(false);
+    }
+
+    return _open(url);
+  }
+
+  /// Starts a phone call to [phone].
+  ///
+  /// Used by the emergency contacts screen, where the buttons used to
+  /// only show a "Calling..." snackbar and never dial anything.
+  static Future<bool> call(String? phone) {
+    final number = _cleanNumber(phone);
+
+    if (number == null) return Future.value(false);
+
+    return _open("tel:$number");
+  }
+
+  /// Opens the SMS composer for [phone], optionally prefilled.
+  static Future<bool> sms(String? phone, {String? message}) {
+    final number = _cleanNumber(phone);
+
+    if (number == null) return Future.value(false);
+
+    final body = message == null || message.isEmpty
+        ? ""
+        : "?body=${Uri.encodeComponent(message)}";
+
+    return _open("sms:$number$body");
+  }
+
+  /// Strips spaces, dashes and brackets, which tel: and sms: URIs do
+  /// not accept. Keeps a leading +.
+  static String? _cleanNumber(String? phone) {
+    if (phone == null) return null;
+
+    final cleaned = phone.replaceAll(RegExp(r'[^\d+]'), '');
+
+    return cleaned.isEmpty ? null : cleaned;
+  }
+
+  /// Returns false instead of throwing so callers can show a message
+  /// rather than failing silently. On web this opens a new tab, which
+  /// a popup blocker may stop unless it came from a direct tap.
+  static Future<bool> _open(String url) async {
+    final uri = Uri.tryParse(url);
+
+    if (uri == null) return false;
+
+    try {
+      return await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {
+      return false;
+    }
+  }
+}

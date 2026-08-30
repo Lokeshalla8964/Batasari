@@ -1,20 +1,65 @@
 import 'package:flutter/material.dart';
 
 import '../../models/trip_plan_model.dart';
+import '../../services/booking_pdf_service.dart';
 
-class BookingConfirmationScreen extends StatelessWidget {
+class BookingConfirmationScreen extends StatefulWidget {
   final TripPlan trip;
 
   const BookingConfirmationScreen({super.key, required this.trip});
 
-  String generateBookingId() {
+  @override
+  State<BookingConfirmationScreen> createState() =>
+      _BookingConfirmationScreenState();
+}
+
+class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
+  /// Generated once, in initState.
+  ///
+  /// This used to be called inside build(), so every rebuild - a
+  /// keyboard opening, a rotation - produced a different booking
+  /// reference than the one the user had just written down.
+  late final String bookingId = _generateBookingId();
+
+  TripPlan get trip => widget.trip;
+
+  String _generateBookingId() {
     final now = DateTime.now();
+
+    // Keep more of the timestamp than the old substring(7), which
+    // left only 6 characters and collided easily.
+    final unique = now.millisecondsSinceEpoch.toString();
 
     return "TC"
         "${now.year}"
         "${now.month.toString().padLeft(2, '0')}"
         "${now.day.toString().padLeft(2, '0')}"
-        "${now.millisecondsSinceEpoch.toString().substring(7)}";
+        "${unique.substring(unique.length - 8)}";
+  }
+
+  /// "Download" and "Share" both generate the same PDF and open the
+  /// system share sheet - Android's sheet includes "Save to Files",
+  /// which covers downloading without needing a separate file-opener
+  /// package. Share additionally lets the user pick WhatsApp etc.
+  /// directly, same mechanism ShareService already uses for images.
+  Future<void> _downloadPdf(BuildContext context) async {
+    final ok = await BookingPdfService.share(bookingId: bookingId, trip: trip);
+
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Could not generate the PDF.")),
+      );
+    }
+  }
+
+  Future<void> _shareTrip(BuildContext context) async {
+    final ok = await BookingPdfService.share(bookingId: bookingId, trip: trip);
+
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Could not share the booking.")),
+      );
+    }
   }
 
   String formatDate(DateTime date) {
@@ -38,8 +83,6 @@ class BookingConfirmationScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bookingId = generateBookingId();
-
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
 
@@ -109,7 +152,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                   const SizedBox(height: 8),
 
                   Text(
-                    "Your TripConnect journey is ready.",
+                    "Your Batasari journey is ready.",
                     textAlign: TextAlign.center,
 
                     style: TextStyle(fontSize: 14, color: Colors.grey.shade600),
@@ -164,15 +207,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                     height: 52,
 
                     child: OutlinedButton.icon(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              "Ticket download will be available in a future update.",
-                            ),
-                          ),
-                        );
-                      },
+                      onPressed: () => _downloadPdf(context),
 
                       icon: const Icon(Icons.download_outlined),
 
@@ -203,15 +238,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                     height: 52,
 
                     child: OutlinedButton.icon(
-                      onPressed: () {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              "Trip sharing will be available in a future update.",
-                            ),
-                          ),
-                        );
-                      },
+                      onPressed: () => _shareTrip(context),
 
                       icon: const Icon(Icons.share_outlined),
 
@@ -249,7 +276,7 @@ class BookingConfirmationScreen extends StatelessWidget {
                       icon: const Icon(Icons.home_outlined),
 
                       label: const Text(
-                        "Back to TripConnect",
+                        "Back to Batasari",
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,

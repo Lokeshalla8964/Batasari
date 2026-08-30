@@ -241,65 +241,82 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
                   const SizedBox(height: 12),
 
-                  _paymentOption(
-                    value: "UPI",
-                    title: "UPI",
-                    subtitle: "Pay using any UPI app",
-                    icon: Icons.qr_code_2,
-                  ),
+                  // RadioGroup owns the selection for the options
+                  // below; Radio.groupValue/onChanged were
+                  // deprecated after Flutter 3.32.
+                  RadioGroup<String>(
+                    groupValue: selectedPayment,
+                    onChanged: (newValue) {
+                      if (newValue == null) return;
 
-                  const SizedBox(height: 10),
+                      setState(() {
+                        selectedPayment = newValue;
+                      });
+                    },
+                    child: Column(
+                      children: [
+                        _paymentOption(
+                          value: "UPI",
+                          title: "UPI",
+                          subtitle: "Pay using any UPI app",
+                          icon: Icons.qr_code_2,
+                        ),
 
-                  _paymentOption(
-                    value: "Google Pay",
-                    title: "Google Pay",
-                    subtitle: "Pay securely using Google Pay",
-                    icon: Icons.account_balance_wallet_outlined,
-                  ),
+                        const SizedBox(height: 10),
 
-                  const SizedBox(height: 10),
+                        _paymentOption(
+                          value: "Google Pay",
+                          title: "Google Pay",
+                          subtitle: "Pay securely using Google Pay",
+                          icon: Icons.account_balance_wallet_outlined,
+                        ),
 
-                  _paymentOption(
-                    value: "PhonePe",
-                    title: "PhonePe",
-                    subtitle: "Pay securely using PhonePe",
-                    icon: Icons.phone_android,
-                  ),
+                        const SizedBox(height: 10),
 
-                  const SizedBox(height: 10),
+                        _paymentOption(
+                          value: "PhonePe",
+                          title: "PhonePe",
+                          subtitle: "Pay securely using PhonePe",
+                          icon: Icons.phone_android,
+                        ),
 
-                  _paymentOption(
-                    value: "Paytm",
-                    title: "Paytm",
-                    subtitle: "Pay securely using Paytm",
-                    icon: Icons.payment,
-                  ),
+                        const SizedBox(height: 10),
 
-                  const SizedBox(height: 10),
+                        _paymentOption(
+                          value: "Paytm",
+                          title: "Paytm",
+                          subtitle: "Pay securely using Paytm",
+                          icon: Icons.payment,
+                        ),
 
-                  _paymentOption(
-                    value: "Credit Card",
-                    title: "Credit Card",
-                    subtitle: "Visa, Mastercard and other cards",
-                    icon: Icons.credit_card,
-                  ),
+                        const SizedBox(height: 10),
 
-                  const SizedBox(height: 10),
+                        _paymentOption(
+                          value: "Credit Card",
+                          title: "Credit Card",
+                          subtitle: "Visa, Mastercard and other cards",
+                          icon: Icons.credit_card,
+                        ),
 
-                  _paymentOption(
-                    value: "Debit Card",
-                    title: "Debit Card",
-                    subtitle: "Pay using your debit card",
-                    icon: Icons.credit_card_outlined,
-                  ),
+                        const SizedBox(height: 10),
 
-                  const SizedBox(height: 10),
+                        _paymentOption(
+                          value: "Debit Card",
+                          title: "Debit Card",
+                          subtitle: "Pay using your debit card",
+                          icon: Icons.credit_card_outlined,
+                        ),
 
-                  _paymentOption(
-                    value: "Net Banking",
-                    title: "Net Banking",
-                    subtitle: "Pay using your bank account",
-                    icon: Icons.account_balance,
+                        const SizedBox(height: 10),
+
+                        _paymentOption(
+                          value: "Net Banking",
+                          title: "Net Banking",
+                          subtitle: "Pay using your bank account",
+                          icon: Icons.account_balance,
+                        ),
+                      ],
+                    ),
                   ),
 
                   const SizedBox(height: 24),
@@ -554,17 +571,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               ),
             ),
 
-            Radio<String>(
-              value: value,
-              groupValue: selectedPayment,
-              onChanged: (newValue) {
-                if (newValue == null) return;
-
-                setState(() {
-                  selectedPayment = newValue;
-                });
-              },
-            ),
+            Radio<String>(value: value),
           ],
         ),
       ),

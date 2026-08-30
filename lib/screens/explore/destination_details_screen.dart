@@ -1,139 +1,438 @@
 import 'package:flutter/material.dart';
 
-import '../planner/plan_trip_screen.dart';
-import '../../models/trip_plan_model.dart';
+import '../../models/destination_model.dart';
+import '../../models/nearby_place_model.dart';
+import '../../services/launch_service.dart';
+import '../../widgets/network_photo.dart';
+import '../planner/trip_planner_screen.dart';
 
+/// Full page for one destination.
+///
+/// This used to take only a `String` name and never look the record
+/// up, so it hardcoded a 4.8 rating and a "best for weekend trips"
+/// blurb - shown even on Tirupati, a spiritual trip - and displayed
+/// strictly less than the card that opened it. It now takes the real
+/// [Destination] and renders everything the data already holds,
+/// including the nearby places that were previously invisible.
 class DestinationDetailsScreen extends StatelessWidget {
-  final String destinationName;
+  final Destination destination;
 
-  const DestinationDetailsScreen({super.key, required this.destinationName});
+  const DestinationDetailsScreen({super.key, required this.destination});
+
+  Future<void> _openMap(BuildContext context, {String? place}) async {
+    final ok = await LaunchService.openMap(
+      placeName: place ?? destination.name,
+      destination: place == null ? null : destination.name,
+    );
+
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Could not open Google Maps."),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  void _planTrip(BuildContext context) {
+    // Goes to the real planner. The old path used PlanTripScreen,
+    // which silently dropped the user's stay choice, could leave the
+    // date defaulted to today, and never saved the trip to the
+    // backend.
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            TripPlannerScreen(initialDestination: destination.name),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(destinationName), centerTitle: true),
+      backgroundColor: const Color(0xFFF7F8FC),
 
-      body: Padding(
-        padding: const EdgeInsets.all(16),
-
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-
-          children: [
-            // ============================================================
-            // DESTINATION IMAGE AREA
-            // ============================================================
-            Container(
-              height: 220,
-              width: double.infinity,
-
-              decoration: BoxDecoration(
-                color: Colors.blue.shade100,
-                borderRadius: BorderRadius.circular(20),
+      body: CustomScrollView(
+        slivers: [
+          // ======================================================
+          // HERO GALLERY
+          // ======================================================
+          SliverAppBar(
+            expandedHeight: 270,
+            pinned: true,
+            backgroundColor: Colors.white,
+            surfaceTintColor: Colors.white,
+            flexibleSpace: FlexibleSpaceBar(
+              background: PhotoGallery(
+                photos: destination.galleryImages,
+                height: 270,
+                fallbackIcon: Icons.landscape,
               ),
-
-              child: const Icon(Icons.landscape, size: 90, color: Colors.blue),
             ),
+          ),
 
-            const SizedBox(height: 20),
-
-            // ============================================================
-            // DESTINATION NAME
-            // ============================================================
-            Text(
-              destinationName,
-              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
-            ),
-
-            const SizedBox(height: 10),
-
-            // ============================================================
-            // RATING
-            // ============================================================
-            const Row(
-              children: [
-                Icon(Icons.star, color: Colors.orange),
-
-                SizedBox(width: 5),
-
-                Text("4.8", style: TextStyle(fontWeight: FontWeight.bold)),
-              ],
-            ),
-
-            const SizedBox(height: 20),
-
-            // ============================================================
-            // ABOUT
-            // ============================================================
-            const Text(
-              "About",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-            ),
-
-            const SizedBox(height: 8),
-
-            const Text(
-              "This is one of the best tourist destinations "
-              "for weekend trips. Enjoy nature, viewpoints, "
-              "local food, and unforgettable experiences.",
-            ),
-
-            const Spacer(),
-
-            // ============================================================
-            // PLAN MY TRIP BUTTON
-            // ============================================================
-            SizedBox(
-              width: double.infinity,
-              height: 55,
-
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-
-                    MaterialPageRoute(
-                      builder: (_) => PlanTripScreen(
-                        destination: destinationName,
-
-                        trip: TripPlan(
-                          fromCity: "",
-
-                          destination: destinationName,
-
-                          travelers: 1,
-
-                          departureDate: DateTime.now(),
-
-                          returnDate: DateTime.now().add(
-                            const Duration(days: 1),
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // ================================================
+                  // NAME + RATING
+                  // ================================================
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          destination.name,
+                          style: const TextStyle(
+                            fontSize: 25,
+                            fontWeight: FontWeight.w800,
+                            color: Color(0xFF172033),
                           ),
+                        ),
+                      ),
 
-                          transport: "Train",
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.shade50,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.star,
+                              size: 16,
+                              color: Colors.orange,
+                            ),
 
-                          hotel: "",
+                            const SizedBox(width: 4),
 
-                          transportCost: 0,
+                            // The real rating - Tirupati is 4.9, not
+                            // the 4.8 this screen used to hardcode.
+                            Text(
+                              destination.rating.toString(),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
 
-                          hotelCost: 0,
+                  const SizedBox(height: 12),
 
-                          activitiesCost: 0,
+                  // ================================================
+                  // CATEGORIES
+                  // ================================================
+                  Wrap(
+                    spacing: 7,
+                    runSpacing: 7,
+                    children: destination.categories.map((c) {
+                      return Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 11,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.blue.shade50,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          c,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.blue.shade700,
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
 
-                          autoBooking: false,
+                  const SizedBox(height: 18),
+
+                  // ================================================
+                  // FACTS
+                  // ================================================
+                  Container(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: Colors.grey.shade200),
+                    ),
+                    child: Row(
+                      children: [
+                        _fact(Icons.schedule, "Duration", destination.duration),
+                        _divider(),
+                        _fact(
+                          Icons.location_on_outlined,
+                          "Distance",
+                          destination.distance,
+                        ),
+                        _divider(),
+                        _fact(
+                          Icons.account_balance_wallet_outlined,
+                          "Budget",
+                          destination.budget,
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  // ================================================
+                  // ABOUT
+                  // ================================================
+                  const Text(
+                    "About",
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  // The destination's own description, instead of the
+                  // one-size-fits-all "weekend trips" blurb.
+                  Text(
+                    destination.description,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      height: 1.6,
+                      color: Colors.grey.shade700,
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 46,
+                    child: OutlinedButton.icon(
+                      onPressed: () => _openMap(context),
+                      icon: const Icon(Icons.map_outlined, size: 19),
+                      label: const Text(
+                        "View on Google Maps",
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13),
                         ),
                       ),
                     ),
-                  );
-                },
+                  ),
 
-                child: const Text(
-                  "Plan My Trip",
-                  style: TextStyle(fontSize: 18),
-                ),
+                  // ================================================
+                  // PLACES TO VISIT
+                  // ================================================
+                  if (destination.nearbyPlaces.isNotEmpty) ...[
+                    const SizedBox(height: 26),
+
+                    Row(
+                      children: [
+                        const Text(
+                          "Places to visit",
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+
+                        const SizedBox(width: 8),
+
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.blue.shade50,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Text(
+                            "${destination.nearbyPlaces.length}",
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.blue.shade700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    ...destination.nearbyPlaces.map(
+                      (place) => _placeRow(context, place),
+                    ),
+                  ],
+
+                  const SizedBox(height: 26),
+
+                  // ================================================
+                  // PLAN
+                  // ================================================
+                  SizedBox(
+                    width: double.infinity,
+                    height: 54,
+                    child: ElevatedButton.icon(
+                      onPressed: () => _planTrip(context),
+                      icon: const Icon(Icons.map),
+                      label: const Text(
+                        "Plan a trip here",
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF2563EB),
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // PIECES
+  // ============================================================
+
+  Widget _fact(IconData icon, String label, String value) {
+    return Expanded(
+      child: Column(
+        children: [
+          Icon(icon, size: 19, color: Colors.blue),
+
+          const SizedBox(height: 6),
+
+          Text(
+            label,
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+          ),
+
+          const SizedBox(height: 3),
+
+          Text(
+            value,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _divider() {
+    return Container(height: 42, width: 1, color: Colors.grey.shade200);
+  }
+
+  Widget _placeRow(BuildContext context, NearbyPlace place) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 11),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(15),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          NetworkPhoto(
+            url: place.coverImage,
+            height: 92,
+            width: 92,
+            radius: 0,
+            fallbackIcon: place.icon,
+          ),
+
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    place.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+
+                  const SizedBox(height: 4),
+
+                  Text(
+                    "${place.type} · ${place.distance}",
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+
+                  const SizedBox(height: 6),
+
+                  Text(
+                    place.isPaid
+                        ? (place.price != null
+                              ? "₹${place.price} per person"
+                              : "Entry fee applies")
+                        : "Free entry",
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: place.isPaid
+                          ? Colors.orange.shade800
+                          : Colors.green.shade700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          IconButton(
+            tooltip: "Open in Maps",
+            onPressed: () => _openMap(
+              context,
+              place: place.address.isNotEmpty ? place.address : place.name,
+            ),
+            icon: Icon(Icons.map_outlined, size: 20, color: Colors.blue.shade600),
+          ),
+        ],
       ),
     );
   }

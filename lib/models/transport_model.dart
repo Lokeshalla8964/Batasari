@@ -15,6 +15,16 @@ class TransportModel {
 
   final bool isGovernment;
 
+  // True when a real provider (e.g. RailRadar) priced this option for
+  // the requested date, rather than it coming from the static demo
+  // catalogue. Absent/false for every demo entry.
+  final bool isLive;
+
+  // Free-text extra detail (fare breakdown, layover count, connection
+  // notes) - already sent by the backend for every option but was
+  // previously dropped here unread.
+  final String? routeNote;
+
   final List<BoardingPoint> boardingPoints;
   final List<DroppingPoint> droppingPoints;
 
@@ -30,6 +40,8 @@ class TransportModel {
     required this.price,
     this.providerBookingUrl,
     required this.isGovernment,
+    this.isLive = false,
+    this.routeNote,
     required this.boardingPoints,
     required this.droppingPoints,
   });

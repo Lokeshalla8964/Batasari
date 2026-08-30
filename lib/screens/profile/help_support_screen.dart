@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../services/auth_service.dart';
+import '../../services/support_service.dart';
+import '../support/my_tickets_screen.dart';
+
 class HelpSupportScreen extends StatelessWidget {
   const HelpSupportScreen({super.key});
 
   Future<void> _openEmail() async {
     final Uri emailUri = Uri(
       scheme: 'mailto',
-      path: 'support@tripconnect.com',
-      queryParameters: {'subject': 'TripConnect Support Request'},
+      path: 'support@batasari.app',
+      queryParameters: {'subject': 'Batasari Support Request'},
     );
 
     if (await canLaunchUrl(emailUri)) {
@@ -31,6 +35,10 @@ class HelpSupportScreen extends StatelessWidget {
 
     String selectedIssue = 'Booking Issue';
 
+    bool sending = false;
+
+    // These controllers are created fresh on every open, so without
+    // disposing them when the dialog closes they leak each time.
     showDialog(
       context: context,
       builder: (dialogContext) {
@@ -46,7 +54,7 @@ class HelpSupportScreen extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     DropdownButtonFormField<String>(
-                      value: selectedIssue,
+                      initialValue: selectedIssue,
                       decoration: InputDecoration(
                         labelText: 'Issue Type',
                         border: OutlineInputBorder(
@@ -127,30 +135,115 @@ class HelpSupportScreen extends StatelessWidget {
                 ),
 
                 ElevatedButton(
-                  onPressed: () {
-                    if (subjectController.text.trim().isEmpty ||
-                        descriptionController.text.trim().isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
-                            'Please enter the subject and describe your issue.',
-                          ),
-                        ),
-                      );
-                      return;
-                    }
+                  onPressed: sending
+                      ? null
+                      : () async {
+                          if (subjectController.text.trim().isEmpty ||
+                              descriptionController.text.trim().isEmpty) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Please enter the subject and describe '
+                                  'your issue.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
 
-                    Navigator.pop(dialogContext);
+                          if (!AuthService.isSignedIn) {
+                            Navigator.pop(dialogContext);
+                            _showSignInNeeded(context);
+                            return;
+                          }
 
-                    _showTicketCreatedDialog(context);
-                  },
-                  child: const Text('Submit Ticket'),
+                          setDialogState(() => sending = true);
+
+                          final id = await SupportService.raise(
+                            subject: subjectController.text,
+                            body: descriptionController.text,
+                            category: selectedIssue,
+                          );
+
+                          if (!dialogContext.mounted) {
+                            return;
+                          }
+
+                          Navigator.pop(dialogContext);
+
+                          if (id == null) {
+                            _showCouldNotSend(context);
+                          } else {
+                            _showTicketCreatedDialog(context);
+                          }
+                        },
+                  child: sending
+                      ? const SizedBox(
+                          height: 18,
+                          width: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text('Submit Ticket'),
                 ),
               ],
             );
           },
         );
       },
+    ).whenComplete(() {
+      subjectController.dispose();
+      descriptionController.dispose();
+    });
+  }
+
+  void _showSignInNeeded(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.lock_outline, size: 44, color: Colors.blue),
+        title: const Text('Sign in first'),
+        content: const Text(
+          'A ticket has to belong to an account so we can reply to you.',
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          Center(
+            child: ElevatedButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Says plainly that nothing was saved.
+  ///
+  /// The screen used to claim a ticket had been created when nothing
+  /// had been sent anywhere, which left people waiting for a reply that
+  /// was never coming. A failure has to read as a failure.
+  void _showCouldNotSend(BuildContext context) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: const Icon(Icons.wifi_off, size: 44, color: Color(0xFFDC2626)),
+        title: const Text('Could not send'),
+        content: const Text(
+          'Your ticket was not saved, so nobody has seen it.\n\n'
+          'Check your connection and try again, or call us using the '
+          'number above.',
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          Center(
+            child: ElevatedButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('OK'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -159,11 +252,15 @@ class HelpSupportScreen extends StatelessWidget {
       context: context,
       builder: (context) {
         return AlertDialog(
-          icon: const Icon(Icons.check_circle, size: 50, color: Colors.green),
-          title: const Text('Ticket Submitted'),
+          icon: const Icon(
+            Icons.check_circle_outline,
+            size: 50,
+            color: Color(0xFF059669),
+          ),
+          title: const Text('Ticket raised'),
           content: const Text(
-            'Your support request has been submitted successfully.\n\n'
-            'Our support team will review your issue and get back to you.',
+            'Our team can see it now and will reply here.\n\n'
+            'Urgent? Call us using the number above.',
             textAlign: TextAlign.center,
           ),
           actions: [
@@ -278,15 +375,17 @@ class HelpSupportScreen extends StatelessWidget {
                 'My Support Tickets',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              subtitle: const Text('View your submitted support requests'),
+              subtitle: const Text('See your tickets and our replies'),
               trailing: const Icon(Icons.arrow_forward_ios, size: 18),
               onTap: () {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text(
-                      'My Tickets will be connected to the backend later.',
-                    ),
-                  ),
+                if (!AuthService.isSignedIn) {
+                  _showSignInNeeded(context);
+                  return;
+                }
+
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const MyTicketsScreen()),
                 );
               },
             ),
@@ -309,7 +408,7 @@ class HelpSupportScreen extends StatelessWidget {
                 'Email Support',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              subtitle: const Text('support@tripconnect.com'),
+              subtitle: const Text('support@batasari.app'),
               trailing: const Icon(Icons.arrow_forward_ios, size: 18),
               onTap: _openEmail,
             ),
@@ -386,12 +485,12 @@ class HelpSupportScreen extends StatelessWidget {
           Card(
             child: ListTile(
               leading: const Icon(Icons.help_outline),
-              title: const Text('How do I contact TripConnect?'),
+              title: const Text('How do I contact Batasari?'),
               trailing: const Icon(Icons.arrow_forward_ios, size: 18),
               onTap: () {
                 _showFaqDialog(
                   context,
-                  'How do I contact TripConnect?',
+                  'How do I contact Batasari?',
                   'You can contact us through email or call support from the Contact Us section.',
                 );
               },

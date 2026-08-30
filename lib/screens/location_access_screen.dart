@@ -8,10 +8,24 @@ class LocationAccessScreen extends StatelessWidget {
   Future<void> _requestLocation(BuildContext context) async {
     final status = await Permission.location.request();
 
+    // The permission dialog is async, so this screen may already
+    // be gone by the time it resolves. Using a dead context here
+    // throws, so bail out first.
+    if (!context.mounted) return;
+
     if (status.isGranted) {
-      Navigator.pushReplacement(
+      // Clear the whole auth stack, so Home becomes the first and
+      // only route.
+      //
+      // pushReplacement only swapped the top entry, leaving
+      // [Login, Home]. That made LoginScreen `route.isFirst`, so
+      // popUntil(isFirst) after a booking - and the hardware back
+      // button on Home - both dropped the user back onto the login
+      // screen mid-session.
+      Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(builder: (_) => const HomeScreen()),
+        (route) => false,
       );
     } else {
       _showPermissionDialog(context);
@@ -25,7 +39,7 @@ class LocationAccessScreen extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: const Text("Location Access Required"),
         content: const Text(
-          "TripConnect requires location access to connect you with nearby travelers and provide safety features.\n\nPlease enable location access in your device settings.",
+          "Batasari requires location access to connect you with nearby travelers and provide safety features.\n\nPlease enable location access in your device settings.",
         ),
         actions: [
           TextButton(
@@ -63,7 +77,7 @@ class LocationAccessScreen extends StatelessWidget {
                   const SizedBox(height: 16),
 
                   const Text(
-                    "TripConnect uses your location to:",
+                    "Batasari uses your location to:",
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 17, color: Colors.black87),
                   ),

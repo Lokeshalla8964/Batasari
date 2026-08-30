@@ -10,12 +10,11 @@ class InviteMemberScreen extends StatefulWidget {
 class _InviteMemberScreenState extends State<InviteMemberScreen> {
   final TextEditingController searchController = TextEditingController();
 
-  final List<Map<String, dynamic>> travelers = [
-    {"name": "Rahul", "route": "Hyderabad → Goa", "invited": false},
-    {"name": "Priya", "route": "Khammam → Hyderabad", "invited": false},
-    {"name": "Arjun", "route": "Bangalore → Goa", "invited": false},
-    {"name": "Sneha", "route": "Hyderabad → Manali", "invited": false},
-  ];
+  // Empty until there is a real traveller directory to invite from.
+  // This used to list four invented people (Rahul, Priya, Arjun,
+  // Sneha) with made-up routes, shown as if they were real users you
+  // could add to your group.
+  final List<Map<String, dynamic>> travelers = [];
 
   @override
   void dispose() {

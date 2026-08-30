@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../models/passenger_model.dart';
+import '../../models/seat_model.dart';
 import '../../models/transport_model.dart';
+import 'seat_selection_screen.dart';
+import '../../services/bus_booking_service.dart';
+import '../../services/launch_service.dart';
 import '../../services/transport_service.dart';
 
 class TransportSelectionScreen extends StatefulWidget {
@@ -22,6 +27,11 @@ class TransportSelectionScreen extends StatefulWidget {
 
   final int passengerCount;
 
+  /// Needed for seat selection: ladies-only seats can only be taken by
+  /// the women actually travelling, so the seat screen needs to know
+  /// who they are, not just how many.
+  final List<Passenger> passengers;
+
   // ============================================================
   // CONSTRUCTOR
   // ============================================================
@@ -34,6 +44,7 @@ class TransportSelectionScreen extends StatefulWidget {
     required this.returnDate,
     required this.transportType,
     required this.passengerCount,
+    this.passengers = const [],
   });
 
   @override
@@ -79,6 +90,9 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   // LOAD TRANSPORT
   // ============================================================
 
+  /// Seats picked on the seat map, buses only.
+  List<Seat> selectedSeats = [];
+
   Future<void> _loadTransportOptions() async {
     if (mounted) {
       setState(() {
@@ -108,9 +122,18 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
         return;
       }
 
+      // Show what actually went wrong. The old message was always
+      // "Unable to load transport options", which hid whether the
+      // cause was no connection, a timeout, or a bad response - and
+      // release builds have no debug console to check.
+      final detail = e.toString().replaceFirst("Exception: ", "");
+
       setState(() {
         isLoading = false;
-        errorMessage = "Unable to load transport options.";
+        errorMessage =
+            "Unable to load transport options.\n\n"
+            "$detail\n\n"
+            "Trying: ${TransportService.baseUrl}";
       });
     }
   }
@@ -128,11 +151,16 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   }
 
   // ============================================================
-  // BUS CHECK
+  // STOP POINTS
   // ============================================================
 
-  bool get isBus {
-    return widget.transportType.toLowerCase() == "bus";
+  // Driven by the data, not the transport type. Trains also return
+  // boarding and dropping points, and gating this on "is it a bus"
+  // meant those were fetched from the backend and then never shown.
+
+  bool hasStopPoints(TransportModel transport) {
+    return transport.boardingPoints.isNotEmpty ||
+        transport.droppingPoints.isNotEmpty;
   }
 
   // ============================================================
@@ -167,7 +195,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
   Future<void> selectBoardingAndDropping() async {
     if (selectedIndex == null) {
-      showMessage("Please select a bus first.");
+      showMessage("Please select a transport option first.");
       return;
     }
 
@@ -178,6 +206,40 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
       showMessage("Boarding or dropping points are not available.");
 
       return;
+    }
+
+    // ----------------------------------------------------------
+    // SEATS - BUSES ONLY
+    // ----------------------------------------------------------
+    // Trains and flights allocate seats at booking, so a seat map
+    // would be pretending. Buses are the one mode where the traveller
+    // genuinely picks.
+
+    if (selectedBus.transportType.toLowerCase() == "bus") {
+      final picked = await Navigator.push<List<Seat>>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => SeatSelectionScreen(
+            busId: selectedBus.id,
+            operatorName: selectedBus.operatorName,
+            vehicleType: selectedBus.vehicleType,
+            basePrice: selectedBus.price,
+            passengers: widget.passengers,
+          ),
+        ),
+      );
+
+      if (!mounted) {
+        return;
+      }
+
+      // Backing out of the seat map means changing your mind about the
+      // bus, not confirming it.
+      if (picked == null || picked.isEmpty) {
+        return;
+      }
+
+      setState(() => selectedSeats = picked);
     }
 
     BoardingPoint? tempBoarding = selectedBoardingPoint;
@@ -462,21 +524,24 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
       return;
     }
 
-    if (isBus) {
-      if (selectedBoardingPoint == null) {
-        showMessage("Please select a boarding point.");
+    final TransportModel selectedTransport = transportOptions[selectedIndex!];
 
-        return;
-      }
+    // Only require a point when the option actually offers one, so
+    // a cab (which has no stops) is not blocked by a rule meant for
+    // buses and trains.
+    if (selectedTransport.boardingPoints.isNotEmpty &&
+        selectedBoardingPoint == null) {
+      showMessage("Please select a boarding point.");
 
-      if (selectedDroppingPoint == null) {
-        showMessage("Please select a dropping point.");
-
-        return;
-      }
+      return;
     }
 
-    final TransportModel selectedTransport = transportOptions[selectedIndex!];
+    if (selectedTransport.droppingPoints.isNotEmpty &&
+        selectedDroppingPoint == null) {
+      showMessage("Please select a dropping point.");
+
+      return;
+    }
 
     final Map<String, dynamic> result = {
       "transport": selectedTransport,
@@ -493,6 +558,45 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
     };
 
     Navigator.pop(context, result);
+  }
+
+  // ============================================================
+  // PROVIDER BOOKING
+  // ============================================================
+
+  /// Real booking link for [transport], or null when there isn't one.
+  ///
+  /// Interim until in-app booking exists (needs travel-business
+  /// registration with an Indian aggregator - TripJack/TBO). Flights
+  /// carry a real provider deep link straight from the backend when the
+  /// search was live. Bus has no such API, so the link is generated
+  /// here: a real AbhiBus search for the same route/date. Null (button
+  /// hidden) rather than guessing when a city has no verified id.
+  String? _resolveBookingUrl(TransportModel transport) {
+    if (transport.providerBookingUrl != null &&
+        transport.providerBookingUrl!.trim().isNotEmpty) {
+      return transport.providerBookingUrl;
+    }
+
+    if (widget.transportType == "Bus") {
+      return BusBookingService.buildBookingUrl(
+        fromCity: widget.fromCity,
+        destination: widget.destination,
+        departureDate: widget.departureDate,
+      );
+    }
+
+    return null;
+  }
+
+  Future<void> _openProviderBooking(TransportModel transport) async {
+    final url = _resolveBookingUrl(transport);
+
+    final ok = await LaunchService.openBooking(url);
+
+    if (!ok && mounted) {
+      showMessage("Could not open the booking page.");
+    }
   }
 
   // ============================================================
@@ -607,7 +711,14 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
               const SizedBox(height: 12),
 
-              Text(errorMessage!, textAlign: TextAlign.center),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  errorMessage!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 12.5, height: 1.5),
+                ),
+              ),
 
               const SizedBox(height: 15),
 
@@ -966,6 +1077,29 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                               ),
                             ),
                           ),
+
+                          if (transport.isLive) ...[
+                            const SizedBox(width: 6),
+
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: Colors.teal.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: const Text(
+                                "Live",
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.teal,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ],
@@ -1032,12 +1166,60 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             ),
 
             // ==================================================
-            // BUS POINTS
+            // BOARDING / DROPPING POINTS
             // ==================================================
-            if (isBus) ...[
+            if (hasStopPoints(transport)) ...[
               const SizedBox(height: 15),
 
-              _buildBusPointsSection(transport, index),
+              _buildStopPointsSection(transport, index),
+            ],
+
+            // ==================================================
+            // ROUTE NOTE
+            // ==================================================
+            if (transport.routeNote != null &&
+                transport.routeNote!.trim().isNotEmpty) ...[
+              const SizedBox(height: 10),
+
+              Text(
+                transport.routeNote!,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: Colors.grey.shade600,
+                  height: 1.4,
+                ),
+              ),
+            ],
+
+            // ==================================================
+            // BOOK EXTERNALLY
+            // ==================================================
+            if (_resolveBookingUrl(transport) != null) ...[
+              const SizedBox(height: 12),
+
+              SizedBox(
+                width: double.infinity,
+                height: 44,
+                child: OutlinedButton.icon(
+                  onPressed: () => _openProviderBooking(transport),
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: Text(
+                    widget.transportType == "Bus" &&
+                            transport.providerBookingUrl == null
+                        ? "Book real tickets on AbhiBus"
+                        : "Book on ${transport.provider}",
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
             ],
 
             // ==================================================
@@ -1083,10 +1265,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   }
 
   // ============================================================
-  // BUS POINTS
+  // BOARDING / DROPPING POINTS
   // ============================================================
 
-  Widget _buildBusPointsSection(TransportModel transport, int index) {
+  Widget _buildStopPointsSection(TransportModel transport, int index) {
     final bool currentBusSelected = selectedIndex == index;
 
     if (!currentBusSelected) {
@@ -1109,7 +1291,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
             Expanded(
               child: Text(
-                "Select this bus to choose boarding and dropping points.",
+                "Select this option to choose boarding and dropping points.",
                 style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
               ),
             ),
@@ -1307,23 +1489,60 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   // EMPTY STATE
   // ============================================================
 
+  /// Nothing for this mode on this route.
+  ///
+  /// This is a real answer, not a failure: there are no flights to a
+  /// hill station 80 km away. The old copy just said "No transport
+  /// options found" and left the user staring at it with nothing to
+  /// do, so it now names the likely reason and offers the way out.
   Widget _buildEmptyState() {
+    final mode = widget.transportType.toLowerCase();
+
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(25),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.grey.shade200),
       ),
-      child: const Column(
+      child: Column(
         children: [
-          Icon(Icons.search_off, size: 45, color: Colors.grey),
+          Icon(Icons.search_off, size: 45, color: Colors.grey.shade400),
 
-          SizedBox(height: 10),
+          const SizedBox(height: 12),
 
           Text(
-            "No transport options found.",
-            style: TextStyle(fontWeight: FontWeight.w700),
+            "No $mode on this route",
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF172033),
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          Text(
+            "${widget.destination} may not be served by $mode from "
+            "${widget.fromCity}. Bus and train cover more routes.",
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12.5,
+              height: 1.5,
+              color: Color(0xFF6B7280),
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          SizedBox(
+            height: 46,
+            child: ElevatedButton.icon(
+              onPressed: () => Navigator.pop(context),
+              icon: const Icon(Icons.swap_horiz, size: 18),
+              label: const Text("Choose another way to travel"),
+            ),
           ),
         ],
       ),
@@ -1335,6 +1554,12 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   // ============================================================
 
   Widget _buildDemoNotice() {
+    // Train/flight results can be live now (when a provider key is
+    // configured and the lookup succeeds) while bus/cab always remain
+    // demonstration data - soften the wording rather than blanket-
+    // labelling everything shown as fake.
+    final bool anyLive = transportOptions.any((t) => t.isLive);
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
@@ -1351,11 +1576,15 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
           Expanded(
             child: Text(
-              "These are demonstration transport "
-              "options for the current UI. Real-time "
-              "availability, prices and boarding/"
-              "dropping points will be connected "
-              "through approved transport APIs later.",
+              anyLive
+                  ? "Fares marked “Live” are real, current prices. "
+                        "Bus and cab options remain demonstration data "
+                        "until a booking partner is connected."
+                  : "These are demonstration transport "
+                        "options for the current UI. Real-time "
+                        "availability, prices and boarding/"
+                        "dropping points will be connected "
+                        "through approved transport APIs later.",
               style: TextStyle(
                 fontSize: 11.5,
                 height: 1.4,

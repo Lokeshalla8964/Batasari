@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../models/traveler_model.dart';
 import '../connect/traveler_profile_screen.dart';
+import '../../services/connection_service.dart';
+import '../../services/premium_gate.dart';
 
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
@@ -20,48 +22,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
   // TRAVELERS
   // ============================================================
 
-  final List<Traveler> travelers = [
-    Traveler(
-      id: "TC100001",
-      username: "@rahul",
-      name: "Rahul",
-      fromCity: "Hyderabad",
-      destination: "Goa",
-      gender: "Male",
-      about: "Love beaches and photography.",
-      interests: ["Beaches", "Scuba Diving", "Photography"],
-    ),
-    Traveler(
-      id: "TC100002",
-      username: "@priya",
-      name: "Priya",
-      fromCity: "Hyderabad",
-      destination: "Goa",
-      gender: "Female",
-      about: "Foodie and travel lover.",
-      interests: ["Food", "Shopping", "Beach"],
-    ),
-    Traveler(
-      id: "TC100003",
-      username: "@arjun",
-      name: "Arjun",
-      fromCity: "Bangalore",
-      destination: "Goa",
-      gender: "Male",
-      about: "Adventure enthusiast.",
-      interests: ["Trekking", "Camping", "Photography"],
-    ),
-    Traveler(
-      id: "TC100004",
-      username: "@sneha",
-      name: "Sneha",
-      fromCity: "Khammam",
-      destination: "Hyderabad",
-      gender: "Female",
-      about: "Weekend traveler.",
-      interests: ["Food", "Movies"],
-    ),
-  ];
+  // Empty until a real traveller directory exists. This used to be a
+  // hardcoded list of invented people (name, age, destination, dates)
+  // that the UI presented as real travellers you could connect with -
+  // tapping through led to a profile for someone who does not exist.
+  // The filters and the rest of this screen stay, ready for real rows.
+  final List<Traveler> travelers = const [];
 
   List<Traveler> filteredTravelers = [];
 
@@ -72,6 +38,33 @@ class _ConnectScreenState extends State<ConnectScreen> {
   String? selectedCity;
   String? selectedDestination;
   String selectedGender = "Everyone";
+
+  /// How many connection requests a free account has left. Null once
+  /// premium, which has no cap.
+  int? connectionsLeft;
+
+  bool isPremium = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLimits();
+  }
+
+  Future<void> _loadLimits() async {
+    await PremiumGate.refresh();
+
+    final left = await ConnectionService.remaining();
+
+    if (!mounted) {
+      return;
+    }
+
+    setState(() {
+      isPremium = PremiumGate.isPremium;
+      connectionsLeft = left;
+    });
+  }
 
   final List<String> cities = [
     "Hyderabad",
@@ -185,13 +178,179 @@ class _ConnectScreenState extends State<ConnectScreen> {
   // CONNECT
   // ============================================================
 
-  void connectWithTraveler(Traveler traveler) {
-    debugPrint("ConnectScreen: connection request sent to ${traveler.name}");
+  Future<void> connectWithTraveler(Traveler traveler) async {
+    // Free accounts get a limited number of introductions; premium
+    // removes the cap. Checked before sending rather than after, so
+    // nobody is told their request went out when it did not.
+    if (!await ConnectionService.canConnect()) {
+      if (!mounted) {
+        return;
+      }
+
+      await PremiumGate.require(
+        context,
+        feature: "unlimited connections",
+        benefit:
+            "Free accounts can connect with "
+            "${PremiumGate.freeConnectionLimit} travellers. Premium members "
+            "can reach out to everyone heading their way, with no limit.",
+      );
+
+      await _loadLimits();
+
+      return;
+    }
+
+    await ConnectionService.record();
+
+    if (!mounted) {
+      return;
+    }
+
+    await _loadLimits();
+
+    if (!mounted) {
+      return;
+    }
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text("Connection request sent to ${traveler.name}."),
         behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+
+  // ============================================================
+  // HERO
+  // ============================================================
+
+  /// The screen's header, styled to match Batasari Premium - this is
+  /// a paid-tier feature, and it should look like one rather than
+  /// like a plain form.
+  ///
+  /// Also carries the honest count of what a free account has left,
+  /// so the limit is visible before someone runs into it rather than
+  /// being sprung on them at the moment they try to connect.
+  Widget _connectHero() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF132A4C), Color(0xFF25406B)],
+        ),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.groups_outlined,
+                  color: Color(0xFFDB8A3A),
+                  size: 22,
+                ),
+              ),
+
+              const SizedBox(width: 12),
+
+              const Expanded(
+                child: Text(
+                  "Find travel companions",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+
+              if (isPremium)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDB8A3A),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    "PREMIUM",
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w900,
+                      color: Colors.white,
+                      letterSpacing: 0.4,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
+          Text(
+            "Travelling the same route as someone else? Share the "
+            "journey and split the cost.",
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.72),
+              fontSize: 13,
+              height: 1.5,
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(11),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  isPremium ? Icons.all_inclusive : Icons.info_outline,
+                  size: 16,
+                  color: const Color(0xFFDB8A3A),
+                ),
+
+                const SizedBox(width: 8),
+
+                Expanded(
+                  child: Text(
+                    isPremium
+                        ? "Unlimited connections with Premium."
+                        : connectionsLeft == null
+                        ? "Free accounts get "
+                              "${PremiumGate.freeConnectionLimit} connections."
+                        : "$connectionsLeft of "
+                              "${PremiumGate.freeConnectionLimit} free "
+                              "connections left.",
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -227,12 +386,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
             // ========================================================
             // TITLE
             // ========================================================
-            const Text(
-              "Find Travelers",
-              style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-            ),
+            _connectHero(),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
 
             // ========================================================
             // FROM CITY

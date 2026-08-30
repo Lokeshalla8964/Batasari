@@ -1,0 +1,1043 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Batasari · Staff</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<style>
+  :root { --bg:#F7F8FC; --ink:#172033; --muted:#6B7280; --line:#E5E7EB;
+    --primary:#2563EB; --danger:#DC2626; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+    font-family: Inter, system-ui, "Segoe UI", Roboto, sans-serif; font-size:14px; }
+  .wrap { max-width:980px; margin:0 auto; padding:20px 16px 60px; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:12px 16px; }
+  .headrow { max-width:980px; margin:0 auto; display:flex; align-items:center; gap:10px; }
+  .brand { font-weight:800; font-size:16px; letter-spacing:-0.2px; }
+  .brand span { color:var(--muted); font-weight:600; }
+  .grow { flex-grow:1; }
+  .who { font-size:12.5px; color:var(--muted); }
+  button { font-family:inherit; font-size:13px; font-weight:700; border-radius:12px;
+    border:1px solid var(--line); background:#fff; color:var(--ink);
+    padding:0 14px; height:40px; cursor:pointer; }
+  button:hover { background:#F3F4F6; }
+  button.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+  button.primary:hover { background:#1D4ED8; }
+  button:disabled { opacity:.55; cursor:default; }
+  input, textarea, select { font-family:inherit; font-size:14px; color:var(--ink);
+    width:100%; padding:11px 12px; border:1px solid var(--line);
+    border-radius:12px; background:#fff; }
+  input:focus, textarea:focus, select:focus { outline:none; border-color:var(--primary); }
+  textarea { min-height:90px; resize:vertical; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:18px; padding:16px; }
+  .muted { color:var(--muted); } .small { font-size:12.5px; }
+  .err { color:var(--danger); font-size:13px; margin-top:10px; }
+  .signin { max-width:380px; margin:60px auto; }
+  .signin h1 { font-size:22px; margin:0 0 6px; letter-spacing:-0.3px; }
+  .signin p { margin:0 0 18px; color:var(--muted); font-size:13px; line-height:1.5; }
+  .signin .field { margin-bottom:12px; }
+  .tabs { display:flex; gap:7px; flex-wrap:wrap; margin-bottom:14px; }
+  .tab { height:36px; padding:0 13px; border-radius:20px; border:1px solid var(--line);
+    background:#fff; font-size:12.5px; font-weight:700; cursor:pointer; }
+  .tab.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .ticket { background:#fff; border:1px solid var(--line); border-radius:16px;
+    padding:13px; margin-bottom:9px; cursor:pointer; display:flex; gap:11px;
+    align-items:flex-start; }
+  .ticket:hover { border-color:#C7D2FE; }
+  .ticket.urgent { border-left:4px solid var(--danger); }
+  .dot { width:9px; height:9px; border-radius:5px; margin-top:6px; flex-shrink:0; }
+  .subject { font-weight:800; font-size:14.5px; }
+  .meta { font-size:12px; color:var(--muted); margin-top:3px; }
+  .pill { font-size:10.5px; font-weight:800; letter-spacing:.3px;
+    border-radius:20px; padding:3px 9px; white-space:nowrap; }
+  .pills { display:flex; gap:6px; flex-wrap:wrap; align-items:center; }
+  .msg { padding:12px 13px; border-radius:14px; margin-bottom:9px; }
+  .msg.user { background:#F3F4F6; }
+  .msg.staff { background:#EFF6FF; border:1px solid #DBEAFE; }
+  .msg.note { background:#FFFBEB; border:1px dashed #FCD34D; }
+  .msg .from { font-size:11.5px; font-weight:800; margin-bottom:5px; }
+  .msg .body { font-size:13.5px; line-height:1.55; white-space:pre-wrap; }
+  .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+  .fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; }
+  .lab { font-size:11px; font-weight:800; color:var(--muted); letter-spacing:.3px;
+    text-transform:uppercase; margin-bottom:5px; }
+  .empty { text-align:center; padding:50px 20px; color:var(--muted); }
+  .hide { display:none; }
+  .check { display:flex; align-items:center; gap:8px; font-size:13px; font-weight:600; }
+  .check input { width:auto; }
+  /* Layout utilities, replacing repeated inline styles. */
+  .w-full { width:100%; }
+  .mt-6 { margin-top:6px; } .mt-8 { margin-top:8px; }
+  .mt-10 { margin-top:10px; } .mt-11 { margin-top:11px; }
+  .mb-8 { margin-bottom:8px; } .mb-10 { margin-bottom:10px; }
+  .mb-12 { margin-bottom:12px; } .mb-14 { margin-bottom:14px; }
+  .center { text-align:center; } .right { text-align:right; }
+  .grow-1 { flex-grow:1; }
+  .danger { color:var(--danger); }
+  .big { font-size:34px; }
+  .h-sub { font-size:18px; font-weight:800; }
+  .bold { font-weight:800; }
+  .field-gap { margin:6px 0 12px; }
+  .field-gap-lg { margin:6px 0 14px; }
+  .qr-wrap { text-align:center; margin:12px 0; }
+  .qr-img { max-width:200px; }
+  .code-input { text-align:center; letter-spacing:8px; font-size:20px; font-weight:800; }
+  .linkish { border:none; background:none; color:var(--muted); }
+  .rowline { display:flex; align-items:center; gap:10px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="headrow">
+    <div class="brand">Batasari <span>· Staff</span></div>
+    <div class="grow"></div>
+    <label class="check hide" id="avail-wrap" title="Auto-assignment skips you when off">
+      <input type="checkbox" id="avail"> <span class="small">Available</span>
+    </label>
+    <div class="who" id="who"></div>
+    <button id="signout" class="hide">Sign out</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div id="view-signin" class="signin hide">
+    <div class="card">
+      <h1>Staff sign in</h1>
+      <p>Same sign-in code as the app. Access depends on your account, not on knowing this address.</p>
+      <div id="step-email">
+        <div class="field"><input id="email" type="email" placeholder="you@example.com" autocomplete="email"></div>
+        <button class="primary w-full" id="send">Send code</button>
+      </div>
+      <div id="step-code" class="hide">
+        <div class="field"><input id="code" inputmode="numeric" maxlength="10" placeholder="Code from your email" class="code-input"></div>
+        <button class="primary w-full" id="verify">Verify</button>
+        <div class="mt-10 center">
+          <button id="back" class="linkish">Use a different email</button>
+        </div>
+      </div>
+      <div id="signin-err" class="err"></div>
+    </div>
+  </div>
+
+  <div id="view-denied" class="signin hide">
+    <div class="card center">
+      <div class="big">🔒</div>
+      <h1 class="mt-10">No access</h1>
+      <p>You are signed in, but this account is not on the staff list. Ask an admin to add you.</p>
+      <p class="small" id="denied-who"></p>
+      <button id="denied-out" class="w-full">Sign out</button>
+    </div>
+  </div>
+
+  <!-- Two-factor setup. Staff access rests on an email inbox alone
+       until an authenticator app is enrolled, so this is shown until
+       they do. Once enrolled, the database stops accepting
+       single-factor sessions for that account entirely. -->
+  <div id="view-mfa" class="signin hide">
+    <div class="card">
+      <div class="center big">🔐</div>
+      <h1 class="mt-10 center">Set up two-factor</h1>
+      <p>Staff accounts need an authenticator app. Without it, anyone who
+         could read your email could sign in as you.</p>
+
+      <div id="mfa-step-start">
+        <button class="primary w-full" id="mfa-begin">Start setup</button>
+        <p class="small mt-10">
+          Use Google Authenticator, Authy, or any TOTP app.
+        </p>
+      </div>
+
+      <div id="mfa-step-qr" class="hide">
+        <p class="small">1. Scan this with your authenticator app:</p>
+        <div id="mfa-qr" class="qr-wrap"></div>
+        <p class="small">Can't scan? Enter this key manually:</p>
+        <code id="mfa-secret" style="display:block;word-break:break-all;
+          background:#F3F4F6;padding:10px;border-radius:8px;font-size:12px;
+          margin:6px 0 14px"></code>
+
+        <p class="small">2. Enter the 6-digit code it shows:</p>
+        <input id="mfa-code" inputmode="numeric" autocomplete="one-time-code"
+               placeholder="123456" class="field-gap">
+        <button class="primary w-full" id="mfa-verify">Verify and enable</button>
+      </div>
+
+      <!-- Shown instead of setup when the account already has an
+           authenticator: this is the second factor at sign-in. -->
+      <div id="mfa-step-challenge" class="hide">
+        <p class="small">Enter the 6-digit code from your authenticator app:</p>
+        <input id="mfa-challenge-code" inputmode="numeric"
+               autocomplete="one-time-code" placeholder="123456"
+               class="field-gap">
+        <button class="primary w-full" id="mfa-challenge-verify">Verify</button>
+      </div>
+
+      <p class="small danger" id="mfa-err"></p>
+      <button id="mfa-out" class="w-full mt-8">Sign out</button>
+    </div>
+  </div>
+
+  <div id="view-list" class="hide">
+    <div class="tabs" id="tabs"></div>
+    <div class="row mb-12">
+      <input id="search" type="search" placeholder="Search subject or message…"
+             aria-label="Search tickets" class="grow-1">
+      <button id="refresh" title="Reload the list">Refresh</button>
+    </div>
+    <div id="list" aria-live="polite"></div>
+  </div>
+
+  <div id="view-ticket" class="hide">
+    <button id="back-to-list" class="mb-14">← All tickets</button>
+
+    <div class="card mb-14">
+      <div id="t-subject" class="h-sub"></div>
+      <div class="meta" id="t-meta"></div>
+      <div class="meta field-gap-lg" id="t-customer"></div>
+
+      <div class="fields">
+        <div>
+          <div class="lab">Status</div>
+          <select id="t-status">
+            <option value="open">Open</option>
+            <option value="in_progress">In progress</option>
+            <option value="resolved">Resolved</option>
+            <option value="closed">Closed</option>
+          </select>
+        </div>
+        <div>
+          <div class="lab">Priority</div>
+          <select id="t-priority">
+            <option value="urgent">Urgent</option>
+            <option value="normal">Normal</option>
+            <option value="low">Low</option>
+          </select>
+        </div>
+        <div>
+          <div class="lab">Assigned to</div>
+          <select id="t-assignee"></select>
+        </div>
+      </div>
+      <div id="head-err" class="err"></div>
+    </div>
+
+    <div id="thread"></div>
+
+    <div class="card">
+      <div class="row mb-10">
+        <div class="bold" id="reply-title">Reply to traveller</div>
+        <div class="grow"></div>
+        <label class="check">
+          <input type="checkbox" id="internal">
+          <span>Internal note</span>
+        </label>
+      </div>
+      <textarea id="reply" placeholder="Write your reply…"></textarea>
+      <div class="row mt-11">
+        <button id="send-reply" class="primary">Send</button>
+        <div class="small muted" id="reply-hint">They see this in the app under Help &amp; Support.</div>
+      </div>
+      <div id="reply-err" class="err"></div>
+    </div>
+  </div>
+
+  <div id="boot" class="empty">Loading…</div>
+</div>
+
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+// Publishable key - public by design. Row Level Security decides who
+// sees which rows, and that runs on the server.
+const SUPABASE_URL = "https://iglnnsbtdbipkgiijbjg.supabase.co";
+const SUPABASE_KEY = "sb_publishable_d4IDrICpKPFSHUz0MaUnZg_jRrrPUht";
+
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (id) => document.getElementById(id);
+const views = ["boot","view-signin","view-denied","view-mfa","view-list","view-ticket"];
+function show(id){ views.forEach(v => $(v).classList.toggle("hide", v !== id)); }
+
+let email = "", filter = "mine", tickets = [], current = null;
+let pageSize = 50, watchTimer = null, lastSeenCount = null;
+let me = null, staff = [];
+
+const STATUSES = {
+  open:        ["Open",        "#DC2626", "#FEE2E2"],
+  in_progress: ["In progress", "#B45309", "#FEF3C7"],
+  resolved:    ["Resolved",    "#166534", "#ECFDF5"],
+  closed:      ["Closed",      "#475569", "#F1F5F9"],
+};
+const PRIORITY = {
+  urgent: ["Urgent", "#B91C1C", "#FEE2E2"],
+  normal: ["Normal", "#475569", "#F1F5F9"],
+  low:    ["Low",    "#64748B", "#F8FAFC"],
+};
+
+function when(iso){
+  const d = new Date(iso);
+  const m = Math.round((Date.now() - d.getTime()) / 60000);
+  if (m < 1) return "just now";
+  if (m < 60) return m + "m ago";
+  if (m < 1440) return Math.round(m/60) + "h ago";
+  if (m < 2880) return "yesterday";
+  return d.toLocaleDateString();
+}
+
+function esc(s){
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+}
+
+function nameOf(id){
+  if (!id) return "unassigned";
+  if (me && id === me.id) return "you";
+  const s = staff.find(x => x.user_id === id);
+  return s ? s.email.split("@")[0] : "someone";
+}
+
+// ============================================================
+// SIGN IN
+// ============================================================
+
+$("send").onclick = async () => {
+  const value = $("email").value.trim();
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
+    $("signin-err").textContent = "Enter a valid email address."; return;
+  }
+  $("send").disabled = true; $("signin-err").textContent = "";
+  // shouldCreateUser:false because this is a staff console, not a
+  // signup page. With it true, anyone who found this address could
+  // type any email and have Supabase create an account and send it
+  // mail - a free outbound-email relay against the project's quota,
+  // and a way to probe which addresses exist. Staff accounts are
+  // created through the app or pre-approved via staff_allowlist.
+  const { error } = await db.auth.signInWithOtp({ email: value, options:{ shouldCreateUser:false } });
+  $("send").disabled = false;
+  if (error) { $("signin-err").textContent = error.message; return; }
+  email = value;
+  $("step-email").classList.add("hide");
+  $("step-code").classList.remove("hide");
+  $("code").focus();
+};
+
+$("back").onclick = () => {
+  $("step-code").classList.add("hide");
+  $("step-email").classList.remove("hide");
+  $("signin-err").textContent = "";
+};
+
+async function verify(){
+  const token = $("code").value.trim();
+  // Code length is a Supabase project setting, not a fixed 6.
+  if (token.length < 4) { $("signin-err").textContent = "Enter the code from your email."; return; }
+  $("verify").disabled = true; $("signin-err").textContent = "";
+  const { error } = await db.auth.verifyOtp({ email, token, type:"email" });
+  $("verify").disabled = false;
+  if (error) { $("signin-err").textContent = error.message; return; }
+  start();
+}
+$("verify").onclick = verify;
+$("code").oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, ""); };
+
+async function signOut(){ await db.auth.signOut(); location.reload(); }
+$("signout").onclick = signOut;
+$("denied-out").onclick = signOut;
+
+// ============================================================
+// BOOT
+// ============================================================
+
+async function start(){
+  const { data:{ session } } = await db.auth.getSession();
+
+  if (!session) {
+    $("who").textContent = "";
+    $("signout").classList.add("hide");
+    $("avail-wrap").classList.add("hide");
+    show("view-signin");
+    return;
+  }
+
+  me = session.user;
+  $("who").textContent = me.email ?? "";
+  $("signout").classList.remove("hide");
+
+  // The error is read, not discarded. Swallowing it made a database
+  // permissions failure look identical to "you are not staff", which
+  // is impossible to diagnose from the page itself.
+  const { data: role, error: roleError } = await db
+    .from("user_roles").select("role, available")
+    .eq("user_id", me.id).maybeSingle();
+
+  if (roleError) {
+    $("denied-who").textContent =
+      "Signed in as " + me.email + " — the check failed: " + roleError.message;
+    show("view-denied");
+    return;
+  }
+
+  if (!role) {
+    $("denied-who").textContent = "Signed in as " + me.email;
+    show("view-denied");
+    return;
+  }
+
+  // Two-factor gate. Staff data is only reachable once the second
+  // factor is satisfied - the database enforces the same rule
+  // independently (see is_staff()), so this is the prompt, not the
+  // lock itself.
+  if (!(await passedTwoFactor())) {
+    return;
+  }
+
+  $("avail-wrap").classList.remove("hide");
+  $("avail").checked = role.available;
+
+  const { data: team, error: teamErr } = await db.from("staff_directory").select("*");
+
+  if (teamErr) {
+    // Silently empty staff made the assignee dropdown look empty rather
+    // than broken, and turned every agent name into "someone".
+    $("head-err").textContent = "Could not load the team: " + teamErr.message;
+  }
+
+  staff = team ?? [];
+
+  drawTabs();
+  await load();
+
+  // Only after the role and MFA checks have passed - a signed-out or
+  // unauthorised session must not sit here polling.
+  startWatching();
+}
+
+// ============================================================
+// TWO-FACTOR
+// ============================================================
+
+let enrollingFactorId = null;
+
+/// Returns true when this session may see staff data. Shows the
+/// enrol-or-challenge screen and returns false when it may not.
+async function passedTwoFactor() {
+  const { data: aal, error } =
+    await db.auth.mfa.getAuthenticatorAssuranceLevel();
+
+  if (error) {
+    $("mfa-err").textContent = "Could not check two-factor: " + error.message;
+    show("view-mfa");
+    return false;
+  }
+
+  // Already cleared the second factor this session.
+  if (aal.currentLevel === "aal2") {
+    return true;
+  }
+
+  // nextLevel aal2 means a verified factor exists and must be used.
+  if (aal.nextLevel === "aal2") {
+    $("mfa-step-start").classList.add("hide");
+    $("mfa-step-qr").classList.add("hide");
+    $("mfa-step-challenge").classList.remove("hide");
+    show("view-mfa");
+    return false;
+  }
+
+  // No factor enrolled yet - require setting one up now.
+  $("mfa-step-start").classList.remove("hide");
+  $("mfa-step-qr").classList.add("hide");
+  $("mfa-step-challenge").classList.add("hide");
+  show("view-mfa");
+  return false;
+}
+
+$("mfa-begin").onclick = async () => {
+  $("mfa-err").textContent = "";
+  $("mfa-begin").disabled = true;
+
+  // A previous half-finished attempt leaves an unverified factor
+  // behind, and Supabase rejects a second enrol while one exists.
+  const { data: existing } = await db.auth.mfa.listFactors();
+
+  for (const f of (existing?.all ?? [])) {
+    if (f.status !== "verified") {
+      await db.auth.mfa.unenroll({ factorId: f.id });
+    }
+  }
+
+  const { data, error } = await db.auth.mfa.enroll({ factorType: "totp" });
+
+  $("mfa-begin").disabled = false;
+
+  if (error) {
+    $("mfa-err").textContent = error.message;
+    return;
+  }
+
+  enrollingFactorId = data.id;
+
+  $("mfa-qr").innerHTML =
+    '<img alt="Authenticator QR code" class="qr-img" src="' +
+    data.totp.qr_code + '">';
+
+  $("mfa-secret").textContent = data.totp.secret;
+
+  $("mfa-step-start").classList.add("hide");
+  $("mfa-step-qr").classList.remove("hide");
+};
+
+$("mfa-verify").onclick = async () => {
+  $("mfa-err").textContent = "";
+
+  const code = $("mfa-code").value.trim();
+
+  if (code.length < 6) {
+    $("mfa-err").textContent = "Enter the 6-digit code.";
+    return;
+  }
+
+  $("mfa-verify").disabled = true;
+
+  const { data: ch, error: chErr } =
+    await db.auth.mfa.challenge({ factorId: enrollingFactorId });
+
+  if (chErr) {
+    $("mfa-verify").disabled = false;
+    $("mfa-err").textContent = chErr.message;
+    return;
+  }
+
+  const { error } = await db.auth.mfa.verify({
+    factorId: enrollingFactorId,
+    challengeId: ch.id,
+    code,
+  });
+
+  $("mfa-verify").disabled = false;
+
+  if (error) {
+    $("mfa-err").textContent = error.message;
+    return;
+  }
+
+  // Verifying upgrades this session to aal2, so boot straight through.
+  await start();
+};
+
+$("mfa-challenge-verify").onclick = async () => {
+  $("mfa-err").textContent = "";
+
+  const code = $("mfa-challenge-code").value.trim();
+
+  if (code.length < 6) {
+    $("mfa-err").textContent = "Enter the 6-digit code.";
+    return;
+  }
+
+  $("mfa-challenge-verify").disabled = true;
+
+  const { data: factors } = await db.auth.mfa.listFactors();
+  const totp = (factors?.totp ?? [])[0];
+
+  if (!totp) {
+    $("mfa-challenge-verify").disabled = false;
+    $("mfa-err").textContent = "No authenticator found on this account.";
+    return;
+  }
+
+  const { data: ch, error: chErr } =
+    await db.auth.mfa.challenge({ factorId: totp.id });
+
+  if (chErr) {
+    $("mfa-challenge-verify").disabled = false;
+    $("mfa-err").textContent = chErr.message;
+    return;
+  }
+
+  const { error } = await db.auth.mfa.verify({
+    factorId: totp.id,
+    challengeId: ch.id,
+    code,
+  });
+
+  $("mfa-challenge-verify").disabled = false;
+
+  if (error) {
+    $("mfa-err").textContent = error.message;
+    return;
+  }
+
+  await start();
+};
+
+$("mfa-out").onclick = async () => {
+  await db.auth.signOut();
+  location.reload();
+};
+
+$("avail").onchange = async (e) => {
+  const { error } = await db.from("user_roles")
+    .update({ available: e.target.checked }).eq("user_id", me.id);
+  if (error) {
+    alert("Could not change availability: " + error.message);
+    e.target.checked = !e.target.checked;
+  }
+};
+
+// ============================================================
+// LIST
+// ============================================================
+
+function drawTabs(){
+  const options = [
+    ["mine", "My tickets"],
+    ["unassigned", "Unassigned"],
+    ["open", "Open"],
+    ["in_progress", "In progress"],
+    ["resolved", "Resolved"],
+    ["all", "All"],
+    ["overdue", "Overdue"],
+    ["team", "Team"],
+  ];
+  $("tabs").innerHTML = options.map(([k,l]) =>
+    `<button class="tab ${k===filter?"on":""}" data-f="${k}">${l}</button>`).join("");
+  [...$("tabs").children].forEach(b => {
+    b.onclick = () => { filter = b.dataset.f; drawTabs(); load(); };
+  });
+}
+
+/// Who is on the team, what they are carrying, and who is on shift.
+///
+/// Live counts rather than stored ones: a stored "open tickets"
+/// number would drift the moment a ticket was reassigned or closed
+/// from anywhere else.
+async function loadTeam(){
+  show("view-list");
+  $("list").innerHTML = '<div class="empty">Loading…</div>';
+
+  const { data: team, error } = await db.from("staff_directory").select("*");
+
+  if (error) {
+    $("list").innerHTML =
+      `<div class="empty">Could not load the team: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  staff = team ?? [];
+
+  // One query for every live ticket, counted per assignee in the
+  // browser - cheaper than a count query per staff member.
+  const { data: live, error: liveErr } = await db.from("support_tickets")
+    .select("assigned_to,status").in("status", ["open","in_progress"]);
+
+  const { data: overdue, error: overdueErr } = await db.from("overdue_tickets")
+    .select("assigned_to");
+
+  // A discarded error here showed "0 live, 0 overdue" for everyone -
+  // which reads as a calm team rather than a broken query, and is the
+  // most dangerous possible wrong answer on this screen.
+  if (liveErr || overdueErr) {
+    $("list").innerHTML =
+      '<div class="empty">Could not load workload: ' +
+      esc((liveErr ?? overdueErr).message) + '</div>';
+    return;
+  }
+
+  const loadBy = {};
+  for (const t of (live ?? [])) {
+    if (t.assigned_to) loadBy[t.assigned_to] = (loadBy[t.assigned_to] ?? 0) + 1;
+  }
+
+  const overdueBy = {};
+  for (const t of (overdue ?? [])) {
+    if (t.assigned_to) overdueBy[t.assigned_to] = (overdueBy[t.assigned_to] ?? 0) + 1;
+  }
+
+  const unassigned = (live ?? []).filter(t => !t.assigned_to).length;
+
+  $("list").innerHTML =
+    (unassigned > 0
+      ? `<button class="card mb-10">
+           <b>${unassigned}</b> ticket${unassigned === 1 ? "" : "s"}
+           waiting with nobody assigned.
+         </div>`
+      : "") +
+    staff.map(s => {
+      const open = loadBy[s.user_id] ?? 0;
+      const late = overdueBy[s.user_id] ?? 0;
+
+      return `<button class="card mb-8">
+        <div class="rowline">
+          <div class="grow-1">
+            <div><b>${esc(s.email ?? "")}</b>${
+              s.user_id === me.id ? ' <span class="small">(you)</span>' : ""}</div>
+            <div class="small">${esc(s.role ?? "")} ·
+              ${s.available ? "on shift" : "off shift"}</div>
+          </div>
+          <div class="right">
+            <div><b>${open}</b> <span class="small">live</span></div>
+            ${late > 0
+              ? `<button class="small danger">${late} overdue</div>`
+              : ""}
+          </div>
+        </div>
+      </div>`;
+    }).join("");
+
+  if (!staff.length) {
+    $("list").innerHTML = '<div class="empty">No staff found.</div>';
+  }
+}
+
+async function load(){
+  if (filter === "team") {
+    return loadTeam();
+  }
+
+  show("view-list");
+  $("list").innerHTML = '<div class="empty">Loading…</div>';
+
+  let q = db.from("support_tickets").select("*")
+    .order("updated_at", { ascending:false }).limit(pageSize);
+
+  if (filter === "mine") q = q.eq("assigned_to", me.id).in("status", ["open","in_progress"]);
+  else if (filter === "unassigned") q = q.is("assigned_to", null);
+  else if (filter === "overdue") q = q.in("status", ["open","in_progress"]).lt("respond_by", new Date().toISOString());
+  else if (filter !== "all") q = q.eq("status", filter);
+
+  // Searched on the server, not by filtering the 200 rows already
+  // fetched - a ticket outside that window would otherwise be
+  // unfindable, which is the whole reason search exists.
+  const term = $("search").value.trim();
+
+  if (term) {
+    const safe = term.replace(/[%,()]/g, " ");
+    q = q.or("subject.ilike.%" + safe + "%,body.ilike.%" + safe + "%");
+  }
+
+  const { data, error } = await q;
+
+  if (error) {
+    $("list").innerHTML = `<div class="empty">Could not load: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  tickets = data ?? [];
+
+  if (!tickets.length) { $("list").innerHTML = '<div class="empty">Nothing here.</div>'; return; }
+
+  // Urgent first, then most recently active.
+  const rank = { urgent: 0, normal: 1, low: 2 };
+  tickets.sort((a,b) =>
+    (rank[a.priority] ?? 1) - (rank[b.priority] ?? 1) ||
+    new Date(b.updated_at) - new Date(a.updated_at));
+
+  $("list").innerHTML = tickets.map(t => {
+    const [sLabel, sFg, sBg] = STATUSES[t.status] ?? STATUSES.closed;
+    const [pLabel, pFg, pBg] = PRIORITY[t.priority] ?? PRIORITY.normal;
+    return `<div class="ticket ${t.priority === "urgent" ? "urgent" : ""}" data-id="${t.id}"
+        role="button" tabindex="0">
+      <div class="dot" style="background:${sFg}"></div>
+      <div class="grow">
+        <div class="subject">${esc(t.subject)}</div>
+        <div class="meta">${esc(t.category)} · ${when(t.created_at)} · ${esc(nameOf(t.assigned_to))}${
+          t.escalated_from_chat ? " · escalated from chat" : ""}</div>
+      </div>
+      <div class="pills">
+        ${t.priority !== "normal" ? `<span class="pill" style="color:${pFg};background:${pBg}">${pLabel}</span>` : ""}
+        <span class="pill" style="color:${sFg};background:${sBg}">${sLabel}</span>
+      </div>
+    </div>`;
+  }).join("");
+
+  // A full page means there are probably more behind it. Shown as an
+  // explicit control rather than infinite scroll so an agent working
+  // a queue keeps their place.
+  if (tickets.length >= pageSize) {
+    $("list").insertAdjacentHTML("beforeend",
+      `<button id="more" class="w-full mt-6">
+         Load more (showing ${tickets.length})
+       </button>`);
+
+    $("more").onclick = () => {
+      pageSize += 50;
+      load();
+    };
+  }
+
+  [...$("list").children].forEach(el => {
+    if (el.id === "more") {
+      return;
+    }
+
+    const open = () => openTicket(el.dataset.id);
+
+    el.onclick = open;
+
+    // Rows are divs, so Enter/Space must be wired by hand - without
+    // this a keyboard or screen-reader user cannot open a ticket at
+    // all, which is the app's primary action.
+    el.onkeydown = (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        open();
+      }
+    };
+  });
+}
+
+// ============================================================
+// NEW TICKET WATCH
+// ============================================================
+//
+// Polls for unanswered tickets and puts the count in the browser tab
+// title, so an agent with the portal open in a background tab learns
+// that work arrived. Without this the list was a one-shot fetch and
+// nothing ever told anyone a ticket had come in.
+//
+// Polling rather than a realtime subscription: a 30-second delay is
+// irrelevant against a 4-hour SLA, and this keeps working through
+// sleep/wake and flaky connections, where a dropped socket would
+// silently stop delivering forever.
+async function watchForNew(){
+  const { count, error } = await db.from("support_tickets")
+    .select("id", { count: "exact", head: true })
+    .in("status", ["open", "in_progress"]);
+
+  if (error) {
+    return;
+  }
+
+  const { count: overdueCount } = await db.from("overdue_tickets")
+    .select("id", { count: "exact", head: true });
+
+  const late = overdueCount ?? 0;
+
+  document.title =
+    (late > 0 ? `(${late} overdue) ` : count > 0 ? `(${count}) ` : "") +
+    "Batasari · Staff";
+
+  // Only refresh the list when the count actually grew and the agent
+  // is not mid-read on a ticket - silently swapping rows out from
+  // under someone is worse than a slightly stale list.
+  if (lastSeenCount !== null && count > lastSeenCount) {
+    if (!$("view-ticket").classList.contains("hide")) {
+      // They are reading a ticket; leave them alone, the title
+      // already told them.
+    } else if (!$("view-list").classList.contains("hide")) {
+      load();
+    }
+  }
+
+  lastSeenCount = count;
+}
+
+function startWatching(){
+  clearInterval(watchTimer);
+  watchForNew();
+  watchTimer = setInterval(watchForNew, 30000);
+}
+
+// Search re-queries the server rather than filtering rows already on
+// screen, so a ticket outside the fetched window is still findable.
+// Debounced so typing doesn't fire a query per keystroke.
+let searchTimer = null;
+
+$("search").oninput = () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => load(), 300);
+};
+
+$("refresh").onclick = () => load();
+
+// ============================================================
+// ONE TICKET
+// ============================================================
+
+/// Fills in the customer strip on the ticket header.
+///
+/// Fetched separately from the ticket so a slow or failed lookup
+/// never blocks the agent from reading and answering the message -
+/// the worst case is they answer without knowing the tier, which is
+/// exactly how it worked before this existed.
+///
+/// `forTicket` guards against a stale response landing on a different
+/// ticket if the agent clicks through quickly.
+async function loadCustomer(userId, forTicket){
+  const el = $("t-customer");
+
+  if (!userId) {
+    el.textContent = "";
+    return;
+  }
+
+  el.textContent = "Loading customer…";
+
+  const { data, error } = await db.from("ticket_customers")
+    .select("*").eq("user_id", userId).maybeSingle();
+
+  if (!current || current.id !== forTicket) {
+    return;
+  }
+
+  if (error) {
+    el.textContent = "Could not load customer: " + error.message;
+    return;
+  }
+
+  if (!data) {
+    el.textContent = "Customer details unavailable.";
+    return;
+  }
+
+  const premium = data.tier === "premium";
+
+  el.innerHTML =
+    `<b>${esc(data.full_name || "No name set")}</b> · ` +
+    `${esc(data.email ?? "")} · ` +
+    `<span class="pill" style="background:${premium ? "#FFF7ED" : "#F8FAFC"};` +
+    `color:${premium ? "#B45309" : "#64748B"}">` +
+    `${premium ? "PREMIUM" : "FREE"}</span>`;
+}
+
+async function openTicket(id){
+  current = tickets.find(t => t.id === id);
+  if (!current) return;
+
+  show("view-ticket");
+  $("t-subject").textContent = current.subject;
+
+  // Who raised this, and whether they are paying. Support was
+  // previously answering an anonymous voice - no name, no email, and
+  // no way to tell a member (4-hour deadline) from a free user
+  // (24-hour), which is exactly what decides how urgent this is.
+  const overdue = current.respond_by && new Date(current.respond_by) < new Date();
+
+  $("t-meta").textContent =
+    current.category + " · raised " + when(current.created_at) +
+    (overdue ? " · OVERDUE" : "");
+
+  $("t-meta").style.color = overdue ? "var(--danger)" : "";
+
+  loadCustomer(current.user_id, id);
+
+  $("t-status").value = current.status;
+  $("t-priority").value = current.priority ?? "normal";
+  $("reply").value = "";
+  $("internal").checked = false;
+  $("reply-err").textContent = "";
+  $("head-err").textContent = "";
+  updateReplyMode();
+
+  $("t-assignee").innerHTML =
+    `<option value="">Unassigned</option>` +
+    staff.map(s => `<option value="${s.user_id}">${esc(
+      s.user_id === me.id ? s.email + " (you)" : s.email
+    )}${s.available ? "" : " — away"}</option>`).join("");
+  $("t-assignee").value = current.assigned_to ?? "";
+
+  $("thread").innerHTML = '<div class="empty">Loading…</div>';
+
+  const { data, error } = await db.from("ticket_messages")
+    .select("*").eq("ticket_id", id).order("created_at", { ascending:true });
+
+  if (error) { $("thread").innerHTML = `<div class="empty">${esc(error.message)}</div>`; return; }
+
+  const opening = `<div class="msg user">
+    <div class="from">Traveller · ${when(current.created_at)}</div>
+    <div class="body">${esc(current.body)}</div></div>`;
+
+  const rest = (data ?? []).map(m => {
+    const cls = m.internal ? "note" : (m.from_staff ? "staff" : "user");
+    const who = m.internal
+      ? "🔒 Internal note · " + nameOf(m.author_id)
+      : (m.from_staff ? "Support · " + nameOf(m.author_id) : "Traveller");
+    return `<div class="msg ${cls}">
+      <div class="from">${esc(who)} · ${when(m.created_at)}</div>
+      <div class="body">${esc(m.body)}</div></div>`;
+  }).join("");
+
+  $("thread").innerHTML = opening + rest;
+}
+
+$("back-to-list").onclick = () => load();
+
+async function patch(changes, revert){
+  const { error } = await db.from("support_tickets")
+    .update({ ...changes, updated_at: new Date().toISOString() })
+    .eq("id", current.id);
+
+  if (error) { $("head-err").textContent = error.message; revert(); return false; }
+
+  $("head-err").textContent = "";
+  Object.assign(current, changes);
+  return true;
+}
+
+$("t-status").onchange = () =>
+  patch({ status: $("t-status").value }, () => { $("t-status").value = current.status; });
+
+$("t-priority").onchange = () =>
+  patch({ priority: $("t-priority").value }, () => { $("t-priority").value = current.priority; });
+
+$("t-assignee").onchange = () => {
+  const to = $("t-assignee").value || null;
+  patch({ assigned_to: to, assigned_at: to ? new Date().toISOString() : null },
+        () => { $("t-assignee").value = current.assigned_to ?? ""; });
+};
+
+// ============================================================
+// REPLY
+// ============================================================
+
+function updateReplyMode(){
+  const note = $("internal").checked;
+  $("reply-title").textContent = note ? "Internal note" : "Reply to traveller";
+  $("reply-hint").textContent = note
+    ? "Only staff can see this. The traveller never will."
+    : "They see this in the app under Help & Support.";
+  $("reply").placeholder = note
+    ? "Note for your team — what you checked, what you found…"
+    : "Write your reply…";
+}
+
+$("internal").onchange = updateReplyMode;
+
+$("send-reply").onclick = async () => {
+  const body = $("reply").value.trim();
+  if (!body) return;
+
+  const note = $("internal").checked;
+
+  $("send-reply").disabled = true;
+  $("reply-err").textContent = "";
+
+  const { error } = await db.from("ticket_messages").insert({
+    ticket_id: current.id,
+    author_id: me.id,
+    body,
+    from_staff: true,
+    internal: note,
+  });
+
+  $("send-reply").disabled = false;
+
+  if (error) { $("reply-err").textContent = error.message; return; }
+
+  // Answering implies it is being worked on. A private note does not -
+  // jotting something down is not the same as responding.
+  if (!note && current.status === "open") {
+    await patch({ status: "in_progress" }, () => {});
+    $("t-status").value = "in_progress";
+  }
+
+  openTicket(current.id);
+};
+
+start();
+</script>
+</body>
+</html>

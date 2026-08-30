@@ -2,20 +2,32 @@ import 'nearby_place_model.dart';
 
 class Destination {
   final String name;
-  final String category;
+
+  /// Every category this destination genuinely belongs to.
+  ///
+  /// This was a single String, which is why Ananthagiri Hills - a
+  /// cheap two-day trip with a trekking trail - only ever showed up
+  /// under "Weekend Trips" while Budget, Adventure and Hidden Gems
+  /// sat empty.
+  final List<String> categories;
+
+  /// Bundled asset used as the fallback cover.
   final String image;
+
+  /// Photos for the details gallery. May be empty.
+  final List<String> images;
+
   final String description;
   final String duration;
   final String distance;
   final String budget;
   final double rating;
 
-  // NEW
   final List<NearbyPlace> nearbyPlaces;
 
   const Destination({
     required this.name,
-    required this.category,
+    required this.categories,
     required this.image,
     required this.description,
     required this.duration,
@@ -23,5 +35,54 @@ class Destination {
     required this.budget,
     required this.rating,
     required this.nearbyPlaces,
+    this.images = const [],
   });
+
+  /// The bundled asset, falling back to a remote photo.
+  ///
+  /// The asset is preferred because it is an actual picture of this
+  /// place, while the entries in [images] are generic stock travel
+  /// photos. It also loads offline and cannot 404, so a tile never
+  /// falls through to a placeholder icon just because a remote host
+  /// dropped the request.
+  String? get coverImage {
+    if (image.isNotEmpty) return image;
+
+    return images.isEmpty ? null : images.first;
+  }
+
+  /// Photos for the gallery, always including the cover.
+  List<String> get galleryImages {
+    return [
+      if (image.isNotEmpty) image,
+      ...images,
+    ];
+  }
+
+  bool isInCategory(String category) {
+    final target = category.trim().toLowerCase();
+
+    return categories.any((c) => c.trim().toLowerCase() == target);
+  }
+
+  /// Whether this destination matches a free-text search.
+  ///
+  /// Also searches nearby place names, so "caves" finds Araku Valley
+  /// through Borra Caves.
+  bool matchesQuery(String query) {
+    final q = query.trim().toLowerCase();
+
+    if (q.isEmpty) return true;
+
+    if (name.toLowerCase().contains(q)) return true;
+    if (description.toLowerCase().contains(q)) return true;
+    if (budget.toLowerCase().contains(q)) return true;
+
+    if (categories.any((c) => c.toLowerCase().contains(q))) return true;
+
+    return nearbyPlaces.any(
+      (p) =>
+          p.name.toLowerCase().contains(q) || p.type.toLowerCase().contains(q),
+    );
+  }
 }

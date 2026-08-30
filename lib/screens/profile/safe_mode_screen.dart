@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../emergency_contacts_screen.dart';
+import 'quiet_hours_screen.dart';
+
 class SafeModeScreen extends StatefulWidget {
   const SafeModeScreen({super.key});
 
@@ -24,7 +27,7 @@ class _SafeModeScreenState extends State<SafeModeScreen> {
 
           SwitchListTile(
             title: const Text("Enable Safe Mode"),
-            subtitle: const Text("Activate TripConnect safety features"),
+            subtitle: const Text("Activate Batasari safety features"),
             value: safeMode,
             onChanged: (value) {
               setState(() {
@@ -45,18 +48,33 @@ class _SafeModeScreenState extends State<SafeModeScreen> {
             },
           ),
 
+          // These two had empty onTap handlers despite showing a
+          // chevron, even though both screens exist and are wired
+          // correctly from the profile menu.
           ListTile(
             leading: const Icon(Icons.people),
             title: const Text("Emergency Contacts"),
             trailing: const Icon(Icons.arrow_forward_ios),
-            onTap: () {},
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const EmergencyContactsScreen(),
+                ),
+              );
+            },
           ),
 
           ListTile(
             leading: const Icon(Icons.nightlight_round),
             title: const Text("Quiet Hours"),
             trailing: const Icon(Icons.arrow_forward_ios),
-            onTap: () {},
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const QuietHoursScreen()),
+              );
+            },
           ),
 
           SwitchListTile(

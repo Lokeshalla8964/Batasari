@@ -1,9 +1,24 @@
 import 'package:flutter/material.dart';
 
-class AddPassengerScreen extends StatefulWidget {
-  final Map<String, dynamic>? passenger;
+import '../../models/passenger_model.dart';
 
-  const AddPassengerScreen({super.key, this.passenger});
+class AddPassengerScreen extends StatefulWidget {
+  /// The transport this passenger is travelling by. Decides which
+  /// extra details the form asks for.
+  final TransportMode mode;
+
+  /// Non-null when editing an existing passenger.
+  final Passenger? passenger;
+
+  /// 1-based position, shown in the app bar ("Passenger 2 of 3").
+  final int? passengerNumber;
+
+  const AddPassengerScreen({
+    super.key,
+    required this.mode,
+    this.passenger,
+    this.passengerNumber,
+  });
 
   @override
   State<AddPassengerScreen> createState() => _AddPassengerScreenState();
@@ -17,29 +32,78 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
   late final TextEditingController phoneController;
   late final TextEditingController emailController;
 
+  // Transport-specific controllers.
+  late final TextEditingController idNumberController;
+
+  late final TextEditingController irctcController;
+  late final TextEditingController pickupAddressController;
+  late final TextEditingController pickupLandmarkController;
+  late final TextEditingController alternateContactController;
+
   bool savePassenger = true;
+
+  // Transport-specific selections.
+  String? seatPreference;
+  String? berthPreference;
+  String? idType;
+  String? gender;
+  DateTime? dateOfBirth;
 
   @override
   void initState() {
     super.initState();
 
+    final existing = widget.passenger;
+
     firstNameController = TextEditingController(
-      text: widget.passenger?["firstName"]?.toString() ?? "",
+      text: existing?.firstName ?? "",
     );
 
-    lastNameController = TextEditingController(
-      text: widget.passenger?["lastName"]?.toString() ?? "",
+    lastNameController = TextEditingController(text: existing?.lastName ?? "");
+
+    phoneController = TextEditingController(text: existing?.phone ?? "");
+
+    emailController = TextEditingController(text: existing?.email ?? "");
+
+    idNumberController = TextEditingController(text: existing?.idNumber ?? "");
+
+    irctcController = TextEditingController(text: existing?.irctcUserId ?? "");
+
+    pickupAddressController = TextEditingController(
+      text: existing?.pickupAddress ?? "",
     );
 
-    phoneController = TextEditingController(
-      text: widget.passenger?["phone"]?.toString() ?? "",
+    pickupLandmarkController = TextEditingController(
+      text: existing?.pickupLandmark ?? "",
     );
 
-    emailController = TextEditingController(
-      text: widget.passenger?["email"]?.toString() ?? "",
+    alternateContactController = TextEditingController(
+      text: existing?.alternateContact ?? "",
     );
 
-    savePassenger = widget.passenger?["savePassenger"] ?? true;
+    savePassenger = existing?.savePassenger ?? true;
+
+    seatPreference = existing?.seatPreference ?? PassengerOptions.noPreference;
+
+    berthPreference =
+        existing?.berthPreference ?? PassengerOptions.noPreference;
+
+    gender = existing?.gender;
+
+    // Only reuse the stored ID type when it is valid for this mode -
+    // a Voter ID carried over from a train booking is not accepted
+    // on a flight.
+    final storedIdType = existing?.idType;
+
+    if (storedIdType != null && _idTypesForMode.contains(storedIdType)) {
+      idType = storedIdType;
+    }
+
+    final storedDob = existing?.dateOfBirth;
+
+    if (storedDob != null && storedDob.isNotEmpty) {
+      dateOfBirth = DateTime.tryParse(storedDob);
+    }
   }
 
   @override
@@ -48,8 +112,50 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
     lastNameController.dispose();
     phoneController.dispose();
     emailController.dispose();
+    idNumberController.dispose();
+    irctcController.dispose();
+    pickupAddressController.dispose();
+    pickupLandmarkController.dispose();
+    alternateContactController.dispose();
 
     super.dispose();
+  }
+
+  // ============================================================
+  // MODE HELPERS
+  // ============================================================
+
+  List<String> get _idTypesForMode {
+    if (widget.mode == TransportMode.flight) {
+      return PassengerOptions.flightIdTypes;
+    }
+
+    return PassengerOptions.trainIdTypes;
+  }
+
+  String _formatDate(DateTime date) {
+    final day = date.day.toString().padLeft(2, '0');
+    final month = date.month.toString().padLeft(2, '0');
+
+    return "$day/$month/${date.year}";
+  }
+
+  Future<void> _pickDateOfBirth() async {
+    final now = DateTime.now();
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: dateOfBirth ?? DateTime(now.year - 25),
+      firstDate: DateTime(1920),
+      lastDate: now,
+      helpText: "Select date of birth",
+    );
+
+    if (picked == null) return;
+
+    setState(() {
+      dateOfBirth = picked;
+    });
   }
 
   // ============================================================
@@ -109,15 +215,500 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
       return;
     }
 
-    final passenger = <String, dynamic>{
-      "firstName": firstNameController.text.trim(),
-      "lastName": lastNameController.text.trim(),
-      "phone": phoneController.text.trim(),
-      "email": emailController.text.trim(),
-      "savePassenger": savePassenger,
-    };
+    final mode = widget.mode;
+
+    String? forMode(TransportMode m, String? value) {
+      return mode == m ? value : null;
+    }
+
+    // Keep only what this mode actually collected. Fields belonging
+    // to other modes are dropped rather than carried over as stale
+    // data - except the back-filled boarding points, which are
+    // preserved via copyWith below.
+    final passenger = Passenger(
+      firstName: firstNameController.text.trim(),
+      lastName: lastNameController.text.trim(),
+      phone: phoneController.text.trim(),
+      email: emailController.text.trim(),
+      savePassenger: savePassenger,
+      mode: mode,
+      seatPreference: forMode(TransportMode.bus, seatPreference),
+      berthPreference: forMode(TransportMode.train, berthPreference),
+      irctcUserId: mode == TransportMode.train
+          ? irctcController.text.trim()
+          : null,
+      idType: (mode == TransportMode.train || mode == TransportMode.flight)
+          ? idType
+          : null,
+      idNumber: (mode == TransportMode.train || mode == TransportMode.flight)
+          ? idNumberController.text.trim().toUpperCase()
+          : null,
+      dateOfBirth: mode == TransportMode.flight && dateOfBirth != null
+          ? dateOfBirth!.toIso8601String().split('T').first
+          : null,
+      gender: forMode(TransportMode.flight, gender),
+      pickupAddress: forMode(
+        TransportMode.cab,
+        pickupAddressController.text.trim(),
+      ),
+      pickupLandmark: forMode(
+        TransportMode.cab,
+        pickupLandmarkController.text.trim(),
+      ),
+      alternateContact: forMode(
+        TransportMode.cab,
+        alternateContactController.text.trim(),
+      ),
+      // Carry across the booking's boarding/dropping point so an
+      // edit does not wipe what createTrip back-filled.
+      boardingPointName: widget.passenger?.boardingPointName,
+      boardingPointTime: widget.passenger?.boardingPointTime,
+      droppingPointName: widget.passenger?.droppingPointName,
+      droppingPointTime: widget.passenger?.droppingPointTime,
+    );
 
     Navigator.pop(context, passenger);
+  }
+
+  // ============================================================
+  // SHARED PIECES
+  // ============================================================
+
+  Widget _heading(String title, String subtitle) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          title,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+        ),
+
+        const SizedBox(height: 6),
+
+        Text(
+          subtitle,
+          style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+        ),
+
+        const SizedBox(height: 15),
+      ],
+    );
+  }
+
+  /// A chip row that participates in Form validation.
+  ///
+  /// ChoiceChip is not a FormField, so without this wrapper
+  /// form.validate() would ignore it and the Save button would
+  /// silently do nothing.
+  Widget _chipField({
+    required String label,
+    required List<String> options,
+    required String? value,
+    required ValueChanged<String> onSelected,
+    String? Function(String?)? validator,
+  }) {
+    return FormField<String>(
+      initialValue: value,
+      validator: validator,
+      builder: (state) {
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: options.map((option) {
+                return ChoiceChip(
+                  label: Text(option, style: const TextStyle(fontSize: 12)),
+                  selected: value == option,
+                  onSelected: (_) {
+                    onSelected(option);
+                    state.didChange(option);
+                  },
+                );
+              }).toList(),
+            ),
+
+            if (state.hasError) ...[
+              const SizedBox(height: 6),
+              Text(
+                state.errorText ?? "",
+                style: TextStyle(fontSize: 12, color: Colors.red.shade700),
+              ),
+            ],
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _infoTile(String message) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade100,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.grey.shade300),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, size: 20, color: Colors.grey.shade600),
+
+          const SizedBox(width: 10),
+
+          Expanded(
+            child: Text(
+              message,
+              style: TextStyle(
+                fontSize: 12,
+                height: 1.45,
+                color: Colors.grey.shade700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _idFields() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DropdownButtonFormField<String>(
+          initialValue: idType,
+          isExpanded: true,
+          decoration: inputDecoration(
+            label: "ID Type",
+            icon: Icons.badge_outlined,
+          ),
+          items: _idTypesForMode.map((type) {
+            return DropdownMenuItem<String>(value: type, child: Text(type));
+          }).toList(),
+          onChanged: (value) {
+            setState(() {
+              idType = value;
+            });
+          },
+          validator: (value) {
+            if (value == null || value.isEmpty) {
+              return "Select an ID type";
+            }
+
+            return null;
+          },
+        ),
+
+        const SizedBox(height: 15),
+
+        TextFormField(
+          controller: idNumberController,
+          textCapitalization: TextCapitalization.characters,
+          decoration: inputDecoration(
+            label: "ID Number",
+            hint: idType == "Aadhaar" ? "12 digits" : "As printed on your ID",
+            icon: Icons.confirmation_number_outlined,
+          ),
+          validator: (value) => PassengerOptions.validateId(idType, value),
+        ),
+      ],
+    );
+  }
+
+  // ============================================================
+  // TRANSPORT-SPECIFIC SECTION
+  // ============================================================
+
+  Widget _modeSection() {
+    switch (widget.mode) {
+      // --------------------------------------------------------
+      // BUS
+      // --------------------------------------------------------
+      case TransportMode.bus:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _heading(
+              "Bus Preferences",
+              "We will try to match this when seats are assigned.",
+            ),
+
+            _chipField(
+              label: "Seat preference",
+              options: PassengerOptions.seatPreferences,
+              value: seatPreference,
+              onSelected: (value) {
+                setState(() {
+                  seatPreference = value;
+                });
+              },
+            ),
+
+            const SizedBox(height: 15),
+
+            _infoTile(
+              "Boarding and dropping points are chosen once for the "
+              "whole booking in the next step, so you do not need to "
+              "enter them for each passenger.",
+            ),
+          ],
+        );
+
+      // --------------------------------------------------------
+      // TRAIN
+      // --------------------------------------------------------
+      case TransportMode.train:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _heading(
+              "Train Details",
+              "Indian Railways requires a valid ID for every passenger.",
+            ),
+
+            _chipField(
+              label: "Berth preference",
+              options: PassengerOptions.berthPreferences,
+              value: berthPreference,
+              onSelected: (value) {
+                setState(() {
+                  berthPreference = value;
+                });
+              },
+            ),
+
+            const SizedBox(height: 18),
+
+            TextFormField(
+              controller: irctcController,
+              autocorrect: false,
+              textCapitalization: TextCapitalization.none,
+              decoration: const InputDecoration(
+                labelText: "IRCTC user ID",
+                hintText: "The username you log in to IRCTC with",
+                prefixIcon: Icon(Icons.badge_outlined),
+              ),
+              validator: PassengerOptions.validateIrctcId,
+            ),
+
+            const SizedBox(height: 8),
+
+            // Said plainly, because the field is collected before it can
+            // be used - booking through IRCTC needs an authorised
+            // partner agreement, not just the ID.
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.info_outline,
+                  size: 15,
+                  color: Colors.grey.shade600,
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    "Train tickets are issued against an IRCTC account. "
+                    "Batasari saves this for your booking and never uses "
+                    "it to log in for you.",
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.45,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 18),
+
+            _idFields(),
+          ],
+        );
+
+      // --------------------------------------------------------
+      // FLIGHT
+      // --------------------------------------------------------
+      case TransportMode.flight:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _heading(
+              "Flight Details",
+              "These must match the passenger's government ID exactly.",
+            ),
+
+            // DATE OF BIRTH
+            FormField<DateTime>(
+              initialValue: dateOfBirth,
+              validator: (_) {
+                if (dateOfBirth == null) {
+                  return "Date of birth is required";
+                }
+
+                if (!dateOfBirth!.isBefore(DateTime.now())) {
+                  return "Date of birth must be in the past";
+                }
+
+                return null;
+              },
+              builder: (state) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    InkWell(
+                      onTap: () async {
+                        await _pickDateOfBirth();
+                        state.didChange(dateOfBirth);
+                      },
+                      child: InputDecorator(
+                        decoration: inputDecoration(
+                          label: "Date of Birth",
+                          icon: Icons.cake_outlined,
+                        ),
+                        child: Text(
+                          dateOfBirth == null
+                              ? "Select date"
+                              : _formatDate(dateOfBirth!),
+                          style: TextStyle(
+                            fontSize: 15,
+                            color: dateOfBirth == null
+                                ? Colors.grey.shade600
+                                : Colors.black,
+                          ),
+                        ),
+                      ),
+                    ),
+
+                    if (state.hasError) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        state.errorText ?? "",
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Colors.red.shade700,
+                        ),
+                      ),
+                    ],
+                  ],
+                );
+              },
+            ),
+
+            const SizedBox(height: 18),
+
+            _chipField(
+              label: "Gender",
+              options: PassengerOptions.genders,
+              value: gender,
+              onSelected: (value) {
+                setState(() {
+                  gender = value;
+                });
+              },
+              validator: (_) => gender == null ? "Select a gender" : null,
+            ),
+
+            const SizedBox(height: 18),
+
+            _idFields(),
+          ],
+        );
+
+      // --------------------------------------------------------
+      // CAB
+      // --------------------------------------------------------
+      case TransportMode.cab:
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _heading(
+              "Pickup Details",
+              "The driver will use this to reach the passenger.",
+            ),
+
+            TextFormField(
+              controller: pickupAddressController,
+              maxLines: 2,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: inputDecoration(
+                label: "Pickup Address",
+                hint: "House / street / area",
+                icon: Icons.location_on_outlined,
+              ),
+              validator: (value) {
+                final address = value?.trim() ?? "";
+
+                if (address.isEmpty) {
+                  return "Pickup address is required";
+                }
+
+                if (address.length < 10) {
+                  return "Enter a more complete address";
+                }
+
+                return null;
+              },
+            ),
+
+            const SizedBox(height: 15),
+
+            TextFormField(
+              controller: pickupLandmarkController,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: inputDecoration(
+                label: "Landmark (optional)",
+                hint: "Example: Near Metro Station",
+                icon: Icons.place_outlined,
+              ),
+            ),
+
+            const SizedBox(height: 15),
+
+            TextFormField(
+              controller: alternateContactController,
+              keyboardType: TextInputType.phone,
+              decoration: inputDecoration(
+                label: "Alternate Contact (optional)",
+                hint: "Another number the driver can call",
+                icon: Icons.phone_in_talk_outlined,
+              ),
+              validator: (value) {
+                final alternate = value?.trim() ?? "";
+
+                if (alternate.isEmpty) return null;
+
+                if (!RegExp(r'^[0-9]{10}$').hasMatch(alternate)) {
+                  return "Enter a valid 10-digit number";
+                }
+
+                if (alternate == phoneController.text.trim()) {
+                  return "Use a number different from the main contact";
+                }
+
+                return null;
+              },
+            ),
+          ],
+        );
+
+      // --------------------------------------------------------
+      // NO TRANSPORT SELECTED
+      // --------------------------------------------------------
+      case TransportMode.none:
+        return const SizedBox.shrink();
+    }
   }
 
   // ============================================================
@@ -128,6 +719,8 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
   Widget build(BuildContext context) {
     final bool isEditing = widget.passenger != null;
 
+    final bool hasModeSection = widget.mode != TransportMode.none;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
 
@@ -136,9 +729,24 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
         surfaceTintColor: Colors.white,
         elevation: 0,
         centerTitle: true,
-        title: Text(
-          isEditing ? "Edit Passenger" : "Add Passenger",
-          style: const TextStyle(fontWeight: FontWeight.w700),
+        title: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              isEditing ? "Edit Passenger" : "Add Passenger",
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+
+            if (widget.passengerNumber != null)
+              Text(
+                "Passenger ${widget.passengerNumber}",
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+          ],
         ),
       ),
 
@@ -192,8 +800,11 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                       const SizedBox(height: 6),
 
                       Text(
-                        "These details can be reused for supported "
-                        "transport and booking services.",
+                        hasModeSection
+                            ? "Collecting the details required for your "
+                                  "${widget.mode.label} booking."
+                            : "These details can be reused for supported "
+                                  "transport and booking services.",
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 12.5,
@@ -201,6 +812,21 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                           color: Colors.grey.shade600,
                         ),
                       ),
+
+                      if (hasModeSection) ...[
+                        const SizedBox(height: 12),
+
+                        Chip(
+                          avatar: Icon(widget.mode.icon, size: 18),
+                          label: Text(
+                            widget.mode.label,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -264,7 +890,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                       return "Last name is required";
                     }
 
-                    if (value.trim().length < 1) {
+                    if (value.trim().isEmpty) {
                       return "Enter a valid last name";
                     }
 
@@ -345,6 +971,15 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                   },
                 ),
 
+                // ========================================================
+                // TRANSPORT-SPECIFIC DETAILS
+                // ========================================================
+                if (hasModeSection) ...[
+                  const SizedBox(height: 25),
+
+                  _modeSection(),
+                ],
+
                 const SizedBox(height: 20),
 
                 // ========================================================
@@ -409,7 +1044,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
 
                       Expanded(
                         child: Text(
-                          "TripConnect will not ask for the same "
+                          "Batasari will not ask for the same "
                           "information repeatedly. Additional details "
                           "will only be requested when a selected "
                           "booking provider requires them.",

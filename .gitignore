@@ -49,3 +49,32 @@ node_modules/
 node_modules/
 .env
 *.log
+
+# ============================================================
+# SECRETS — NEVER COMMIT
+# ============================================================
+
+# Razorpay keys, Supabase service_role, mail provider keys
+.env
+.env.*
+!.env.example
+
+# Android signing. Leaking the keystore lets someone ship a fake
+# update as you; losing it means you can never update the app again.
+*.keystore
+*.jks
+key.properties
+android/key.properties
+
+# Firebase / Google service configs
+google-services.json
+GoogleService-Info.plist
+
+# Certificates and private keys
+*.pem
+*.p12
+*.pfx
+*.cer
+
+# Gradle build output for the android module
+android/build/

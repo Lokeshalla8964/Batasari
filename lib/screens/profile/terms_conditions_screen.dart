@@ -39,7 +39,7 @@ class TermsConditionsScreen extends StatelessWidget {
           children: [
             buildSection(
               "Acceptance of Terms",
-              "By creating an account or using TripConnect, you agree to these Terms & Conditions. If you do not agree, please discontinue using the app.",
+              "By creating an account or using Batasari, you agree to these Terms & Conditions. If you do not agree, please discontinue using the app.",
             ),
 
             buildSection(
@@ -49,17 +49,17 @@ class TermsConditionsScreen extends StatelessWidget {
 
             buildSection(
               "Travel Connections",
-              "TripConnect helps travelers connect with each other. Users are responsible for their own decisions when meeting or traveling with others.",
+              "Batasari helps travelers connect with each other. Users are responsible for their own decisions when meeting or traveling with others.",
             ),
 
             buildSection(
               "Bookings & Payments",
-              "Bookings made through TripConnect or partner services are subject to the respective provider's terms. TripConnect may receive a commission from partner bookings at no extra cost to the user.",
+              "Bookings made through Batasari or partner services are subject to the respective provider's terms. Batasari may receive a commission from partner bookings at no extra cost to the user.",
             ),
 
             buildSection(
               "Safety",
-              "Users should exercise caution when interacting with other travelers. TripConnect provides safety features but cannot guarantee the actions of third parties.",
+              "Users should exercise caution when interacting with other travelers. Batasari provides safety features but cannot guarantee the actions of third parties.",
             ),
 
             buildSection(
@@ -69,12 +69,12 @@ class TermsConditionsScreen extends StatelessWidget {
 
             buildSection(
               "Account Suspension",
-              "TripConnect reserves the right to suspend or terminate accounts that violate these Terms & Conditions or applicable laws.",
+              "Batasari reserves the right to suspend or terminate accounts that violate these Terms & Conditions or applicable laws.",
             ),
 
             buildSection(
               "Limitation of Liability",
-              "TripConnect is not liable for losses, damages, travel disruptions, or disputes arising from the use of the platform or third-party services.",
+              "Batasari is not liable for losses, damages, travel disruptions, or disputes arising from the use of the platform or third-party services.",
             ),
 
             buildSection(
@@ -84,7 +84,7 @@ class TermsConditionsScreen extends StatelessWidget {
 
             buildSection(
               "Contact Us",
-              "If you have any questions regarding these Terms & Conditions, please contact the TripConnect support team through the Help & Support section.",
+              "If you have any questions regarding these Terms & Conditions, please contact the Batasari support team through the Help & Support section.",
             ),
 
             const SizedBox(height: 20),

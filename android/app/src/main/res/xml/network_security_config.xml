@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Android 9+ blocks plain HTTP by default, and the Batasari backend
+  is served over http:// during development, so without this every
+  request fails.
+
+  base-config permits cleartext everywhere. That is deliberately blunt:
+  a per-domain list did not reliably match "localhost" (the host used
+  when the phone is tethered and the port forwarded with
+  `adb reverse tcp:3000 tcp:3000`), and chasing that cost more time
+  than it was worth. It matches what Flutter's own debug manifest does.
+
+  BEFORE SHIPPING TO THE PLAY STORE:
+  serve the backend over HTTPS, then delete this file and the
+  android:networkSecurityConfig attribute in AndroidManifest.xml.
+  Leaving this in a public release would let any network carry the
+  app's traffic in the clear.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

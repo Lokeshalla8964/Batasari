@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:tripconnect/screens/payment/payment_success_screen.dart';
+import 'package:batasari/routing/route_names.dart';
+import 'package:batasari/screens/payment/payment_success_screen.dart';
 
 class PaymentMethodScreen extends StatefulWidget {
   final double amount;
@@ -119,29 +120,38 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
 
           const SizedBox(height: 15),
 
-          ...paymentMethods.map((method) {
-            return Card(
-              margin: const EdgeInsets.only(bottom: 12),
+          // The selection is owned by RadioGroup now. Each tile
+          // only declares its own value; groupValue/onChanged on
+          // RadioListTile were deprecated after Flutter 3.32.
+          RadioGroup<String>(
+            groupValue: selectedMethod,
 
-              child: RadioListTile<String>(
-                value: method["title"],
+            onChanged: (value) {
+              if (value == null) return;
 
-                groupValue: selectedMethod,
+              setState(() {
+                selectedMethod = value;
+              });
+            },
 
-                secondary: Icon(method["icon"]),
+            child: Column(
+              children: paymentMethods.map((method) {
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
 
-                title: Text(method["title"]),
+                  child: RadioListTile<String>(
+                    value: method["title"],
 
-                subtitle: Text(method["subtitle"]),
+                    secondary: Icon(method["icon"]),
 
-                onChanged: (value) {
-                  setState(() {
-                    selectedMethod = value!;
-                  });
-                },
-              ),
-            );
-          }).toList(),
+                    title: Text(method["title"]),
+
+                    subtitle: Text(method["subtitle"]),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
 
           const SizedBox(height: 100),
         ],
@@ -181,15 +191,17 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen> {
 
                 await Future.delayed(const Duration(seconds: 2));
 
-                if (!mounted) return;
+                // Guard the same context we are about to use.
+                // `mounted` checks the State, which the analyzer
+                // treats as unrelated to this build() context.
+                if (!context.mounted) return;
 
                 Navigator.pop(context);
 
-                // TODO:
-                // Replace this with your Payment Success Screen
                 Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(
+                    settings: const RouteSettings(name: kPaymentRouteName),
                     builder: (_) => PaymentSuccessScreen(
                       amount: widget.amount,
                       paymentMethod: selectedMethod,

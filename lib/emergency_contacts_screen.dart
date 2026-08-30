@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+
 import 'add_contact_screen.dart';
+import 'services/launch_service.dart';
 
 class EmergencyContact {
   final String name;
@@ -34,6 +36,46 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
       relationship: "Mother",
     ),
   ];
+
+  // ============================================================
+  // CALL / SMS
+  // ============================================================
+  //
+  // These buttons previously only showed a "Calling..." snackbar and
+  // never dialled anything. On an emergency screen that is the worst
+  // possible failure - the user believes help is being contacted.
+
+  Future<void> _callContact(EmergencyContact contact) async {
+    final ok = await LaunchService.call(contact.phone);
+
+    if (!ok && mounted) {
+      _showLaunchFailure("start a call to", contact);
+    }
+  }
+
+  Future<void> _smsContact(EmergencyContact contact) async {
+    final ok = await LaunchService.sms(
+      contact.phone,
+      message: "I need help. Sent from Batasari.",
+    );
+
+    if (!ok && mounted) {
+      _showLaunchFailure("open a message to", contact);
+    }
+  }
+
+  void _showLaunchFailure(String action, EmergencyContact contact) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          "Could not $action ${contact.name}. "
+          "Dial ${contact.phone} directly.",
+        ),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 5),
+      ),
+    );
+  }
 
   Future<void> addContact() async {
     if (contacts.length >= 5) {
@@ -138,15 +180,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
                           children: [
                             Expanded(
                               child: ElevatedButton.icon(
-                                onPressed: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        "Calling ${contact.name}...",
-                                      ),
-                                    ),
-                                  );
-                                },
+                                onPressed: () => _callContact(contact),
                                 icon: const Icon(Icons.call),
                                 label: const Text("Call"),
                                 style: ElevatedButton.styleFrom(
@@ -160,15 +194,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
 
                             Expanded(
                               child: ElevatedButton.icon(
-                                onPressed: () {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: Text(
-                                        "Opening SMS for ${contact.name}...",
-                                      ),
-                                    ),
-                                  );
-                                },
+                                onPressed: () => _smsContact(contact),
                                 icon: const Icon(Icons.sms),
                                 label: const Text("SMS"),
                                 style: ElevatedButton.styleFrom(

@@ -23,11 +23,22 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
   bool showConfirmPassword = false;
 
   void savePassword() {
-    if (_formKey.currentState!.validate()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Password changed successfully.")),
-      );
-    }
+    if (!_formKey.currentState!.validate()) return;
+
+    // There is no account system yet, so nothing can actually change
+    // the password. Saying "Password changed successfully" told a
+    // user with a compromised account that they had secured it -
+    // which is worse than saying nothing.
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text(
+          "Password changes are not available yet. "
+          "This will work once accounts are enabled.",
+        ),
+        behavior: SnackBarBehavior.floating,
+        duration: Duration(seconds: 4),
+      ),
+    );
   }
 
   @override

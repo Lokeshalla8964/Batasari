@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/trip_plan_model.dart';
+import '../../routing/route_names.dart';
 import '../payment/payment_screen.dart';
 
 class BookingScreen extends StatelessWidget {
@@ -176,6 +177,9 @@ class BookingScreen extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
+                            settings: const RouteSettings(
+                              name: kPaymentRouteName,
+                            ),
                             builder: (_) => PaymentScreen(trip: trip),
                           ),
                         );

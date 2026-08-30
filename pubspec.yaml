@@ -1,5 +1,5 @@
-name: tripconnect
-description: "A new Flutter project"
+name: batasari
+description: "Batasari - plan the trip, split the cost, never travel alone."
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -19,6 +19,11 @@ dependencies:
   supabase_flutter: ^2.17.1
   url_launcher: ^6.3.2
   http: ^1.6.0
+  shared_preferences: ^2.3.2
+  share_plus: ^10.1.2
+  path_provider: ^2.1.5
+  pdf: ^3.11.1
+  image_picker: ^1.1.2
   
 dev_dependencies:
   flutter_test:
@@ -31,6 +36,19 @@ flutter:
 
   assets:
     - assets/images/destinations/
+    - assets/brand/
+
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
   # Uncomment this when you create the assets folder.
   # assets:
   #   - assets/

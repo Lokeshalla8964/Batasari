@@ -8,6 +8,10 @@ class Traveler {
   final String about;
   final List<String> interests;
 
+  /// When they are going, e.g. "next weekend". Optional so the four
+  /// existing call sites keep compiling.
+  final String? when;
+
   Traveler({
     required this.id,
     required this.username,
@@ -17,5 +21,6 @@ class Traveler {
     required this.gender,
     required this.about,
     required this.interests,
+    this.when,
   });
 }

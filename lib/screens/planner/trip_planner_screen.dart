@@ -1,13 +1,26 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../services/api_services.dart';
+import '../../services/trip_store.dart';
 import '../../models/trip_plan_model.dart';
+import '../../models/passenger_model.dart';
+import '../../models/transport_model.dart';
+import '../../models/nearby_place_model.dart';
+import '../../routing/route_names.dart';
+import '../../widgets/passenger_card.dart';
+import 'nearby_places_screen.dart';
 import '../trip_results_screen.dart';
 import '../payment/add_passenger_screen.dart';
 import '../transport/transport_selection_screen.dart';
 import '../planner/hotel_selection_screen.dart';
+import '../../widgets/place_autocomplete_field.dart';
 
 class TripPlannerScreen extends StatefulWidget {
-  const TripPlannerScreen({super.key});
+  /// Pre-fills the destination field, used when arriving from a
+  /// destination page in Explore.
+  final String? initialDestination;
+
+  const TripPlannerScreen({super.key, this.initialDestination});
 
   @override
   State<TripPlannerScreen> createState() => _TripPlannerScreenState();
@@ -19,8 +32,20 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   // ============================================================
 
   final TextEditingController fromController = TextEditingController();
+  final TextEditingController budgetController = TextEditingController();
 
   final TextEditingController destinationController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+
+    final preset = widget.initialDestination;
+
+    if (preset != null && preset.trim().isNotEmpty) {
+      destinationController.text = preset.trim();
+    }
+  }
 
   DateTime? departureDate;
   DateTime? returnDate;
@@ -37,7 +62,16 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   // PASSENGERS
   // ============================================================
 
-  final List<Map<String, dynamic>> passengers = [];
+  final List<Passenger> passengers = [];
+
+  // ============================================================
+  // TRANSPORT MODE
+  // ============================================================
+
+  // Defaults to Bus, which is what the app hardcoded before the
+  // chooser existed - so behaviour is unchanged for anyone who
+  // ignores it.
+  TransportMode selectedMode = TransportMode.bus;
 
   // ============================================================
   // TRIP TYPE
@@ -58,6 +92,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   // ============================================================
 
   final List<String> selectedInterests = [];
+
+  /// Places chosen on NearbyPlacesScreen. Kept here so re-entering
+  /// the screen preserves the selection.
+  final List<NearbyPlace> selectedPlaces = [];
 
   final List<String> interestOptions = [
     "🏖 Beaches",
@@ -194,6 +232,18 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       return false;
     }
 
+    // Catches the case where the user filled the form in for one
+    // transport and then switched mode - those passengers are
+    // missing the fields the new mode requires.
+    if (needTransport &&
+        passengers.any((p) => p.needsUpdateFor(selectedMode))) {
+      showMessage(
+        "Some passenger details were entered for a different transport. "
+        "Please update them.",
+      );
+      return false;
+    }
+
     return true;
   }
 
@@ -208,6 +258,29 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   }
 
   // ============================================================
+  // TRANSPORT MODE
+  // ============================================================
+
+  void onModeChanged(TransportMode mode) {
+    if (mode == selectedMode) return;
+
+    setState(() {
+      selectedMode = mode;
+    });
+
+    // Deliberately keep the existing passengers and their old
+    // per-mode fields. Clearing them would throw away the user's
+    // typing, and keeping them means switching back restores the
+    // data for free. validateTrip() blocks Create until they are
+    // reviewed.
+    if (passengers.isNotEmpty) {
+      showMessage(
+        "Transport changed to ${mode.label}. Please review passenger details.",
+      );
+    }
+  }
+
+  // ============================================================
   // ADD PASSENGER
   // ============================================================
 
@@ -217,9 +290,15 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       return;
     }
 
-    final result = await Navigator.push<Map<String, dynamic>>(
+    final result = await Navigator.push<Passenger>(
       context,
-      MaterialPageRoute(builder: (_) => const AddPassengerScreen()),
+      MaterialPageRoute(
+        settings: const RouteSettings(name: kPaymentRouteName),
+        builder: (_) => AddPassengerScreen(
+          mode: needTransport ? selectedMode : TransportMode.none,
+          passengerNumber: passengers.length + 1,
+        ),
+      ),
     );
 
     if (!mounted || result == null) {
@@ -238,10 +317,15 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   // ============================================================
 
   Future<void> editPassenger(int index) async {
-    final result = await Navigator.push<Map<String, dynamic>>(
+    final result = await Navigator.push<Passenger>(
       context,
       MaterialPageRoute(
-        builder: (_) => AddPassengerScreen(passenger: passengers[index]),
+        settings: const RouteSettings(name: kPaymentRouteName),
+        builder: (_) => AddPassengerScreen(
+          mode: needTransport ? selectedMode : TransportMode.none,
+          passenger: passengers[index],
+          passengerNumber: index + 1,
+        ),
       ),
     );
 
@@ -261,13 +345,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   // ============================================================
 
   void deletePassenger(int index) {
-    final passenger = passengers[index];
-
-    final firstName = passenger["firstName"]?.toString() ?? "";
-
-    final lastName = passenger["lastName"]?.toString() ?? "";
-
-    final name = "$firstName $lastName".trim();
+    final name = passengers[index].fullName;
 
     showDialog<void>(
       context: context,
@@ -339,6 +417,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       transportCost: 0,
       hotelCost: 0,
       activitiesCost: 0,
+      // Null when they left the field blank - "no budget set" rather
+      // than a budget of zero.
+      budget: double.tryParse(budgetController.text.trim()),
       autoBooking: false,
     );
 
@@ -346,11 +427,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     // ACTIVITIES
     // ==========================================================
 
-    if (needActivities) {
-      trip.activitiesCost = selectedInterests.isEmpty
-          ? 0
-          : 500.0 * totalTravellers * trip.tripDays;
-    }
+    // activitiesCost is set in STEP 3 from the places the user
+    // actually picks. It used to be a flat 500 per traveller per day
+    // regardless of selection, which meant choosing one interest cost
+    // the same as choosing twelve.
 
     // ==========================================================
     // STEP 1 — TRANSPORT
@@ -365,8 +445,9 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             destination: trip.destination,
             departureDate: trip.departureDate,
             returnDate: trip.returnDate,
-            transportType: "Bus",
+            transportType: selectedMode.label,
             passengerCount: totalTravellers,
+            passengers: passengers,
           ),
         ),
       );
@@ -387,6 +468,39 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         trip.transport = transport.operatorName;
 
         trip.transportCost = transport.price.toDouble() * totalTravellers;
+      }
+
+      // --------------------------------------------------------
+      // BACK-FILL BOARDING / DROPPING POINT
+      // --------------------------------------------------------
+      //
+      // The point is chosen once for the whole booking (everyone on
+      // one ticket boards at the same stop), so copy it onto every
+      // passenger rather than asking each of them for it.
+
+      final boarding = transportResult["selectedBoardingPoint"];
+
+      final dropping = transportResult["selectedDroppingPoint"];
+
+      if (boarding != null || dropping != null) {
+        setState(() {
+          for (int i = 0; i < passengers.length; i++) {
+            passengers[i] = passengers[i].copyWith(
+              boardingPointName: boarding is BoardingPoint
+                  ? boarding.name
+                  : null,
+              boardingPointTime: boarding is BoardingPoint
+                  ? boarding.time
+                  : null,
+              droppingPointName: dropping is DroppingPoint
+                  ? dropping.name
+                  : null,
+              droppingPointTime: dropping is DroppingPoint
+                  ? dropping.time
+                  : null,
+            );
+          }
+        });
       }
 
       showMessage("Transport added to your trip.");
@@ -428,7 +542,59 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     }
 
     // ==========================================================
-    // STEP 3 — SAVE TRIP TO BACKEND
+    // STEP 3 — ACTIVITIES
+    // ==========================================================
+
+    if (needActivities) {
+      final placesResult = await Navigator.push<List<NearbyPlace>>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => NearbyPlacesScreen(
+            destinationName: trip.destination,
+            travellers: totalTravellers,
+            initialSelection: selectedPlaces,
+          ),
+        ),
+      );
+
+      if (!mounted) return;
+
+      if (placesResult != null) {
+        setState(() {
+          selectedPlaces
+            ..clear()
+            ..addAll(placesResult);
+        });
+
+        // Real entry fees for what was chosen, rather than a flat
+        // estimate. Most places are free, so this is often 0.
+        trip.activitiesCost = selectedPlaces
+            .fold<int>(0, (sum, p) => sum + p.costFor(totalTravellers))
+            .toDouble();
+
+        if (selectedPlaces.isNotEmpty) {
+          showMessage(
+            "${selectedPlaces.length} "
+            "${selectedPlaces.length == 1 ? "activity" : "activities"} "
+            "added to your trip.",
+          );
+        }
+      }
+    }
+
+    // ==========================================================
+    // STEP 4 — SAVE THE TRIP ON THE DEVICE
+    // ==========================================================
+
+    // Deliberately before the backend call. The backend attempt below
+    // returns early on failure, so saving after it meant a user who
+    // finished every step lost the whole trip whenever the server was
+    // down. Home reads this store, so local has to win.
+
+    await TripStore.save(trip);
+
+    // ==========================================================
+    // STEP 5 — SAVE TRIP TO BACKEND
     // ==========================================================
 
     try {
@@ -436,7 +602,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
       debugPrint("==========================================");
 
-      debugPrint("CONNECTING TO TRIPCONNECT BACKEND");
+      debugPrint("CONNECTING TO BATASARI BACKEND");
 
       debugPrint("==========================================");
 
@@ -485,6 +651,29 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     }
 
     // ==========================================================
+    // AI TRIP PLAN — only when the user asked for it. A failed or
+    // unavailable call must never block reaching the results screen -
+    // `getTripPlan` already fails soft, this just also tolerates the
+    // response missing the fields it wants.
+    // ==========================================================
+
+    List<dynamic>? aiItinerary;
+
+    if (aiPlanning) {
+      final planResult = await ApiServices.getTripPlan(
+        destination: trip.destination,
+        departureDate: trip.departureDate,
+        returnDate: trip.returnDate,
+        interests: selectedInterests,
+        activityBudget: needActivities ? trip.activitiesCost : 0.0,
+      );
+
+      if (planResult["available"] == true && planResult["days"] is List) {
+        aiItinerary = planResult["days"] as List;
+      }
+    }
+
+    // ==========================================================
     // STEP 4 — OPEN TRIP RESULTS
     // ==========================================================
 
@@ -496,6 +685,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       context,
       MaterialPageRoute(
         builder: (_) => TripResultsScreen(
+          aiItinerary: aiItinerary,
           fromCity: trip.fromCity,
           destination: trip.destination,
           departureDate: trip.departureDate,
@@ -508,6 +698,12 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           transportPreference: needTransport ? trip.transport : "Not Selected",
           interests: selectedInterests,
           selectedTransport: selectedTransport,
+          activitiesCost: needActivities ? trip.activitiesCost : null,
+          // Real totals for what the user picked. Without these the
+          // results screen re-derived prices from name strings and
+          // billed every hotel at a flat 1200 a night.
+          hotelCost: needHotel ? trip.hotelCost : null,
+          transportCost: needTransport ? trip.transportCost : null,
         ),
       ),
     );
@@ -755,7 +951,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                   const SizedBox(height: 4),
 
                   Text(
-                    "Let TripConnect organize "
+                    "Let Batasari organize "
                     "your journey around your "
                     "selected services.",
                     style: TextStyle(
@@ -806,24 +1002,30 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Colors.grey.shade200),
             ),
-            child: const Column(
+            child: Column(
               children: [
-                Icon(Icons.person_add_alt_1, size: 35, color: Colors.grey),
+                const Icon(
+                  Icons.person_add_alt_1,
+                  size: 35,
+                  color: Colors.grey,
+                ),
 
-                SizedBox(height: 8),
+                const SizedBox(height: 8),
 
-                Text(
+                const Text(
                   "No passenger details added yet.",
                   style: TextStyle(fontWeight: FontWeight.w600),
                 ),
 
-                SizedBox(height: 4),
+                const SizedBox(height: 4),
 
                 Text(
-                  "Add passenger details once "
-                  "and reuse them for bookings.",
+                  needTransport
+                      ? "We will ask for the details required "
+                            "for your ${selectedMode.label} booking."
+                      : "Add the details of the people travelling.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12, color: Colors.grey),
+                  style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
               ],
             ),
@@ -835,68 +1037,12 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
             final passenger = entry.value;
 
-            final firstName = passenger["firstName"]?.toString() ?? "";
-
-            final lastName = passenger["lastName"]?.toString() ?? "";
-
-            final phone = passenger["phone"]?.toString() ?? "";
-
-            final fullName = "$firstName $lastName".trim();
-
-            return Container(
-              margin: const EdgeInsets.only(bottom: 10),
-              padding: const EdgeInsets.all(13),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(15),
-                border: Border.all(color: Colors.grey.shade200),
-              ),
-              child: Row(
-                children: [
-                  const CircleAvatar(radius: 22, child: Icon(Icons.person)),
-
-                  const SizedBox(width: 12),
-
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          fullName.isEmpty ? "Passenger" : fullName,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 15,
-                          ),
-                        ),
-
-                        const SizedBox(height: 3),
-
-                        Text(
-                          phone,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey.shade600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  IconButton(
-                    onPressed: () {
-                      editPassenger(index);
-                    },
-                    icon: const Icon(Icons.edit_outlined, size: 20),
-                  ),
-
-                  IconButton(
-                    onPressed: () {
-                      deletePassenger(index);
-                    },
-                    icon: const Icon(Icons.delete_outline, size: 20),
-                  ),
-                ],
-              ),
+            return PassengerCard(
+              passenger: passenger,
+              needsUpdate:
+                  needTransport && passenger.needsUpdateFor(selectedMode),
+              onEdit: () => editPassenger(index),
+              onDelete: () => deletePassenger(index),
             );
           }),
 
@@ -970,7 +1116,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                   SizedBox(height: 8),
 
                   Text(
-                    "Tell TripConnect what "
+                    "Tell Batasari what "
                     "you need. You don't "
                     "have to book everything.",
                     style: TextStyle(color: Colors.black54, fontSize: 14),
@@ -991,7 +1137,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
             const SizedBox(height: 16),
 
-            TextField(
+            PlaceAutocompleteField(
               controller: fromController,
               decoration: inputDecoration(
                 label: "From",
@@ -1002,12 +1148,29 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
             const SizedBox(height: 14),
 
-            TextField(
+            PlaceAutocompleteField(
               controller: destinationController,
               decoration: inputDecoration(
                 label: "Destination",
-                hint: "Example: Goa",
+                hint: "Example: Tirupati",
                 icon: Icons.location_on,
+              ),
+            ),
+
+            const SizedBox(height: 14),
+
+            // Asked for up front, before any spending choices, so the
+            // planner can keep the trip inside it - rather than the
+            // traveller finding out at the payment screen that it
+            // added up to more than they wanted.
+            TextField(
+              controller: budgetController,
+              keyboardType: TextInputType.number,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              decoration: inputDecoration(
+                label: "Budget (optional)",
+                hint: "Total you want to stay under, in rupees",
+                icon: Icons.account_balance_wallet_outlined,
               ),
             ),
 
@@ -1216,7 +1379,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             // ==================================================
             sectionTitle(
               "What do you need?",
-              "Select only the services you want from TripConnect.",
+              "Select only the services you want from Batasari.",
             ),
 
             const SizedBox(height: 15),
@@ -1232,6 +1395,57 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                 });
               },
             ),
+
+            // ==================================================
+            // TRANSPORT MODE
+            // ==================================================
+            if (needTransport) ...[
+              const SizedBox(height: 6),
+
+              Padding(
+                padding: const EdgeInsets.only(left: 12, bottom: 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      "How will you travel?",
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+
+                    const SizedBox(height: 4),
+
+                    Text(
+                      "We ask for different passenger details for each.",
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+
+                    const SizedBox(height: 10),
+
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: TransportMode.selectable.map((mode) {
+                        return ChoiceChip(
+                          avatar: Icon(mode.icon, size: 18),
+                          label: Text(
+                            mode.label,
+                            style: const TextStyle(fontSize: 12),
+                          ),
+                          selected: selectedMode == mode,
+                          onSelected: (_) => onModeChanged(mode),
+                        );
+                      }).toList(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
 
             serviceCard(
               title: "Hotels & Stay",
@@ -1299,7 +1513,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             // ==================================================
             sectionTitle(
               "How would you like to plan?",
-              "Choose how much help you want from TripConnect.",
+              "Choose how much help you want from Batasari.",
             ),
 
             const SizedBox(height: 15),
@@ -1359,7 +1573,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    "Your TripConnect plan",
+                    "Your Batasari plan",
                     style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                   ),
 
@@ -1440,7 +1654,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             Center(
               child: Text(
                 aiPlanning
-                    ? "TripConnect will build your plan around your selected services."
+                    ? "Batasari will build your plan around your selected services."
                     : "You stay in control. Choose your services yourself.",
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
@@ -1486,6 +1700,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   void dispose() {
     fromController.dispose();
     destinationController.dispose();
+    budgetController.dispose();
     super.dispose();
   }
 }

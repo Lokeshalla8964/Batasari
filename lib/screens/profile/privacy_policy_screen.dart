@@ -36,7 +36,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           children: [
             buildSection(
               "Introduction",
-              "Welcome to TripConnect. Your privacy is important to us. This Privacy Policy explains how we collect, use, store, and protect your information while you use our services.",
+              "Welcome to Batasari. Your privacy is important to us. This Privacy Policy explains how we collect, use, store, and protect your information while you use our services.",
             ),
 
             buildSection(
@@ -46,7 +46,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             buildSection(
               "Location Information",
-              "With your permission, TripConnect may access your location to help you discover nearby travelers, improve trip planning, and enable safety features such as live location sharing.",
+              "With your permission, Batasari may access your location to help you discover nearby travelers, improve trip planning, and enable safety features such as live location sharing.",
             ),
 
             buildSection(
@@ -61,7 +61,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             buildSection(
               "Information Sharing",
-              "TripConnect does not sell your personal information. We only share information when necessary to provide services, comply with legal requirements, or with your permission.",
+              "Batasari does not sell your personal information. We only share information when necessary to provide services, comply with legal requirements, or with your permission.",
             ),
 
             buildSection(
@@ -76,7 +76,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             buildSection(
               "Contact Us",
-              "If you have any questions about this Privacy Policy, you can contact the TripConnect support team through the Help & Support section.",
+              "If you have any questions about this Privacy Policy, you can contact the Batasari support team through the Help & Support section.",
             ),
 
             const SizedBox(height: 20),
