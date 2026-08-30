@@ -90,12 +90,12 @@ BEGIN
         BLOCK "040904e4"
         BEGIN
             VALUE "CompanyName", "com.example" "\0"
-            VALUE "FileDescription", "tripconnect" "\0"
+            VALUE "FileDescription", "Batasari" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "tripconnect" "\0"
+            VALUE "InternalName", "batasari" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 com.example. All rights reserved." "\0"
-            VALUE "OriginalFilename", "tripconnect.exe" "\0"
-            VALUE "ProductName", "tripconnect" "\0"
+            VALUE "OriginalFilename", "batasari.exe" "\0"
+            VALUE "ProductName", "Batasari" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
