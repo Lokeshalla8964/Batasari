@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import '../../services/api_services.dart';
 import '../../services/trip_store.dart';
 import '../../models/trip_plan_model.dart';
@@ -32,8 +31,6 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   // ============================================================
 
   final TextEditingController fromController = TextEditingController();
-  final TextEditingController budgetController = TextEditingController();
-
   final TextEditingController destinationController = TextEditingController();
 
   @override
@@ -56,7 +53,6 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
   int adults = 1;
   int children = 0;
-  int infants = 0;
 
   // ============================================================
   // PASSENGERS
@@ -193,7 +189,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   // ============================================================
 
   int get totalTravellers {
-    return adults + children + infants;
+    return adults + children;
   }
 
   // ============================================================
@@ -228,7 +224,17 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     }
 
     if (needTransport && passengers.isEmpty) {
-      showMessage("Please add passenger details before selecting transport.");
+      showMessage(
+        "Please add passenger details for your ${selectedMode.label} booking.",
+      );
+      return false;
+    }
+
+    // A hotel is booked in somebody's name too, so a stay-only trip
+    // still needs at least the guest details - it just does not need
+    // the ticket-specific fields a transport booking asks for.
+    if (!needTransport && needHotel && passengers.isEmpty) {
+      showMessage("Please add guest details for your hotel booking.");
       return false;
     }
 
@@ -417,9 +423,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       transportCost: 0,
       hotelCost: 0,
       activitiesCost: 0,
-      // Null when they left the field blank - "no budget set" rather
-      // than a budget of zero.
-      budget: double.tryParse(budgetController.text.trim()),
+      // No budget is collected any more - the field was removed from
+      // Create Trip, so every plan is "no budget set". BudgetBar
+      // renders nothing when this is null.
+      budget: null,
       autoBooking: false,
     );
 
@@ -613,7 +620,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         returnDate: trip.returnDate,
         adults: adults,
         children: children,
-        infants: infants,
+        infants: 0,
         tripType: tripType!,
         transportPreference: needTransport ? trip.transport : "Not Selected",
         stayPreference: needHotel ? trip.hotel : "Not Selected",
@@ -693,7 +700,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
           tripType: tripType!,
           adults: adults,
           children: children,
-          infants: infants,
+          infants: 0,
           stayPreference: needHotel ? trip.hotel : "Not Selected",
           transportPreference: needTransport ? trip.transport : "Not Selected",
           interests: selectedInterests,
@@ -713,18 +720,64 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   // SECTION TITLE
   // ============================================================
 
-  Widget sectionTitle(String title, String subtitle) {
-    return Column(
+  /// A section heading, optionally numbered.
+  ///
+  /// The screen is long and every section used to look identical, so
+  /// there was no sense of "how far through am I". A number tells the
+  /// traveller this is a sequence with an end, which is most of what
+  /// makes a long form feel manageable rather than endless.
+  Widget sectionTitle(String title, String subtitle, {int? step}) {
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
-        ),
-        const SizedBox(height: 5),
-        Text(
-          subtitle,
-          style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+        if (step != null) ...[
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: Colors.blue.shade50,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.blue.shade100),
+            ),
+            child: Text(
+              "$step",
+              style: TextStyle(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w800,
+                color: Colors.blue.shade700,
+              ),
+            ),
+          ),
+
+          const SizedBox(width: 12),
+        ],
+
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 19,
+                  fontWeight: FontWeight.w800,
+                  height: 1.25,
+                ),
+              ),
+
+              const SizedBox(height: 4),
+
+              Text(
+                subtitle,
+                style: TextStyle(
+                  color: Colors.grey.shade600,
+                  fontSize: 13,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
@@ -983,12 +1036,21 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   Widget passengerSection() {
     final bool allPassengersAdded = passengers.length >= totalTravellers;
 
+    // A hotel-only trip still has people in it, but they are guests
+    // rather than passengers, and no ticket-specific fields apply.
+    // Naming it for what the traveller actually chose avoids asking
+    // for "passenger details" from someone who booked no travel.
+    final bool hotelOnly = !needTransport && needHotel;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         sectionTitle(
-          "Passenger Details",
-          "Add the details of the people travelling.",
+          hotelOnly ? "Guest Details" : "Passenger Details",
+          hotelOnly
+              ? "Add the details of the people staying."
+              : "Add the details of the people travelling.",
+          step: 6,
         ),
 
         const SizedBox(height: 15),
@@ -1012,9 +1074,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
                 const SizedBox(height: 8),
 
-                const Text(
-                  "No passenger details added yet.",
-                  style: TextStyle(fontWeight: FontWeight.w600),
+                Text(
+                  hotelOnly
+                      ? "No guest details added yet."
+                      : "No passenger details added yet.",
+                  style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
 
                 const SizedBox(height: 4),
@@ -1023,7 +1087,8 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                   needTransport
                       ? "We will ask for the details required "
                             "for your ${selectedMode.label} booking."
-                      : "Add the details of the people travelling.",
+                      : "We will ask for the details required "
+                            "for your hotel booking.",
                   textAlign: TextAlign.center,
                   style: const TextStyle(fontSize: 12, color: Colors.grey),
                 ),
@@ -1056,10 +1121,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             icon: const Icon(Icons.person_add_alt_1),
             label: Text(
               allPassengersAdded
-                  ? "All Passengers Added"
+                  ? (hotelOnly ? "All Guests Added" : "All Passengers Added")
                   : passengers.isEmpty
-                  ? "Add Passenger"
-                  : "Add Another Passenger",
+                  ? (hotelOnly ? "Add Guest" : "Add Passenger")
+                  : (hotelOnly ? "Add Another Guest" : "Add Another Passenger"),
             ),
           ),
         ),
@@ -1074,15 +1139,21 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      // Every card on this screen is white with a pale border. On a
+      // white page those borders were the only separation, so nine
+      // sections read as one flat scroll. A light ground lets each
+      // card sit as its own block without restyling any of them.
+      backgroundColor: const Color(0xFFF7F8FC),
 
       appBar: AppBar(
         title: const Text(
           "Create Your Trip",
-          style: TextStyle(fontWeight: FontWeight.w600),
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
         centerTitle: true,
         elevation: 0,
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
       ),
 
       body: SingleChildScrollView(
@@ -1133,6 +1204,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             sectionTitle(
               "Where are you going?",
               "Choose your starting point and destination.",
+              step: 1,
             ),
 
             const SizedBox(height: 16),
@@ -1157,23 +1229,6 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               ),
             ),
 
-            const SizedBox(height: 14),
-
-            // Asked for up front, before any spending choices, so the
-            // planner can keep the trip inside it - rather than the
-            // traveller finding out at the payment screen that it
-            // added up to more than they wanted.
-            TextField(
-              controller: budgetController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              decoration: inputDecoration(
-                label: "Budget (optional)",
-                hint: "Total you want to stay under, in rupees",
-                icon: Icons.account_balance_wallet_outlined,
-              ),
-            ),
-
             const SizedBox(height: 28),
 
             // ==================================================
@@ -1182,6 +1237,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             sectionTitle(
               "When are you travelling?",
               "Select your complete travel period.",
+              step: 2,
             ),
 
             const SizedBox(height: 15),
@@ -1265,7 +1321,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             // ==================================================
             // TRIP TYPE
             // ==================================================
-            sectionTitle("What type of trip?", "Select one option."),
+            sectionTitle(
+              "What type of trip?",
+              "Select one option.",
+              step: 3,
+            ),
 
             const SizedBox(height: 15),
 
@@ -1307,7 +1367,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             // ==================================================
             // TRAVELLERS
             // ==================================================
-            sectionTitle("Who's travelling?", "Add the number of people."),
+            sectionTitle(
+              "Who's travelling?",
+              "Add the number of people.",
+              step: 4,
+            ),
 
             const SizedBox(height: 15),
 
@@ -1347,31 +1411,6 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               },
             ),
 
-            travellerCounter(
-              title: "Infants",
-              value: infants,
-              icon: Icons.baby_changing_station,
-              onRemove: () {
-                if (infants > 0) {
-                  setState(() {
-                    infants--;
-                  });
-                }
-              },
-              onAdd: () {
-                setState(() {
-                  infants++;
-                });
-              },
-            ),
-
-            const SizedBox(height: 28),
-
-            // ==================================================
-            // PASSENGERS
-            // ==================================================
-            passengerSection(),
-
             const SizedBox(height: 30),
 
             // ==================================================
@@ -1380,6 +1419,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             sectionTitle(
               "What do you need?",
               "Select only the services you want from Batasari.",
+              step: 5,
             ),
 
             const SizedBox(height: 15),
@@ -1442,6 +1482,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                         );
                       }).toList(),
                     ),
+
                   ],
                 ),
               ),
@@ -1506,6 +1547,20 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               ),
             ],
 
+            // ==================================================
+            // PASSENGERS
+            // ==================================================
+            //
+            // Shown for transport OR hotels: a hotel needs guest names
+            // just as a bus needs passenger names. Hidden only when
+            // neither is selected, because then there is nobody to
+            // collect details for. Placed after the services so the
+            // section knows what it is collecting details for.
+            if (needTransport || needHotel) ...[
+              const SizedBox(height: 30),
+              passengerSection(),
+            ],
+
             const SizedBox(height: 30),
 
             // ==================================================
@@ -1514,6 +1569,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             sectionTitle(
               "How would you like to plan?",
               "Choose how much help you want from Batasari.",
+              step: 7,
             ),
 
             const SizedBox(height: 15),
@@ -1700,7 +1756,6 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   void dispose() {
     fromController.dispose();
     destinationController.dispose();
-    budgetController.dispose();
     super.dispose();
   }
 }

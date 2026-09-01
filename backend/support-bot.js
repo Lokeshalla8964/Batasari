@@ -116,7 +116,81 @@ const ReplySchema = z.object({
   subject: z
     .string()
     .describe("Short ticket subject, under 60 characters, if escalated."),
+  is_bug: z
+    .boolean()
+    .describe(
+      "True only when the app itself misbehaved - a crash, a dead " +
+        "button, a wrong total, money taken twice. NOT true for not " +
+        "understanding a feature, wanting one that does not exist, or " +
+        "a bank declining a card. Be conservative."
+    ),
+  bug_summary: z
+    .string()
+    .describe("One line for an engineer. Empty string when is_bug is false."),
+  bug_detail: z
+    .string()
+    .describe(
+      "What happened, what should have happened, anything that helps " +
+        "reproduce it. Empty string when is_bug is false."
+    ),
+  bug_area: z
+    .enum([
+      "payments",
+      "booking",
+      "transport",
+      "hotels",
+      "account",
+      "trip-planner",
+      "safety",
+      "other",
+    ])
+    .describe("Rough area of the app. Ignored when is_bug is false."),
+  bug_severity: z
+    .enum(["low", "normal", "high", "critical"])
+    .describe(
+      "critical only for money loss, data loss, or a safety feature " +
+        "failing. Ignored when is_bug is false."
+    ),
 });
+
+// Files a defect the assistant noticed while talking to a traveller.
+//
+// Silent by design, in both directions: the traveller is never told
+// their problem was a bug, and it never reaches the support queue.
+// Support staff answer travellers; they do not triage engineering work.
+// bug_reports is admin-only by RLS, so this is the owner's list alone.
+//
+// Never throws. A failure to record a bug must not break the reply the
+// traveller is waiting on.
+async function fileBugQuietly(parsed, userId) {
+  if (!parsed?.is_bug || !parsed.bug_summary) {
+    return;
+  }
+
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    console.error("bug spotted but Supabase is not configured; not recorded");
+    return;
+  }
+
+  try {
+    const { createClient } = require("@supabase/supabase-js");
+
+    const admin = createClient(
+      process.env.SUPABASE_URL,
+      process.env.SUPABASE_SERVICE_ROLE_KEY
+    );
+
+    await admin.from("bug_reports").insert({
+      user_id: userId ?? null,
+      summary: parsed.bug_summary,
+      detail: parsed.bug_detail,
+      area: parsed.bug_area,
+      severity: parsed.bug_severity,
+    });
+  } catch (e) {
+    console.error("bug_reports insert failed:", e.message);
+  }
+}
 
 // ------------------------------------------------------------
 // ROUTE
@@ -192,6 +266,12 @@ function registerSupportBot(app) {
         });
       }
 
+      // Awaited so a serverless function is not frozen mid-insert, but
+      // fileBugQuietly never throws, so the reply is never at risk.
+      await fileBugQuietly(parsed, req.body?.userId ?? null);
+
+      // is_bug and the bug fields are deliberately not returned. The
+      // traveller gets a normal reply; only the owner learns of it.
       return res.json({
         success: true,
         reply: parsed.reply,

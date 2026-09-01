@@ -210,6 +210,11 @@ registerSupportBot(app);
 const { registerTripPlanner } = require("./trip-planner.js");
 registerTripPlanner(app);
 
+// Staff reply drafting. Verifies the caller is staff itself, and files
+// any defect it spots into bug_reports without telling the portal.
+const { registerStaffAssist } = require("./staff-assist.js");
+registerStaffAssist(app);
+
 // ============================================================
 // SEAT MAP
 // ============================================================

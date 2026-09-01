@@ -237,6 +237,7 @@
       <textarea id="reply" placeholder="Write your reply…"></textarea>
       <div class="row mt-11">
         <button id="send-reply" class="primary">Send</button>
+        <button id="suggest-reply" title="Draft a reply you can edit before sending">Suggest reply</button>
         <div class="small muted" id="reply-hint">They see this in the app under Help &amp; Support.</div>
       </div>
       <div id="reply-err" class="err"></div>
@@ -1005,6 +1006,67 @@ function updateReplyMode(){
 }
 
 $("internal").onchange = updateReplyMode;
+
+// Where the Node backend lives. The assistant runs there, not here:
+// the Anthropic key must never reach a browser.
+const API_BASE = "https://backend-nine-eta-47.vercel.app";
+
+// Drafts a reply into the box. Never sends - the agent reads and edits
+// first, because a support reply is a promise made on the company's
+// behalf.
+//
+// The button says nothing about bugs. If the assistant spots a defect
+// it records it for the owner; support staff are not asked to triage
+// engineering work, and telling them here would invite a reply
+// promising a fix nobody has scheduled.
+$("suggest-reply").onclick = async () => {
+  if (!current) return;
+
+  const existing = $("reply").value.trim();
+
+  // Overwriting something half-written is the kind of small betrayal
+  // that stops people using a feature.
+  if (existing && !confirm("Replace what you have written?")) return;
+
+  const btn = $("suggest-reply");
+  const was = btn.textContent;
+
+  btn.disabled = true;
+  btn.textContent = "Drafting…";
+  $("reply-err").textContent = "";
+
+  try {
+    const { data: { session } } = await db.auth.getSession();
+
+    if (!session) { $("reply-err").textContent = "Session expired. Sign in again."; return; }
+
+    const r = await fetch(API_BASE + "/api/support/draft", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        accessToken: session.access_token,
+        ticketId: current.id,
+      }),
+    });
+
+    const j = await r.json();
+
+    if (!r.ok || !j.success) {
+      $("reply-err").textContent = j.message ?? "Could not draft a reply.";
+      return;
+    }
+
+    $("reply").value = j.draft;
+    $("reply").focus();
+  } catch (e) {
+    // The agent can always type it themselves - say so rather than
+    // leaving a dead button.
+    $("reply-err").textContent = "Assistant unreachable. Write the reply manually.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = was;
+  }
+};
 
 $("send-reply").onclick = async () => {
   const body = $("reply").value.trim();
