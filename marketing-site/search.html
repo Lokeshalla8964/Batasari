@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bus search - Batasari</title>
+<meta name="description" content="Compare bus services across Telangana and Andhra Pradesh: departure, arrival, duration, seat type and fare side by side.">
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <a class="logo" href="/">Batasari</a>
+  <nav>
+    <a href="/#services">Services</a>
+    <a href="/#pricing">Pricing</a>
+    <a href="/refund.html">Refund Policy</a>
+    <a href="/contact.html">Contact Us</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- The same search box as the homepage, pre-filled from the query
+       string, so changing the date does not mean going back. -->
+  <form class="search" id="form">
+    <div class="search-row">
+      <div>
+        <label for="from">From</label>
+        <select id="from" name="from"></select>
+      </div>
+      <div>
+        <label for="to">To</label>
+        <select id="to" name="to"></select>
+      </div>
+      <div>
+        <label for="date">Date</label>
+        <input id="date" name="date" type="date">
+      </div>
+      <div>
+        <button type="submit" id="go">Search</button>
+      </div>
+    </div>
+  </form>
+
+  <div id="out"></div>
+
+</main>
+
+<footer>
+  &copy; Batasari
+  <div class="footer-links">
+    <a href="/privacy.html">Privacy</a>
+    <a href="/terms.html">Terms</a>
+    <a href="/refund.html">Refund Policy</a>
+    <a href="/contact.html">Contact</a>
+  </div>
+</footer>
+
+<script src="routes.js"></script>
+<script>
+// ============================================================
+// BUS SEARCH
+// ============================================================
+//
+// Calls the same /api/transport the Flutter app calls, so the website
+// and the app can never disagree about a fare. No inventory, pricing
+// or availability logic lives here - this file renders what the
+// backend returns and nothing else.
+
+var API = "https://backend-nine-eta-47.vercel.app";
+
+var $ = function (id) { return document.getElementById(id); };
+
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+
+// ------------------------------------------------------------
+// SEARCH FORM
+// ------------------------------------------------------------
+
+function params() {
+  var q = {};
+  location.search.replace(/^\?/, "").split("&").forEach(function (pair) {
+    if (!pair) return;
+    var bits = pair.split("=");
+    q[decodeURIComponent(bits[0])] = decodeURIComponent((bits[1] || "").replace(/\+/g, " "));
+  });
+  return q;
+}
+
+function today() {
+  var d = new Date();
+  return d.getFullYear() + "-" +
+    String(d.getMonth() + 1).padStart(2, "0") + "-" +
+    String(d.getDate()).padStart(2, "0");
+}
+
+// Only routes that actually return buses are offered.
+//
+// The same rule the app's Explore tiles follow: never show a choice
+// that leads to an empty screen. Offering all 13 destinations here
+// would mean 10 of them dead-end on "no buses found", which reads as
+// a broken site rather than an honest one.
+function fillSelects(from, to) {
+  var origins = Object.keys(ROUTES);
+
+  $("from").innerHTML = origins.map(function (o) {
+    return '<option value="' + esc(o) + '"' + (o === from ? " selected" : "") + ">" + esc(o) + "</option>";
+  }).join("");
+
+  drawDestinations(to);
+}
+
+function drawDestinations(selected) {
+  var dests = ROUTES[$("from").value] || [];
+
+  $("to").innerHTML = dests.map(function (d) {
+    return '<option value="' + esc(d) + '"' + (d === selected ? " selected" : "") + ">" + esc(d) + "</option>";
+  }).join("");
+}
+
+$("from").onchange = function () { drawDestinations(null); };
+
+$("form").onsubmit = function (e) {
+  e.preventDefault();
+  var q = "?from=" + encodeURIComponent($("from").value) +
+          "&to=" + encodeURIComponent($("to").value) +
+          "&date=" + encodeURIComponent($("date").value);
+  history.replaceState(null, "", "/search.html" + q);
+  run();
+};
+
+// ------------------------------------------------------------
+// RESULTS
+// ------------------------------------------------------------
+
+var results = [];
+var sort = "cheapest";
+
+// "12h 30m" -> 750. Used only for sorting; a string that does not
+// parse sinks to the bottom rather than throwing the sort out.
+function minutes(duration) {
+  var h = /(\d+)\s*h/.exec(duration || "");
+  var m = /(\d+)\s*m/.exec(duration || "");
+  if (!h && !m) return 1e9;
+  return (h ? parseInt(h[1], 10) : 0) * 60 + (m ? parseInt(m[1], 10) : 0);
+}
+
+// "6:00 PM" -> 1080, for sorting by departure.
+function clock(t) {
+  var m = /(\d+):(\d+)\s*(AM|PM)/i.exec(t || "");
+  if (!m) return 1e9;
+  var h = parseInt(m[1], 10) % 12;
+  if (/PM/i.test(m[3])) h += 12;
+  return h * 60 + parseInt(m[2], 10);
+}
+
+function sorted() {
+  var copy = results.slice();
+
+  if (sort === "cheapest") copy.sort(function (a, b) { return a.price - b.price; });
+  else if (sort === "fastest") copy.sort(function (a, b) { return minutes(a.duration) - minutes(b.duration); });
+  else if (sort === "earliest") copy.sort(function (a, b) { return clock(a.departure) - clock(b.departure); });
+
+  return copy;
+}
+
+function card(bus, cheapest) {
+  var points = []
+    .concat((bus.boardingPoints || []).slice(0, 2).map(function (p) {
+      return "Board " + esc(p.name) + " " + esc(p.time);
+    }))
+    .concat((bus.droppingPoints || []).slice(0, 2).map(function (p) {
+      return "Drop " + esc(p.name) + " " + esc(p.time);
+    }))
+    .join(" &middot; ");
+
+  return '<div class="result">' +
+    '<div class="result-top">' +
+      '<span class="operator">' + esc(bus.operatorName || bus.provider) + "</span>" +
+      (bus.isGovernment ? ' <span class="tag gov">Government</span>' : "") +
+      (bus.price === cheapest ? ' <span class="tag best">Cheapest</span>' : "") +
+      '<span class="fare">&#8377;' + esc(bus.price) + "</span>" +
+    "</div>" +
+    '<div class="kind">' + esc(bus.vehicleType || "") + "</div>" +
+    '<div class="times">' +
+      "<strong>" + esc(bus.departure) + "</strong>" +
+      "<span>&rarr;</span>" +
+      "<strong>" + esc(bus.arrival) + "</strong>" +
+      '<span class="dur">' + esc(bus.duration) + "</span>" +
+    "</div>" +
+    (points ? '<div class="points">' + points + "</div>" : "") +
+    (bus.routeNote ? '<div class="note">' + esc(bus.routeNote) + "</div>" : "") +
+  "</div>";
+}
+
+function draw() {
+  var list = sorted();
+  var cheapest = Math.min.apply(null, list.map(function (b) { return b.price; }));
+
+  $("out").innerHTML =
+    '<div class="notice">' +
+      "Fares and timings shown here are demonstration data for routes " +
+      "we have mapped, not live availability. Real-time seats and prices " +
+      "arrive when our bus supplier integration is approved. Nothing is " +
+      "charged from this page &ndash; booking happens in the Batasari app." +
+    "</div>" +
+    '<div class="summary"><strong>' + list.length + "</strong> bus" +
+      (list.length === 1 ? "" : "es") + " &middot; " +
+      esc($("from").value) + " to " + esc($("to").value) + "</div>" +
+    '<div class="sorts">' +
+      ["cheapest", "fastest", "earliest"].map(function (k) {
+        return '<button type="button" data-s="' + k + '" class="' +
+          (k === sort ? "on" : "") + '">' +
+          k.charAt(0).toUpperCase() + k.slice(1) + "</button>";
+      }).join("") +
+    "</div>" +
+    list.map(function (b) { return card(b, cheapest); }).join("");
+
+  Array.prototype.forEach.call($("out").querySelectorAll("button[data-s]"), function (b) {
+    b.onclick = function () { sort = b.dataset.s; draw(); };
+  });
+}
+
+function run() {
+  $("out").innerHTML = '<div class="empty">Searching&hellip;</div>';
+  $("go").disabled = true;
+
+  var url = API + "/api/transport" +
+    "?fromCity=" + encodeURIComponent($("from").value) +
+    "&destination=" + encodeURIComponent($("to").value) +
+    "&transportType=bus" +
+    "&departureDate=" + encodeURIComponent($("date").value || today());
+
+  fetch(url)
+    .then(function (r) { return r.json(); })
+    .then(function (data) {
+      $("go").disabled = false;
+
+      results = Array.isArray(data) ? data : [];
+
+      if (!results.length) {
+        // Says which route, because "no buses" on its own reads as a
+        // broken site rather than a route we have not mapped yet.
+        $("out").innerHTML = '<div class="empty">' +
+          "No buses mapped yet for " + esc($("from").value) + " to " +
+          esc($("to").value) + ".<br>Try another route, or " +
+          '<a href="/contact.html">tell us</a> which one you need.</div>';
+        return;
+      }
+
+      draw();
+    })
+    .catch(function () {
+      $("go").disabled = false;
+      // Never a blank screen: say what failed and leave the form usable.
+      $("out").innerHTML = '<div class="empty">' +
+        "Could not reach the fare service. Please try again in a moment.</div>";
+    });
+}
+
+// ------------------------------------------------------------
+// BOOT
+// ------------------------------------------------------------
+
+(function () {
+  var q = params();
+
+  fillSelects(q.from, q.to);
+  $("date").value = q.date || today();
+  $("date").min = today();
+
+  if (q.from && q.to) run();
+  else $("out").innerHTML = '<div class="empty">Pick a route to see buses.</div>';
+})();
+</script>
+</body>
+</html>

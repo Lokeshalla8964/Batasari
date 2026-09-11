@@ -27,6 +27,38 @@
   </section>
 
   <!-- ============================================================
+       SEARCH
+
+       Above the marketing copy on purpose. Nobody arrives at a travel
+       site wanting to read about it; they arrive wanting to know what
+       leaves on Friday and what it costs. The copy below still has to
+       exist - a payment provider verifying the business reads it - but
+       it is not what the page is for.
+
+       Only routes that actually return buses are offered; see
+       routes.js for why.
+       ============================================================ -->
+  <form class="search" id="form" action="/search.html" method="get">
+    <div class="search-row">
+      <div>
+        <label for="from">From</label>
+        <select id="from" name="from"></select>
+      </div>
+      <div>
+        <label for="to">To</label>
+        <select id="to" name="to"></select>
+      </div>
+      <div>
+        <label for="date">Date</label>
+        <input id="date" name="date" type="date">
+      </div>
+      <div>
+        <button type="submit">Search buses</button>
+      </div>
+    </div>
+  </form>
+
+  <!-- ============================================================
        SERVICES - what Batasari actually sells. Kept high on the page
        and stated plainly with prices, because this is the section a
        payment provider checks when verifying the business.
@@ -104,5 +136,38 @@
     <a href="/contact.html">Contact</a>
   </div>
 </footer>
+<script src="routes.js"></script>
+<script>
+// The homepage search box. Submits to search.html as a plain GET, so
+// it works with JavaScript disabled as far as the results page, and
+// the resulting URL is shareable.
+(function () {
+  var from = document.getElementById("from");
+  var to = document.getElementById("to");
+  var date = document.getElementById("date");
+
+  function drawDestinations() {
+    var dests = ROUTES[from.value] || [];
+    to.innerHTML = dests.map(function (d) {
+      return '<option value="' + d + '">' + d + "</option>";
+    }).join("");
+  }
+
+  from.innerHTML = Object.keys(ROUTES).map(function (o) {
+    return '<option value="' + o + '">' + o + "</option>";
+  }).join("");
+
+  drawDestinations();
+  from.onchange = drawDestinations;
+
+  var d = new Date();
+  var iso = d.getFullYear() + "-" +
+    String(d.getMonth() + 1).padStart(2, "0") + "-" +
+    String(d.getDate()).padStart(2, "0");
+
+  date.value = iso;
+  date.min = iso;
+})();
+</script>
 </body>
 </html>
