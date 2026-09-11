@@ -602,6 +602,7 @@ function drawTabs(){
     ["all", "All"],
     ["overdue", "Overdue"],
     ["team", "Team"],
+    ["partners", "Partners"],
   ];
   $("tabs").innerHTML = options.map(([k,l]) =>
     `<button class="tab ${k===filter?"on":""}" data-f="${k}">${l}</button>`).join("");
@@ -693,9 +694,138 @@ async function loadTeam(){
   }
 }
 
+// ============================================================
+// PARTNERS
+// ============================================================
+
+const PARTNER_STATUS = {
+  pending:      ["Pending",      "#B45309", "#FEF3C7"],
+  under_review: ["Under review", "#1D4ED8", "#DBEAFE"],
+  approved:     ["Approved",     "#166534", "#ECFDF5"],
+  rejected:     ["Rejected",     "#B91C1C", "#FEE2E2"],
+  suspended:    ["Suspended",    "#B91C1C", "#FEE2E2"],
+};
+
+/// Businesses applying to list on Batasari.
+///
+/// Approving one is the moment a stranger gains access to inventory
+/// and, later, payouts - so the decision is deliberately a staff
+/// action here rather than anything automatic. partner_set_status()
+/// re-checks is_staff() server-side; this screen is the prompt.
+async function loadPartners(){
+  show("view-list");
+  $("list").innerHTML = '<div class="empty">Loading…</div>';
+
+  // Waiting first: a pending application is the only row on this
+  // screen anyone is blocked on.
+  const { data: rows, error } = await db.from("partners")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(200);
+
+  if (error) {
+    $("list").innerHTML =
+      `<div class="empty">Could not load partners: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  if (!rows || !rows.length) {
+    $("list").innerHTML = '<div class="empty">No partner applications yet.</div>';
+    return;
+  }
+
+  const rank = { pending:0, under_review:1, suspended:2, approved:3, rejected:4 };
+  rows.sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9));
+
+  $("list").innerHTML = rows.map(p => {
+    const [label, fg, bg] = PARTNER_STATUS[p.status] ?? ["?", "#475569", "#F1F5F9"];
+
+    const where = [p.city, p.state].filter(Boolean).join(", ");
+
+    // GSTIN and PAN are what the reviewer is actually checking, so
+    // they belong on the card rather than a click away.
+    const ids = [
+      p.gstin ? "GSTIN " + esc(p.gstin) : null,
+      p.pan ? "PAN " + esc(p.pan) : null,
+    ].filter(Boolean).join(" · ");
+
+    const actions = [];
+
+    if (p.status === "pending") {
+      actions.push(`<button class="small" data-act="under_review" data-id="${p.id}">Start review</button>`);
+    }
+
+    if (p.status !== "approved") {
+      actions.push(`<button class="small" data-act="approved" data-id="${p.id}">Approve</button>`);
+    }
+
+    if (p.status !== "rejected" && p.status !== "approved") {
+      actions.push(`<button class="small danger" data-act="rejected" data-id="${p.id}">Reject</button>`);
+    }
+
+    if (p.status === "approved") {
+      actions.push(`<button class="small danger" data-act="suspended" data-id="${p.id}">Suspend</button>`);
+    }
+
+    return `<div class="card mb-8">
+      <div class="rowline">
+        <div class="grow-1">
+          <div class="subject">${esc(p.display_name || p.legal_name)}</div>
+          <div class="meta">${esc(p.category)}${where ? " · " + esc(where) : ""}
+            · applied ${when(p.created_at)}</div>
+          ${ids ? `<div class="meta">${ids}</div>` : ""}
+          ${p.status_note
+            ? `<div class="meta">Note: ${esc(p.status_note)}</div>` : ""}
+        </div>
+        <div class="right">
+          <span class="pill" style="color:${fg};background:${bg}">${label}</span>
+        </div>
+      </div>
+      <div class="pills" style="margin-top:10px">${actions.join("")}</div>
+    </div>`;
+  }).join("");
+
+  [...$("list").querySelectorAll("button[data-act]")].forEach(b => {
+    b.onclick = () => setPartnerStatus(b.dataset.id, b.dataset.act);
+  });
+}
+
+async function setPartnerStatus(id, status){
+  // A rejection or suspension with no reason produces a support
+  // ticket every single time - the partner portal shows this note.
+  let note = null;
+
+  if (status === "rejected" || status === "suspended") {
+    note = prompt("Why? The partner sees this.");
+    if (note === null) return;
+  }
+
+  if (status === "approved" &&
+      !confirm("Approve this business? They get access to the partner dashboard.")) {
+    return;
+  }
+
+  const { error } = await db.rpc("partner_set_status", {
+    p_partner_id: id,
+    p_status: status,
+    p_note: note,
+  });
+
+  if (error) {
+    alert("Could not update: " + error.message);
+    return;
+  }
+
+  loadPartners();
+}
+
 async function load(){
   if (filter === "team") {
     return loadTeam();
+  }
+
+  if (filter === "partners") {
+    return loadPartners();
   }
 
   show("view-list");

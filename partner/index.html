@@ -1,0 +1,880 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Batasari · Partners</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<style>
+  :root { --bg:#F7F8FC; --ink:#172033; --muted:#6B7280; --line:#E5E7EB;
+    --primary:#2563EB; --danger:#DC2626; --ok:#166534; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+    font-family: Inter, system-ui, "Segoe UI", Roboto, sans-serif; font-size:14px; }
+  .wrap { max-width:880px; margin:0 auto; padding:20px 16px 60px; }
+  header { background:#fff; border-bottom:1px solid var(--line); padding:12px 16px; }
+  .headrow { max-width:880px; margin:0 auto; display:flex; align-items:center; gap:10px; }
+  .brand { font-weight:800; font-size:16px; letter-spacing:-0.2px; }
+  .brand span { color:var(--muted); font-weight:600; }
+  .grow { flex-grow:1; }
+  .who { font-size:12.5px; color:var(--muted); }
+  button { font-family:inherit; font-size:13px; font-weight:700; border-radius:12px;
+    border:1px solid var(--line); background:#fff; color:var(--ink);
+    padding:0 14px; height:40px; cursor:pointer; }
+  button:hover { background:#F3F4F6; }
+  button.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
+  button.primary:hover { background:#1D4ED8; }
+  button.danger { color:var(--danger); border-color:#FECACA; }
+  button:disabled { opacity:.55; cursor:default; }
+  button.link { border:none; background:none; color:var(--primary); height:auto;
+    padding:0; font-size:12.5px; }
+  input, textarea, select { font-family:inherit; font-size:14px; color:var(--ink);
+    width:100%; padding:11px 12px; border:1px solid var(--line);
+    border-radius:12px; background:#fff; }
+  input:focus, textarea:focus, select:focus { outline:none; border-color:var(--primary); }
+  .card { background:#fff; border:1px solid var(--line); border-radius:18px;
+    padding:16px; margin-bottom:14px; }
+  .muted { color:var(--muted); } .small { font-size:12.5px; }
+  .err { color:var(--danger); font-size:13px; margin-top:10px; }
+  .ok { color:var(--ok); font-size:13px; margin-top:10px; }
+  .signin { max-width:420px; margin:50px auto; }
+  .signin h1 { font-size:22px; margin:0 0 6px; letter-spacing:-0.3px; }
+  .signin p { margin:0 0 18px; color:var(--muted); font-size:13px; line-height:1.5; }
+  .field { margin-bottom:12px; }
+  .field label { display:block; font-size:12.5px; font-weight:700; margin-bottom:5px; }
+  .row { display:flex; gap:10px; align-items:center; }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  @media (max-width:560px){ .row2 { grid-template-columns:1fr; } }
+  .hide { display:none !important; }
+  .mt-14 { margin-top:14px; }
+  h2 { font-size:16px; margin:0 0 4px; letter-spacing:-0.2px; }
+  h2 + .small { margin-bottom:14px; }
+  .pill { display:inline-block; font-size:11.5px; font-weight:800; padding:4px 10px;
+    border-radius:999px; }
+  .qr-wrap { display:flex; justify-content:center; padding:10px 0; }
+  .qr-img { width:190px; height:190px; }
+  table { width:100%; border-collapse:collapse; }
+  td, th { text-align:left; padding:9px 6px; border-bottom:1px solid var(--line);
+    font-size:13px; }
+  th { font-size:11.5px; text-transform:uppercase; letter-spacing:.4px;
+    color:var(--muted); }
+  .req { display:flex; gap:9px; padding:9px 0; border-bottom:1px solid var(--line);
+    font-size:13px; align-items:flex-start; }
+  .req:last-child { border-bottom:none; }
+  .dot { width:8px; height:8px; border-radius:50%; margin-top:6px; flex:none;
+    background:#CBD5E1; }
+  .dot.done { background:var(--ok); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="headrow">
+    <div class="brand">Batasari <span>· Partners</span></div>
+    <div class="grow"></div>
+    <div class="who" id="who"></div>
+    <button id="signout" class="hide">Sign out</button>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div id="boot" class="card">Loading…</div>
+
+  <!-- ======================================================
+       SIGN IN
+       ====================================================== -->
+  <div id="view-signin" class="signin hide">
+    <div class="card">
+      <h1 id="signin-title">Partner sign in</h1>
+      <p id="signin-sub">
+        For hotels, transport operators and activity providers who
+        already list with Batasari.
+      </p>
+
+      <div id="step-email">
+        <div class="field">
+          <label for="email">Work email</label>
+          <input id="email" type="email" autocomplete="email"
+                 placeholder="bookings@yourhotel.com">
+        </div>
+        <button class="primary" id="send" style="width:100%">Send code</button>
+
+        <div class="mt-14 small muted" id="mode-note"></div>
+        <div class="mt-14"><button class="link" id="mode-toggle"></button></div>
+      </div>
+
+      <div id="step-code" class="hide">
+        <div class="field">
+          <label for="code">Code from your email</label>
+          <input id="code" inputmode="numeric" autocomplete="one-time-code"
+                 placeholder="000000">
+        </div>
+        <button class="primary" id="verify" style="width:100%">Verify</button>
+        <div class="mt-14"><button class="link" id="back">Use a different email</button></div>
+      </div>
+
+      <div id="signin-err" class="err"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       TWO-FACTOR
+       ====================================================== -->
+  <div id="view-mfa" class="signin hide">
+    <div class="card">
+      <h1>Two-factor required</h1>
+      <p>
+        Partner accounts change prices and, later, payout details.
+        An authenticator app is required before the dashboard opens.
+      </p>
+
+      <div id="mfa-step-start">
+        <button class="primary" id="mfa-begin" style="width:100%">Start setup</button>
+      </div>
+
+      <div id="mfa-step-qr" class="hide">
+        <p>Scan this with Google Authenticator, Authy or 1Password.</p>
+        <div id="mfa-qr" class="qr-wrap"></div>
+        <p class="small muted">Cannot scan? Enter this key by hand:</p>
+        <code id="mfa-secret" style="display:block;word-break:break-all;
+              font-size:12px;margin-bottom:14px"></code>
+        <div class="field">
+          <label for="mfa-code">6-digit code</label>
+          <input id="mfa-code" inputmode="numeric" autocomplete="one-time-code"
+                 placeholder="000000">
+        </div>
+        <button class="primary" id="mfa-verify" style="width:100%">Verify and enable</button>
+      </div>
+
+      <div id="mfa-step-challenge" class="hide">
+        <div class="field">
+          <label for="mfa-challenge-code">6-digit code</label>
+          <input id="mfa-challenge-code" inputmode="numeric"
+                 autocomplete="one-time-code" placeholder="000000">
+        </div>
+        <button class="primary" id="mfa-challenge-verify" style="width:100%">Continue</button>
+      </div>
+
+      <div id="mfa-err" class="err"></div>
+      <div class="mt-14"><button class="link" id="mfa-out">Sign out</button></div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       APPLY
+       ====================================================== -->
+  <div id="view-apply" class="hide">
+    <div class="card">
+      <h2>Apply to list with Batasari</h2>
+      <div class="small muted">
+        Tell us about the business. A member of our team reviews every
+        application by hand - you will get an email when it is decided.
+      </div>
+
+      <div class="field">
+        <label for="a-legal">Registered business name</label>
+        <input id="a-legal" placeholder="As it appears on your GST or PAN">
+      </div>
+
+      <div class="field">
+        <label for="a-display">Trading name <span class="muted">(optional)</span></label>
+        <input id="a-display" placeholder="What travellers will see">
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="a-entity">Entity type</label>
+          <select id="a-entity">
+            <option value="proprietorship">Proprietorship</option>
+            <option value="partnership">Partnership</option>
+            <option value="llp">LLP</option>
+            <option value="private_limited">Private Limited</option>
+            <option value="public_limited">Public Limited</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="a-category">What do you provide?</label>
+          <select id="a-category">
+            <option value="hotel">Hotel / stay</option>
+            <option value="transport">Transport</option>
+            <option value="activity">Activities</option>
+            <option value="rental">Rentals</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="a-gstin">GSTIN <span class="muted">(if registered)</span></label>
+          <input id="a-gstin" placeholder="22AAAAA0000A1Z5">
+        </div>
+        <div class="field">
+          <label for="a-pan">PAN</label>
+          <input id="a-pan" placeholder="AAAAA0000A">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="a-address">Registered address</label>
+        <input id="a-address" placeholder="Street and area">
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="a-city">City</label>
+          <input id="a-city">
+        </div>
+        <div class="field">
+          <label for="a-state">State</label>
+          <input id="a-state">
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="a-pincode">PIN code</label>
+          <input id="a-pincode" inputmode="numeric" maxlength="6">
+        </div>
+        <div class="field">
+          <label for="a-phone">Contact phone</label>
+          <input id="a-phone" inputmode="tel" placeholder="10-digit mobile">
+        </div>
+      </div>
+
+      <button class="primary" id="a-submit" style="width:100%">Submit application</button>
+      <div id="a-err" class="err"></div>
+    </div>
+
+    <div class="card">
+      <h2>What we will ask for next</h2>
+      <div class="small muted">
+        Have these ready. We ask for them after the application is
+        accepted for review, not before.
+      </div>
+      <div id="a-docs"></div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       STATUS - pending / under review / rejected / suspended
+       ====================================================== -->
+  <div id="view-status" class="signin hide">
+    <div class="card">
+      <h1 id="s-title">Application received</h1>
+      <p id="s-body"></p>
+      <div id="s-note" class="small hide"
+           style="padding:12px;background:#FEF3C7;border-radius:12px;
+                  line-height:1.5"></div>
+      <div class="mt-14 small muted" id="s-meta"></div>
+      <div class="mt-14"><button class="link" id="s-out">Sign out</button></div>
+    </div>
+  </div>
+
+  <!-- ======================================================
+       DASHBOARD - approved only
+       ====================================================== -->
+  <div id="view-dash" class="hide">
+
+    <div class="card">
+      <div class="row">
+        <div class="grow">
+          <h2 id="d-name"></h2>
+          <div class="small muted" id="d-sub"></div>
+        </div>
+        <span class="pill" id="d-status"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Your team</h2>
+      <div class="small muted">
+        Only people invited here can sign in for this business. Nobody
+        can join by finding this page.
+      </div>
+      <table id="d-team"></table>
+
+      <div id="d-invite-wrap" class="mt-14">
+        <div class="row">
+          <input id="d-invite-email" type="email" placeholder="colleague@yourhotel.com">
+          <select id="d-invite-role" style="width:130px">
+            <option value="staff">Staff</option>
+            <option value="manager">Manager</option>
+          </select>
+          <button class="primary" id="d-invite">Invite</button>
+        </div>
+        <div id="d-invite-msg" class="small"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Verification documents</h2>
+      <div class="small muted">
+        What our team has on file for this business.
+      </div>
+      <div id="d-docs"></div>
+      <div class="small muted mt-14">
+        Uploading from this page is not wired up yet - the document
+        store has not been created. Send them to
+        partners@batasari.com and our team records them here.
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Inventory and bookings</h2>
+      <div class="small muted" style="line-height:1.55">
+        Not built yet. Rooms, seats and slots need inventory tables and
+        an availability model, and none exist so far - so rather than
+        showing an empty dashboard that looks broken, this says plainly
+        where the work stands. Nothing you enter anywhere else in
+        Batasari is missing from here.
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<script type="module">
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+// Publishable key - public by design. Row Level Security decides who
+// sees which rows, and that runs on the server. Every gate in this
+// file is duplicated in supabase/partner_portal.sql; this page is the
+// prompt, the database is the lock.
+const SUPABASE_URL = "https://iglnnsbtdbipkgiijbjg.supabase.co";
+const SUPABASE_KEY = "sb_publishable_d4IDrICpKPFSHUz0MaUnZg_jRrrPUht";
+
+const db = createClient(SUPABASE_URL, SUPABASE_KEY);
+const $ = (id) => document.getElementById(id);
+
+const views = ["boot","view-signin","view-mfa","view-apply","view-status","view-dash"];
+function show(id){ views.forEach(v => $(v).classList.toggle("hide", v !== id)); }
+
+function esc(s){
+  return String(s ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
+}
+
+let email = "", me = null, partner = null;
+
+// Sign in vs apply.
+//
+// The staff console can pass shouldCreateUser:false everywhere,
+// because staff accounts are made for people. A partner portal cannot:
+// a hotel that has never heard of us has no account to sign into, and
+// demanding one would mean nobody could ever apply.
+//
+// So account creation is allowed on exactly one path - the one the
+// visitor deliberately chose by pressing "Apply" - and never on the
+// default sign-in path. Someone probing the sign-in form still cannot
+// use it to create accounts or to learn which emails exist.
+let applying = false;
+
+const STATUS_PILL = {
+  pending:      ["Pending",      "#B45309", "#FEF3C7"],
+  under_review: ["Under review", "#1D4ED8", "#DBEAFE"],
+  approved:     ["Approved",     "#166534", "#ECFDF5"],
+  rejected:     ["Rejected",     "#B91C1C", "#FEE2E2"],
+  suspended:    ["Suspended",    "#B91C1C", "#FEE2E2"],
+};
+
+// What each kind of business is asked for. Shown on the application
+// screen so nobody is surprised later.
+const DOCS = {
+  common: [
+    "PAN of the business or proprietor",
+    "GST certificate, if registered",
+    "Proof of registered address",
+    "Bank account for payouts, in the business name",
+    "Photo ID of the authorised signatory",
+  ],
+  hotel: [
+    "Trade licence or municipal registration",
+    "Fire safety NOC",
+    "FSSAI licence, if you serve food",
+    "State tourism registration, where your state requires it",
+  ],
+  transport: [
+    "Vehicle registration certificates",
+    "National or state permits",
+    "Valid vehicle insurance",
+    "Driver licences and PSV badges",
+  ],
+  activity: [
+    "Public liability insurance",
+    "Safety certification for the activity",
+    "Guide licences, for adventure activities",
+  ],
+  rental: [
+    "Vehicle registration certificates",
+    "Valid vehicle insurance",
+    "Rental agreement template you issue to customers",
+  ],
+  other: [],
+};
+
+function drawDocChecklist(){
+  const category = $("a-category").value;
+  const list = [...DOCS.common, ...(DOCS[category] ?? [])];
+
+  $("a-docs").innerHTML = list.map(d =>
+    '<div class="req"><div class="dot"></div><div>' + esc(d) + "</div></div>"
+  ).join("");
+}
+
+$("a-category").onchange = drawDocChecklist;
+
+// ============================================================
+// SIGN IN
+// ============================================================
+
+function drawMode(){
+  $("signin-title").textContent = applying ? "Apply to list with Batasari" : "Partner sign in";
+
+  $("signin-sub").textContent = applying
+    ? "For hotels, transport operators and activity providers who want "
+      + "to list with Batasari. We will email you a code to confirm the address."
+    : "For hotels, transport operators and activity providers who "
+      + "already list with Batasari.";
+
+  $("mode-note").textContent = applying
+    ? "Applying does not give you access to anything yet - a member of "
+      + "our team reviews every business by hand first."
+    : "";
+
+  $("mode-toggle").textContent = applying
+    ? "Already list with us? Sign in"
+    : "New partner? Apply to list with us";
+}
+
+$("mode-toggle").onclick = () => { applying = !applying; drawMode(); };
+
+$("send").onclick = async () => {
+  const value = $("email").value.trim();
+
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
+    $("signin-err").textContent = "Enter a valid email address."; return;
+  }
+
+  $("send").disabled = true;
+  $("signin-err").textContent = "";
+
+  const { error } = await db.auth.signInWithOtp({
+    email: value,
+    options: { shouldCreateUser: applying },
+  });
+
+  $("send").disabled = false;
+
+  if (error) { $("signin-err").textContent = error.message; return; }
+
+  email = value;
+  $("step-email").classList.add("hide");
+  $("step-code").classList.remove("hide");
+  $("code").focus();
+};
+
+$("back").onclick = () => {
+  $("step-code").classList.add("hide");
+  $("step-email").classList.remove("hide");
+  $("signin-err").textContent = "";
+};
+
+async function verify(){
+  const token = $("code").value.trim();
+
+  // Code length is a Supabase project setting, not a fixed 6.
+  if (token.length < 4) {
+    $("signin-err").textContent = "Enter the code from your email."; return;
+  }
+
+  $("verify").disabled = true;
+  $("signin-err").textContent = "";
+
+  const { error } = await db.auth.verifyOtp({ email, token, type: "email" });
+
+  $("verify").disabled = false;
+
+  if (error) { $("signin-err").textContent = error.message; return; }
+
+  start();
+}
+
+$("verify").onclick = verify;
+$("code").oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, ""); };
+
+async function signOut(){ await db.auth.signOut(); location.reload(); }
+$("signout").onclick = signOut;
+$("s-out").onclick = signOut;
+$("mfa-out").onclick = signOut;
+
+// ============================================================
+// TWO-FACTOR
+//
+// Same flow as the staff console, and the same reasoning: the database
+// enforces the rule independently in is_approved_partner(), so this is
+// the prompt, not the lock.
+// ============================================================
+
+let enrollingFactorId = null;
+
+async function passedTwoFactor(){
+  const { data: aal, error } =
+    await db.auth.mfa.getAuthenticatorAssuranceLevel();
+
+  if (error) {
+    $("mfa-err").textContent = "Could not check two-factor: " + error.message;
+    show("view-mfa");
+    return false;
+  }
+
+  if (aal.currentLevel === "aal2") return true;
+
+  if (aal.nextLevel === "aal2") {
+    $("mfa-step-start").classList.add("hide");
+    $("mfa-step-qr").classList.add("hide");
+    $("mfa-step-challenge").classList.remove("hide");
+    show("view-mfa");
+    return false;
+  }
+
+  $("mfa-step-start").classList.remove("hide");
+  $("mfa-step-qr").classList.add("hide");
+  $("mfa-step-challenge").classList.add("hide");
+  show("view-mfa");
+  return false;
+}
+
+$("mfa-begin").onclick = async () => {
+  $("mfa-err").textContent = "";
+  $("mfa-begin").disabled = true;
+
+  // A half-finished attempt leaves an unverified factor behind, and
+  // Supabase rejects a second enrol while one exists.
+  const { data: existing } = await db.auth.mfa.listFactors();
+
+  for (const f of (existing?.all ?? [])) {
+    if (f.status !== "verified") await db.auth.mfa.unenroll({ factorId: f.id });
+  }
+
+  const { data, error } = await db.auth.mfa.enroll({ factorType: "totp" });
+
+  $("mfa-begin").disabled = false;
+
+  if (error) { $("mfa-err").textContent = error.message; return; }
+
+  enrollingFactorId = data.id;
+
+  $("mfa-qr").innerHTML =
+    '<img alt="Authenticator QR code" class="qr-img" src="' + data.totp.qr_code + '">';
+  $("mfa-secret").textContent = data.totp.secret;
+
+  $("mfa-step-start").classList.add("hide");
+  $("mfa-step-qr").classList.remove("hide");
+};
+
+$("mfa-verify").onclick = async () => {
+  $("mfa-err").textContent = "";
+
+  const code = $("mfa-code").value.trim();
+  if (code.length < 6) { $("mfa-err").textContent = "Enter the 6-digit code."; return; }
+
+  $("mfa-verify").disabled = true;
+
+  const { data: ch, error: chErr } =
+    await db.auth.mfa.challenge({ factorId: enrollingFactorId });
+
+  if (chErr) {
+    $("mfa-verify").disabled = false;
+    $("mfa-err").textContent = chErr.message;
+    return;
+  }
+
+  const { error } = await db.auth.mfa.verify({
+    factorId: enrollingFactorId, challengeId: ch.id, code,
+  });
+
+  $("mfa-verify").disabled = false;
+
+  if (error) { $("mfa-err").textContent = error.message; return; }
+
+  await start();
+};
+
+$("mfa-challenge-verify").onclick = async () => {
+  $("mfa-err").textContent = "";
+
+  const code = $("mfa-challenge-code").value.trim();
+  if (code.length < 6) { $("mfa-err").textContent = "Enter the 6-digit code."; return; }
+
+  $("mfa-challenge-verify").disabled = true;
+
+  const { data: factors } = await db.auth.mfa.listFactors();
+  const totp = (factors?.totp ?? [])[0];
+
+  if (!totp) {
+    $("mfa-challenge-verify").disabled = false;
+    $("mfa-err").textContent = "No authenticator found on this account.";
+    return;
+  }
+
+  const { data: ch, error: chErr } = await db.auth.mfa.challenge({ factorId: totp.id });
+
+  if (chErr) {
+    $("mfa-challenge-verify").disabled = false;
+    $("mfa-err").textContent = chErr.message;
+    return;
+  }
+
+  const { error } = await db.auth.mfa.verify({
+    factorId: totp.id, challengeId: ch.id, code,
+  });
+
+  $("mfa-challenge-verify").disabled = false;
+
+  if (error) { $("mfa-err").textContent = error.message; return; }
+
+  await start();
+};
+
+// ============================================================
+// APPLY
+// ============================================================
+
+$("a-submit").onclick = async () => {
+  const legal = $("a-legal").value.trim();
+
+  if (!legal) { $("a-err").textContent = "Enter the registered business name."; return; }
+
+  $("a-submit").disabled = true;
+  $("a-err").textContent = "";
+
+  // partner_apply is a SECURITY DEFINER function, not an insert: it
+  // hardcodes status 'pending' so the client cannot choose one.
+  const { error } = await db.rpc("partner_apply", {
+    p_legal_name:    legal,
+    p_entity_type:   $("a-entity").value,
+    p_category:      $("a-category").value,
+    p_contact_email: me.email,
+    p_contact_phone: $("a-phone").value.trim() || null,
+    p_display_name:  $("a-display").value.trim() || null,
+    p_gstin:         $("a-gstin").value.trim().toUpperCase() || null,
+    p_pan:           $("a-pan").value.trim().toUpperCase() || null,
+    p_address_line:  $("a-address").value.trim() || null,
+    p_city:          $("a-city").value.trim() || null,
+    p_state:         $("a-state").value.trim() || null,
+    p_pincode:       $("a-pincode").value.trim() || null,
+  });
+
+  $("a-submit").disabled = false;
+
+  if (error) { $("a-err").textContent = error.message; return; }
+
+  await start();
+};
+
+// ============================================================
+// DASHBOARD
+// ============================================================
+
+async function drawTeam(){
+  const { data: team, error } = await db
+    .from("partner_users")
+    .select("user_id, role, created_at")
+    .eq("partner_id", partner.id);
+
+  const { data: invites } = await db
+    .from("partner_invites")
+    .select("id, email, role, accepted_at")
+    .eq("partner_id", partner.id)
+    .is("accepted_at", null);
+
+  if (error) {
+    $("d-team").innerHTML =
+      '<tr><td class="err">Could not load the team: ' + esc(error.message) + "</td></tr>";
+    return;
+  }
+
+  const rows = (team ?? []).map(t =>
+    "<tr><td>" + (t.user_id === me.id ? "You" : "Team member")
+    + '</td><td class="muted">' + esc(t.role) + "</td><td></td></tr>"
+  );
+
+  const pending = (invites ?? []).map(i =>
+    "<tr><td>" + esc(i.email) + '</td><td class="muted">' + esc(i.role)
+    + '</td><td class="muted small">invited</td></tr>'
+  );
+
+  $("d-team").innerHTML =
+    "<tr><th>Person</th><th>Role</th><th></th></tr>" + rows.join("") + pending.join("");
+
+  // Only an owner or manager can invite, so hide the control rather
+  // than let staff press a button the database will refuse.
+  $("d-invite-wrap").classList.toggle(
+    "hide", !["owner", "manager"].includes(partner.my_role)
+  );
+}
+
+$("d-invite").onclick = async () => {
+  const value = $("d-invite-email").value.trim();
+
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value)) {
+    $("d-invite-msg").className = "small err";
+    $("d-invite-msg").textContent = "Enter a valid email address.";
+    return;
+  }
+
+  $("d-invite").disabled = true;
+
+  const { error } = await db.from("partner_invites").insert({
+    partner_id: partner.id,
+    email: value,
+    role: $("d-invite-role").value,
+    invited_by: me.id,
+  });
+
+  $("d-invite").disabled = false;
+
+  if (error) {
+    $("d-invite-msg").className = "small err";
+    $("d-invite-msg").textContent = error.message;
+    return;
+  }
+
+  $("d-invite-msg").className = "small ok";
+  $("d-invite-msg").textContent =
+    value + " can now sign in with that address. Nobody else can.";
+  $("d-invite-email").value = "";
+
+  drawTeam();
+};
+
+async function drawDocs(){
+  const { data: docs } = await db
+    .from("partner_documents")
+    .select("doc_type, status, note")
+    .eq("partner_id", partner.id);
+
+  const have = new Set((docs ?? []).filter(d => d.status === "verified")
+    .map(d => d.doc_type));
+
+  const needed = [...DOCS.common, ...(DOCS[partner.category] ?? [])];
+
+  $("d-docs").innerHTML = needed.map((label, i) => {
+    const done = have.size > i;
+    return '<div class="req"><div class="dot' + (done ? " done" : "")
+      + '"></div><div>' + esc(label) + "</div></div>";
+  }).join("");
+}
+
+// ============================================================
+// BOOT
+// ============================================================
+
+async function start(){
+  const { data: { session } } = await db.auth.getSession();
+
+  if (!session) {
+    $("who").textContent = "";
+    $("signout").classList.add("hide");
+    drawMode();
+    drawDocChecklist();
+    show("view-signin");
+    return;
+  }
+
+  me = session.user;
+  $("who").textContent = me.email ?? "";
+  $("signout").classList.remove("hide");
+
+  // An open invitation is claimed before anything else, so an invited
+  // colleague never sees the "apply" form and accidentally registers a
+  // duplicate business.
+  const { data: mine } = await db.rpc("my_partner");
+
+  if (!mine || mine.length === 0) {
+    const { error: inviteErr } = await db.rpc("partner_accept_invite");
+
+    if (!inviteErr) return start();
+
+    drawDocChecklist();
+    show("view-apply");
+    return;
+  }
+
+  partner = mine[0];
+
+  if (partner.status !== "approved") {
+    drawStatus();
+    return;
+  }
+
+  // Approved. Second factor before any business data loads - the
+  // database will refuse it anyway, but asking here means the partner
+  // sees a prompt rather than a wall of permission errors.
+  if (!(await passedTwoFactor())) return;
+
+  const [label, fg, bg] = STATUS_PILL[partner.status];
+
+  $("d-name").textContent = partner.display_name || partner.legal_name;
+  $("d-sub").textContent = partner.category;
+  $("d-status").textContent = label;
+  $("d-status").style.color = fg;
+  $("d-status").style.background = bg;
+
+  await drawTeam();
+  await drawDocs();
+
+  show("view-dash");
+}
+
+function drawStatus(){
+  const copy = {
+    pending: [
+      "Application received",
+      "Our team reviews every business by hand. We will email "
+      + (me.email ?? "you") + " when it is decided - usually within a "
+      + "few working days.",
+    ],
+    under_review: [
+      "Under review",
+      "Someone at Batasari is looking at your application now. We may "
+      + "email you for a document before deciding.",
+    ],
+    rejected: [
+      "Application not accepted",
+      "We could not approve this business for listing.",
+    ],
+    suspended: [
+      "Listing suspended",
+      "This business is suspended and cannot access the dashboard.",
+    ],
+  }[partner.status] ?? ["Application", ""];
+
+  $("s-title").textContent = copy[0];
+  $("s-body").textContent = copy[1];
+
+  // A rejection with no reason produces a support ticket every time.
+  $("s-note").classList.toggle("hide", !partner.status_note);
+  $("s-note").textContent = partner.status_note ?? "";
+
+  $("s-meta").textContent =
+    partner.legal_name + " · applied "
+    + new Date(partner.created_at).toLocaleDateString();
+
+  show("view-status");
+}
+
+db.auth.onAuthStateChange((event) => {
+  if (event === "SIGNED_OUT") location.reload();
+});
+
+start();
+</script>
+</body>
+</html>
