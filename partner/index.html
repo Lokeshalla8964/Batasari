@@ -65,6 +65,24 @@
   .dot { width:8px; height:8px; border-radius:50%; margin-top:6px; flex:none;
     background:#CBD5E1; }
   .dot.done { background:var(--ok); }
+
+  .pick-head { text-align:center; padding:26px 0 22px; }
+  .pick-head h1 { font-size:26px; margin:0 0 8px; letter-spacing:-0.4px; }
+  .pick-head p { margin:0 auto; max-width:460px; color:var(--muted);
+    font-size:13.5px; line-height:1.55; }
+
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr));
+    gap:12px; margin-bottom:16px; }
+  @media (max-width:560px){ .tiles { grid-template-columns:1fr; } }
+
+  .tile { background:#fff; border:1px solid var(--line); border-radius:18px;
+    padding:18px; display:flex; flex-direction:column; }
+  .tile h3 { margin:0 0 5px; font-size:15.5px; letter-spacing:-0.2px; }
+  .tile .what { font-size:12.5px; color:var(--muted); line-height:1.5;
+    flex-grow:1; margin-bottom:14px; }
+  .tile .acts { display:flex; gap:8px; align-items:center; }
+  .tile .acts button { height:36px; font-size:12.5px; }
+  .tile .or { font-size:12px; color:var(--muted); }
 </style>
 </head>
 <body>
@@ -81,6 +99,41 @@
 <div class="wrap">
 
   <div id="boot" class="card">Loading…</div>
+
+  <!-- ======================================================
+       PICK A PARTNER TYPE
+
+       The front door. A single "apply" form with a category dropdown
+       buried in it made every kind of business read the same generic
+       page and guess whether it was for them; naming the four kinds
+       out loud answers "is this for me?" before anyone signs in, and
+       means the documents list is right from the first screen.
+       ====================================================== -->
+  <div id="view-pick" class="hide">
+    <div class="pick-head">
+      <h1>Partner with Batasari</h1>
+      <p>
+        Choose what your business provides. Every application is
+        reviewed by our team before anything opens up &ndash; see the
+        note at the bottom.
+      </p>
+    </div>
+
+    <div class="tiles" id="tiles"></div>
+
+    <div class="card">
+      <h2>Who can get in</h2>
+      <div class="small muted" style="line-height:1.6">
+        This portal is not open to everyone. You can register, but
+        registering on its own gives you nothing &ndash; you reach your
+        own application and no further. Inventory, bookings and
+        pricing open only after a member of our team has checked the
+        business documents for your category. Staff you invite by email
+        get in the same way; nobody joins a business by finding this
+        page.
+      </div>
+    </div>
+  </div>
 
   <!-- ======================================================
        SIGN IN
@@ -103,6 +156,7 @@
 
         <div class="mt-14 small muted" id="mode-note"></div>
         <div class="mt-14"><button class="link" id="mode-toggle"></button></div>
+        <div class="mt-14"><button class="link" id="back-to-pick"></button></div>
       </div>
 
       <div id="step-code" class="hide">
@@ -196,14 +250,8 @@
           </select>
         </div>
         <div class="field">
-          <label for="a-category">What do you provide?</label>
-          <select id="a-category">
-            <option value="hotel">Hotel / stay</option>
-            <option value="transport">Transport</option>
-            <option value="activity">Activities</option>
-            <option value="rental">Rentals</option>
-            <option value="other">Other</option>
-          </select>
+          <label for="a-category">What you provide</label>
+          <select id="a-category"></select>
         </div>
       </div>
 
@@ -351,7 +399,7 @@ const SUPABASE_KEY = "sb_publishable_d4IDrICpKPFSHUz0MaUnZg_jRrrPUht";
 const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 
-const views = ["boot","view-signin","view-mfa","view-apply","view-status","view-dash"];
+const views = ["boot","view-pick","view-signin","view-mfa","view-apply","view-status","view-dash"];
 function show(id){ views.forEach(v => $(v).classList.toggle("hide", v !== id)); }
 
 function esc(s){
@@ -361,6 +409,89 @@ function esc(s){
 }
 
 let email = "", me = null, partner = null;
+
+// Which kind of business is applying.
+//
+// Picked on the front door rather than chosen from a dropdown halfway
+// through a form: it decides which documents we ask for, so asking
+// first means the requirements list is right from the first screen
+// instead of changing under someone who has started typing.
+let chosenCategory = "transport";
+
+// The tiles, in the order they appear. Keys match the category values
+// the database accepts - see supabase/partner_portal.sql, widened by
+// partner_categories.sql to include "package".
+const CATEGORIES = [
+  {
+    key: "transport",
+    title: "Bus partner",
+    what: "You run buses, or sell seats on them. Routes, timings, " +
+          "fares and seat availability.",
+  },
+  {
+    key: "package",
+    title: "Private packages",
+    what: "You sell a finished trip - travel, stay and sightseeing " +
+          "priced as one thing, not a seat or a room.",
+  },
+  {
+    key: "hotel",
+    title: "Hotels partner",
+    what: "You have rooms to sell. Hotels, lodges, homestays and " +
+          "guest houses.",
+  },
+  {
+    key: "activity",
+    title: "Activities and rentals",
+    what: "You sell something to do or something to ride - treks, " +
+          "guided tours, bike and cab rentals.",
+  },
+];
+
+function label(key) {
+  const found = CATEGORIES.find((c) => c.key === key);
+  return found ? found.title : key;
+}
+
+function drawTiles() {
+  $("tiles").innerHTML = CATEGORIES.map((c) => `
+    <div class="tile">
+      <h3>${esc(c.title)}</h3>
+      <div class="what">${esc(c.what)}</div>
+      <div class="acts">
+        <button class="primary" data-register="${c.key}">Register</button>
+        <span class="or">or</span>
+        <button data-login="${c.key}">Sign in</button>
+      </div>
+    </div>`).join("");
+
+  [...$("tiles").querySelectorAll("button[data-register]")].forEach((b) => {
+    b.onclick = () => {
+      chosenCategory = b.dataset.register;
+      applying = true;
+      enterSignin();
+    };
+  });
+
+  // Signing in does not need a category - the account already has one -
+  // but arriving from a tile should still feel like it led somewhere.
+  [...$("tiles").querySelectorAll("button[data-login]")].forEach((b) => {
+    b.onclick = () => {
+      chosenCategory = b.dataset.login;
+      applying = false;
+      enterSignin();
+    };
+  });
+}
+
+function enterSignin() {
+  $("signin-err").textContent = "";
+  $("step-code").classList.add("hide");
+  $("step-email").classList.remove("hide");
+  drawMode();
+  show("view-signin");
+  $("email").focus();
+}
 
 // Sign in vs apply.
 //
@@ -405,10 +536,21 @@ const DOCS = {
     "Valid vehicle insurance",
     "Driver licences and PSV badges",
   ],
+  package: [
+    "Travel agency or tour operator registration",
+    "Public liability insurance covering your guests",
+    "Ministry of Tourism or state tourism recognition, if you hold it",
+    "Written tie-ups with the hotels and transport you resell",
+  ],
+  // The tile covering these two says "activities and rentals", so the
+  // list has to cover both - a requirements list that stops short of
+  // what the tile promised sends people into review missing documents.
   activity: [
     "Public liability insurance",
     "Safety certification for the activity",
     "Guide licences, for adventure activities",
+    "Vehicle registration certificates, if you rent vehicles",
+    "Valid vehicle insurance, if you rent vehicles",
   ],
   rental: [
     "Vehicle registration certificates",
@@ -419,7 +561,7 @@ const DOCS = {
 };
 
 function drawDocChecklist(){
-  const category = $("a-category").value;
+  const category = $("a-category").value || chosenCategory;
   const list = [...DOCS.common, ...(DOCS[category] ?? [])];
 
   $("a-docs").innerHTML = list.map(d =>
@@ -434,13 +576,15 @@ $("a-category").onchange = drawDocChecklist;
 // ============================================================
 
 function drawMode(){
-  $("signin-title").textContent = applying ? "Apply to list with Batasari" : "Partner sign in";
+  $("signin-title").textContent = applying
+    ? "Apply as a " + label(chosenCategory).toLowerCase()
+    : "Partner sign in";
 
   $("signin-sub").textContent = applying
-    ? "For hotels, transport operators and activity providers who want "
-      + "to list with Batasari. We will email you a code to confirm the address."
-    : "For hotels, transport operators and activity providers who "
-      + "already list with Batasari.";
+    ? "We will email you a code to confirm the address. Registering "
+      + "does not open anything by itself - a member of our team "
+      + "reviews the business first."
+    : "For partners who already list with Batasari.";
 
   $("mode-note").textContent = applying
     ? "Applying does not give you access to anything yet - a member of "
@@ -450,9 +594,15 @@ function drawMode(){
   $("mode-toggle").textContent = applying
     ? "Already list with us? Sign in"
     : "New partner? Apply to list with us";
+
+  $("back-to-pick").textContent = applying
+    ? "← Choose a different partner type"
+    : "← Back";
 }
 
 $("mode-toggle").onclick = () => { applying = !applying; drawMode(); };
+
+$("back-to-pick").onclick = () => { show("view-pick"); };
 
 $("send").onclick = async () => {
   const value = $("email").value.trim();
@@ -782,9 +932,10 @@ async function start(){
   if (!session) {
     $("who").textContent = "";
     $("signout").classList.add("hide");
+    drawTiles();
     drawMode();
     drawDocChecklist();
-    show("view-signin");
+    show("view-pick");
     return;
   }
 
@@ -801,6 +952,11 @@ async function start(){
     const { error: inviteErr } = await db.rpc("partner_accept_invite");
 
     if (!inviteErr) return start();
+
+    // One option, not a dropdown to re-litigate: the category was
+    // chosen on the front door and drives which documents we ask for.
+    $("a-category").innerHTML =
+      '<option value="' + chosenCategory + '">' + esc(label(chosenCategory)) + "</option>";
 
     drawDocChecklist();
     show("view-apply");
