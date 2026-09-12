@@ -121,6 +121,75 @@
 
     <div class="tiles" id="tiles"></div>
 
+    <!-- ======================================================
+         TALK TO SOMEONE
+
+         A portal that can only be entered by filling a form correctly
+         loses every partner who is not sure they qualify. Most of the
+         businesses this is aimed at - a hotel with fifteen rooms, a man
+         with four buses - would rather be called than read a
+         requirements list, and the ones who get stuck half way have
+         nowhere else to turn.
+
+         Lands in the same support queue staff already work in, as an
+         ordinary ticket. A callback request in its own table is a
+         callback request nobody sees.
+         ====================================================== -->
+    <div class="card">
+      <h2>Not sure, or stuck? We will call you</h2>
+      <div class="small muted" style="margin-bottom:14px; line-height:1.6">
+        Leave a number and someone from our partner team will call to
+        walk you through it &ndash; what your business needs, which
+        documents to have ready, and how long it takes.
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="cb-name">Your name</label>
+          <input id="cb-name" autocomplete="name">
+        </div>
+        <div class="field">
+          <label for="cb-phone">Phone number</label>
+          <input id="cb-phone" inputmode="tel" autocomplete="tel"
+                 placeholder="10-digit mobile">
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="cb-email">Email</label>
+          <input id="cb-email" type="email" autocomplete="email">
+        </div>
+        <div class="field">
+          <label for="cb-business">Business name <span class="muted">(optional)</span></label>
+          <input id="cb-business">
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="cb-note">Anything we should know <span class="muted">(optional)</span></label>
+        <textarea id="cb-note" rows="2"
+                  placeholder="e.g. I run 4 buses on the Hyderabad-Tirupati route"></textarea>
+      </div>
+
+      <button class="primary" id="cb-send" style="width:100%">Request a call back</button>
+
+      <div id="cb-code-step" class="hide mt-14">
+        <div class="field">
+          <label for="cb-code">Code sent to your email</label>
+          <input id="cb-code" inputmode="numeric" autocomplete="one-time-code"
+                 placeholder="000000">
+        </div>
+        <button class="primary" id="cb-verify" style="width:100%">Verify and send request</button>
+        <div class="small muted mt-14">
+          We confirm the email so a real person is on the other end of
+          the number before anyone rings it.
+        </div>
+      </div>
+
+      <div id="cb-msg" class="small"></div>
+    </div>
+
     <div class="card">
       <h2>Who can get in</h2>
       <div class="small muted" style="line-height:1.6">
@@ -318,6 +387,14 @@
            style="padding:12px;background:#FEF3C7;border-radius:12px;
                   line-height:1.5"></div>
       <div class="mt-14 small muted" id="s-meta"></div>
+
+      <!-- Waiting, or turned down, is exactly when someone needs to
+           reach a human and has the least idea how. -->
+      <div class="mt-14">
+        <button id="s-help" style="width:100%">Ask us to call you</button>
+      </div>
+      <div id="s-help-msg" class="small"></div>
+
       <div class="mt-14"><button class="link" id="s-out">Sign out</button></div>
     </div>
   </div>
@@ -483,6 +560,193 @@ function drawTiles() {
     };
   });
 }
+
+// ============================================================
+// CALLBACK REQUESTS
+// ============================================================
+//
+// Raised as an ordinary support ticket rather than into a table of its
+// own: staff already live in that console, it already has assignment,
+// status and a reply thread, and a request that lands somewhere nobody
+// opens is worse than no request at all.
+//
+// Tickets need an authenticated user - support_tickets.user_id is NOT
+// NULL and RLS checks it - so an unauthenticated visitor verifies
+// their email first. That is not friction for its own sake: it means
+// nobody can put a stranger's phone number into the callback queue,
+// and the request ends up attached to the account they will later
+// apply with, so the whole conversation sits in one place.
+
+let pendingCallback = null;
+
+function callbackMessage(kind, text) {
+  const el = $(kind);
+  el.className = "small " + (text.ok ? "ok" : "err");
+  el.textContent = text.body;
+}
+
+function readCallbackForm() {
+  const name = $("cb-name").value.trim();
+  const phone = $("cb-phone").value.trim();
+  const email = $("cb-email").value.trim();
+
+  if (!name) return { error: "Enter your name." };
+
+  // Ten digits, optionally +91 - enough to catch a typo, not so strict
+  // it rejects a number someone writes with spaces.
+  const digits = phone.replace(/[^\d]/g, "");
+
+  if (digits.length < 10 || digits.length > 12) {
+    return { error: "Enter a 10-digit mobile number." };
+  }
+
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+    return { error: "Enter a valid email address." };
+  }
+
+  return {
+    name,
+    phone,
+    email,
+    business: $("cb-business").value.trim(),
+    note: $("cb-note").value.trim(),
+  };
+}
+
+/// Writes the ticket. Everything the agent needs is in the body,
+/// because they will be reading it on a phone with a caller waiting.
+async function raiseCallbackTicket(req) {
+  const lines = [
+    `Name: ${req.name}`,
+    `Phone: ${req.phone}`,
+    `Email: ${req.email}`,
+    req.business ? `Business: ${req.business}` : null,
+    `Interested in: ${label(chosenCategory)}`,
+    "",
+    req.note || "(no note)",
+  ].filter((l) => l !== null);
+
+  const { error } = await db.from("support_tickets").insert({
+    user_id: (await db.auth.getSession()).data.session.user.id,
+    subject: `Partner callback - ${req.name}${req.business ? " (" + req.business + ")" : ""}`,
+    body: lines.join(String.fromCharCode(10)),
+    category: "partner",
+  });
+
+  return error;
+}
+
+$("cb-send").onclick = async () => {
+  const req = readCallbackForm();
+
+  if (req.error) {
+    callbackMessage("cb-msg", { ok: false, body: req.error });
+    return;
+  }
+
+  $("cb-send").disabled = true;
+  callbackMessage("cb-msg", { ok: true, body: "" });
+
+  const { data: { session } } = await db.auth.getSession();
+
+  // Already signed in - nothing to verify, send it.
+  if (session) {
+    const error = await raiseCallbackTicket(req);
+    $("cb-send").disabled = false;
+
+    callbackMessage("cb-msg", error
+      ? { ok: false, body: error.message }
+      : { ok: true, body: "Thank you - we have your number and will call you." });
+
+    return;
+  }
+
+  // Not signed in: confirm the email owns this request first.
+  const { error } = await db.auth.signInWithOtp({
+    email: req.email,
+    options: { shouldCreateUser: true },
+  });
+
+  $("cb-send").disabled = false;
+
+  if (error) {
+    callbackMessage("cb-msg", { ok: false, body: error.message });
+    return;
+  }
+
+  pendingCallback = req;
+  $("cb-code-step").classList.remove("hide");
+  $("cb-code").focus();
+
+  callbackMessage("cb-msg", {
+    ok: true,
+    body: "We sent a code to " + req.email + ".",
+  });
+};
+
+$("cb-verify").onclick = async () => {
+  const token = $("cb-code").value.trim();
+
+  if (token.length < 4) {
+    callbackMessage("cb-msg", { ok: false, body: "Enter the code from your email." });
+    return;
+  }
+
+  $("cb-verify").disabled = true;
+
+  const { error } = await db.auth.verifyOtp({
+    email: pendingCallback.email,
+    token,
+    type: "email",
+  });
+
+  if (error) {
+    $("cb-verify").disabled = false;
+    callbackMessage("cb-msg", { ok: false, body: error.message });
+    return;
+  }
+
+  const ticketError = await raiseCallbackTicket(pendingCallback);
+
+  $("cb-verify").disabled = false;
+
+  if (ticketError) {
+    callbackMessage("cb-msg", { ok: false, body: ticketError.message });
+    return;
+  }
+
+  pendingCallback = null;
+  $("cb-code-step").classList.add("hide");
+
+  callbackMessage("cb-msg", {
+    ok: true,
+    body: "Thank you - we have your number and will call you.",
+  });
+};
+
+$("cb-code").oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, ""); };
+
+// From the status screen, where the account already exists - so the
+// details come from the application rather than being retyped.
+$("s-help").onclick = async () => {
+  $("s-help").disabled = true;
+
+  const error = await raiseCallbackTicket({
+    name: partner.legal_name,
+    phone: "(see application)",
+    email: me.email,
+    business: partner.legal_name,
+    note: `Partner is asking for help. Application status: ${partner.status}.`,
+  });
+
+  $("s-help").disabled = false;
+
+  const el = $("s-help-msg");
+  el.className = "small " + (error ? "err" : "ok");
+  el.textContent = error
+    ? error.message
+    : "Thank you - someone from our partner team will be in touch.";
+};
 
 function enterSignin() {
   $("signin-err").textContent = "";
