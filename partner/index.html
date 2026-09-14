@@ -362,6 +362,10 @@
         </div>
       </div>
 
+      <!-- Filled by drawCategoryFields(): the questions that differ by
+           what the business actually is. -->
+      <div id="a-extra"></div>
+
       <button class="primary" id="a-submit" style="width:100%">Submit application</button>
       <div id="a-err" class="err"></div>
     </div>
@@ -524,6 +528,106 @@ const CATEGORIES = [
           "guided tours, bike and cab rentals.",
   },
 ];
+
+// What each kind of business is asked, beyond the details every
+// business has.
+//
+// Legal name, GSTIN and an address are true of any company and settle
+// nothing. Whether to approve a bus operator turns on how many buses
+// and on what permits; a hotel, on how many rooms and what kind of
+// property. Asking here means the reviewer has it in front of them
+// instead of ringing to find out.
+//
+// Kept next to the form rather than in a check constraint: the
+// database stores these as jsonb precisely so the shape can change
+// without a migration, and a constraint violation would reach the
+// applicant as a Postgres error they cannot act on.
+const FIELDS = {
+  transport: [
+    { id: "fleet_size", label: "How many buses do you operate?",
+      type: "number", placeholder: "e.g. 4" },
+    { id: "routes", label: "Which routes do you run?",
+      type: "text", placeholder: "e.g. Hyderabad - Tirupati, Hyderabad - Vijayawada" },
+    { id: "permit_type", label: "Permit type", type: "select",
+      options: ["State permit", "National permit", "Contract carriage", "Other"] },
+  ],
+  package: [
+    { id: "destinations", label: "Which destinations do your packages cover?",
+      type: "text", placeholder: "e.g. Araku, Srisailam, Goa" },
+    { id: "agency_reg", label: "Travel agency / tour operator registration number",
+      type: "text", placeholder: "As issued by your state or the Ministry of Tourism" },
+    { id: "owns_transport", label: "Do you own the vehicles used in your packages?",
+      type: "select", options: ["Yes, all of them", "Some of them", "No, we hire them"] },
+  ],
+  hotel: [
+    { id: "property_type", label: "What kind of property is it?",
+      type: "select",
+      options: ["Hotel", "Resort", "Lodge", "Homestay", "Guest house", "Service apartment"] },
+    { id: "rooms", label: "How many rooms can you sell?",
+      type: "number", placeholder: "e.g. 15" },
+    { id: "meals", label: "Do you serve food on the property?",
+      type: "select", options: ["Yes", "No"] },
+  ],
+  activity: [
+    { id: "offering", label: "What do you offer?",
+      type: "text", placeholder: "e.g. guided treks, bike rental, boating" },
+    { id: "capacity", label: "How many people or vehicles can you take at once?",
+      type: "number", placeholder: "e.g. 20" },
+  ],
+};
+
+function drawCategoryFields() {
+  const list = FIELDS[chosenCategory] ?? [];
+
+  if (!list.length) {
+    $("a-extra").innerHTML = "";
+    return;
+  }
+
+  $("a-extra").innerHTML =
+    '<div class="card" style="background:var(--bg);border-style:dashed">' +
+    "<h2>About your " + esc(label(chosenCategory).toLowerCase().replace(" partner", "")) +
+    " business</h2>" +
+    '<div class="small muted" style="margin-bottom:14px">' +
+    "These decide how quickly we can verify you, so all of them are required." +
+    "</div>" +
+    list.map((f) => {
+      const input = f.type === "select"
+        ? '<select id="x-' + f.id + '">' +
+            '<option value="">Select&hellip;</option>' +
+            f.options.map((o) => '<option value="' + esc(o) + '">' + esc(o) + "</option>").join("") +
+          "</select>"
+        : '<input id="x-' + f.id + '" type="' + f.type + '"' +
+          (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : "") +
+          (f.type === "number" ? ' min="1"' : "") + ">";
+
+      return '<div class="field"><label for="x-' + f.id + '">' +
+        esc(f.label) + "</label>" + input + "</div>";
+    }).join("") +
+    "</div>";
+}
+
+/// Returns the answers, or an error naming the first one left blank.
+///
+/// Named rather than counted: "3 fields are required" makes someone
+/// hunt for which, on a form they have already scrolled past.
+function readCategoryFields() {
+  const list = FIELDS[chosenCategory] ?? [];
+  const details = {};
+
+  for (const f of list) {
+    const value = String($("x-" + f.id).value ?? "").trim();
+
+    if (!value) {
+      $("x-" + f.id).focus();
+      return { error: f.label };
+    }
+
+    details[f.id] = value;
+  }
+
+  return { details };
+}
 
 function label(key) {
   const found = CATEGORIES.find((c) => c.key === key);
@@ -780,6 +884,20 @@ const STATUS_PILL = {
 
 // What each kind of business is asked for. Shown on the application
 // screen so nobody is surprised later.
+//
+// UNVERIFIED - these lists are from general knowledge of Indian
+// travel-trade requirements, not checked against the actual statutory
+// position or against what an aggregator demands. Before this portal
+// is given to real partners, confirm each line against the current
+// rules for the relevant state, because a requirements list that is
+// wrong in either direction is expensive: too little and applications
+// arrive unverifiable, too much and businesses that qualify give up at
+// the first screen.
+//
+// Known open questions: whether fire NOC and FSSAI apply below a size
+// threshold, which states require tourism registration for stays, and
+// whether a tour operator needs registration at all when reselling
+// someone else's transport.
 const DOCS = {
   common: [
     "PAN of the business or proprietor",
@@ -1065,6 +1183,16 @@ $("a-submit").onclick = async () => {
 
   if (!legal) { $("a-err").textContent = "Enter the registered business name."; return; }
 
+  // The category's own questions are required - they are what the
+  // reviewer actually decides on, and an application missing them
+  // just becomes a phone call.
+  const extra = readCategoryFields();
+
+  if (extra.error) {
+    $("a-err").textContent = "Please answer: " + extra.error;
+    return;
+  }
+
   $("a-submit").disabled = true;
   $("a-err").textContent = "";
 
@@ -1083,6 +1211,7 @@ $("a-submit").onclick = async () => {
     p_city:          $("a-city").value.trim() || null,
     p_state:         $("a-state").value.trim() || null,
     p_pincode:       $("a-pincode").value.trim() || null,
+    p_details:       extra.details,
   });
 
   $("a-submit").disabled = false;
@@ -1222,6 +1351,7 @@ async function start(){
     $("a-category").innerHTML =
       '<option value="' + chosenCategory + '">' + esc(label(chosenCategory)) + "</option>";
 
+    drawCategoryFields();
     drawDocChecklist();
     show("view-apply");
     return;

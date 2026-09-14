@@ -712,6 +712,25 @@ const PARTNER_STATUS = {
 /// and, later, payouts - so the decision is deliberately a staff
 /// action here rather than anything automatic. partner_set_status()
 /// re-checks is_staff() server-side; this screen is the prompt.
+/// The category-specific answers, which are what the reviewer is
+/// actually deciding on - how many buses, how many rooms, what permit.
+/// Everything else on the card (name, GSTIN, address) is true of any
+/// business and settles nothing.
+///
+/// Keys come from the portal's FIELDS map and are stored as jsonb, so
+/// this renders whatever is there rather than naming fields it expects
+/// - a category added to the portal shows up here without a change.
+function detailLines(details){
+  if (!details || typeof details !== "object") return "";
+
+  const entries = Object.entries(details).filter(([, v]) => v !== "" && v != null);
+
+  if (!entries.length) return "";
+
+  return `<div class="meta">${entries.map(([k, v]) =>
+    `${esc(k.replace(/_/g, " "))}: <b>${esc(v)}</b>`).join(" &middot; ")}</div>`;
+}
+
 async function loadPartners(){
   show("view-list");
   $("list").innerHTML = '<div class="empty">Loading…</div>';
@@ -774,6 +793,7 @@ async function loadPartners(){
           <div class="meta">${esc(p.category)}${where ? " · " + esc(where) : ""}
             · applied ${when(p.created_at)}</div>
           ${ids ? `<div class="meta">${ids}</div>` : ""}
+          ${detailLines(p.details)}
           ${p.status_note
             ? `<div class="meta">Note: ${esc(p.status_note)}</div>` : ""}
         </div>
