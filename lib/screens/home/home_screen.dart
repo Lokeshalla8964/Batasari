@@ -12,13 +12,7 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _selectedIndex = 0;
 
-  final List<Widget> _pages = const [
-    HomePage(),
-    Center(child: Text("🔍 Explore", style: TextStyle(fontSize: 24))),
-    TripPlannerScreen(),
-    Center(child: Text("💬 Chat", style: TextStyle(fontSize: 24))),
-    Center(child: Text("👤 Profile", style: TextStyle(fontSize: 24))),
-  ];
+  final List<Widget> _pages = const [HomePage(), TripPlannerScreen()];
 
   @override
   Widget build(BuildContext context) {
@@ -41,13 +35,10 @@ class _HomeScreenState extends State<HomeScreen> {
         },
         items: const [
           BottomNavigationBarItem(icon: Icon(Icons.home), label: "Home"),
-          BottomNavigationBarItem(icon: Icon(Icons.explore), label: "Explore"),
           BottomNavigationBarItem(
             icon: Icon(Icons.add_circle),
             label: "Create",
           ),
-          BottomNavigationBarItem(icon: Icon(Icons.chat), label: "Chat"),
-          BottomNavigationBarItem(icon: Icon(Icons.person), label: "Profile"),
         ],
       ),
     );
