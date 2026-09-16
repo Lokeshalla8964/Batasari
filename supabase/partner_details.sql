@@ -114,6 +114,14 @@ grant execute on function public.partner_apply(
 ) to authenticated;
 
 -- --- my_partner, now returning details so the portal can show them ---
+--
+-- Dropped first for the same reason as partner_apply above, but a
+-- different rule: "create or replace" cannot change a function's
+-- return type at all, and adding a column to the returns table
+-- redefines the row type those OUT parameters describe. Postgres
+-- rejects it outright rather than creating an overload.
+
+drop function if exists public.my_partner();
 
 create or replace function public.my_partner()
 returns table (

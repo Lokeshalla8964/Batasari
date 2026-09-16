@@ -336,9 +336,17 @@ async function verify(){
   if (token.length < 4) { $("signin-err").textContent = "Enter the code from your email."; return; }
   $("verify").disabled = true; $("signin-err").textContent = "";
   const { error } = await db.auth.verifyOtp({ email, token, type:"email" });
-  $("verify").disabled = false;
-  if (error) { $("signin-err").textContent = error.message; return; }
-  start();
+  if (error) {
+    $("verify").disabled = false;
+    $("signin-err").textContent = error.message;
+    return;
+  }
+  // Stays disabled through the transition, and start() is awaited.
+  // Re-enabling here let a second click resubmit an already-consumed
+  // code while start() was still loading, which Supabase reports as
+  // "token has expired or is invalid" - on a session that had just
+  // signed in fine.
+  await start();
 }
 $("verify").onclick = verify;
 $("code").oninput = (e) => { e.target.value = e.target.value.replace(/\D/g, ""); };

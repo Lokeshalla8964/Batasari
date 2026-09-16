@@ -1026,15 +1026,28 @@ async function verify(){
   }
 
   $("verify").disabled = true;
+  $("verify").textContent = "Signing in…";
   $("signin-err").textContent = "";
 
   const { error } = await db.auth.verifyOtp({ email, token, type: "email" });
 
-  $("verify").disabled = false;
+  if (error) {
+    $("verify").disabled = false;
+    $("verify").textContent = "Verify";
+    $("signin-err").textContent = error.message;
+    return;
+  }
 
-  if (error) { $("signin-err").textContent = error.message; return; }
-
-  start();
+  // Stays disabled, and start() is awaited.
+  //
+  // This used to re-enable the button before start() and not await it,
+  // so verify() returned while the screen sat unchanged through two
+  // RPC round trips. A second click in that window resubmitted a code
+  // the server had already consumed, and Supabase answered "token has
+  // expired or is invalid" - over a session that had in fact just
+  // signed in successfully. The error was real; what it described was
+  // not.
+  await start();
 }
 
 $("verify").onclick = verify;
