@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../data/destination_data.dart';
 import '../../models/destination_model.dart';
+import '../../services/package_operator_service.dart';
+import '../../widgets/verified_badge_chip.dart';
 import '../../widgets/destination_card.dart';
 import '../../widgets/network_photo.dart';
 import 'category_screen.dart';
@@ -38,7 +40,26 @@ class ExploreScreen extends StatefulWidget {
 class _ExploreScreenState extends State<ExploreScreen> {
   final TextEditingController searchController = TextEditingController();
 
+  /// Approved tour operators who sell finished trips. Null while the
+  /// first load is in flight; empty once it has run and found none,
+  /// which is the expected state until a package partner is approved.
+  List<PackageOperator>? operators;
+
   String query = "";
+
+  @override
+  void initState() {
+    super.initState();
+    _loadOperators();
+  }
+
+  Future<void> _loadOperators() async {
+    final found = await PackageOperatorService.browse();
+
+    if (!mounted) return;
+
+    setState(() => operators = found);
+  }
 
   @override
   void dispose() {
@@ -325,7 +346,173 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
           return _categoryTile(category, matches, _heroFor(matches));
         }),
+
+        _privatePackages(),
       ],
+    );
+  }
+
+  // ============================================================
+  // PRIVATE PACKAGES
+  // ============================================================
+
+  /// Tour operators who sell a finished trip - travel, stay and
+  /// sightseeing as one thing - rather than a seat or a room.
+  ///
+  /// Its own section rather than another category tile, because the
+  /// tiles above filter the destination list and this does not: it
+  /// comes from the partners table, and a category tile with no
+  /// matching destinations is hidden entirely (see _browse), so a
+  /// "Private Packages" tile would simply never appear.
+  ///
+  /// Shows operators, not packages, and says so. There is no package
+  /// inventory yet - an operator can tell us which destinations they
+  /// cover when they apply, and nothing more - so presenting this as a
+  /// catalogue of buyable trips would be inventing a product.
+  Widget _privatePackages() {
+    final found = operators;
+
+    // Nothing at all while the first load runs. A heading with a
+    // spinner under it, on a screen the traveller came to browse
+    // destinations on, is noise.
+    if (found == null) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 26),
+
+        const Text(
+          "Private packages",
+          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        ),
+
+        const SizedBox(height: 4),
+
+        Text(
+          found.isEmpty
+              ? "Tour operators who plan the whole trip for you."
+              : "Tour operators on Batasari who plan the whole trip - "
+                    "travel, stay and sightseeing together.",
+          style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+        ),
+
+        const SizedBox(height: 14),
+
+        if (found.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.grey.shade200),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      Icons.card_travel_outlined,
+                      size: 20,
+                      color: Colors.indigo.shade400,
+                    ),
+                    const SizedBox(width: 9),
+                    const Text(
+                      "No operators yet",
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 8),
+
+                Text(
+                  "We are signing up tour operators now. Until one is "
+                  "verified, plan your own trip from the destinations "
+                  "above - or find travellers already going your way.",
+                  style: TextStyle(
+                    fontSize: 13,
+                    height: 1.45,
+                    color: Colors.grey.shade600,
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          ...found.map(_operatorCard),
+      ],
+    );
+  }
+
+  Widget _operatorCard(PackageOperator operator) {
+    final where = [
+      if (operator.city != null && operator.city!.trim().isNotEmpty)
+        operator.city!,
+      if (operator.destinations != null &&
+          operator.destinations!.trim().isNotEmpty)
+        operator.destinations!,
+    ].join(" · ");
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 21,
+            backgroundColor: Colors.indigo.shade50,
+            child: Icon(
+              Icons.card_travel,
+              size: 20,
+              color: Colors.indigo.shade400,
+            ),
+          ),
+
+          const SizedBox(width: 12),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  operator.name,
+                  style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+
+                if (where.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    where,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+
+          // Verified because Batasari staff checked this operator's
+          // documents before approving them - that is the only reason
+          // they are on this list at all.
+          const VerifiedBadgeChip(verified: true),
+        ],
+      ),
     );
   }
 
