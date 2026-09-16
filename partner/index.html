@@ -491,6 +491,38 @@ function esc(s){
 
 let email = "", me = null, partner = null;
 
+/// Reads the session, or gives up loudly.
+///
+/// supabase-js serialises auth across tabs with a Web Lock keyed to the
+/// Supabase project. Another tab holding that lock - a portal tab left
+/// open on a half-finished sign-in, or the staff console, which is the
+/// same project and therefore the same lock - makes getSession() block
+/// for ever. Not slow: never. No error, no rejection, so every caller
+/// awaiting it stops silently and the page sits on whatever it last
+/// drew.
+///
+/// A timeout turns that into something a person can act on.
+async function currentSession(timeoutMs = 8000) {
+  let timer;
+
+  try {
+    return await Promise.race([
+      db.auth.getSession().then((r) => r.data.session),
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () => reject(new Error(
+            "Timed out reading your session. Another Batasari tab may be " +
+            "holding it - close other tabs and reload this page."
+          )),
+          timeoutMs
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 // Which kind of business is applying.
 //
 // Picked on the front door rather than chosen from a dropdown halfway
@@ -731,7 +763,7 @@ async function raiseCallbackTicket(req) {
   ].filter((l) => l !== null);
 
   const { error } = await db.from("support_tickets").insert({
-    user_id: (await db.auth.getSession()).data.session.user.id,
+    user_id: (await currentSession()).user.id,
     subject: `Partner callback - ${req.name}${req.business ? " (" + req.business + ")" : ""}`,
     body: lines.join(String.fromCharCode(10)),
     category: "partner",
@@ -751,7 +783,7 @@ $("cb-send").onclick = async () => {
   $("cb-send").disabled = true;
   callbackMessage("cb-msg", { ok: true, body: "" });
 
-  const { data: { session } } = await db.auth.getSession();
+  const session = await currentSession();
 
   // Already signed in - nothing to verify, send it.
   if (session) {
@@ -1029,7 +1061,8 @@ async function verify(){
   $("verify").textContent = "Signing in…";
   $("signin-err").textContent = "";
 
-  const { error } = await db.auth.verifyOtp({ email, token, type: "email" });
+  const { data: verified, error } =
+    await db.auth.verifyOtp({ email, token, type: "email" });
 
   if (error) {
     $("verify").disabled = false;
@@ -1054,7 +1087,7 @@ async function verify(){
   // real - so the message says what actually failed rather than
   // implying the code was wrong.
   try {
-    await start();
+    await start(verified?.session);
   } catch (e) {
     $("verify").disabled = false;
     $("verify").textContent = "Verify";
@@ -1345,8 +1378,11 @@ async function drawDocs(){
 // BOOT
 // ============================================================
 
-async function start(){
-  const { data: { session } } = await db.auth.getSession();
+/// [known] is the session verifyOtp just returned. Passing it avoids a
+/// second getSession() immediately after signing in - the call most
+/// likely to meet a lock still held by the sign-in that just finished.
+async function start(known){
+  const session = known ?? await currentSession();
 
   if (!session) {
     $("who").textContent = "";
