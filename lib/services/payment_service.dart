@@ -22,7 +22,11 @@ class PaymentService {
 
   /// Called only after the backend has confirmed the signature.
   /// Never fires on an unverified payment.
-  void Function(String paymentId)? _onVerified;
+  /// Called once the backend has confirmed the signature. The
+  /// reference is the server-generated booking id, or null when the
+  /// payer was signed out or the booking write failed - the payment
+  /// still succeeded either way.
+  void Function(String paymentId, String? bookingReference)? _onVerified;
 
   void Function(String reason)? _onFailed;
 
@@ -77,6 +81,12 @@ class PaymentService {
   }
 
   Future<void> startPayment({
+    // Descriptive only - recorded on the booking so support can read
+    // back what was bought. Never used to price anything.
+    String? fromCity,
+    String? destination,
+    String? tripDate,
+    int? travellers,
     required BuildContext context,
     required double baseAmount,
     required String name,
@@ -86,7 +96,7 @@ class PaymentService {
     bool standalone = false,
     String planId = "1m",
     String description = "Batasari Booking",
-    void Function(String paymentId)? onVerified,
+    void Function(String paymentId, String? bookingReference)? onVerified,
     void Function(String reason)? onFailed,
     void Function(num base, num fee, num membership, num total)? onQuote,
   }) async {
@@ -113,6 +123,10 @@ class PaymentService {
           "addMembership": addMembership,
           "standalone": standalone,
           "planId": planId,
+          "fromCity": fromCity,
+          "destination": destination,
+          "tripDate": tripDate,
+          "travellers": travellers,
         }),
       );
 
@@ -173,17 +187,17 @@ class PaymentService {
     // proves nothing - anyone could invoke it with made up values.
     // Only the backend can confirm the payment, by checking the
     // signature against the key secret.
-    final verified = await _verifyPayment(
+    final result = await _verifyPayment(
       orderId: response.orderId,
       paymentId: response.paymentId,
       signature: response.signature,
     );
 
-    if (verified) {
+    if (result.verified) {
       _showMessage("Payment successful.");
 
       // Only now is it safe to treat the booking as paid.
-      _onVerified?.call(response.paymentId ?? "");
+      _onVerified?.call(response.paymentId ?? "", result.reference);
     } else {
       _showMessage(
         "We could not confirm this payment. "
@@ -194,15 +208,22 @@ class PaymentService {
     }
   }
 
-  /// Returns true only when the backend confirms the signature.
-  Future<bool> _verifyPayment({
+  /// Confirms the signature with the backend and returns the booking
+  /// reference it recorded.
+  ///
+  /// A null reference with verified true is a real state, not an
+  /// error: the payment went through but no booking row was written
+  /// (signed-out payer, or the insert failed). The caller must still
+  /// treat the payment as successful - telling someone their payment
+  /// failed after it succeeded invites a second charge.
+  Future<({bool verified, String? reference})> _verifyPayment({
     required String? orderId,
     required String? paymentId,
     required String? signature,
   }) async {
     if (orderId == null || paymentId == null || signature == null) {
       debugPrint("VERIFY SKIPPED: Razorpay returned incomplete fields.");
-      return false;
+      return (verified: false, reference: null);
     }
 
     try {
@@ -226,11 +247,14 @@ class PaymentService {
             : "PAYMENT REJECTED BY BACKEND: ${data["message"]}",
       );
 
-      return verified;
+      return (
+        verified: verified,
+        reference: verified ? data["bookingReference"] as String? : null,
+      );
     } catch (e) {
       // Network failure is not proof of payment - fail closed.
       debugPrint("PAYMENT VERIFICATION FAILED: $e");
-      return false;
+      return (verified: false, reference: null);
     }
   }
 

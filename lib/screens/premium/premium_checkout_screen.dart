@@ -125,7 +125,10 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
           };
         });
       },
-      onVerified: (paymentId) {
+      // A membership purchase has no trip to reference, so the
+      // booking id is ignored here - the grant itself is what the
+      // backend recorded, in subscriptions.
+      onVerified: (paymentId, _) {
         if (!mounted) return;
 
         setState(() => isProcessing = false);

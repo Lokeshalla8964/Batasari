@@ -294,8 +294,21 @@ function isValidDate(dateString) {
 // ------------------------------------------------------------
 app.post("/api/payment/create-order", async (req, res) => {
   try {
-    const { baseAmount, accessToken, addMembership, standalone, planId } =
-      req.body;
+    const {
+      baseAmount,
+      accessToken,
+      addMembership,
+      standalone,
+      planId,
+      // Descriptive only - what was bought, for the booking record and
+      // for support to read back. Never used to price anything, so the
+      // client supplying it is fine; the amount still comes from
+      // priceOrder below.
+      fromCity,
+      destination,
+      tripDate,
+      travellers,
+    } = req.body;
 
     const isStandalone = standalone === true;
     const wantsMembership = addMembership === true || isStandalone;
@@ -370,6 +383,19 @@ app.post("/api/payment/create-order", async (req, res) => {
         membershipPlanId: wantsMembership
           ? String(quote.membershipPlan?.id ?? "1m")
           : "",
+
+        // Read back at verify time to write the booking. Stored by
+        // Razorpay at creation and unrewritable afterwards, which is
+        // why the booking is built from these rather than from
+        // whatever the verify request happens to carry.
+        //
+        // Trimmed hard: Razorpay caps notes at 15 keys and limits
+        // value length, and a truncated destination in a support
+        // record is worse than a short one.
+        fromCity: String(fromCity ?? "").slice(0, 60),
+        destination: String(destination ?? "").slice(0, 60),
+        tripDate: String(tripDate ?? "").slice(0, 10),
+        travellers: String(travellers ?? ""),
       },
     };
 
@@ -571,6 +597,99 @@ app.post("/api/payment/verify", async (req, res) => {
     console.log("Payment ID:", razorpay_payment_id);
     console.log("==============================================");
 
+    // ----------------------------------------------------------
+    // RECORD THE BOOKING
+    // ----------------------------------------------------------
+    //
+    // Everything here comes from the Razorpay order, not the request
+    // body: the amount Razorpay actually charged, and the notes
+    // stamped at creation. A client that could influence this could
+    // book itself a free ticket.
+    //
+    // Isolated like the membership grant below, and for the same
+    // reason: the payment is already real and verified by this point.
+    // A failure to file the paperwork must never be reported to the
+    // customer as a failed payment - that invites a second attempt and
+    // a second charge.
+    let bookingReference = null;
+
+    try {
+      const order = await razorpay.orders.fetch(razorpay_order_id);
+      const notes = order.notes || {};
+      const payerId = notes.userId;
+
+      // A signed-out payer has no user_id to attach a booking to. That
+      // is a real gap - see the note in the response below - but it is
+      // not a reason to fail a verified payment.
+      if (!payerId) {
+        console.warn(
+          "Verified payment with no userId in order notes - no booking row:",
+          razorpay_order_id
+        );
+      } else {
+        // Idempotent. Razorpay's client callback can fire more than
+        // once, and provider_payment_id is unique - so check first and
+        // reuse the existing reference rather than colliding.
+        const { data: existing } = await supabaseAdmin
+          .from("bookings")
+          .select("reference")
+          .eq("provider_payment_id", razorpay_payment_id)
+          .maybeSingle();
+
+        if (existing) {
+          bookingReference = existing.reference;
+        } else {
+          const { data: ref, error: refErr } = await supabaseAdmin
+            .rpc("generate_booking_reference");
+
+          if (refErr) throw refErr;
+
+          const travellers = Number(notes.travellers);
+
+          const { data: inserted, error: insertErr } = await supabaseAdmin
+            .from("bookings")
+            .insert({
+              reference: ref,
+              user_id: payerId,
+              provider: "razorpay",
+              provider_order_id: razorpay_order_id,
+              provider_payment_id: razorpay_payment_id,
+              // Razorpay works in paise; bookings.amount is rupees.
+              amount: (order.amount ?? 0) / 100,
+              currency: order.currency ?? "INR",
+              status: "paid",
+              from_city: notes.fromCity || null,
+              destination: notes.destination || null,
+              trip_date: notes.tripDate || null,
+              travellers: Number.isFinite(travellers) && travellers > 0
+                ? Math.floor(travellers)
+                : null,
+              items: {
+                addMembership: notes.addMembership === "true",
+                membershipPlanId: notes.membershipPlanId || null,
+                receipt: order.receipt ?? null,
+              },
+            })
+            .select("reference")
+            .single();
+
+          if (insertErr) throw insertErr;
+
+          bookingReference = inserted.reference;
+
+          console.log("BOOKING RECORDED", bookingReference, razorpay_payment_id);
+        }
+      }
+    } catch (bookingErr) {
+      // Loud, because this is money taken with no record of what for.
+      console.error(
+        "BOOKING WRITE FAILED after a verified payment:",
+        bookingErr.message,
+        razorpay_order_id,
+        razorpay_payment_id
+      );
+    }
+
     // Grant membership if this order was stamped for it at creation
     // time (see create-order's notes) - never from anything the
     // client asserts in this request, since that would let a real
@@ -653,6 +772,12 @@ app.post("/api/payment/verify", async (req, res) => {
       orderId: razorpay_order_id,
       paymentId: razorpay_payment_id,
       membershipGranted,
+      // Null when the payer was signed out (no user to attach the
+      // booking to) or when the write failed. The app shows the
+      // confirmation either way - the payment really did succeed - but
+      // without a reference there is nothing for support to look up,
+      // which is why the failure above is logged loudly.
+      bookingReference,
     });
   } catch (error) {
     console.error("Payment verification error:", error);

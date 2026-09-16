@@ -158,6 +158,12 @@ class _PaymentScreenState extends State<PaymentScreen> {
       context: context,
       baseAmount: widget.trip.estimatedTotal,
       addMembership: addMembership,
+      // Recorded on the booking so support can read back what was
+      // bought without asking the customer to describe their own trip.
+      fromCity: widget.trip.fromCity,
+      destination: widget.trip.destination,
+      tripDate: widget.trip.departureDate.toIso8601String().substring(0, 10),
+      travellers: widget.trip.travelers,
       name: AuthService.displayName,
       // Razorpay prefills its checkout from these and puts them on the
       // receipt, so a placeholder here is a real problem, not cosmetic.
@@ -178,7 +184,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           };
         });
       },
-      onVerified: (paymentId) {
+      onVerified: (paymentId, bookingReference) {
         if (!mounted) return;
 
         setState(() {
@@ -188,7 +194,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
         Navigator.pushReplacement(
           context,
           MaterialPageRoute(
-            builder: (_) => BookingConfirmationScreen(trip: widget.trip),
+            // The reference comes from the backend, which wrote the
+            // booking row after verifying the signature. Null means
+            // the payment succeeded but no row was written - the
+            // confirmation still shows, because it did succeed.
+            builder: (_) => BookingConfirmationScreen(
+              trip: widget.trip,
+              bookingReference: bookingReference,
+            ),
           ),
         );
       },

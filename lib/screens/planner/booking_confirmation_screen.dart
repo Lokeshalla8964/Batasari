@@ -6,7 +6,20 @@ import '../../services/booking_pdf_service.dart';
 class BookingConfirmationScreen extends StatefulWidget {
   final TripPlan trip;
 
-  const BookingConfirmationScreen({super.key, required this.trip});
+  /// The reference the backend recorded against the payment.
+  ///
+  /// Null when the payer was signed out, or when the booking write
+  /// failed after a verified payment. The screen still confirms the
+  /// booking in that case - the money really did move - but it must
+  /// not show a reference, because a number support cannot look up is
+  /// worse than admitting there isn't one.
+  final String? bookingReference;
+
+  const BookingConfirmationScreen({
+    super.key,
+    required this.trip,
+    this.bookingReference,
+  });
 
   @override
   State<BookingConfirmationScreen> createState() =>
@@ -14,28 +27,16 @@ class BookingConfirmationScreen extends StatefulWidget {
 }
 
 class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
-  /// Generated once, in initState.
+  /// The booking reference, or null when none was recorded.
   ///
-  /// This used to be called inside build(), so every rebuild - a
-  /// keyboard opening, a rotation - produced a different booking
-  /// reference than the one the user had just written down.
-  late final String bookingId = _generateBookingId();
+  /// This used to be invented on the phone from a timestamp, which
+  /// meant the number printed on the customer's PDF existed in no
+  /// system: staff could not look it up, and it matched nothing. It
+  /// now comes from the server, which generated it when it wrote the
+  /// booking row after verifying the payment.
+  String? get bookingId => widget.bookingReference;
 
   TripPlan get trip => widget.trip;
-
-  String _generateBookingId() {
-    final now = DateTime.now();
-
-    // Keep more of the timestamp than the old substring(7), which
-    // left only 6 characters and collided easily.
-    final unique = now.millisecondsSinceEpoch.toString();
-
-    return "TC"
-        "${now.year}"
-        "${now.month.toString().padLeft(2, '0')}"
-        "${now.day.toString().padLeft(2, '0')}"
-        "${unique.substring(unique.length - 8)}";
-  }
 
   /// "Download" and "Share" both generate the same PDF and open the
   /// system share sheet - Android's sheet includes "Save to Files",
@@ -43,7 +44,13 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
   /// package. Share additionally lets the user pick WhatsApp etc.
   /// directly, same mechanism ShareService already uses for images.
   Future<void> _downloadPdf(BuildContext context) async {
-    final ok = await BookingPdfService.share(bookingId: bookingId, trip: trip);
+    final ok = await BookingPdfService.share(
+      // Says so rather than printing an invented number. A PDF with
+      // a reference nobody can look up is worse than one that
+      // admits the reference is missing.
+      bookingId: bookingId ?? "Not recorded - contact support",
+      trip: trip,
+    );
 
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -53,7 +60,13 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
   }
 
   Future<void> _shareTrip(BuildContext context) async {
-    final ok = await BookingPdfService.share(bookingId: bookingId, trip: trip);
+    final ok = await BookingPdfService.share(
+      // Says so rather than printing an invented number. A PDF with
+      // a reference nobody can look up is worse than one that
+      // admits the reference is missing.
+      bookingId: bookingId ?? "Not recorded - contact support",
+      trip: trip,
+    );
 
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -163,7 +176,46 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                   // ------------------------------------------------
                   // BOOKING ID
                   // ------------------------------------------------
-                  _buildBookingIdCard(bookingId),
+                  if (bookingId != null)
+                    _buildBookingIdCard(bookingId!)
+                  else
+                    // The payment succeeded - the backend verified the
+                    // signature before this screen opened - but no
+                    // booking row was written, so there is no number to
+                    // give. Saying that plainly beats showing one that
+                    // support cannot find.
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: const Color(0xFFFCD34D)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            "Payment received",
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            "We could not generate a booking reference for "
+                            "this payment. Your money has gone through - "
+                            "contact support and we will find it.",
+                            style: TextStyle(
+                              fontSize: 13,
+                              height: 1.45,
+                              color: Colors.grey.shade700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
 
                   const SizedBox(height: 20),
 
