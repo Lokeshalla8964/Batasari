@@ -1047,7 +1047,20 @@ async function verify(){
   // expired or is invalid" - over a session that had in fact just
   // signed in successfully. The error was real; what it described was
   // not.
-  await start();
+  //
+  // Wrapped, because holding the button through start() means anything
+  // start() throws would otherwise leave it reading "Signing in" for
+  // ever. Sign-in has already succeeded at this point - the session is
+  // real - so the message says what actually failed rather than
+  // implying the code was wrong.
+  try {
+    await start();
+  } catch (e) {
+    $("verify").disabled = false;
+    $("verify").textContent = "Verify";
+    $("signin-err").textContent =
+      "Signed in, but the portal could not load: " + (e?.message ?? e);
+  }
 }
 
 $("verify").onclick = verify;
@@ -1437,7 +1450,18 @@ db.auth.onAuthStateChange((event) => {
   if (event === "SIGNED_OUT") location.reload();
 });
 
-start();
+// A rejected promise with nobody listening is an invisible failure -
+// the page simply stops, still showing whatever it last rendered. This
+// is the difference between "it froze" and a message worth reporting.
+window.addEventListener("unhandledrejection", (e) => {
+  const box = $("signin-err");
+  if (box) box.textContent = "Something failed: " + (e.reason?.message ?? e.reason);
+});
+
+start().catch((e) => {
+  $("boot").textContent = "Could not start: " + (e?.message ?? e);
+  show("boot");
+});
 </script>
 </body>
 </html>
