@@ -215,6 +215,9 @@ registerTripPlanner(app);
 const { registerStaffAssist } = require("./staff-assist.js");
 registerStaffAssist(app);
 
+const { registerSupportAuto } = require("./support-auto.js");
+registerSupportAuto(app);
+
 // ============================================================
 // SEAT MAP
 // ============================================================

@@ -181,6 +181,10 @@
 
   <div id="view-list" class="hide">
     <div class="tabs" id="tabs"></div>
+    <div class="row mb-10">
+      <button id="auto-resolve">Auto-answer simple tickets</button>
+      <div class="small" id="auto-msg"></div>
+    </div>
     <div class="row mb-12">
       <input id="search" type="search" placeholder="Search subject or message…"
              aria-label="Search tickets" class="grow-1">
@@ -720,6 +724,74 @@ const PARTNER_STATUS = {
 /// and, later, payouts - so the decision is deliberately a staff
 /// action here rather than anything automatic. partner_set_status()
 /// re-checks is_staff() server-side; this screen is the prompt.
+/// Runs the assistant over open, unassigned tickets.
+///
+/// Deliberately a button rather than something that fires on its own.
+/// The first thing you want from a feature that writes to customers is
+/// to watch it work a few times, and a button lets you stop. It can be
+/// put on a schedule once its judgement has been seen.
+async function autoResolve(){
+  if (!confirm([
+    "The assistant will answer and resolve the simple tickets it is",
+    "confident about, and leave everything else.",
+    "",
+    "It never touches payment, booking or account tickets, or anything",
+    "mentioning money or safety. Travellers are told the reply was",
+    "automatic, and any reply from them reopens the ticket.",
+    "",
+    "Run it now?",
+  ].join(String.fromCharCode(10)))) return;
+
+  const btn = $("auto-resolve");
+  const was = btn.textContent;
+
+  btn.disabled = true;
+  btn.textContent = "Working...";
+  $("auto-msg").className = "small muted";
+  $("auto-msg").textContent = "Reading the queue...";
+
+  try {
+    const { data: { session } } = await db.auth.getSession();
+
+    if (!session) {
+      $("auto-msg").className = "small danger";
+      $("auto-msg").textContent = "Session expired. Sign in again.";
+      return;
+    }
+
+    const r = await fetch(API_BASE + "/api/support/auto-resolve", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessToken: session.access_token }),
+    });
+
+    const j = await r.json();
+
+    if (!r.ok || !j.success) {
+      $("auto-msg").className = "small danger";
+      $("auto-msg").textContent = j.message ?? "Could not run the assistant.";
+      return;
+    }
+
+    // Says what it left as well as what it took. A number for "handled"
+    // on its own reads like the queue is shrinking on its own, which is
+    // exactly the impression to avoid.
+    $("auto-msg").className = "small";
+    $("auto-msg").textContent =
+      j.resolved + " answered and resolved, " + j.skipped + " left for you.";
+
+    load();
+  } catch (e) {
+    $("auto-msg").className = "small danger";
+    $("auto-msg").textContent = "Assistant unreachable.";
+  } finally {
+    btn.disabled = false;
+    btn.textContent = was;
+  }
+}
+
+$("auto-resolve").onclick = autoResolve;
+
 /// The category-specific answers, which are what the reviewer is
 /// actually deciding on - how many buses, how many rooms, what permit.
 /// Everything else on the card (name, GSTIN, address) is true of any
@@ -1113,7 +1185,13 @@ async function openTicket(id){
     const cls = m.internal ? "note" : (m.from_staff ? "staff" : "user");
     const who = m.internal
       ? "🔒 Internal note · " + nameOf(m.author_id)
-      : (m.from_staff ? "Support · " + nameOf(m.author_id) : "Traveller");
+      : (m.from_staff
+          // author_id null on a staff message means the assistant
+          // wrote it - nothing else in the schema distinguishes them,
+          // and nameOf(null) would otherwise render "unassigned",
+          // which reads like a human nobody can identify.
+          ? "Support · " + (m.author_id ? nameOf(m.author_id) : "assistant")
+          : "Traveller");
     return `<div class="msg ${cls}">
       <div class="from">${esc(who)} · ${when(m.created_at)}</div>
       <div class="body">${esc(m.body)}</div></div>`;
