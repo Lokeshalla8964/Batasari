@@ -250,6 +250,13 @@ async function searchBuses({ fromCity, destination, departureDate }) {
 
         mTicketAllowed: bus.mTicketAllowed === true,
         idProofRequired: bus.idProofRequired === true,
+
+        // Whether single seats can be given up, or it is the whole
+        // ticket or nothing. Operator-set and varies by service, so it
+        // has to travel with the bus rather than be assumed - offering
+        // a per-seat cancel the operator forbids means a refund the
+        // traveller was promised and will not get.
+        partialCancellationAllowed: bus.partialCancellationAllowed === true,
       };
     })
     .filter(Boolean);
@@ -384,12 +391,45 @@ async function bookSeat({ blockTicketKey, ...payload }) {
 ///
 /// seatNbrsToCancel is a list, which is how partial cancellation works:
 /// send the berths being given up, not the whole ticket.
-async function cancelTicket({ etsTicketNo, seatNbrsToCancel }) {
+async function cancelTicket({
+  etsTicketNo,
+  seatNbrsToCancel,
+  bookedSeats,
+  partialCancellationAllowed,
+}) {
   if (!isConfigured()) return null;
 
   if (!etsTicketNo || !Array.isArray(seatNbrsToCancel) || !seatNbrsToCancel.length) {
     console.error("[zuelpay] cancelTicket needs etsTicketNo and seats");
     return null;
+  }
+
+  // Cancellation is not available on every ticket, and where it is, it
+  // is not always available seat by seat. Both are the operator's
+  // decision, not ours.
+  //
+  // Enforced here rather than trusted to the UI: this is the last point
+  // before the request leaves, and a partial cancel sent against a
+  // service that forbids it is the kind of call that either fails
+  // confusingly or - worse - succeeds as a full cancellation and takes
+  // seats the traveller meant to keep.
+  if (partialCancellationAllowed === false && Array.isArray(bookedSeats)) {
+    const givingUpEverything =
+      seatNbrsToCancel.length === bookedSeats.length &&
+      bookedSeats.every((seat) => seatNbrsToCancel.includes(seat));
+
+    if (!givingUpEverything) {
+      console.error(
+        "[zuelpay] refused a partial cancel on a ticket that does not allow it:",
+        etsTicketNo
+      );
+
+      return {
+        apiStatus: { success: false, message: "PARTIAL_CANCELLATION_NOT_ALLOWED" },
+        cancellable: true,
+        partiallyCancellable: false,
+      };
+    }
   }
 
   return call("/travel/bus/cancelTicket", { etsTicketNo, seatNbrsToCancel });
