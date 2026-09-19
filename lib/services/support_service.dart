@@ -125,6 +125,42 @@ class SupportService {
   ///
   /// `history` entries are `{"role": "user"|"assistant", "content": ...}`,
   /// oldest first - the exact shape `backend/support-bot.js` expects.
+  /// The suggested questions shown as chips in the assistant.
+  ///
+  /// Comes from the backend rather than a list in the app, and that is
+  /// the point: the same file builds the assistant's prompt, so a
+  /// question offered here is one it can answer. A hardcoded list here
+  /// would drift from what the assistant knows, and the way that fails
+  /// is a traveller tapping the app's own suggestion and being handed a
+  /// support ticket.
+  ///
+  /// An empty list on any failure - the chat works without chips, and a
+  /// broken help suggestion is not worth an error message.
+  static Future<List<String>> faqs() async {
+    try {
+      final response = await http
+          .get(Uri.parse("${ApiConfig.baseUrl}/api/support/faqs"))
+          .timeout(const Duration(seconds: 8));
+
+      if (response.statusCode != 200) {
+        return const [];
+      }
+
+      final data = jsonDecode(response.body);
+
+      if (data["success"] != true) {
+        return const [];
+      }
+
+      return List<Map<String, dynamic>>.from(data["faqs"] as List)
+          .map((f) => (f["question"] as String?) ?? "")
+          .where((q) => q.isNotEmpty)
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   static Future<Map<String, dynamic>?> chat({
     required String message,
     List<Map<String, String>>? history,

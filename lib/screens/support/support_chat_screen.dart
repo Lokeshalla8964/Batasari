@@ -39,6 +39,29 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
   bool _isProcessing = false;
 
+  /// Suggested questions, from the backend. Empty until they load, and
+  /// empty for good if the call fails - the chat works without them.
+  List<String> _faqs = const [];
+
+  /// Chips are a starting point, not furniture. Once the traveller has
+  /// asked something of their own, a row of suggestions is just clutter
+  /// sitting between them and the conversation.
+  bool get _showFaqs => _faqs.isNotEmpty && _messages.length <= 1;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadFaqs();
+  }
+
+  Future<void> _loadFaqs() async {
+    final found = await SupportService.faqs();
+
+    if (!mounted) return;
+
+    setState(() => _faqs = found);
+  }
+
   @override
   void dispose() {
     _inputController.dispose();
@@ -50,6 +73,19 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         .where((m) => !m.isEscalationNotice)
         .map((m) => {"role": m.isMe ? "user" : "assistant", "content": m.text})
         .toList();
+  }
+
+  /// Sends a suggested question as though it had been typed.
+  ///
+  /// Deliberately not a shortcut that renders a canned answer: it goes
+  /// through the assistant like any other message, so the reply is in
+  /// its voice, it lands in the history, and a follow-up question makes
+  /// sense in context.
+  void _askSuggested(String question) {
+    if (_isProcessing) return;
+
+    _inputController.text = question;
+    _send();
   }
 
   Future<void> _send() async {
@@ -155,6 +191,8 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
             ),
           ),
 
+          if (_showFaqs) _faqChips(),
+
           if (_isProcessing)
             const Padding(
               padding: EdgeInsets.only(bottom: 8),
@@ -167,6 +205,51 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
           _buildInput(),
         ],
+      ),
+    );
+  }
+
+  Widget _faqChips() {
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(15, 0, 15, 4),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              "People usually ask",
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Colors.grey.shade600,
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: _faqs
+                  .map(
+                    (q) => ActionChip(
+                      label: Text(
+                        q,
+                        style: const TextStyle(fontSize: 12.5),
+                      ),
+                      onPressed: () => _askSuggested(q),
+                      backgroundColor: Colors.white,
+                      side: BorderSide(color: Colors.grey.shade300),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                    ),
+                  )
+                  .toList(),
+            ),
+          ],
+        ),
       ),
     );
   }

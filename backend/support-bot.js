@@ -27,6 +27,8 @@ const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 // questions, Claude Haiku 4.5 ("claude-haiku-4-5") costs roughly a
 // fifth as much and is very likely sufficient - but that is a cost
 // decision for the owner, not something to assume. One line to change.
+const { faqQuestions, faqPromptSection } = require("./support-faqs.js");
+
 const MODEL = "claude-opus-5";
 
 // Support replies are deliberately short. Room is left for thinking
@@ -38,6 +40,13 @@ const client = new Anthropic();
 // ------------------------------------------------------------
 // WHAT THE ASSISTANT MAY SAY
 // ------------------------------------------------------------
+
+// The questions the app offers as tappable chips, with their answers.
+//
+// Built into the prompt from the same file the chips come from, so a
+// suggestion the app makes cannot be one the assistant then escalates.
+// See support-faqs.js.
+const FAQ_SECTION = faqPromptSection();
 
 const SYSTEM_PROMPT = `You are the support assistant inside Batasari, an
 Indian travel app for planning trips, finding travel companions and
@@ -57,8 +66,14 @@ WHAT YOU KNOW ABOUT BATASARI:
   never behind payment.
 - Support tickets are answered by a human team inside the app.
 
+THESE ARE THE QUESTIONS PEOPLE ACTUALLY ASK. The app offers them as
+tappable suggestions, so a traveller who taps one has been promised an
+answer - answer it from here, in your own words, and do not escalate:
+
+${FAQ_SECTION}
+
 ANSWER DIRECTLY when it is a straightforward question about how the app
-works, taken from the list above.
+works, taken from the lists above.
 
 ESCALATE (set escalate true) whenever:
 - Money is involved - payments, refunds, charges, subscriptions
@@ -197,6 +212,17 @@ async function fileBugQuietly(parsed, userId) {
 // ------------------------------------------------------------
 
 function registerSupportBot(app) {
+  // The suggestion chips.
+  //
+  // Questions only - the answers live in the prompt, so the assistant
+  // says them and they can be corrected server-side without shipping a
+  // new app build. Public: this is the same list any visitor would see
+  // on a help page, and needing a session to read it would just mean
+  // the chips vanish for a signed-out user who most needs them.
+  app.get("/api/support/faqs", (_req, res) => {
+    return res.json({ success: true, faqs: faqQuestions() });
+  });
+
   app.post("/api/support/chat", async (req, res) => {
     const { messages } = req.body ?? {};
 
