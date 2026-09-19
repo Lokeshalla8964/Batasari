@@ -16,6 +16,7 @@ const app = express();
 const { resolveLocation } = require("./providers/locationCodes");
 const railradar = require("./providers/railradar");
 const flightProvider = require("./providers/flight");
+const zuelpay = require("./providers/bus/zuelpay");
 // ============================================================
 // RAZORPAY
 // ============================================================
@@ -227,9 +228,57 @@ registerSupportAuto(app);
 
 const { buildSeatLayout } = require("./seat-layout.js");
 
-app.get("/api/transport/:busId/seats", (req, res) => {
+app.get("/api/transport/:busId/seats", async (req, res) => {
   const { busId } = req.params;
-  const { price, vehicleType } = req.query;
+  const { price, vehicleType, fromCity, destination, departureDate } = req.query;
+
+  // ----------------------------------------------------------
+  // LIVE SEATS - ZuelPay
+  // ----------------------------------------------------------
+  //
+  // searchBuses builds its ids as zuel_<inventoryType>_<routeScheduleId>
+  // precisely so this route can take them apart again: the seat map
+  // needs both, and a bus id is the only thing the app carries forward
+  // from the search screen.
+  //
+  // Anything not matching that shape is a demo bus and falls through
+  // to the generated layout below, unchanged.
+  if (busId.startsWith("zuel_") && zuelpay.isConfigured()) {
+    const [, inventoryType, ...rest] = busId.split("_");
+    const routeScheduleId = rest.join("_");
+
+    if (routeScheduleId && fromCity && destination && departureDate) {
+      try {
+        const live = await zuelpay.seatLayout({
+          fromCity,
+          destination,
+          departureDate,
+          routeScheduleId,
+          inventoryType,
+        });
+
+        if (live) {
+          return res.json({
+            success: true,
+            busId,
+            seats: live.seats,
+            // Real availability, so nothing here claims otherwise.
+            demo: false,
+          });
+        }
+      } catch (err) {
+        console.warn("[bus] ZuelPay seat layout failed:", err.message);
+      }
+    }
+
+    // A live bus whose seat map could not be fetched must not be
+    // answered with an invented layout. The traveller would pick a
+    // berth that does not exist and find out at the counter.
+    return res.status(502).json({
+      success: false,
+      message: "Could not load seats for this bus. Please try again.",
+    });
+  }
 
   const basePrice = Number(price);
 
@@ -1010,9 +1059,13 @@ function withTimeout(promiseFactory, ms) {
   return promiseFactory(controller.signal).finally(() => clearTimeout(timer));
 }
 
-// Only train/flight have a live provider - bus and car/cab have no
-// self-serve API in this market (every option requires a business
-// partnership) and always use the demo catalogue below.
+// Train and flight resolve through a station/airport code lookup, so
+// they share the dispatch below. Bus does not - ZuelPay takes plain
+// city names - so it is handled separately, just above that block.
+//
+// Car and cab still have no live provider and always use the demo
+// catalogue: every option in this market requires a business
+// partnership and none is in place.
 const LIVE_PROVIDERS = {
   train: railradar,
   flight: flightProvider,
@@ -1072,6 +1125,41 @@ app.get("/api/transport", async (req, res) => {
   // empty live result is returned as-is, not overridden by demo -
   // a real "no trains today" answer must not be replaced by
   // misleading demo fares for that specific date.
+
+  // ----------------------------------------------------------
+  // BUS - ZuelPay
+  // ----------------------------------------------------------
+  //
+  // Handled before the block below rather than inside it, because bus
+  // needs no station or airport code: ZuelPay takes the city names as
+  // typed. Folding it into LIVE_PROVIDERS would mean giving it fake
+  // codes to satisfy a lookup it does not use.
+  //
+  // Unconfigured is the normal state today, and the demo catalogue
+  // carries on exactly as before.
+  if (type === "bus" && zuelpay.isConfigured() && departureDate) {
+    try {
+      const liveBuses = await zuelpay.searchBuses({
+        fromCity: from,
+        destination: to,
+        departureDate,
+      });
+
+      // null means the call failed - fall through to demo.
+      //
+      // An empty array does not. That is the provider answering "no
+      // buses on this route that day", and replacing a real sold-out
+      // answer with demo fares would send someone to a bus stand for a
+      // service that is not running. Same rule the train and flight
+      // path already follows.
+      if (Array.isArray(liveBuses)) {
+        console.log(`[bus] ZuelPay returned ${liveBuses.length} services`);
+        return res.json(liveBuses);
+      }
+    } catch (err) {
+      console.warn("[bus] ZuelPay lookup failed, falling back to demo:", err.message);
+    }
+  }
 
   const provider = LIVE_PROVIDERS[type];
 
