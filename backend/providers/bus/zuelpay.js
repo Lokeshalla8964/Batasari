@@ -381,7 +381,11 @@ async function bookSeat({ blockTicketKey, ...payload }) {
 // CANCEL
 // ------------------------------------------------------------
 
-/// Cancels whole seats off a booked ticket.
+/// Calls ZuelPay's one documented cancellation endpoint.
+///
+/// Named as they name it. Whether it previews or executes is not
+/// established by the material supplied - see normaliseCancellation -
+/// so this function neither claims nor assumes either.
 ///
 /// Keyed on etsTicketNo - the `etstnumber` from the booking response,
 /// NOT the PNR the passenger sees. Those are different strings and only
@@ -424,10 +428,14 @@ async function cancelTicket({
         etsTicketNo
       );
 
+      // Refused here, before the request left. Marked as ours so it is
+      // never mistaken for something ZuelPay said, and carries no
+      // refund figures - we have not asked them and do not know.
       return {
         apiStatus: { success: false, message: "PARTIAL_CANCELLATION_NOT_ALLOWED" },
         cancellable: true,
         partiallyCancellable: false,
+        refusedLocally: true,
       };
     }
   }
@@ -475,32 +483,77 @@ function normaliseBooking(response) {
 
 /// Flattens a cancelTicket response.
 ///
-/// Note the shape: it reports what a cancellation WOULD cost -
-/// cancellable, partiallyCancellable, charges, refund - rather than
-/// simply confirming one happened. Treat it as a quote until ZuelPay
-/// confirm otherwise, and show the refund figure to the traveller
-/// before taking the decision, never after.
+/// WHAT IS DOCUMENTED, AND WHAT IS NOT
+/// -----------------------------------
+/// The ZuelPay material supplied for this integration contains exactly
+/// one cancellation endpoint - GET /travel/bus/cancelTicket, taking
+/// etsTicketNo and seatNbrsToCancel - and one example response:
 ///
-/// Unverified: whether this call cancels outright or only quotes. Ask
-/// them, because the difference is a traveller losing a seat they were
-/// only asking the price of.
+///   totalTicketFare, totalRefundAmount, cancelChargesPercentage,
+///   cancellationCharges, apiStatus, cancellable, partiallyCancellable
+///
+/// There is NO separate quote, preview, cancellationCharges or
+/// getRefund endpoint in it. So this code does not offer a preview
+/// step, because there is no documented call that would perform one.
+///
+/// Whether cancelTicket previews or actually cancels is UNVERIFIED.
+/// The response carries refund figures, which would suit either
+/// reading, and nothing supplied settles it. That question must be put
+/// to ZuelPay before any cancel action is wired to a button - see
+/// CANCEL_BEHAVIOUR_UNVERIFIED below, which callers are expected to
+/// surface rather than quietly ignore.
+///
+/// Every figure here comes from the provider. Absent fields stay null
+/// rather than becoming 0: a refund of "nothing" and a refund of
+/// "they did not say" are different answers, and showing the first
+/// when the second is true tells a traveller they are owed nothing.
+/// The untouched response is kept on `raw` so support can read exactly
+/// what came back rather than what this function made of it.
 function normaliseCancellation(response) {
   if (!response) return null;
 
+  // Number("") is 0 and Number(null) is 0, which is precisely the
+  // fabrication to avoid. Only a value that is actually present and
+  // actually numeric survives.
+  const money = (value) => {
+    if (value === null || value === undefined || value === "") return null;
+
+    const n = Number(value);
+
+    return Number.isFinite(n) ? n : null;
+  };
+
   return {
     ok: response.apiStatus?.success === true,
+    message: response.apiStatus?.message ?? null,
 
+    // Whether this ticket may be cancelled at all, and whether seats
+    // may be given up individually. Both are the operator's decision.
     cancellable: response.cancellable === true,
     partiallyCancellable: response.partiallyCancellable === true,
 
-    ticketFare: Number(response.totalTicketFare ?? 0),
-    refundAmount: Number(response.totalRefundAmount ?? 0),
-    charges: Number(response.cancellationCharges ?? 0),
+    ticketFare: money(response.totalTicketFare),
+    refundAmount: money(response.totalRefundAmount),
+    charges: money(response.cancellationCharges),
 
-    // Arrives as "25 %" - kept as given rather than parsed to a number,
-    // because it is shown to the traveller and their string is already
-    // the sentence we would write.
-    chargesLabel: String(response.cancelChargesPercentage ?? "").trim(),
+    // Arrives as "25 %". Kept verbatim - it is shown to the traveller
+    // and their string is already the sentence we would write.
+    chargesLabel:
+      response.cancelChargesPercentage === undefined ||
+      response.cancelChargesPercentage === null
+        ? null
+        : String(response.cancelChargesPercentage).trim(),
+
+    // TEST or LIVE, when present.
+    apiMode: response.api_mode ?? null,
+
+    // Whether this call previewed or executed is not established by
+    // anything ZuelPay supplied. Carried on every result so a caller
+    // cannot present the outcome as either without having decided.
+    CANCEL_BEHAVIOUR_UNVERIFIED: true,
+
+    // The provider's response exactly as received.
+    raw: response,
   };
 }
 
