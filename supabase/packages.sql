@@ -2,38 +2,56 @@
 -- PRIVATE PACKAGES
 -- ============================================================
 --
--- What an approved package operator actually sells, and what a
--- traveller books.
+-- What an approved package operator sells, what a traveller books, and
+-- how the money is divided.
 --
 -- Until now Explore's Private packages section could only list
--- operators - a name, a city, and the destinations they said they
--- covered when they applied. Nothing buyable. This is the inventory.
+-- operators - a name, a city, and the destinations they claimed when
+-- they applied. Nothing buyable. This is the inventory behind it.
 --
--- THE PAYMENT MODEL
--- -----------------
--- A traveller pays a booking amount in the app. That payment unlocks
--- the operator's contact details, and it counts toward the package
--- price - it is not a separate fee on top. The balance is settled with
--- the operator directly.
+-- THE MONEY
+-- ---------
+-- The traveller pays the full package price in the app. Batasari keeps
+-- a commission and the operator receives the rest.
 --
--- So a package carries two numbers: what the whole trip costs, and how
--- much is payable now to secure it. booking_amount is stored per
--- package rather than derived from a percentage, because a percentage
--- is a rule Batasari would be imposing on someone else's product, and
--- operators price deposits differently.
+-- That split must happen at settlement, through Razorpay Route, not by
+-- money landing in Batasari's account and being paid out afterwards.
+-- Collecting funds on someone else's behalf and remitting them is
+-- payment-aggregator activity and RBI licenses it; Batasari is not
+-- licensed and does not need to be, because Razorpay is. With Route,
+-- the operator's share goes to the operator's own linked account and
+-- Batasari never holds it.
+--
+-- Which is why partners carries razorpay_account_id below. An operator
+-- with no linked account cannot be paid, so their packages cannot go
+-- live - enforced in the database rather than left as an instruction
+-- someone remembers.
 --
 -- WHY CONTACT IS GATED ON PAYMENT
 -- -------------------------------
--- The whole value Batasari adds here is being the place the
--- introduction happens. An operator's phone number shown for free is
--- an introduction Batasari is not part of, and there would be nothing
--- to stop every booking happening off-platform. The same shape
--- companion trips already use, where a number only appears after a
--- request is accepted - see get_accepted_companion_contact().
+-- Batasari's value here is being the place the introduction happens.
+-- A phone number shown for free is an introduction Batasari is not
+-- part of, and nothing would stop every booking going off-platform.
+-- Same shape companion trips already use, where a number appears only
+-- after a request is accepted - get_accepted_companion_contact().
 --
--- Contact is therefore never a column a client can read. It comes back
--- only through package_booking_contact(), which checks a paid booking
--- exists for that caller and that package.
+-- Contact is never a column a client can read. It comes back only
+-- through package_booking_contact(), which requires a paid booking by
+-- that caller for that package.
+
+-- ============================================================
+-- OPERATOR PAYOUT ACCOUNT
+-- ============================================================
+
+-- The operator's Razorpay Route linked account (acc_...).
+--
+-- Set by staff once the operator has completed Razorpay's own
+-- onboarding, which is where their KYC and bank details are verified -
+-- by Razorpay, not by Batasari, and deliberately so. Storing an
+-- account reference is very different from storing bank details, and
+-- only the first belongs here.
+alter table public.partners
+  add column if not exists razorpay_account_id text;
 
 -- ============================================================
 -- PACKAGES
@@ -54,34 +72,28 @@ create table if not exists public.packages (
   days   integer not null check (days > 0),
   nights integer check (nights is null or nights >= 0),
 
-  -- Per person, in rupees. What the whole trip costs.
+  -- Per person, in rupees. The whole price, paid in the app.
   price numeric(10, 2) not null check (price > 0),
 
-  -- What the traveller pays in the app to secure it and unlock
-  -- contact. Must not exceed the price - a deposit larger than the
-  -- thing it is a deposit on is always a mistake, and the database is
-  -- the right place to refuse it.
-  booking_amount numeric(10, 2) not null
-    check (booking_amount > 0),
+  -- Batasari's cut, as agreed with this operator for this package.
+  --
+  -- Per package rather than a platform-wide rate: commission on a
+  -- packaged trip is negotiated, and a single hardcoded number would
+  -- be wrong for somebody the day it is set. Capped at 30 not as a
+  -- business rule but as a typo guard - 90 where 9 was meant is the
+  -- kind of mistake that only surfaces once money has moved.
+  commission_percent numeric(5, 2) not null default 10
+    check (commission_percent >= 0 and commission_percent <= 30),
 
-  constraint packages_booking_amount_within_price
-    check (booking_amount <= price),
-
-  -- Free text lists, kept as arrays so the app can render them as
-  -- bullets without parsing anything.
   inclusions text[] not null default '{}',
   exclusions text[] not null default '{}',
 
-  -- Null means the operator runs it on request rather than on fixed
-  -- dates.
+  -- Null means run on request rather than fixed dates.
   available_from date,
   available_to   date,
 
   max_travellers integer check (max_travellers is null or max_travellers > 0),
 
-  -- draft  - the operator is still writing it, nobody sees it
-  -- live    - visible to travellers
-  -- paused  - hidden without being deleted, bookings kept
   status text not null default 'draft'
     check (status in ('draft', 'live', 'paused')),
 
@@ -94,6 +106,44 @@ create index if not exists packages_partner_idx on public.packages (partner_id);
 create index if not exists packages_live_idx
   on public.packages (destination, price)
   where status = 'live';
+
+-- A package cannot go live unless its operator can actually be paid.
+--
+-- A trigger rather than a check constraint, because the condition
+-- lives on another table. Without it the first sale to an
+-- unonboarded operator leaves Batasari holding money it has no
+-- compliant way to pass on.
+create or replace function public.packages_require_payout_account()
+returns trigger
+language plpgsql
+security definer
+set search_path to ''
+as $$
+declare
+  v_account text;
+begin
+  if new.status <> 'live' then
+    return new;
+  end if;
+
+  select razorpay_account_id into v_account
+  from public.partners
+  where id = new.partner_id;
+
+  if v_account is null or length(trim(v_account)) = 0 then
+    raise exception
+      'this operator has no payout account yet, so a package cannot go live';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists packages_require_payout_account_trg on public.packages;
+
+create trigger packages_require_payout_account_trg
+  before insert or update on public.packages
+  for each row execute function public.packages_require_payout_account();
 
 -- ============================================================
 -- BOOKINGS
@@ -108,24 +158,33 @@ create table if not exists public.package_bookings (
   travellers integer not null check (travellers > 0),
 
   -- Snapshots, not joins. A booking records an agreement made on a
-  -- day: if the operator edits the price afterwards, this row must
-  -- still say what was agreed.
-  package_title  text not null,
-  price_at_booking          numeric(10, 2) not null,
-  booking_amount_at_booking numeric(10, 2) not null,
+  -- particular day; an operator editing the price afterwards must not
+  -- rewrite what somebody already agreed to.
+  package_title      text not null,
+  price_at_booking   numeric(10, 2) not null,
 
-  -- What was actually paid in the app.
-  amount_paid numeric(10, 2) not null default 0 check (amount_paid >= 0),
+  -- The division, as calculated server-side at payment time from the
+  -- verified amount. Stored rather than recomputed, so a later change
+  -- to commission_percent cannot retroactively alter what an operator
+  -- was owed for a trip that already happened.
+  total_amount      numeric(10, 2) not null check (total_amount >= 0),
+  commission_amount numeric(10, 2) not null check (commission_amount >= 0),
+  operator_amount   numeric(10, 2) not null check (operator_amount >= 0),
 
-  -- pending   - created, payment not confirmed
-  -- paid      - payment verified; contact is unlocked
-  -- cancelled - by traveller or operator
-  -- completed - trip done
+  constraint package_bookings_split_adds_up
+    check (commission_amount + operator_amount = total_amount),
+
   status text not null default 'pending'
-    check (status in ('pending', 'paid', 'cancelled', 'completed')),
+    check (status in ('pending', 'paid', 'cancelled', 'completed', 'refunded')),
 
-  -- Links to the payment record, so a package booking and its money
-  -- are one story rather than two.
+  -- The Route transfer to the operator, once Razorpay reports one.
+  -- Null until then, which is also how "paid but not yet settled"
+  -- is told apart from "settled".
+  transfer_id     text,
+  transferred_at  timestamptz,
+
+  -- Links to the payment record, so a booking and its money are one
+  -- story rather than two.
   booking_id uuid references public.bookings (id),
 
   created_at timestamptz not null default now(),
@@ -147,10 +206,9 @@ alter table public.package_bookings enable row level security;
 
 -- --- packages ---
 
--- Travellers see live packages from approved operators only. A live
--- package belonging to a suspended partner disappears from Explore the
--- moment they are suspended, which is the behaviour you want and is
--- easy to forget to build.
+-- Travellers see live packages from approved operators only, so
+-- suspending a partner removes their packages from Explore
+-- immediately rather than leaving them sellable.
 drop policy if exists packages_public_read on public.packages;
 create policy packages_public_read on public.packages
   for select to authenticated, anon
@@ -163,7 +221,6 @@ create policy packages_public_read on public.packages
     )
   );
 
--- An operator manages its own, at any status.
 drop policy if exists packages_owner_all on public.packages;
 create policy packages_owner_all on public.packages
   for all to authenticated
@@ -191,10 +248,12 @@ create policy package_bookings_own on public.package_bookings
     )
   );
 
--- Deliberately no insert or update for travellers. Bookings are
--- written by the backend after a payment is verified, with the
--- service_role key. A client that could insert here could mark itself
--- paid and unlock an operator's number without paying.
+-- Deliberately no insert or update for travellers or operators.
+--
+-- The backend writes these after verifying payment, with service_role.
+-- A client that could insert here could mark itself paid and unlock an
+-- operator's number without paying; an operator that could update here
+-- could rewrite what it was owed.
 drop policy if exists package_bookings_staff_write on public.package_bookings;
 create policy package_bookings_staff_write on public.package_bookings
   for update to authenticated
@@ -205,12 +264,12 @@ create policy package_bookings_staff_write on public.package_bookings
 -- WHAT TRAVELLERS SEE
 -- ============================================================
 
--- Live packages with their operator's name attached.
+-- Live packages with the operator's name.
 --
--- Deliberately returns no contact details of any kind. The operator's
--- phone and email are not in this result set at all, so no client bug
--- or future edit to a screen can leak them - the same reasoning as
--- public_package_operators().
+-- Returns no contact details and no commission. The traveller pays one
+-- price; how it is divided is between Batasari and the operator, and
+-- putting it in a traveller-facing payload would be both irrelevant to
+-- them and commercially careless.
 create or replace function public.browse_packages(
   p_destination text default null,
   p_limit       integer default 50
@@ -224,7 +283,6 @@ returns table (
   days           integer,
   nights         integer,
   price          numeric,
-  booking_amount numeric,
   inclusions     text[],
   exclusions     text[],
   available_from date,
@@ -239,11 +297,11 @@ set search_path to ''
 as $$
   select
     pk.id, pk.title, pk.destination, pk.from_city, pk.summary,
-    pk.days, pk.nights, pk.price, pk.booking_amount,
+    pk.days, pk.nights, pk.price,
     pk.inclusions, pk.exclusions,
     pk.available_from, pk.available_to,
-    coalesce(p.display_name, p.legal_name) as operator_name,
-    p.city as operator_city
+    coalesce(p.display_name, p.legal_name),
+    p.city
   from public.packages pk
   join public.partners p on p.id = pk.partner_id
   where pk.status = 'live'
@@ -264,18 +322,18 @@ grant execute on function public.browse_packages(text, integer) to authenticated
 
 -- The operator's contact details, for a traveller who has paid.
 --
--- This is the only path to them. There is no policy anywhere that
--- exposes partners.contact_phone or contact_email to a traveller, so
--- the check below is not one of several defences - it is the defence.
+-- The only path to them. No policy anywhere exposes
+-- partners.contact_phone or contact_email to a traveller and
+-- browse_packages returns neither, so this check is not one of several
+-- defences - it is the defence.
 --
--- Requires a booking that is this caller's, for this package, and
--- actually paid. A pending booking is someone who started and did not
--- finish, and gets nothing.
+-- A pending booking is somebody who started and did not finish, and
+-- gets nothing.
 create or replace function public.package_booking_contact(p_package_id uuid)
 returns table (
-  operator_name  text,
-  contact_phone  text,
-  contact_email  text
+  operator_name text,
+  contact_phone text,
+  contact_email text
 )
 language sql
 stable
@@ -294,13 +352,16 @@ as $$
       from public.package_bookings b
       where b.package_id = p_package_id
         and b.user_id = (select auth.uid())
-        and b.status = 'paid'
+        and b.status in ('paid', 'completed')
     );
 $$;
 
 grant execute on function public.package_booking_contact(uuid) to authenticated;
 
--- Confirm. Expect zero packages and zero bookings.
+-- Confirm.
 select
   (select count(*) from public.packages)         as packages,
-  (select count(*) from public.package_bookings) as package_bookings;
+  (select count(*) from public.package_bookings) as package_bookings,
+  (select count(*) from information_schema.columns
+     where table_schema='public' and table_name='partners'
+       and column_name='razorpay_account_id')    as payout_account_column;
