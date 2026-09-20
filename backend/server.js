@@ -219,6 +219,9 @@ registerStaffAssist(app);
 const { registerSupportAuto } = require("./support-auto.js");
 registerSupportAuto(app);
 
+const { registerPackages, recordPackageBooking } = require("./packages.js");
+registerPackages(app, { razorpay, priceOrder });
+
 // ============================================================
 // SEAT MAP
 // ============================================================
@@ -722,7 +725,7 @@ app.post("/api/payment/verify", async (req, res) => {
                 receipt: order.receipt ?? null,
               },
             })
-            .select("reference")
+            .select("id, reference")
             .single();
 
           if (insertErr) throw insertErr;
@@ -730,6 +733,22 @@ app.post("/api/payment/verify", async (req, res) => {
           bookingReference = inserted.reference;
 
           console.log("BOOKING RECORDED", bookingReference, razorpay_payment_id);
+
+          // A package booking, if this order was one. Razorpay has
+          // already moved the operator's share by now - the transfer
+          // was declared when the order was created - so this only
+          // records what happened and unlocks the contact details the
+          // traveller paid for.
+          //
+          // Inside the same try/catch deliberately: the money has
+          // moved, and a failure to file must never be reported as a
+          // failed payment.
+          await recordPackageBooking({
+            db: supabaseAdmin,
+            order,
+            paymentId: razorpay_payment_id,
+            bookingRowId: inserted.id,
+          });
         }
       }
     } catch (bookingErr) {
