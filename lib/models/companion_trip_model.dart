@@ -1,0 +1,218 @@
+/// A posted "I'm going here on this date, join me" trip.
+///
+/// Deliberately not the same model as TripPlan (trip_plan_model.dart):
+/// that is a single-user local plan with no owner, no visibility, and
+/// no join state. This is a real Supabase row other travellers browse
+/// and request to join.
+class CompanionTrip {
+  final String id;
+  final String creatorId;
+
+  final String category;
+  final String city;
+
+  /// Null for Hidden Gems - that variant is a same-day outing with no
+  /// separate destination, only [notes].
+  final String? destination;
+
+  final DateTime tripDate;
+
+  /// Null for Hidden Gems, which is always same-day.
+  final DateTime? returnDate;
+
+  final String? notes;
+
+  /// Display figures the poster entered. No payment is ever computed
+  /// or moved from these - see [costPerPerson].
+  final double transportCost;
+  final double hotelCost;
+
+  /// Who the person posting said the trip is open to: "anyone",
+  /// "women_only" or "men_only".
+  ///
+  /// Their stated preference for their own trip, not a claim about
+  /// anybody else and not enforced anywhere. Every join still goes
+  /// through request-and-accept, so the poster sees who asked and
+  /// decides. See supabase/companion_who_can_join.sql for why it is
+  /// shaped this way rather than as a gender filter over profiles.
+  final String whoCanJoin;
+
+  final int spotsTotal;
+  final int spotsFilled;
+  final String status;
+
+  final DateTime createdAt;
+
+  /// Filled in from a separate public_profile() RPC call, not a join -
+  /// see CompanionTripService.browse. Null until that lookup runs.
+  final String? creatorName;
+  final String? creatorAvatarUrl;
+  final bool creatorVerified;
+
+  const CompanionTrip({
+    required this.id,
+    required this.creatorId,
+    required this.category,
+    required this.city,
+    this.destination,
+    required this.tripDate,
+    this.returnDate,
+    this.notes,
+    required this.transportCost,
+    required this.hotelCost,
+    this.whoCanJoin = "anyone",
+    required this.spotsTotal,
+    required this.spotsFilled,
+    required this.status,
+    required this.createdAt,
+    this.creatorName,
+    this.creatorAvatarUrl,
+    this.creatorVerified = false,
+  });
+
+  bool get isHiddenGems => category == "Hidden Gems";
+
+  bool get isFull => spotsFilled >= spotsTotal || status == "full";
+
+  /// The creator counts as one of the people splitting the cost, so
+  /// the divisor is filled spots + 1, never spotsFilled alone (which
+  /// would divide by zero on a brand new trip with nobody joined yet).
+  double get costPerPerson {
+    final headcount = spotsFilled + 1;
+
+    return (transportCost + hotelCost) / headcount;
+  }
+
+  factory CompanionTrip.fromJson(Map<String, dynamic> json) {
+    double asDouble(dynamic v) {
+      if (v is num) return v.toDouble();
+
+      return double.tryParse(v?.toString() ?? "") ?? 0;
+    }
+
+    int asInt(dynamic v) {
+      if (v is num) return v.toInt();
+
+      return int.tryParse(v?.toString() ?? "") ?? 0;
+    }
+
+    DateTime? asDate(dynamic v) {
+      if (v == null) return null;
+
+      return DateTime.tryParse(v.toString());
+    }
+
+    return CompanionTrip(
+      id: json["id"]?.toString() ?? "",
+      creatorId: json["creator_id"]?.toString() ?? "",
+      category: json["category"]?.toString() ?? "",
+      city: json["city"]?.toString() ?? "",
+      destination: json["destination"]?.toString(),
+      tripDate: asDate(json["trip_date"]) ?? DateTime.now(),
+      returnDate: asDate(json["return_date"]),
+      notes: json["notes"]?.toString(),
+      transportCost: asDouble(json["transport_cost"]),
+      hotelCost: asDouble(json["hotel_cost"]),
+      whoCanJoin: (json["who_can_join"] as String?) ?? "anyone",
+      spotsTotal: asInt(json["spots_total"]),
+      spotsFilled: asInt(json["spots_filled"]),
+      status: json["status"]?.toString() ?? "open",
+      createdAt: asDate(json["created_at"]) ?? DateTime.now(),
+    );
+  }
+
+  /// A copy carrying the creator's public profile fields, fetched
+  /// separately (public_profile() is a function call, not a
+  /// selectable join).
+  CompanionTrip withCreatorProfile({
+    String? name,
+    String? avatarUrl,
+    bool verified = false,
+  }) {
+    return CompanionTrip(
+      id: id,
+      creatorId: creatorId,
+      category: category,
+      city: city,
+      destination: destination,
+      tripDate: tripDate,
+      returnDate: returnDate,
+      notes: notes,
+      transportCost: transportCost,
+      hotelCost: hotelCost,
+      spotsTotal: spotsTotal,
+      spotsFilled: spotsFilled,
+      status: status,
+      createdAt: createdAt,
+      creatorName: name,
+      creatorAvatarUrl: avatarUrl,
+      creatorVerified: verified,
+    );
+  }
+}
+
+/// One request to join a [CompanionTrip].
+class CompanionTripRequest {
+  final String id;
+  final String tripId;
+  final String requesterId;
+  final String status;
+  final DateTime createdAt;
+  final DateTime? respondedAt;
+
+  /// Filled in via public_profile(), same as CompanionTrip's creator
+  /// fields - who is asking, shown to the trip's creator.
+  final String? requesterName;
+  final String? requesterAvatarUrl;
+  final bool requesterVerified;
+
+  const CompanionTripRequest({
+    required this.id,
+    required this.tripId,
+    required this.requesterId,
+    required this.status,
+    required this.createdAt,
+    this.respondedAt,
+    this.requesterName,
+    this.requesterAvatarUrl,
+    this.requesterVerified = false,
+  });
+
+  bool get isPending => status == "pending";
+  bool get isAccepted => status == "accepted";
+
+  factory CompanionTripRequest.fromJson(Map<String, dynamic> json) {
+    DateTime? asDate(dynamic v) {
+      if (v == null) return null;
+
+      return DateTime.tryParse(v.toString());
+    }
+
+    return CompanionTripRequest(
+      id: json["id"]?.toString() ?? "",
+      tripId: json["trip_id"]?.toString() ?? "",
+      requesterId: json["requester_id"]?.toString() ?? "",
+      status: json["status"]?.toString() ?? "pending",
+      createdAt: asDate(json["created_at"]) ?? DateTime.now(),
+      respondedAt: asDate(json["responded_at"]),
+    );
+  }
+
+  CompanionTripRequest withRequesterProfile({
+    String? name,
+    String? avatarUrl,
+    bool verified = false,
+  }) {
+    return CompanionTripRequest(
+      id: id,
+      tripId: tripId,
+      requesterId: requesterId,
+      status: status,
+      createdAt: createdAt,
+      respondedAt: respondedAt,
+      requesterName: name,
+      requesterAvatarUrl: avatarUrl,
+      requesterVerified: verified,
+    );
+  }
+}

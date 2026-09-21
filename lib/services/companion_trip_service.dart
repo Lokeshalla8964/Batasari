@@ -1,0 +1,429 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../models/companion_trip_model.dart';
+import 'auth_service.dart';
+
+/// Posting and joining a travel-companion trip.
+///
+/// Who sees what is decided server-side, not here: browsing is open to
+/// every signed-in user (companion_trips RLS), but a phone number only
+/// ever comes back through get_accepted_companion_contact(), which
+/// checks the caller is one of the two people on a specific *accepted*
+/// request. Nothing in this file can bypass that - there is no path
+/// here that selects profiles.phone directly.
+class CompanionTripService {
+  CompanionTripService._();
+
+  static SupabaseClient get _client => Supabase.instance.client;
+
+  static const String _tripsTable = "companion_trips";
+  static const String _requestsTable = "companion_trip_requests";
+
+  // ============================================================
+  // PUBLIC PROFILE LOOKUP
+  // ============================================================
+
+  /// One call per creator/requester shown on screen. Not a join -
+  /// public_profile() is a function, and calling it per-row is the
+  /// simplest correct thing at this feature's scale; batch it later
+  /// if a browse list ever gets long enough to matter.
+  static Future<({String? name, String? avatarUrl, bool verified})>
+  _publicProfile(String userId) async {
+    try {
+      final rows = await _client.rpc(
+        "public_profile",
+        params: {"p_user_id": userId},
+      );
+
+      final row = (rows as List).isNotEmpty
+          ? rows.first as Map<String, dynamic>
+          : null;
+
+      if (row == null) {
+        return (name: null, avatarUrl: null, verified: false);
+      }
+
+      return (
+        name: row["full_name"]?.toString(),
+        avatarUrl: row["profile_image_url"]?.toString(),
+        verified: row["is_verified"] == true,
+      );
+    } catch (_) {
+      return (name: null, avatarUrl: null, verified: false);
+    }
+  }
+
+  // ============================================================
+  // CREATE
+  // ============================================================
+
+  /// Posts a new companion trip. Returns the new row's id, or null on
+  /// failure - the caller decides how to tell the user.
+  static Future<String?> create({
+    required String category,
+    required String city,
+    String? destination,
+    required DateTime tripDate,
+    DateTime? returnDate,
+    String? notes,
+    required double transportCost,
+    required double hotelCost,
+    required int spotsTotal,
+    String whoCanJoin = "anyone",
+  }) async {
+    final uid = AuthService.user?.id;
+
+    if (uid == null) {
+      return null;
+    }
+
+    try {
+      final row = await _client
+          .from(_tripsTable)
+          .insert({
+            "creator_id": uid,
+            "who_can_join": whoCanJoin,
+            "category": category,
+            "city": city.trim(),
+            "destination": destination?.trim(),
+            "trip_date": tripDate.toIso8601String().split("T").first,
+            "return_date": returnDate?.toIso8601String().split("T").first,
+            "notes": notes?.trim(),
+            "transport_cost": transportCost,
+            "hotel_cost": hotelCost,
+            "spots_total": spotsTotal,
+          })
+          .select("id")
+          .single();
+
+      return row["id"]?.toString();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ============================================================
+  // UPDATE
+  // ============================================================
+
+  /// Edits a trip the caller created.
+  ///
+  /// Scoped by creator_id as well as id, so a tampered trip id cannot
+  /// edit somebody else's post even if the row policies were loosened
+  /// later. Same belt-and-braces approach as PostService.updateCaption.
+  ///
+  /// spotsTotal is deliberately not lowered below the number already
+  /// accepted - the check lives in the caller, because only it knows
+  /// spotsFilled and can explain the refusal to the user.
+  static Future<bool> update({
+    required String tripId,
+    required String city,
+    String? destination,
+    required DateTime tripDate,
+    DateTime? returnDate,
+    String? notes,
+    required double transportCost,
+    required double hotelCost,
+    required int spotsTotal,
+    String? whoCanJoin,
+  }) async {
+    final uid = AuthService.user?.id;
+
+    if (uid == null) {
+      return false;
+    }
+
+    try {
+      await _client
+          .from(_tripsTable)
+          .update({
+            // Null leaves it as it was - an edit that does not mention
+            // who can join should not silently reopen the trip.
+            "who_can_join": ?whoCanJoin,
+            "city": city.trim(),
+            "destination": destination?.trim(),
+            "trip_date": tripDate.toIso8601String().split("T").first,
+            "return_date": returnDate?.toIso8601String().split("T").first,
+            "notes": notes?.trim(),
+            "transport_cost": transportCost,
+            "hotel_cost": hotelCost,
+            "spots_total": spotsTotal,
+          })
+          .eq("id", tripId)
+          .eq("creator_id", uid);
+
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ============================================================
+  // DELETE
+  // ============================================================
+
+  /// Removes a trip the caller created.
+  ///
+  /// Requests against it go with it - companion_trip_requests has an
+  /// ON DELETE CASCADE on trip_id, so there are no orphaned requests
+  /// left pointing at a trip that no longer exists.
+  static Future<bool> delete(String tripId) async {
+    final uid = AuthService.user?.id;
+
+    if (uid == null) {
+      return false;
+    }
+
+    try {
+      await _client
+          .from(_tripsTable)
+          .delete()
+          .eq("id", tripId)
+          .eq("creator_id", uid);
+
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ============================================================
+  // BROWSE
+  // ============================================================
+
+  /// Open trips, soonest first. Each row's creator profile fields are
+  /// filled in via [_publicProfile] before returning - the UI never
+  /// has to know that was a separate call.
+  ///
+  /// [category] null means every category: that is how Connect shows
+  /// the whole board, while the category tabs pass their own name to
+  /// get a filtered view of the same rows.
+  ///
+  /// [city] and [destination] are matched case-insensitively and
+  /// loosely (contains, not equals), because these are free-typed by
+  /// the poster - "hyderabad" and "Hyderabad " should not be two
+  /// different places.
+  static Future<List<CompanionTrip>> browse({
+    String? category,
+    String? city,
+    String? destination,
+    /// "anyone", "women_only" or "men_only". Null means no filter,
+    /// which shows every trip including those the poster has limited -
+    /// browsing is not the same as being able to join, and hiding a
+    /// trip someone might still ask about helps nobody.
+    String? whoCanJoin,
+    int limit = 50,
+  }) async {
+    try {
+      var query = _client.from(_tripsTable).select().eq("status", "open");
+
+      if (category != null && category.trim().isNotEmpty) {
+        query = query.eq("category", category);
+      }
+
+      if (whoCanJoin != null && whoCanJoin.trim().isNotEmpty) {
+        query = query.eq("who_can_join", whoCanJoin);
+      }
+
+      if (city != null && city.trim().isNotEmpty) {
+        query = query.ilike("city", "%${city.trim()}%");
+      }
+
+      if (destination != null && destination.trim().isNotEmpty) {
+        query = query.ilike("destination", "%${destination.trim()}%");
+      }
+
+      final rows = await query
+          .order("trip_date", ascending: true)
+          .limit(limit);
+
+      final trips = List<Map<String, dynamic>>.from(
+        rows as List,
+      ).map(CompanionTrip.fromJson).toList();
+
+      final withProfiles = <CompanionTrip>[];
+
+      for (final trip in trips) {
+        final profile = await _publicProfile(trip.creatorId);
+
+        withProfiles.add(
+          trip.withCreatorProfile(
+            name: profile.name,
+            avatarUrl: profile.avatarUrl,
+            verified: profile.verified,
+          ),
+        );
+      }
+
+      return withProfiles;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// A single trip by id, with the creator's profile filled in. Used
+  /// by the detail screen, which arrives with just an id.
+  static Future<CompanionTrip?> get(String tripId) async {
+    try {
+      final row = await _client
+          .from(_tripsTable)
+          .select()
+          .eq("id", tripId)
+          .single();
+
+      final trip = CompanionTrip.fromJson(row);
+      final profile = await _publicProfile(trip.creatorId);
+
+      return trip.withCreatorProfile(
+        name: profile.name,
+        avatarUrl: profile.avatarUrl,
+        verified: profile.verified,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // ============================================================
+  // REQUESTS
+  // ============================================================
+
+  /// True if the request was created. False on failure - including
+  /// the expected case where one already exists (unique constraint on
+  /// trip_id+requester_id), which reads to the user as "already
+  /// requested" rather than a generic error.
+  static Future<bool> requestToJoin(String tripId) async {
+    final uid = AuthService.user?.id;
+
+    if (uid == null) {
+      return false;
+    }
+
+    try {
+      await _client.from(_requestsTable).insert({
+        "trip_id": tripId,
+        "requester_id": uid,
+      });
+
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The signed-in user's own request against one trip, if any - used
+  /// to render "Request to Join" vs "Requested" vs "Accepted" on a
+  /// card without a separate has-requested flag.
+  static Future<CompanionTripRequest?> myRequestFor(String tripId) async {
+    final uid = AuthService.user?.id;
+
+    if (uid == null) {
+      return null;
+    }
+
+    try {
+      final row = await _client
+          .from(_requestsTable)
+          .select()
+          .eq("trip_id", tripId)
+          .eq("requester_id", uid)
+          .maybeSingle();
+
+      if (row == null) {
+        return null;
+      }
+
+      return CompanionTripRequest.fromJson(row);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Every request against a trip the caller created - the creator's
+  /// approval inbox for that trip. Requester profiles filled in the
+  /// same way [browse] fills in creator profiles.
+  static Future<List<CompanionTripRequest>> requestsForMyTrip(
+    String tripId,
+  ) async {
+    try {
+      final rows = await _client
+          .from(_requestsTable)
+          .select()
+          .eq("trip_id", tripId)
+          .order("created_at", ascending: true);
+
+      final requests = List<Map<String, dynamic>>.from(
+        rows as List,
+      ).map(CompanionTripRequest.fromJson).toList();
+
+      final withProfiles = <CompanionTripRequest>[];
+
+      for (final request in requests) {
+        final profile = await _publicProfile(request.requesterId);
+
+        withProfiles.add(
+          request.withRequesterProfile(
+            name: profile.name,
+            avatarUrl: profile.avatarUrl,
+            verified: profile.verified,
+          ),
+        );
+      }
+
+      return withProfiles;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Accepts or declines a request. Goes through
+  /// respond_to_companion_request() - see its comment in the
+  /// migration for why this is a function call and not a plain
+  /// .update(): accept/decline plus spots_filled must move together,
+  /// or two near-simultaneous approvals could overfill a trip.
+  static Future<bool> respond({
+    required String requestId,
+    required bool accept,
+  }) async {
+    try {
+      await _client.rpc(
+        "respond_to_companion_request",
+        params: {"p_request_id": requestId, "p_accept": accept},
+      );
+
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Both phone numbers for an accepted request, or null if the
+  /// lookup fails - including if it isn't actually accepted yet, or
+  /// the caller isn't one of the two people on it. The function itself
+  /// is what enforces that; this just surfaces null rather than an
+  /// exception to the UI.
+  static Future<({String? posterPhone, String? companionPhone})?>
+  revealedContact(String requestId) async {
+    try {
+      final rows = await _client.rpc(
+        "get_accepted_companion_contact",
+        params: {"p_request_id": requestId},
+      );
+
+      final row = (rows as List).isNotEmpty
+          ? rows.first as Map<String, dynamic>
+          : null;
+
+      if (row == null) {
+        return null;
+      }
+
+      return (
+        posterPhone: row["poster_phone"]?.toString(),
+        companionPhone: row["companion_phone"]?.toString(),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
