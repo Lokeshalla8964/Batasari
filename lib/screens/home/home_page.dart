@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../data/destination_data.dart';
+import '../../services/companion_trip_service.dart';
 import '../../services/post_service.dart';
 import '../../models/destination_model.dart';
+import '../../models/companion_trip_model.dart';
 import '../../models/meme_model.dart';
 import '../../models/trip_plan_model.dart';
 import '../../services/auth_service.dart';
@@ -11,6 +13,9 @@ import '../../services/trip_store.dart';
 import '../../widgets/destination_card.dart';
 import '../../widgets/network_photo.dart';
 import '../../widgets/user_avatar.dart';
+import '../bikers/bikers_screen.dart';
+import '../chat/connect_screen.dart';
+import '../explore/companion_trip_detail_screen.dart';
 import '../explore/destination_details_screen.dart';
 import '../memes/meme_feed_screen.dart';
 import '../notifications/notifications_screen.dart';
@@ -21,10 +26,11 @@ import '../profile/my_trip_screen.dart';
 import '../safety/safety_screen.dart';
 import '../profile/profile_screen.dart';
 import '../planner/trip_planner_screen.dart';
+import '../../theme/app_theme.dart';
 
 const Color _bg = Color(0xFFF7F8FC);
 const Color _ink = Color(0xFF172033);
-const Color _primary = Color(0xFF2563EB);
+const Color _primary = AppTheme.primary;
 const Color _muted = Color(0xFF6B7280);
 
 class HomePage extends StatefulWidget {
@@ -57,6 +63,11 @@ class _HomePageState extends State<HomePage> {
 
   /// Real posts from other travellers, shown in the feed carousel.
   List<TravelMeme> recentPosts = const [];
+
+  /// Open companion trips, soonest first. Connecting travellers is the
+  /// point of the app, so these sit near the top of Home rather than
+  /// only inside a category tab.
+  List<CompanionTrip> companionTrips = const [];
 
   String get userName => AuthService.displayName;
 
@@ -96,11 +107,14 @@ class _HomePageState extends State<HomePage> {
     // carousel this section used to show.
     final posts = await PostService.feed(limit: 8);
 
+    final companions = await CompanionTripService.browse(limit: 6);
+
     if (!mounted) {
       return;
     }
 
     setState(() {
+      companionTrips = companions;
       recentPosts = posts;
       loading = false;
     });
@@ -451,6 +465,7 @@ class _HomePageState extends State<HomePage> {
   List<Widget> _feed() {
     return [
       _quickActions(),
+      _companions(),
       _yourTrips(),
       _memeCard(),
       _popular(),
@@ -459,6 +474,170 @@ class _HomePageState extends State<HomePage> {
       // heading the same way. There is no real traveller directory
       // behind it, so it is gone rather than faked.
     ];
+  }
+
+  // ============================================================
+  // TRAVELLING SOON
+  // ============================================================
+
+  /// Real people with real posted trips - the section that used to sit
+  /// here listed three invented travellers and was removed for it.
+  ///
+  /// Renders nothing when there are no open trips: an empty "nobody is
+  /// travelling" strip on the first screen is a worse first impression
+  /// than no strip at all.
+  Widget _companions() {
+    if (companionTrips.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  "Travelling soon",
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: _ink,
+                  ),
+                ),
+              ),
+
+              TextButton(
+                onPressed: () => _openAndRefresh(const ConnectScreen()),
+                child: const Text("See all"),
+              ),
+            ],
+          ),
+
+          Text(
+            "People heading out soon. Join them and split the cost.",
+            style: const TextStyle(fontSize: 12.5, color: _muted),
+          ),
+
+          const SizedBox(height: 12),
+
+          // 150, not 128: at 128 the card's own content (avatar row,
+          // destination, date line, price) overflowed by 14px and
+          // Flutter painted the yellow-and-black stripe over it.
+          SizedBox(
+            height: 150,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: companionTrips.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                return _companionCard(companionTrips[index]);
+              },
+            ),
+          ),
+
+          const SizedBox(height: 22),
+        ],
+      ),
+    );
+  }
+
+  Widget _companionCard(CompanionTrip trip) {
+    final where = (trip.destination == null || trip.destination!.trim().isEmpty)
+        ? trip.city
+        : trip.destination!;
+
+    final spotsLeft = trip.spotsTotal - trip.spotsFilled;
+
+    return GestureDetector(
+      onTap: () => _openAndRefresh(
+        CompanionTripDetailScreen(tripId: trip.id),
+      ),
+      child: Container(
+        width: 210,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                // UserAvatar renders the signed-in user specifically,
+                // so it cannot show somebody else - this matches how
+                // CompanionTripCard draws a poster's avatar.
+                CircleAvatar(
+                  radius: 15,
+                  backgroundColor: AppTheme.primaryWash,
+                  backgroundImage: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
+                      ? NetworkImage(trip.creatorAvatarUrl!)
+                      : null,
+                  child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
+                      ? null
+                      : const Icon(Icons.person, color: AppTheme.primary, size: 16),
+                ),
+
+                const SizedBox(width: 8),
+
+                Expanded(
+                  child: Text(
+                    trip.creatorName ?? "A traveller",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: _ink,
+                    ),
+                  ),
+                ),
+
+                if (trip.creatorVerified)
+                  const Icon(Icons.verified, size: 15, color: _primary),
+              ],
+            ),
+
+            const SizedBox(height: 10),
+
+            Text(
+              where,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: _ink,
+              ),
+            ),
+
+            const SizedBox(height: 3),
+
+            Text(
+              "${trip.tripDate.day}/${trip.tripDate.month} · "
+              "${spotsLeft > 0 ? "$spotsLeft left" : "full"}",
+              style: const TextStyle(fontSize: 11.5, color: _muted),
+            ),
+
+            const Spacer(),
+
+            if (trip.costPerPerson > 0)
+              Text(
+                "About ₹${trip.costPerPerson.round()} each",
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: _primary,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   // ============================================================
@@ -502,6 +681,16 @@ class _HomePageState extends State<HomePage> {
             const Color(0xFFFEF3C7),
             const Color(0xFFB45309),
             () => _openAndRefresh(const MyTripsScreen()),
+          ),
+          const SizedBox(width: 10),
+          _action(
+            // Rides, clubs and rentals in one place - see
+            // bikers_screen.dart.
+            "Bikers",
+            Icons.two_wheeler_outlined,
+            const Color(0xFFEEF2FF),
+            const Color(0xFF4F46E5),
+            () => _openAndRefresh(const BikersScreen()),
           ),
         ],
       ),

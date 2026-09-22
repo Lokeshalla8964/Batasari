@@ -4,6 +4,7 @@ import '../../models/trip_plan_model.dart';
 import '../../widgets/budget_bar.dart';
 import '../../routing/route_names.dart';
 import 'payment_screen.dart';
+import '../../theme/app_theme.dart';
 
 class BudgetSummaryScreen extends StatelessWidget {
   final TripPlan trip;
@@ -52,7 +53,7 @@ class BudgetSummaryScreen extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.place, color: Colors.blue),
+                        const Icon(Icons.place, color: AppTheme.primary),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
@@ -114,38 +115,46 @@ class BudgetSummaryScreen extends StatelessWidget {
                       ],
                     ),
 
-                    const SizedBox(height: 12),
+                    // Hotel rows are hidden while hotels are pulled out
+                    // of the app: with nothing to select, they only ever
+                    // read "Not Selected" and "Rs.0.0 / Night", which
+                    // looks like something failed rather than something
+                    // that was never offered. The rows come back with
+                    // hotels.
+                    if (trip.hotelCost > 0) ...[
+                      const SizedBox(height: 12),
 
-                    Row(
-                      children: [
-                        const Icon(Icons.hotel, color: Colors.red),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            "Hotel : ${trip.hotel}",
-                            style: const TextStyle(fontSize: 16),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 12),
-
-                    Row(
-                      children: [
-                        const Icon(Icons.currency_rupee, color: Colors.green),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            "Hotel Cost : ₹${trip.hotelCost} / Night",
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
+                      Row(
+                        children: [
+                          const Icon(Icons.hotel, color: Colors.red),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              "Hotel : ${trip.hotel}",
+                              style: const TextStyle(fontSize: 16),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+
+                      const SizedBox(height: 12),
+
+                      Row(
+                        children: [
+                          const Icon(Icons.currency_rupee, color: Colors.green),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              "Hotel Cost : ₹${trip.hotelCost} / Night",
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),

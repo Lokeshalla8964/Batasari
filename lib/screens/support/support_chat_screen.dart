@@ -30,14 +30,24 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
   final List<_ChatMessage> _messages = [
     const _ChatMessage(
-      "Hi! I'm the Batasari assistant. Ask me anything about the app, "
-      "your trips, or planning a trip - I'll bring in the support team "
-      "for anything I can't help with directly.",
+      "Hi, I'm Dari. Ask me anything about the app, your trips, or "
+      "planning one - and anything I can't answer myself, I'll pass "
+      "to the support team as a ticket.",
       isMe: false,
     ),
   ];
 
   bool _isProcessing = false;
+
+  /// True once a reply has come back saying the model could not be
+  /// reached - no key, no credit, rate limited.
+  ///
+  /// Worth showing, because the alternative is an assistant that
+  /// answers every single question with "I'll pass that to the team"
+  /// and looks broken rather than unfunded. The banner appears only
+  /// after a real failed attempt, so it disappears by itself the day
+  /// the provider is funded - there is no flag to remember to turn off.
+  bool _assistantDown = false;
 
   /// Suggested questions, from the backend. Empty until they load, and
   /// empty for good if the call fails - the chat works without them.
@@ -125,6 +135,10 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     setState(() {
       _messages.add(_ChatMessage(result["reply"] as String, isMe: false));
       _isProcessing = false;
+
+      if (result["unavailable"] == true) {
+        _assistantDown = true;
+      }
     });
 
     if (result["escalate"] == true) {
@@ -180,9 +194,77 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppTheme.background,
-      appBar: AppBar(title: const Text("Batasari Assistant")),
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: Row(
+          children: [
+            ClipOval(
+              child: Image.asset(
+                "assets/brand/dari_avatar.png",
+                width: 30,
+                height: 30,
+              ),
+            ),
+
+            const SizedBox(width: 10),
+
+            // The name, then what it is - someone opening this for the
+            // first time should not have to guess who Dari is.
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Text(
+                  "Dari",
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  "Batasari's travel assistant",
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: AppTheme.muted,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
       body: Column(
         children: [
+          if (_assistantDown)
+            Container(
+              width: double.infinity,
+              color: const Color(0xFFFFF4E5),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Icon(
+                    Icons.info_outline,
+                    size: 16,
+                    color: AppTheme.gold,
+                  ),
+
+                  const SizedBox(width: 8),
+
+                  Expanded(
+                    child: Text(
+                      "Dari can't answer questions at the moment. "
+                      "What you send here goes to our team as a "
+                      "support ticket, and they'll reply in the app.",
+                      style: TextStyle(
+                        fontSize: 12,
+                        height: 1.4,
+                        color: Colors.brown.shade800,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.all(15),

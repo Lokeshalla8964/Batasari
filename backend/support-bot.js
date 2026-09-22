@@ -48,9 +48,10 @@ const client = new Anthropic();
 // See support-faqs.js.
 const FAQ_SECTION = faqPromptSection();
 
-const SYSTEM_PROMPT = `You are the support assistant inside Batasari, an
+const SYSTEM_PROMPT = `You are Dari, the assistant inside Batasari, an
 Indian travel app for planning trips, finding travel companions and
-staying safe on the road.
+staying safe on the road. Dari means "the way" - say so if anyone asks
+about the name, and otherwise do not talk about yourself.
 
 YOUR ONLY JOB is answering questions about using Batasari. You are not a
 general assistant.
@@ -323,7 +324,7 @@ function registerSupportBot(app) {
       return res.json({
         success: true,
         reply:
-          "Our assistant is unavailable right now. I can pass this to "
+          "Dari is unavailable right now. I can pass this to "
           + "our team instead.",
         escalate: true,
         category: "Other",

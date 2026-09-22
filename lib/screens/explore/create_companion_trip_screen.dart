@@ -4,6 +4,7 @@ import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../premium/premium_upsell_dialog.dart';
+import '../../theme/app_theme.dart';
 
 /// Posting a "join me" trip, or editing one you already posted.
 ///
@@ -265,7 +266,7 @@ class _CreateCompanionTripScreenState
                 style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: Colors.blue,
+                  color: AppTheme.primary,
                 ),
               ),
 

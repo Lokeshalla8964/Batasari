@@ -5,6 +5,7 @@ import '../../models/destination_model.dart';
 import '../../models/nearby_place_model.dart';
 import '../../services/launch_service.dart';
 import '../../widgets/network_photo.dart';
+import '../../theme/app_theme.dart';
 
 /// Things to do at the destination.
 ///
@@ -202,7 +203,7 @@ class _NearbyPlacesScreenState extends State<NearbyPlacesScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.blue.shade50,
+        color: AppTheme.primaryWash,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Text(
@@ -229,7 +230,7 @@ class _NearbyPlacesScreenState extends State<NearbyPlacesScreen> {
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: selected ? Colors.blue : Colors.grey.shade200,
+          color: selected ? AppTheme.primary : Colors.grey.shade200,
           width: selected ? 1.5 : 1,
         ),
       ),
@@ -288,7 +289,7 @@ class _NearbyPlacesScreenState extends State<NearbyPlacesScreen> {
               children: [
                 Row(
                   children: [
-                    Icon(place.icon, size: 20, color: Colors.blue),
+                    Icon(place.icon, size: 20, color: AppTheme.primary),
 
                     const SizedBox(width: 8),
 
@@ -359,7 +360,7 @@ class _NearbyPlacesScreenState extends State<NearbyPlacesScreen> {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: selected
                                 ? Colors.green.shade600
-                                : const Color(0xFF2563EB),
+                                : AppTheme.primary,
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
@@ -445,7 +446,7 @@ class _NearbyPlacesScreenState extends State<NearbyPlacesScreen> {
                 // old version pushed onward and dropped it.
                 onPressed: () => Navigator.pop(context, selectedPlaces),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF2563EB),
+                  backgroundColor: AppTheme.primary,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 32),

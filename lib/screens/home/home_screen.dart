@@ -10,6 +10,7 @@ import '../profile/profile_screen.dart';
 import '../../services/auth_service.dart';
 import '../../services/premium_upsell_service.dart';
 import '../../widgets/user_avatar.dart';
+import '../../theme/app_theme.dart';
 
 class HomeScreen extends StatefulWidget {
   /// True only when this screen was just reached via a fresh
@@ -154,7 +155,7 @@ class _HomeScreenState extends State<HomeScreen> {
             style: TextStyle(
               fontSize: 24,
               fontWeight: FontWeight.bold,
-              color: Colors.blue,
+              color: AppTheme.primary,
             ),
           ),
 
@@ -195,7 +196,7 @@ class _HomeScreenState extends State<HomeScreen> {
           selectedIndex: _selectedIndex,
 
           backgroundColor: Colors.white,
-          indicatorColor: Colors.blue.shade100,
+          indicatorColor: AppTheme.primaryTint,
 
           onDestinationSelected: (index) {
             setState(() {

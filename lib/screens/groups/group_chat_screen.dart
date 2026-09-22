@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../groups/group_info_screen.dart';
+import '../../theme/app_theme.dart';
 
 class GroupChatScreen extends StatefulWidget {
   final String groupName;
@@ -136,14 +137,14 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                         vertical: 10,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.blue.shade50,
+                        color: AppTheme.primaryWash,
                         borderRadius: BorderRadius.circular(25),
                       ),
                       child: Text(
                         message["text"],
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                          color: Colors.blue,
+                          color: AppTheme.primary,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -158,7 +159,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                     padding: const EdgeInsets.all(12),
                     constraints: const BoxConstraints(maxWidth: 280),
                     decoration: BoxDecoration(
-                      color: Colors.blue,
+                      color: AppTheme.primary,
                       borderRadius: BorderRadius.circular(18),
                     ),
                     child: Column(
@@ -222,7 +223,7 @@ class _GroupChatScreenState extends State<GroupChatScreen> {
                 const SizedBox(width: 8),
 
                 CircleAvatar(
-                  backgroundColor: Colors.blue,
+                  backgroundColor: AppTheme.primary,
                   child: IconButton(
                     onPressed: sendMessage,
                     icon: const Icon(Icons.send, color: Colors.white),

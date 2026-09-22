@@ -59,10 +59,35 @@ class Destination {
     ];
   }
 
+  /// Furthest a destination can be and still be a weekend trip.
+  static const int weekendTripMaxKm = 200;
+
+  /// The number out of [distance] ("215 km" -> 215), or null when it
+  /// cannot be read.
+  int? get distanceKm {
+    final digits = RegExp(r"\d+").firstMatch(distance)?.group(0);
+
+    return digits == null ? null : int.tryParse(digits);
+  }
+
   bool isInCategory(String category) {
     final target = category.trim().toLowerCase();
 
-    return categories.any((c) => c.trim().toLowerCase() == target);
+    if (!categories.any((c) => c.trim().toLowerCase() == target)) {
+      return false;
+    }
+
+    // Weekend Trips carries a distance rule none of the other
+    // categories do: past weekendTripMaxKm there is no getting there
+    // and back over a weekend, so the tag alone is not enough. Araku
+    // at 620 km was listed as one purely because the data said so.
+    if (target == "weekend trips") {
+      final km = distanceKm;
+
+      return km != null && km <= weekendTripMaxKm;
+    }
+
+    return true;
   }
 
   /// Whether this destination matches a free-text search.

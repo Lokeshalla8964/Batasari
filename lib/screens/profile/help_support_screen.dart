@@ -1,9 +1,12 @@
+import '../../routing/route_names.dart';
+import '../support/support_chat_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/auth_service.dart';
 import '../../services/support_service.dart';
 import '../support/my_tickets_screen.dart';
+import '../../theme/app_theme.dart';
 
 class HelpSupportScreen extends StatelessWidget {
   const HelpSupportScreen({super.key});
@@ -200,7 +203,7 @@ class HelpSupportScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        icon: const Icon(Icons.lock_outline, size: 44, color: Colors.blue),
+        icon: const Icon(Icons.lock_outline, size: 44, color: AppTheme.primary),
         title: const Text('Sign in first'),
         content: const Text(
           'A ticket has to belong to an account so we can reply to you.',
@@ -348,6 +351,40 @@ class HelpSupportScreen extends StatelessWidget {
           ),
 
           const SizedBox(height: 10),
+
+          // Ask Dari
+          Card(
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: Colors.transparent,
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/brand/dari_avatar.png',
+                    width: 40,
+                    height: 40,
+                  ),
+                ),
+              ),
+              title: const Text(
+                'Ask Dari',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: const Text(
+                "Batasari's assistant - raises a ticket for anything "
+                'it cannot answer',
+              ),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const SupportChatScreen(),
+                    settings: const RouteSettings(name: kSupportChatRouteName),
+                  ),
+                );
+              },
+            ),
+          ),
 
           // Raise Ticket
           Card(

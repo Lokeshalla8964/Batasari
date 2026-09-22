@@ -13,6 +13,7 @@ import '../payment/add_passenger_screen.dart';
 import '../transport/transport_selection_screen.dart';
 import '../planner/hotel_selection_screen.dart';
 import '../../widgets/place_autocomplete_field.dart';
+import '../../theme/app_theme.dart';
 
 class TripPlannerScreen extends StatefulWidget {
   /// Pre-fills the destination field, used when arriving from a
@@ -80,8 +81,15 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
   // ============================================================
 
   bool needTransport = true;
-  bool needHotel = true;
-  bool needActivities = false;
+  // Hotels are pulled out for now, the same way train/flight/car are -
+  // HotelSelectionScreen, hotel_data.dart and every needHotel branch
+  // below stay as they are. Re-enabling hotels later is turning the
+  // "Hotels & Stay" card back into a real toggle, not a rebuild.
+  final bool needHotel = false;
+  // Pulled out alongside hotels - the interests picker and the
+  // needActivities branches below stay as they are, so re-enabling is
+  // turning the "Activities" card back into a real toggle.
+  final bool needActivities = false;
 
   // ============================================================
   // ACTIVITIES
@@ -107,12 +115,6 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
     "🙏 Temples",
     "👨‍👩‍👧 Family Fun",
   ];
-
-  // ============================================================
-  // AI PLANNING
-  // ============================================================
-
-  bool aiPlanning = true;
 
   // ============================================================
   // SELECTED TRANSPORT
@@ -142,7 +144,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         return Theme(
           data: Theme.of(
             context,
-          ).copyWith(colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue)),
+          ).copyWith(colorScheme: ColorScheme.fromSeed(seedColor: AppTheme.primary)),
           child: child ?? const SizedBox.shrink(),
         );
       },
@@ -657,28 +659,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       return;
     }
 
-    // ==========================================================
-    // AI TRIP PLAN — only when the user asked for it. A failed or
-    // unavailable call must never block reaching the results screen -
-    // `getTripPlan` already fails soft, this just also tolerates the
-    // response missing the fields it wants.
-    // ==========================================================
-
-    List<dynamic>? aiItinerary;
-
-    if (aiPlanning) {
-      final planResult = await ApiServices.getTripPlan(
-        destination: trip.destination,
-        departureDate: trip.departureDate,
-        returnDate: trip.returnDate,
-        interests: selectedInterests,
-        activityBudget: needActivities ? trip.activitiesCost : 0.0,
-      );
-
-      if (planResult["available"] == true && planResult["days"] is List) {
-        aiItinerary = planResult["days"] as List;
-      }
-    }
+    // AI planning is removed for now - see the model note in
+    // TripResultsScreen. aiItinerary stays null, which is the
+    // documented fallback path: the screen builds the itinerary
+    // itself rather than calling the AI planner.
+    const List<dynamic>? aiItinerary = null;
 
     // ==========================================================
     // STEP 4 — OPEN TRIP RESULTS
@@ -736,16 +721,16 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             height: 30,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: Colors.blue.shade50,
+              color: AppTheme.primaryWash,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.blue.shade100),
+              border: Border.all(color: AppTheme.primaryTint),
             ),
             child: Text(
               "$step",
               style: TextStyle(
                 fontSize: 13.5,
                 fontWeight: FontWeight.w800,
-                color: Colors.blue.shade700,
+                color: AppTheme.primary,
               ),
             ),
           ),
@@ -809,7 +794,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(15),
-        borderSide: const BorderSide(color: Colors.blue, width: 1.5),
+        borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
       ),
     );
   }
@@ -839,10 +824,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: Colors.blue.withValues(alpha: 0.08),
+              color: AppTheme.primary.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: Colors.blue),
+            child: Icon(icon, color: AppTheme.primary),
           ),
 
           const SizedBox(width: 12),
@@ -895,10 +880,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: selected ? Colors.blue.withValues(alpha: 0.06) : Colors.white,
+          color: selected ? AppTheme.primary.withValues(alpha: 0.06) : Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color: selected ? Colors.blue : Colors.grey.shade300,
+            color: selected ? AppTheme.primary : Colors.grey.shade300,
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -908,7 +893,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: selected ? Colors.blue : Colors.grey.shade100,
+                color: selected ? AppTheme.primary : Colors.grey.shade100,
                 borderRadius: BorderRadius.circular(13),
               ),
               child: Icon(
@@ -941,87 +926,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
             Icon(
               selected ? Icons.check_circle : Icons.circle_outlined,
-              color: selected ? Colors.blue : Colors.grey,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ============================================================
-  // AI PLANNING OPTION
-  // ============================================================
-
-  Widget aiPlanningOption() {
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          aiPlanning = !aiPlanning;
-        });
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: aiPlanning
-              ? Colors.blue.withValues(alpha: 0.06)
-              : Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: aiPlanning ? Colors.blue : Colors.grey.shade300,
-            width: aiPlanning ? 1.5 : 1,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                color: aiPlanning
-                    ? Colors.blue.withValues(alpha: 0.12)
-                    : Colors.grey.shade100,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Icon(
-                Icons.auto_awesome,
-                color: aiPlanning ? Colors.blue : Colors.grey.shade600,
-              ),
-            ),
-
-            const SizedBox(width: 14),
-
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    "AI Planning",
-                    style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
-                  ),
-
-                  const SizedBox(height: 4),
-
-                  Text(
-                    "Let Batasari organize "
-                    "your journey around your "
-                    "selected services.",
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Colors.grey.shade600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(width: 8),
-
-            Icon(
-              aiPlanning ? Icons.check_circle : Icons.circle_outlined,
-              color: aiPlanning ? Colors.blue : Colors.grey,
-              size: 25,
+              color: selected ? AppTheme.primary : Colors.grey,
             ),
           ],
         ),
@@ -1170,11 +1075,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(20),
                 gradient: LinearGradient(
-                  colors: [Colors.blue.shade50, Colors.white],
+                  colors: [AppTheme.primaryWash, Colors.white],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
-                border: Border.all(color: Colors.blue.shade50),
+                border: Border.all(color: AppTheme.primaryWash),
               ),
               child: const Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1258,12 +1163,12 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                       width: 45,
                       height: 45,
                       decoration: BoxDecoration(
-                        color: Colors.blue.withValues(alpha: 0.08),
+                        color: AppTheme.primary.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(13),
                       ),
                       child: const Icon(
                         Icons.calendar_month,
-                        color: Colors.blue,
+                        color: AppTheme.primary,
                       ),
                     ),
 
@@ -1298,7 +1203,7 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                               "${tripDuration == 1 ? "day" : "days"} trip",
                               style: TextStyle(
                                 fontSize: 12,
-                                color: Colors.blue.shade700,
+                                color: AppTheme.primary,
                               ),
                             ),
                           ],
@@ -1424,90 +1329,17 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
             const SizedBox(height: 15),
 
+            // Named for what it actually books. While bus is the only
+            // mode, "Transport" plus a separate "How you'll travel: Bus"
+            // block was two rows saying one thing.
             serviceCard(
-              title: "Transport",
-              subtitle: "Bus, train, flight, car/cab or other",
+              title: "Bus",
+              subtitle: "Seats on state and private buses",
               icon: Icons.directions_bus,
               selected: needTransport,
               onTap: () {
                 setState(() {
                   needTransport = !needTransport;
-                });
-              },
-            ),
-
-            // ==================================================
-            // TRANSPORT MODE
-            // ==================================================
-            if (needTransport) ...[
-              const SizedBox(height: 6),
-
-              Padding(
-                padding: const EdgeInsets.only(left: 12, bottom: 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      "How will you travel?",
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-
-                    const SizedBox(height: 4),
-
-                    Text(
-                      "We ask for different passenger details for each.",
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-
-                    const SizedBox(height: 10),
-
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: TransportMode.selectable.map((mode) {
-                        return ChoiceChip(
-                          avatar: Icon(mode.icon, size: 18),
-                          label: Text(
-                            mode.label,
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          selected: selectedMode == mode,
-                          onSelected: (_) => onModeChanged(mode),
-                        );
-                      }).toList(),
-                    ),
-
-                  ],
-                ),
-              ),
-            ],
-
-            serviceCard(
-              title: "Hotels & Stay",
-              subtitle: "Hotels, hostels, homestays and resorts",
-              icon: Icons.hotel,
-              selected: needHotel,
-              onTap: () {
-                setState(() {
-                  needHotel = !needHotel;
-                });
-              },
-            ),
-
-            serviceCard(
-              title: "Activities",
-              subtitle: "Places, experiences, tours and adventures",
-              icon: Icons.local_activity,
-              selected: needActivities,
-              onTap: () {
-                setState(() {
-                  needActivities = !needActivities;
                 });
               },
             ),
@@ -1564,57 +1396,6 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
             const SizedBox(height: 30),
 
             // ==================================================
-            // AI PLANNING
-            // ==================================================
-            sectionTitle(
-              "How would you like to plan?",
-              "Choose how much help you want from Batasari.",
-              step: 7,
-            ),
-
-            const SizedBox(height: 15),
-
-            aiPlanningOption(),
-
-            const SizedBox(height: 10),
-
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.grey.shade50,
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Icon(
-                    Icons.info_outline,
-                    size: 19,
-                    color: Colors.grey.shade600,
-                  ),
-
-                  const SizedBox(width: 9),
-
-                  Expanded(
-                    child: Text(
-                      "AI Planning is selected "
-                      "by default. Turn it off "
-                      "if you want to plan your "
-                      "trip manually.",
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: Colors.grey.shade700,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: 25),
-
-            // ==================================================
             // SUMMARY
             // ==================================================
             Container(
@@ -1662,13 +1443,6 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
                   const SizedBox(height: 7),
 
                   Text(
-                    "Planning: "
-                    "${aiPlanning ? "AI Planning" : "Manual Planning"}",
-                  ),
-
-                  const SizedBox(height: 7),
-
-                  Text(
                     "Services: "
                     "${selectedServicesText()}",
                   ),
@@ -1686,12 +1460,10 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
               height: 58,
               child: ElevatedButton.icon(
                 onPressed: createTrip,
-                icon: Icon(aiPlanning ? Icons.auto_awesome : Icons.edit_note),
-                label: Text(
-                  aiPlanning
-                      ? "Create AI Trip"
-                      : "Continue with Manual Planning",
-                  style: const TextStyle(
+                icon: const Icon(Icons.check_circle_outline),
+                label: const Text(
+                  "Create Trip",
+                  style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
@@ -1707,13 +1479,11 @@ class _TripPlannerScreenState extends State<TripPlannerScreen> {
 
             const SizedBox(height: 15),
 
-            Center(
+            const Center(
               child: Text(
-                aiPlanning
-                    ? "Batasari will build your plan around your selected services."
-                    : "You stay in control. Choose your services yourself.",
+                "You stay in control. Choose your services yourself.",
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 11.5, color: Color(0xFF757575)),
               ),
             ),
           ],

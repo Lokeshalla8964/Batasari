@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../models/notification_model.dart';
 import '../../services/notification_service.dart';
+import '../../theme/app_theme.dart';
 
 const Color _bg = Color(0xFFF7F8FC);
 const Color _ink = Color(0xFF172033);
-const Color _primary = Color(0xFF2563EB);
+const Color _primary = AppTheme.primary;
 const Color _muted = Color(0xFF6B7280);
 
 /// Gold, used only for things the subscription actually buys.

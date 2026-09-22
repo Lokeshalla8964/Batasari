@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class TripHeaderCard extends StatelessWidget {
   final String destination;
@@ -25,7 +26,7 @@ class TripHeaderCard extends StatelessWidget {
         width: double.infinity,
         child: Column(
           children: [
-            const Icon(Icons.travel_explore, size: 60, color: Colors.blue),
+            const Icon(Icons.travel_explore, size: 60, color: AppTheme.primary),
 
             const SizedBox(height: 10),
 

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/trip_plan_model.dart';
 import '../../routing/route_names.dart';
 import '../payment/payment_screen.dart';
+import '../../theme/app_theme.dart';
 
 class BookingScreen extends StatelessWidget {
   final TripPlan trip;
@@ -186,7 +187,7 @@ class BookingScreen extends StatelessWidget {
                       },
 
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: AppTheme.primary,
                         foregroundColor: Colors.white,
                         elevation: 0,
 
@@ -256,7 +257,7 @@ class BookingScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(11),
           ),
 
-          child: Icon(icon, color: const Color(0xFF2563EB), size: 20),
+          child: Icon(icon, color: AppTheme.primary, size: 20),
         ),
 
         const SizedBox(width: 10),
@@ -326,7 +327,7 @@ class BookingScreen extends StatelessWidget {
                 const Icon(
                   Icons.calendar_month_outlined,
                   size: 19,
-                  color: Color(0xFF2563EB),
+                  color: AppTheme.primary,
                 ),
 
                 const SizedBox(width: 9),
@@ -349,7 +350,7 @@ class BookingScreen extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF2563EB),
+                    color: AppTheme.primary,
                   ),
                 ),
               ],
@@ -376,7 +377,7 @@ class BookingScreen extends StatelessWidget {
           height: 42,
 
           decoration: BoxDecoration(
-            color: const Color(0xFF2563EB),
+            color: AppTheme.primary,
             borderRadius: BorderRadius.circular(12),
           ),
 
@@ -593,7 +594,7 @@ class BookingScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
           ),
 
-          child: Icon(icon, color: const Color(0xFF2563EB), size: 21),
+          child: Icon(icon, color: AppTheme.primary, size: 21),
         ),
 
         const SizedBox(width: 13),
@@ -783,7 +784,7 @@ class BookingScreen extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: Color(0xFF2563EB),
+                  color: AppTheme.primary,
                 ),
               ),
             ],

@@ -8,15 +8,28 @@ import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
 import 'user_details_screen.dart';
 
-/// Verifies the emailed code.
+/// Verifies a code sent by email or SMS.
 ///
 /// The old version compared against a hardcoded `testOtp = "123456"`,
 /// so anyone typing six ones got in as nobody. Verification now happens
 /// on Supabase's servers, and a real session comes back.
+///
+/// Exactly one of [email] / [phone] is set - which one decides every
+/// piece of copy on this screen and which AuthService methods get
+/// called, but the flow itself (send, wait, verify, resend) is
+/// identical either way, so there is one screen, not two.
 class OtpScreen extends StatefulWidget {
-  final String email;
+  final String? email;
+  final String? phone;
 
-  const OtpScreen({super.key, required this.email});
+  const OtpScreen.email({super.key, required String this.email}) : phone = null;
+
+  const OtpScreen.phone({super.key, required String this.phone}) : email = null;
+
+  bool get isPhone => phone != null;
+
+  /// What was sent to - shown to the user and passed to AuthService.
+  String get destination => isPhone ? phone! : email!;
 
   @override
   State<OtpScreen> createState() => _OtpScreenState();
@@ -78,7 +91,11 @@ class _OtpScreenState extends State<OtpScreen> {
     final code = codeController.text.trim();
 
     if (code.length < 4) {
-      setState(() => error = "Enter the code from your email");
+      setState(
+        () => error = widget.isPhone
+            ? "Enter the code from your SMS"
+            : "Enter the code from your email",
+      );
       return;
     }
 
@@ -88,7 +105,11 @@ class _OtpScreenState extends State<OtpScreen> {
     });
 
     try {
-      await AuthService.verifyCode(email: widget.email, code: code);
+      if (widget.isPhone) {
+        await AuthService.verifyPhoneCode(phone: widget.phone!, code: code);
+      } else {
+        await AuthService.verifyCode(email: widget.email!, code: code);
+      }
 
       // A first-time account has no name yet, so ask for it before
       // dropping them on Home - otherwise the app greets them by the
@@ -140,7 +161,11 @@ class _OtpScreenState extends State<OtpScreen> {
     });
 
     try {
-      await AuthService.sendCode(widget.email);
+      if (widget.isPhone) {
+        await AuthService.sendPhoneCode(widget.phone!);
+      } else {
+        await AuthService.sendCode(widget.email!);
+      }
 
       if (!mounted) {
         return;
@@ -189,8 +214,10 @@ class _OtpScreenState extends State<OtpScreen> {
                 color: const Color(0xFFEFF6FF),
                 borderRadius: BorderRadius.circular(17),
               ),
-              child: const Icon(
-                Icons.mark_email_unread_outlined,
+              child: Icon(
+                widget.isPhone
+                    ? Icons.sms_outlined
+                    : Icons.mark_email_unread_outlined,
                 color: AppTheme.primary,
                 size: 27,
               ),
@@ -198,9 +225,9 @@ class _OtpScreenState extends State<OtpScreen> {
 
             const SizedBox(height: 20),
 
-            const Text(
-              "Check your email",
-              style: TextStyle(
+            Text(
+              widget.isPhone ? "Check your phone" : "Check your email",
+              style: const TextStyle(
                 fontSize: 25,
                 fontWeight: FontWeight.w800,
                 color: AppTheme.ink,
@@ -221,7 +248,7 @@ class _OtpScreenState extends State<OtpScreen> {
                 children: [
                   const TextSpan(text: "We sent a code to "),
                   TextSpan(
-                    text: widget.email,
+                    text: widget.destination,
                     style: const TextStyle(
                       fontWeight: FontWeight.w800,
                       color: AppTheme.ink,
@@ -312,12 +339,13 @@ class _OtpScreenState extends State<OtpScreen> {
 
             const SizedBox(height: 8),
 
-            Center(
-              child: Text(
-                "Not in your inbox? Check spam.",
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+            if (!widget.isPhone)
+              Center(
+                child: Text(
+                  "Not in your inbox? Check spam.",
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                ),
               ),
-            ),
           ],
         ),
       ),

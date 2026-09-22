@@ -163,7 +163,15 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
       ),
     );
 
-    controller.dispose();
+    // Deferred one frame, not disposed immediately: the field was
+    // focused (autofocus: true), and closing the dialog sends it a
+    // focus-change notification that the framework processes on the
+    // next frame. Disposing right here beat that notification to it -
+    // "TextEditingController used after being disposed" - which is
+    // real, not cosmetic: it cascades into a second, unrelated-looking
+    // assertion ('_dependents.isEmpty') that took a live phone crash to
+    // trace back to this one line.
+    WidgetsBinding.instance.addPostFrameCallback((_) => controller.dispose());
 
     // Cancelled, or saved without actually changing anything.
     if (saved == null || saved == meme.caption.trim()) {

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../data/member_data.dart';
 import 'invite_member_screen.dart';
+import '../../theme/app_theme.dart';
 
 class GroupInfoScreen extends StatefulWidget {
   final String groupName;
@@ -38,7 +39,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
               children: [
                 CircleAvatar(
                   radius: 55,
-                  backgroundColor: Colors.blue.shade100,
+                  backgroundColor: AppTheme.primaryTint,
                   child: const Icon(Icons.groups, size: 55),
                 ),
 
@@ -47,7 +48,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                   right: 0,
                   child: CircleAvatar(
                     radius: 18,
-                    backgroundColor: Colors.blue,
+                    backgroundColor: AppTheme.primary,
                     child: IconButton(
                       padding: EdgeInsets.zero,
                       onPressed: () {},
@@ -81,7 +82,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                 const SizedBox(width: 8),
 
                 IconButton(
-                  icon: const Icon(Icons.edit, size: 22, color: Colors.blue),
+                  icon: const Icon(Icons.edit, size: 22, color: AppTheme.primary),
                   onPressed: () {
                     // Rename functionality can be added later.
                   },
@@ -135,7 +136,7 @@ class _GroupInfoScreenState extends State<GroupInfoScreen> {
                     ListTile(
                       leading: const Icon(
                         Icons.calendar_month,
-                        color: Colors.blue,
+                        color: AppTheme.primary,
                       ),
                       title: const Text("Trip Date"),
                       subtitle: const Text("10 Aug 2026"),

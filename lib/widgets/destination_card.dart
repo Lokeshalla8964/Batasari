@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/destination_model.dart';
 import 'network_photo.dart';
+import '../theme/app_theme.dart';
 
 /// One destination, used by Explore, search results and category
 /// listings so all three stay visually identical.
@@ -189,7 +190,7 @@ class DestinationCard extends StatelessWidget {
                         Icon(
                           Icons.place_outlined,
                           size: 14,
-                          color: Colors.blue.shade600,
+                          color: AppTheme.primary,
                         ),
 
                         const SizedBox(width: 5),
@@ -199,7 +200,7 @@ class DestinationCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: Colors.blue.shade700,
+                            color: AppTheme.primary,
                           ),
                         ),
 
@@ -210,14 +211,14 @@ class DestinationCard extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 12.5,
                             fontWeight: FontWeight.w800,
-                            color: Colors.blue.shade700,
+                            color: AppTheme.primary,
                           ),
                         ),
 
                         Icon(
                           Icons.chevron_right,
                           size: 17,
-                          color: Colors.blue.shade700,
+                          color: AppTheme.primary,
                         ),
                       ],
                     ),

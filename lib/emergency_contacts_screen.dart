@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'add_contact_screen.dart';
 import 'services/launch_service.dart';
+import 'theme/app_theme.dart';
 
 class EmergencyContact {
   final String name;
@@ -198,7 +199,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
                                 icon: const Icon(Icons.sms),
                                 label: const Text("SMS"),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.blue,
+                                  backgroundColor: AppTheme.primary,
                                   foregroundColor: Colors.white,
                                 ),
                               ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
 class MyTripsScreen extends StatelessWidget {
   final String fromCity;
@@ -41,7 +42,7 @@ class MyTripsScreen extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.flight_takeoff, color: Colors.blue),
+                    const Icon(Icons.flight_takeoff, color: AppTheme.primary),
 
                     const SizedBox(width: 10),
 

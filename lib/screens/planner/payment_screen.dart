@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/trip_plan_model.dart';
 import '../planner/booking_confirmation_screen.dart';
+import '../../theme/app_theme.dart';
 
 class PaymentScreen extends StatefulWidget {
   final TripPlan trip;
@@ -196,7 +197,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
                           child: const Icon(
                             Icons.account_balance_wallet_outlined,
-                            color: Color(0xFF2563EB),
+                            color: AppTheme.primary,
                           ),
                         ),
 
@@ -218,7 +219,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF2563EB),
+                            color: AppTheme.primary,
                           ),
                         ),
                       ],
@@ -374,7 +375,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       onPressed: isProcessing ? null : processPayment,
 
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: AppTheme.primary,
                         foregroundColor: Colors.white,
                         disabledBackgroundColor: const Color(0xFF93C5FD),
 
@@ -522,7 +523,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
           borderRadius: BorderRadius.circular(16),
 
           border: Border.all(
-            color: selected ? const Color(0xFF2563EB) : const Color(0xFFE5E7EB),
+            color: selected ? AppTheme.primary : const Color(0xFFE5E7EB),
 
             width: selected ? 1.5 : 1,
           ),
@@ -542,7 +543,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
 
-              child: Icon(icon, color: const Color(0xFF2563EB), size: 21),
+              child: Icon(icon, color: AppTheme.primary, size: 21),
             ),
 
             const SizedBox(width: 13),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class DayItineraryCard extends StatelessWidget {
   final int day;
@@ -32,7 +33,7 @@ class DayItineraryCard extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Row(
                   children: [
-                    const Icon(Icons.place, color: Colors.blue, size: 18),
+                    const Icon(Icons.place, color: AppTheme.primary, size: 18),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(

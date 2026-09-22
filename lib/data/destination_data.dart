@@ -140,7 +140,7 @@ final List<Destination> destinations = [
     // Deliberately only Spiritual - it is neither cheap, nor
     // adventurous, nor undiscovered.
     categories: const ["Spiritual Trips"],
-    image: "assets/images/destinations/tirupati.jpg",
+    image: "assets/images/destinations/tirupati.webp",
     images: const [
       "$_u-1621492402595-e9f8d3e05a6f?w=900&q=75",
       "$_u-1524492412937-b28074a5d7da?w=900&q=75",
@@ -348,7 +348,7 @@ final List<Destination> destinations = [
   Destination(
     name: "Warangal",
     categories: const ["Weekend Trips", "Budget Trips"],
-    image: "",
+    image: "assets/images/destinations/warangal.jpg",
     description:
         "The Kakatiya capital, where a 12th-century fort, a UNESCO "
         "World Heritage temple and a lake built 800 years ago sit "
@@ -431,7 +431,7 @@ final List<Destination> destinations = [
   Destination(
     name: "Srisailam",
     categories: const ["Spiritual Trips", "Weekend Trips"],
-    image: "",
+    image: "assets/images/destinations/srisailam.jpg",
     description:
         "A temple town on the Krishna, deep in the Nallamala hills. "
         "Rare among Indian pilgrimage sites for being both a "
@@ -516,7 +516,7 @@ final List<Destination> destinations = [
   Destination(
     name: "Nagarjuna Sagar",
     categories: const ["Weekend Trips", "Budget Trips", "Hidden Gems"],
-    image: "",
+    image: "assets/images/destinations/nagarjunasagar.jpg",
     description:
         "One of India's earliest big masonry dams, next to an island "
         "museum holding Buddhist relics excavated before the "
@@ -591,7 +591,7 @@ final List<Destination> destinations = [
       "Adventure Trips",
       "Hidden Gems",
     ],
-    image: "",
+    image: "assets/images/destinations/gandikota.jpg",
     description:
         "A fort on the edge of a deep gorge cut by the Penna river, "
         "often called the Grand Canyon of India. Camping on the rim "
@@ -736,7 +736,7 @@ final List<Destination> destinations = [
       "Adventure Trips",
       "Spiritual Trips",
     ],
-    image: "",
+    image: "assets/images/destinations/bhongir.jpg",
     description:
         "A single egg-shaped granite rock rising straight out of the "
         "plains, with a fort on top. Close enough to Hyderabad to "
@@ -806,7 +806,16 @@ final List<Destination> destinations = [
   // -------------------------
   Destination(
     name: "Medak",
-    categories: const ["Weekend Trips", "Budget Trips", "Hidden Gems"],
+    // Spiritual as well: the cathedral is a working church and one of
+    // the largest in Asia, so a devotional traveller looking for
+    // Christian sites should find it under Spiritual Trips rather than
+    // only under a day-out heading.
+    categories: const [
+      "Weekend Trips",
+      "Budget Trips",
+      "Spiritual Trips",
+      "Hidden Gems",
+    ],
     image: "",
     description:
         "A cathedral with stained glass that few outside the state "
@@ -880,7 +889,7 @@ final List<Destination> destinations = [
       "Budget Trips",
       "Hidden Gems",
     ],
-    image: "",
+    image: "assets/images/destinations/kuntala.jpg",
     description:
         "The tallest waterfall in Telangana, in the Adilabad forests. "
         "Worth the drive only in and just after the monsoon - it "
@@ -942,6 +951,412 @@ final List<Destination> destinations = [
         price: 300,
         address: "Kawal Tiger Reserve, Jannaram, Mancherial District, "
             "Telangana",
+      ),
+    ],
+  ),
+  // -------------------------
+  // GULBARGA (KALABURAGI)
+  // -------------------------
+  Destination(
+    name: "Gulbarga",
+    categories: const ["Spiritual Trips", "Weekend Trips", "Budget Trips"],
+    image: "",
+    description:
+        "A Bahmani capital in north Karnataka, and one of the most "
+        "visited Sufi shrines in south India. The fort's mosque was "
+        "built without a courtyard - the only one of its kind in the "
+        "country.",
+    duration: "2 Days",
+    distance: "220 km",
+    budget: "₹2000+",
+    rating: 4.5,
+
+    nearbyPlaces: [
+      NearbyPlace(
+        name: "Khwaja Bandanawaz Dargah",
+        type: "Dargah",
+        description:
+            "The shrine of the 14th-century Sufi saint Khwaja "
+            "Bandanawaz Gesudaraz. Visited by people of every faith, "
+            "busiest during the annual Urs.",
+        distance: "0 km",
+        icon: Icons.mosque,
+        isPaid: false,
+        address: "Khwaja Bandanawaz Dargah, Kalaburagi, Karnataka",
+      ),
+
+      NearbyPlace(
+        name: "Jama Masjid, Gulbarga Fort",
+        type: "Mosque",
+        description:
+            "Built in 1367 inside the fort, and the only mosque in "
+            "India with no open courtyard - the whole prayer hall is "
+            "roofed with domes.",
+        distance: "3 km",
+        icon: Icons.mosque,
+        isPaid: false,
+        address: "Jama Masjid, Gulbarga Fort, Kalaburagi, Karnataka",
+      ),
+
+      NearbyPlace(
+        name: "Gulbarga Fort",
+        type: "Fort",
+        description:
+            "A moated Bahmani fort, largely ruined but walkable, with "
+            "the Jama Masjid still standing inside it.",
+        distance: "3 km",
+        icon: Icons.castle,
+        isPaid: false,
+        address: "Gulbarga Fort, Kalaburagi, Karnataka",
+      ),
+
+      NearbyPlace(
+        name: "Sharana Basaveshwara Temple",
+        type: "Temple",
+        description:
+            "A working Lingayat temple with a large tank beside it, in "
+            "the middle of the city.",
+        distance: "2 km",
+        icon: Icons.temple_hindu,
+        isPaid: false,
+        address: "Sharana Basaveshwara Temple, Kalaburagi, Karnataka",
+      ),
+    ],
+  ),
+
+  // -------------------------
+  // HYDERABAD OLD CITY
+  // -------------------------
+  //
+  // The one destination where `distance` is not a journey out of
+  // Hyderabad - it is Hyderabad. Kept because the old city is a
+  // genuine devotional and heritage destination in its own right, and
+  // a traveller coming in from elsewhere in the state is exactly who
+  // this list is for.
+  Destination(
+    name: "Hyderabad Old City",
+    categories: const ["Spiritual Trips", "Budget Trips", "Hidden Gems"],
+    image: "",
+    description:
+        "Four hundred years of Qutb Shahi city packed into a few "
+        "streets - one of India's largest mosques, the Charminar, and "
+        "the bazaars around them.",
+    duration: "1 Day",
+    distance: "0 km",
+    budget: "₹800+",
+    rating: 4.6,
+
+    nearbyPlaces: [
+      NearbyPlace(
+        name: "Mecca Masjid",
+        type: "Mosque",
+        description:
+            "One of the largest mosques in India, begun in 1614 and "
+            "finished under Aurangzeb. Bricks made from soil brought "
+            "from Mecca are set into the central arch.",
+        distance: "0 km",
+        icon: Icons.mosque,
+        isPaid: false,
+        address: "Mecca Masjid, Charminar, Hyderabad, Telangana",
+      ),
+
+      NearbyPlace(
+        name: "Charminar",
+        type: "Heritage",
+        description:
+            "The 1591 monument the old city is built around, with a "
+            "mosque on its upper floor.",
+        distance: "0 km",
+        icon: Icons.account_balance,
+        isPaid: true,
+        price: 25,
+        address: "Charminar, Hyderabad, Telangana",
+      ),
+
+      NearbyPlace(
+        name: "St. Joseph's Cathedral",
+        type: "Church",
+        description:
+            "The Gunfoundry parish dates to 1820, when it started in a "
+            "hut on this spot. The present church was begun in 1870, "
+            "opened on Christmas Eve 1875, and named the cathedral of "
+            "the diocese in 1887 - Gothic arches, imported stained "
+            "glass and five bells brought from Milan.",
+        distance: "4 km",
+        icon: Icons.church,
+        isPaid: false,
+        images: const ["assets/images/destinations/stjosephs.jpg"],
+        address: "St. Joseph's Cathedral, Gunfoundry, Hyderabad, Telangana",
+      ),
+
+      NearbyPlace(
+        name: "Birla Mandir",
+        type: "Temple",
+        description:
+            "A white marble hill temple above Hussain Sagar, open to "
+            "all. Best at sunset, and no photography inside.",
+        distance: "5 km",
+        icon: Icons.temple_hindu,
+        isPaid: false,
+        address: "Birla Mandir, Naubat Pahad, Hyderabad, Telangana",
+      ),
+
+      NearbyPlace(
+        name: "Qutb Shahi Tombs",
+        type: "Heritage",
+        description:
+            "The domed tombs of seven Qutb Shahi sultans, in a garden "
+            "complex beside Golconda.",
+        distance: "9 km",
+        icon: Icons.account_balance,
+        isPaid: true,
+        price: 20,
+        address: "Qutb Shahi Tombs, Ibrahim Bagh, Hyderabad, Telangana",
+      ),
+    ],
+  ),
+
+  // -------------------------
+  // BHADRACHALAM
+  // -------------------------
+  Destination(
+    name: "Bhadrachalam",
+    // A temple town first, and a cheap one - the darshan is free and
+    // the town is small enough to walk. Heritage because the temple
+    // and the Godavari ghats are the whole reason to come.
+    categories: const [
+      "Spiritual Trips",
+      "Budget Trips",
+      "Heritage",
+    ],
+    image: "assets/images/destinations/bhadrachalam.jpg",
+    description:
+        "Sri Sita Ramachandraswamy temple on the banks of the "
+        "Godavari, and the ghats below it.",
+    duration: "2 Days",
+    distance: "310 km",
+    budget: "₹2000+",
+    rating: 4.6,
+
+    nearbyPlaces: [
+      NearbyPlace(
+        name: "Sri Sita Ramachandraswamy Temple",
+        type: "Temple",
+        description:
+            "The temple the town is built around, on a hillock above "
+            "the Godavari. Busiest at Sri Rama Navami, when the "
+            "kalyanam draws crowds from across both states.",
+        distance: "0.5 km",
+        icon: Icons.temple_hindu,
+        isPaid: false,
+        address:
+            "Sri Sita Ramachandraswamy Temple, Bhadrachalam, "
+            "Bhadradri Kothagudem, Telangana",
+      ),
+
+      NearbyPlace(
+        name: "Godavari Ghat",
+        type: "River",
+        description:
+            "The bathing steps below the temple. Quietest at first "
+            "light, before the queues start.",
+        distance: "1 km",
+        icon: Icons.water,
+        isPaid: false,
+        address: "Godavari Ghat, Bhadrachalam, Telangana",
+      ),
+
+      NearbyPlace(
+        name: "Parnasala",
+        type: "Pilgrimage",
+        description:
+            "Riverside spot held to be where Rama, Sita and Lakshmana "
+            "stayed in exile. An easy half-day from the temple.",
+        distance: "35 km",
+        icon: Icons.forest,
+        isPaid: false,
+        address: "Parnasala, Bhadradri Kothagudem, Telangana",
+      ),
+
+      NearbyPlace(
+        name: "Kinnerasani Wildlife Sanctuary",
+        type: "Wildlife",
+        description:
+            "Deciduous forest around the Kinnerasani reservoir, with "
+            "a deer park. Worth the detour if you are staying a "
+            "second day.",
+        distance: "60 km",
+        icon: Icons.pets,
+        isPaid: true,
+        price: 50,
+        address: "Kinnerasani Wildlife Sanctuary, Palvancha, Telangana",
+      ),
+    ],
+  ),
+
+  // -------------------------
+  // HYDERABAD OLD CITY
+  // -------------------------
+  Destination(
+    name: "Hyderabad Old City",
+    // Not a trip out of the city - a day inside it. Kept in Weekend
+    // Trips because that is where someone with a free Saturday and no
+    // budget for fuel will look.
+    categories: const [
+      "Heritage",
+      "Budget Trips",
+      "Weekend Trips",
+    ],
+    image: "assets/images/destinations/hyderabad_old_city.jpg",
+    description:
+        "Charminar, Mecca Masjid and Laad Bazaar - a day on foot in "
+        "the oldest part of the city.",
+    duration: "1 Day",
+    distance: "6 km",
+    budget: "₹600+",
+    rating: 4.5,
+
+    nearbyPlaces: [
+      NearbyPlace(
+        name: "Charminar",
+        type: "Heritage",
+        description:
+            "The 1591 monument the quarter is named for. You can "
+            "climb to the first balcony; go early, the stairs are "
+            "narrow and the queue is not.",
+        distance: "0 km",
+        icon: Icons.account_balance,
+        isPaid: true,
+        price: 25,
+        address: "Charminar, Char Kaman, Hyderabad, Telangana",
+      ),
+
+      NearbyPlace(
+        name: "Mecca Masjid",
+        type: "Mosque",
+        description:
+            "One of the oldest and largest mosques in the country, a "
+            "minute's walk from Charminar. Dress modestly; it is a "
+            "working mosque, not a monument.",
+        distance: "0.2 km",
+        icon: Icons.mosque,
+        isPaid: false,
+        address: "Mecca Masjid, Charminar, Hyderabad, Telangana",
+      ),
+
+      NearbyPlace(
+        name: "Laad Bazaar",
+        type: "Market",
+        description:
+            "The lane of bangle shops running west from Charminar. "
+            "Lacquer and stone bangles, pearls, and wedding shopping "
+            "at every price.",
+        distance: "0.3 km",
+        icon: Icons.shopping_bag,
+        isPaid: false,
+        address: "Laad Bazaar, Charminar, Hyderabad, Telangana",
+      ),
+
+      NearbyPlace(
+        name: "Chowmahalla Palace",
+        type: "Palace",
+        description:
+            "The Nizams' seat, with the durbar hall, vintage cars and "
+            "a courtyard that is the quietest place in the Old City.",
+        distance: "1 km",
+        icon: Icons.castle,
+        isPaid: true,
+        price: 80,
+        address: "Chowmahalla Palace, Khilwat, Hyderabad, Telangana",
+      ),
+
+      NearbyPlace(
+        name: "Salar Jung Museum",
+        type: "Museum",
+        description:
+            "One family's collection, large enough to need a whole "
+            "afternoon. Closed on Fridays.",
+        distance: "2 km",
+        icon: Icons.museum,
+        isPaid: true,
+        price: 50,
+        address: "Salar Jung Museum, Darushifa, Hyderabad, Telangana",
+      ),
+    ],
+  ),
+
+  // -------------------------
+  // MEDAK
+  // -------------------------
+  Destination(
+    name: "Medak",
+    // Close, cheap, and almost nobody outside the state has heard of
+    // the cathedral - which is what Hidden Gems is for.
+    categories: const [
+      "Weekend Trips",
+      "Budget Trips",
+      "Heritage",
+      "Hidden Gems",
+    ],
+    image: "assets/images/destinations/medak.jpg",
+    description:
+        "A cathedral with stained glass you would not expect, and a "
+        "Kakatiya fort above the town.",
+    duration: "1 Day",
+    distance: "100 km",
+    budget: "₹900+",
+    rating: 4.4,
+
+    nearbyPlaces: [
+      NearbyPlace(
+        name: "Medak Cathedral",
+        type: "Church",
+        description:
+            "Consecrated in 1924 and among the largest churches in "
+            "Asia. The stained glass is the reason to time a visit "
+            "for late afternoon.",
+        distance: "0.5 km",
+        icon: Icons.church,
+        isPaid: false,
+        address: "Medak Cathedral, Medak, Telangana",
+      ),
+
+      NearbyPlace(
+        name: "Medak Fort",
+        type: "Fort",
+        description:
+            "Kakatiya-era fort on the hill above the town, with the "
+            "cannon and the gateways still standing. A short, steep "
+            "climb for the view over Medak.",
+        distance: "3 km",
+        icon: Icons.castle,
+        isPaid: false,
+        address: "Medak Fort, Medak, Telangana",
+      ),
+
+      NearbyPlace(
+        name: "Pocharam Wildlife Sanctuary",
+        type: "Wildlife",
+        description:
+            "Forest and a lake around the Pocharam reservoir, with a "
+            "deer park. Best between November and February.",
+        distance: "45 km",
+        icon: Icons.pets,
+        isPaid: true,
+        price: 50,
+        address: "Pocharam Wildlife Sanctuary, Medak, Telangana",
+      ),
+
+      NearbyPlace(
+        name: "Singur Dam",
+        type: "Dam",
+        description:
+            "Reservoir on the Manjira that supplies the city. An easy "
+            "stop on the way back to Hyderabad.",
+        distance: "35 km",
+        icon: Icons.water,
+        isPaid: false,
+        address: "Singur Dam, Sangareddy, Telangana",
       ),
     ],
   ),

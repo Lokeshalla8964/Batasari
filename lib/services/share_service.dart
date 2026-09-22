@@ -90,6 +90,32 @@ class ShareService {
   }
 
   // ============================================================
+  // SHARE TEXT
+  // ============================================================
+
+  /// Opens the share sheet with plain text - used to invite people to
+  /// a companion trip through WhatsApp, which is where these
+  /// conversations actually happen.
+  ///
+  /// This is the one place Batasari reaches people who do not have it
+  /// installed yet, so the text has to stand on its own: someone
+  /// reading it in a group chat should understand the trip without
+  /// tapping anything.
+  static Future<bool> shareText(String message) async {
+    if (message.trim().isEmpty) {
+      return false;
+    }
+
+    try {
+      await Share.share(message);
+
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ============================================================
   // INSTAGRAM STORIES
   // ============================================================
 

@@ -51,11 +51,17 @@ enum TransportMode {
     }
   }
 
-  /// The modes a user can actually choose (everything except [none]).
+  /// The modes a user can actually choose.
+  ///
+  /// Train, flight and cab are pulled out for now - not deleted. The
+  /// booking flow for each is a redirect to an external site (train
+  /// has no booking link at all yet - see providerBookingUrl in
+  /// railradar.js), and bus is the one mode a traveller can actually
+  /// see this through end to end. The search code, the icons, the
+  /// per-mode passenger fields below all stay; re-enabling a mode
+  /// later is adding it back to this one list.
   static List<TransportMode> get selectable {
-    return TransportMode.values
-        .where((mode) => mode != TransportMode.none)
-        .toList();
+    return const [TransportMode.bus];
   }
 
   static TransportMode fromLabel(String? value) {

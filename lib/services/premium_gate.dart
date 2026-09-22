@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/premium/premium_checkout_screen.dart';
 import 'auth_service.dart';
+import '../theme/app_theme.dart';
 
 /// One place that decides what a free account may and may not do.
 ///
@@ -145,7 +146,7 @@ class PremiumGate {
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: AppTheme.primary,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(

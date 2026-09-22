@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'safe_mode_screen.dart';
 import 'edit_profile_screen.dart';
 import '../../emergency_contacts_screen.dart';
-import 'quiet_hours_screen.dart';
 import 'privacy_security_screen.dart';
 import 'my_trip_screen.dart';
 import 'settings_screen.dart';
+import 'saved_travellers_screen.dart';
 import '../splash/splash_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'help_support_screen.dart';
@@ -14,6 +14,7 @@ import '../../services/auth_service.dart';
 import '../../services/photo_picker_service.dart';
 import '../../services/trip_store.dart';
 import '../../widgets/user_avatar.dart';
+import '../../theme/app_theme.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -76,7 +77,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       case "Gold Explorer":
         return Colors.amber;
       default:
-        return Colors.blue;
+        return AppTheme.primary;
     }
   }
 
@@ -485,7 +486,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         children: [
                           const Icon(
                             Icons.card_travel,
-                            color: Colors.blue,
+                            color: AppTheme.primary,
                             size: 32,
                           ),
 
@@ -665,7 +666,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   const Divider(height: 1),
 
-                  menuTile(Icons.nightlight_round, "Quiet Hours"),
+                  menuTile(Icons.people_alt_outlined, "Saved Travellers"),
 
                   const Divider(height: 1),
 
@@ -709,9 +710,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }) {
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: Colors.blue.shade50,
+        backgroundColor: AppTheme.primaryWash,
 
-        child: Icon(icon, color: Colors.blue),
+        child: Icon(icon, color: AppTheme.primary),
       ),
 
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -757,20 +758,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
             break;
 
+          case "Saved Travellers":
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => const SavedTravellersScreen(),
+              ),
+            );
+
+            break;
+
           case "Emergency Contacts":
             Navigator.push(
               context,
               MaterialPageRoute(
                 builder: (_) => const EmergencyContactsScreen(),
               ),
-            );
-
-            break;
-
-          case "Quiet Hours":
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const QuietHoursScreen()),
             );
 
             break;

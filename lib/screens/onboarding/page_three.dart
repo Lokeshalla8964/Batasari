@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
 class PageThree extends StatelessWidget {
   const PageThree({super.key});
@@ -11,7 +12,7 @@ class PageThree extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.shield, size: 120, color: Colors.blue),
+            Icon(Icons.shield, size: 120, color: AppTheme.primary),
             SizedBox(height: 30),
             Text(
               "Travel Safely",

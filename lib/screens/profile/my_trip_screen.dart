@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
 class Trip {
   final String destination;
@@ -141,7 +142,7 @@ class _MyTripsScreenState extends State<MyTripsScreen>
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.location_on, color: Colors.blue),
+                    const Icon(Icons.location_on, color: AppTheme.primary),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(

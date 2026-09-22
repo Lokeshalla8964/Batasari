@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../models/passenger_model.dart';
+import '../../services/passenger_service.dart';
+import '../../theme/app_theme.dart';
 
 class AddPassengerScreen extends StatefulWidget {
   /// The transport this passenger is travelling by. Decides which
@@ -41,6 +43,18 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
   late final TextEditingController alternateContactController;
 
   bool savePassenger = true;
+
+  /// Travellers already remembered on this device, offered as a
+  /// one-tap fill above the form.
+  List<Passenger> savedTravellers = const [];
+
+  /// The saved entry these details came from, when there is one -
+  /// either the passenger being edited or the one tapped in the strip.
+  ///
+  /// Kept so that changing the name or the phone (the storage key)
+  /// updates that entry instead of leaving the old one behind under
+  /// its old name.
+  Passenger? savedSource;
 
   // Transport-specific selections.
   String? seatPreference;
@@ -104,6 +118,97 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
     if (storedDob != null && storedDob.isNotEmpty) {
       dateOfBirth = DateTime.tryParse(storedDob);
     }
+
+    savedSource = existing;
+
+    _loadSavedTravellers();
+  }
+
+  Future<void> _loadSavedTravellers() async {
+    await SavedPassengerStore.load();
+
+    if (!mounted) return;
+
+    setState(() {
+      savedTravellers = SavedPassengerStore.all;
+
+      // Someone already in the address book keeps their tick when
+      // reopened, so saving again does not silently forget them.
+      final existing = widget.passenger;
+
+      if (existing != null) {
+        savePassenger = SavedPassengerStore.contains(existing);
+      }
+    });
+  }
+
+  /// Fills the form from a remembered traveller.
+  void _applySaved(Passenger saved) {
+    setState(() {
+      savedSource = saved;
+      savePassenger = true;
+
+      firstNameController.text = saved.firstName;
+      lastNameController.text = saved.lastName;
+      phoneController.text = saved.phone;
+      emailController.text = saved.email;
+
+      pickupAddressController.text = saved.pickupAddress ?? "";
+      pickupLandmarkController.text = saved.pickupLandmark ?? "";
+      alternateContactController.text = saved.alternateContact ?? "";
+
+      seatPreference = saved.seatPreference ?? PassengerOptions.noPreference;
+
+      berthPreference = saved.berthPreference ?? PassengerOptions.noPreference;
+
+      gender = saved.gender;
+
+      // Same rule initState applies: an ID type only carries over
+      // when it is valid for the mode being booked now.
+      final storedIdType = saved.idType;
+
+      idType = storedIdType != null && _idTypesForMode.contains(storedIdType)
+          ? storedIdType
+          : null;
+
+      final storedDob = saved.dateOfBirth;
+
+      dateOfBirth = storedDob == null || storedDob.isEmpty
+          ? null
+          : DateTime.tryParse(storedDob);
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text("Filled in ${saved.fullName}'s details."),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  Future<void> _forgetSaved(Passenger saved) async {
+    await SavedPassengerStore.remove(saved);
+
+    if (!mounted) return;
+
+    setState(() {
+      savedTravellers = SavedPassengerStore.all;
+
+      if (savedSource != null &&
+          SavedPassengerStore.keyOf(savedSource!) ==
+              SavedPassengerStore.keyOf(saved)) {
+        savedSource = null;
+      }
+    });
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text("Removed ${saved.fullName} from saved travellers."),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
@@ -184,7 +289,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Colors.blue, width: 1.5),
+        borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -201,7 +306,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
   // SAVE PASSENGER
   // ============================================================
 
-  void savePassengerDetails() {
+  Future<void> savePassengerDetails() async {
     final form = _formKey.currentState;
 
     if (form == null || !form.validate()) {
@@ -267,7 +372,167 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
       droppingPointTime: widget.passenger?.droppingPointTime,
     );
 
+    // The checkbox finally does what it says. Ticked, the traveller is
+    // remembered for the next booking; unticked, anyone previously
+    // remembered under these details is forgotten - otherwise there
+    // would be no way to take someone back out from here.
+    final previous = savedSource;
+
+    if (savePassenger) {
+      if (previous != null &&
+          SavedPassengerStore.keyOf(previous) !=
+              SavedPassengerStore.keyOf(passenger)) {
+        await SavedPassengerStore.replace(previous, passenger);
+      } else {
+        await SavedPassengerStore.save(passenger);
+      }
+    } else {
+      await SavedPassengerStore.remove(passenger);
+
+      if (previous != null) {
+        await SavedPassengerStore.remove(previous);
+      }
+    }
+
+    if (!mounted) return;
+
     Navigator.pop(context, passenger);
+  }
+
+  // ============================================================
+  // SAVED TRAVELLERS
+  // ============================================================
+
+  /// One-tap fill from the travellers already remembered on this
+  /// device. Absent entirely until there is at least one, so a first
+  /// booking looks exactly as it does today.
+  Widget _savedTravellersSection() {
+    if (savedTravellers.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 25),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Icon(
+                  Icons.bookmark_added_outlined,
+                  size: 18,
+                  color: AppTheme.primary,
+                ),
+
+                const SizedBox(width: 8),
+
+                const Expanded(
+                  child: Text(
+                    "Saved travellers",
+                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 4),
+
+            Text(
+              "Tap a name to fill this form. The ✕ forgets them.",
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+            ),
+
+            const SizedBox(height: 12),
+
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: savedTravellers.map(_savedChip).toList(),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _savedChip(Passenger saved) {
+    final selected =
+        savedSource != null &&
+        SavedPassengerStore.keyOf(savedSource!) ==
+            SavedPassengerStore.keyOf(saved);
+
+    final initial = saved.fullName.trim().isEmpty
+        ? "?"
+        : saved.fullName.trim()[0].toUpperCase();
+
+    return InputChip(
+      selected: selected,
+      showCheckmark: false,
+      onPressed: () => _applySaved(saved),
+      onDeleted: () => _confirmForget(saved),
+      deleteIcon: const Icon(Icons.close, size: 16),
+      deleteButtonTooltipMessage: "Forget this traveller",
+      backgroundColor: Colors.grey.shade100,
+      selectedColor: AppTheme.primary.withValues(alpha: 0.10),
+      side: BorderSide(
+        color: selected ? AppTheme.primaryTint : Colors.grey.shade300,
+      ),
+      avatar: CircleAvatar(
+        backgroundColor: AppTheme.primary.withValues(alpha: 0.14),
+        child: Text(
+          initial,
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: AppTheme.primary,
+          ),
+        ),
+      ),
+      label: Text(
+        saved.fullName,
+        style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+      ),
+    );
+  }
+
+  Future<void> _confirmForget(Passenger saved) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text("Forget this traveller?"),
+          content: Text(
+            "${saved.fullName} will no longer be offered when adding a "
+            "passenger. Trips already booked are not affected.",
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text("Cancel"),
+            ),
+
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              child: const Text("Forget"),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true) return;
+
+    await _forgetSaved(saved);
   }
 
   // ============================================================
@@ -775,13 +1040,13 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                         width: 72,
                         height: 72,
                         decoration: BoxDecoration(
-                          color: Colors.blue.withValues(alpha: 0.08),
+                          color: AppTheme.primary.withValues(alpha: 0.08),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
                           Icons.person_outline,
                           size: 38,
-                          color: Colors.blue,
+                          color: AppTheme.primary,
                         ),
                       ),
 
@@ -830,6 +1095,8 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                     ],
                   ),
                 ),
+
+                _savedTravellersSection(),
 
                 const SizedBox(height: 25),
 
@@ -1006,7 +1273,8 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                       ),
                     ),
                     subtitle: const Text(
-                      "You can reuse these details when supported.",
+                      "Fill this form with one tap next time. Saved on "
+                      "this device only.",
                       style: TextStyle(fontSize: 11.5),
                     ),
                     onChanged: (value) {
@@ -1025,10 +1293,10 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: Colors.blue.withValues(alpha: 0.05),
+                    color: AppTheme.primary.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: Colors.blue.withValues(alpha: 0.12),
+                      color: AppTheme.primary.withValues(alpha: 0.12),
                     ),
                   ),
                   child: Row(
@@ -1036,7 +1304,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                     children: [
                       const Icon(
                         Icons.info_outline,
-                        color: Colors.blue,
+                        color: AppTheme.primary,
                         size: 20,
                       ),
 
@@ -1080,7 +1348,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF2563EB),
+                      backgroundColor: AppTheme.primary,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(

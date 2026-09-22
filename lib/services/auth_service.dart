@@ -149,6 +149,32 @@ class AuthService {
     );
   }
 
+  /// Texts a 6-digit code to an E.164 phone number (e.g. "+919876543210").
+  /// Creates the account if the number is new.
+  ///
+  /// Requires an SMS provider (Twilio, MessageBird, Vonage...) to be
+  /// configured in the Supabase project's Auth settings. Without one,
+  /// Supabase rejects this with "Unsupported phone provider" - readable
+  /// via [readableError] - rather than silently doing nothing.
+  static Future<void> sendPhoneCode(String phone) async {
+    await _client.auth.signInWithOtp(
+      phone: phone.trim(),
+      shouldCreateUser: true,
+    );
+  }
+
+  /// Verifies a phone code. Same session behaviour as [verifyCode].
+  static Future<void> verifyPhoneCode({
+    required String phone,
+    required String code,
+  }) async {
+    await _client.auth.verifyOTP(
+      phone: phone.trim(),
+      token: code.trim(),
+      type: OtpType.sms,
+    );
+  }
+
   static Future<void> signOut() async {
     await _client.auth.signOut();
 
@@ -369,6 +395,15 @@ class AuthService {
   /// ones are rewritten here and the rest pass through rather than
   /// being swallowed into a generic "something went wrong".
   static String readableError(Object error) {
+    // Supabase wraps a dropped connection in AuthRetryableFetchException -
+    // an AuthException whose message is the raw ClientException text - so
+    // the connection check has to run before the AuthException branch.
+    // Behind it, "ClientException with SocketException: Failed host
+    // lookup: ..." reached the login screen verbatim.
+    if (_looksOffline(error.toString())) {
+      return "No connection. Check your internet and try again.";
+    }
+
     if (error is AuthException) {
       final message = error.message.toLowerCase();
 
@@ -390,17 +425,25 @@ class AuthService {
         return "That email address does not look right.";
       }
 
+      if (message.contains("phone") &&
+          (message.contains("unsupported") ||
+              message.contains("provider") ||
+              message.contains("not enabled"))) {
+        return "Phone sign-in is not set up yet. Please use email.";
+      }
+
       return error.message;
     }
 
-    final text = error.toString();
-
-    if (text.contains("SocketException") ||
-        text.contains("Failed host lookup") ||
-        text.contains("ClientException")) {
-      return "No connection. Check your internet and try again.";
-    }
-
     return "Something went wrong. Please try again.";
+  }
+
+  static bool _looksOffline(String text) {
+    return text.contains("SocketException") ||
+        text.contains("Failed host lookup") ||
+        text.contains("ClientException") ||
+        text.contains("Connection refused") ||
+        text.contains("Connection timed out") ||
+        text.contains("Network is unreachable");
   }
 }

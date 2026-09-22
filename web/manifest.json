@@ -4,7 +4,7 @@
     "start_url": ".",
     "display": "standalone",
     "background_color": "#F7F8FC",
-    "theme_color": "#2563EB",
+    "theme_color": "#02204D",
     "description": "Compare bus fares across Telangana and Andhra Pradesh, find travellers heading the same way, and split the cost.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,

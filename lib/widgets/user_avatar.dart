@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
+import '../theme/app_theme.dart';
 
 /// The signed-in user's avatar, used everywhere their face should
 /// appear (home header, home app bar, profile, edit profile).
@@ -40,7 +41,7 @@ class UserAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final bg = backgroundColor ?? const Color(0xFFEFF6FF);
-    final fg = foregroundColor ?? const Color(0xFF2563EB);
+    final fg = foregroundColor ?? AppTheme.primary;
 
     final avatar = ValueListenableBuilder<String?>(
       valueListenable: AuthService.avatarUrl,
@@ -84,7 +85,7 @@ class UserAvatar extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: const Color(0xFF2563EB),
+                color: AppTheme.primary,
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white, width: 2),
               ),

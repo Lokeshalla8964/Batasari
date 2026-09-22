@@ -17,7 +17,22 @@ class AppTheme {
   // PALETTE
   // ============================================================
 
-  static const Color primary = Color(0xFF2563EB);
+  /// Lifted from the logo itself (assets/brand/logo_trimmed.png, the
+  /// dominant pixel value) rather than picked to sit near it. The app
+  /// used to run on #2563EB, a bright blue that shared nothing with the
+  /// mark on the splash screen and the Play Store listing - so the
+  /// first thing anyone saw of Batasari was one colour and the whole
+  /// app was another.
+  static const Color primary = Color(0xFF02204D);
+
+  /// Navy at full strength is a heavy thing to paint a selected tab or
+  /// a link with. These are the same hue lifted, for the places where
+  /// the old palette reached for Colors.blue.shade50/100/700 - so tints
+  /// stay on the brand instead of drifting back to Material blue.
+  static const Color primarySoft = Color(0xFF17458F);
+  static const Color primaryTint = Color(0xFFD5DEEE);
+  static const Color primaryWash = Color(0xFFEDF1F8);
+
   static const Color background = Color(0xFFF7F8FC);
   static const Color ink = Color(0xFF172033);
   static const Color muted = Color(0xFF6B7280);

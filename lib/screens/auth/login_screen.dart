@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
@@ -22,8 +23,16 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController emailController = TextEditingController();
+  final TextEditingController phoneController = TextEditingController();
 
   final FocusNode emailFocus = FocusNode();
+  final FocusNode phoneFocus = FocusNode();
+
+  /// Which input is showing. Phone sign-in also needs an SMS provider
+  /// configured on the Supabase project - see AuthService.sendPhoneCode
+  /// - so this stays a real toggle rather than replacing email outright,
+  /// in case that is not set up yet.
+  bool useEmail = true;
 
   bool isLoading = false;
 
@@ -32,7 +41,9 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void dispose() {
     emailController.dispose();
+    phoneController.dispose();
     emailFocus.dispose();
+    phoneFocus.dispose();
     super.dispose();
   }
 
@@ -42,18 +53,88 @@ class _LoginScreenState extends State<LoginScreen> {
     return RegExp(r"^[^@\s]+@[^@\s]+\.[^@\s]+$").hasMatch(value);
   }
 
+  /// A plain 10-digit Indian mobile number, e.g. "9876543210" or
+  /// "+91 98765 43210" typed with spaces - anything that reduces to
+  /// 10 digits after stripping a leading 0 or +91.
+  bool _looksLikePhone(String value) {
+    final digits = value.replaceAll(RegExp(r"[^\d]"), "");
+    final local = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+
+    return local.length == 10 && RegExp(r"^[6-9]").hasMatch(local);
+  }
+
+  /// E.164, which is what Supabase's phone auth requires.
+  String _toE164(String value) {
+    final digits = value.replaceAll(RegExp(r"[^\d]"), "");
+    final local = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+
+    return "+91$local";
+  }
+
+  void _switchTo(bool email) {
+    if (useEmail == email) return;
+
+    setState(() {
+      useEmail = email;
+      error = null;
+    });
+  }
+
   Future<void> _sendCode() async {
-    final email = emailController.text.trim();
+    if (useEmail) {
+      final email = emailController.text.trim();
 
-    if (email.isEmpty) {
-      setState(() => error = "Enter your email address");
+      if (email.isEmpty) {
+        setState(() => error = "Enter your email address");
+        return;
+      }
+
+      if (!_looksLikeEmail(email)) {
+        setState(() => error = "That does not look like an email address");
+        return;
+      }
+
+      setState(() {
+        isLoading = true;
+        error = null;
+      });
+
+      try {
+        await AuthService.sendCode(email);
+
+        if (!mounted) return;
+
+        setState(() => isLoading = false);
+
+        await Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => OtpScreen.email(email: email)),
+        );
+      } catch (e) {
+        if (!mounted) return;
+
+        setState(() {
+          isLoading = false;
+          error = AuthService.readableError(e);
+        });
+      }
+
       return;
     }
 
-    if (!_looksLikeEmail(email)) {
-      setState(() => error = "That does not look like an email address");
+    final rawPhone = phoneController.text.trim();
+
+    if (rawPhone.isEmpty) {
+      setState(() => error = "Enter your phone number");
       return;
     }
+
+    if (!_looksLikePhone(rawPhone)) {
+      setState(() => error = "Enter a valid 10-digit mobile number");
+      return;
+    }
+
+    final phone = _toE164(rawPhone);
 
     setState(() {
       isLoading = true;
@@ -61,7 +142,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
 
     try {
-      await AuthService.sendCode(email);
+      await AuthService.sendPhoneCode(phone);
 
       if (!mounted) {
         return;
@@ -71,7 +152,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
       await Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => OtpScreen(email: email)),
+        MaterialPageRoute(builder: (_) => OtpScreen.phone(phone: phone)),
       );
     } catch (e) {
       if (!mounted) {
@@ -185,51 +266,135 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   const SizedBox(height: 7),
 
-                  const Text(
-                    "We will email you a sign-in code. No password to "
-                    "remember.",
-                    style: TextStyle(
+                  Text(
+                    useEmail
+                        ? "We will email you a sign-in code. No password "
+                              "to remember."
+                        : "We will text you a sign-in code. No password "
+                              "to remember.",
+                    style: const TextStyle(
                       fontSize: 13.5,
                       height: 1.5,
                       color: AppTheme.muted,
                     ),
                   ),
 
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 18),
 
-                  TextField(
-                    controller: emailController,
-                    focusNode: emailFocus,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.done,
-                    autocorrect: false,
-                    enabled: !isLoading,
-                    onChanged: (_) {
-                      if (error != null) {
-                        setState(() => error = null);
-                      }
-                    },
-                    onSubmitted: (_) => _sendCode(),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.ink,
+                  // ----------------------------------------------
+                  // EMAIL / PHONE TOGGLE
+                  // ----------------------------------------------
+                  Container(
+                    padding: const EdgeInsets.all(4),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF3F4F6),
+                      borderRadius: BorderRadius.circular(12),
                     ),
-                    decoration: InputDecoration(
-                      hintText: "you@example.com",
-                      prefixIcon: const Icon(
-                        Icons.alternate_email,
-                        size: 20,
-                        color: Color(0xFF9CA3AF),
-                      ),
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 17,
-                      ),
-                      errorText: error,
-                      errorMaxLines: 2,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: _modeTab(
+                            "Email",
+                            Icons.alternate_email,
+                            selected: useEmail,
+                            onTap: () => _switchTo(true),
+                          ),
+                        ),
+                        Expanded(
+                          child: _modeTab(
+                            "Phone",
+                            Icons.sms_outlined,
+                            selected: !useEmail,
+                            onTap: () => _switchTo(false),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
+
+                  const SizedBox(height: 18),
+
+                  if (useEmail)
+                    TextField(
+                      key: const ValueKey("email-field"),
+                      controller: emailController,
+                      focusNode: emailFocus,
+                      keyboardType: TextInputType.emailAddress,
+                      textInputAction: TextInputAction.done,
+                      autocorrect: false,
+                      enabled: !isLoading,
+                      onChanged: (_) {
+                        if (error != null) {
+                          setState(() => error = null);
+                        }
+                      },
+                      onSubmitted: (_) => _sendCode(),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.ink,
+                      ),
+                      decoration: InputDecoration(
+                        hintText: "you@example.com",
+                        prefixIcon: const Icon(
+                          Icons.alternate_email,
+                          size: 20,
+                          color: Color(0xFF9CA3AF),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 17,
+                        ),
+                        errorText: error,
+                        errorMaxLines: 2,
+                      ),
+                    )
+                  else
+                    TextField(
+                      key: const ValueKey("phone-field"),
+                      controller: phoneController,
+                      focusNode: phoneFocus,
+                      keyboardType: TextInputType.phone,
+                      textInputAction: TextInputAction.done,
+                      enabled: !isLoading,
+                      maxLength: 10,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: (_) {
+                        if (error != null) {
+                          setState(() => error = null);
+                        }
+                      },
+                      onSubmitted: (_) => _sendCode(),
+                      style: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: AppTheme.ink,
+                      ),
+                      decoration: InputDecoration(
+                        counterText: "",
+                        hintText: "98765 43210",
+                        prefixIcon: const Padding(
+                          padding: EdgeInsets.symmetric(horizontal: 12),
+                          child: Align(
+                            widthFactor: 1,
+                            child: Text(
+                              "+91",
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppTheme.ink,
+                              ),
+                            ),
+                          ),
+                        ),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 17,
+                        ),
+                        errorText: error,
+                        errorMaxLines: 2,
+                      ),
+                    ),
 
                   const SizedBox(height: 18),
 
@@ -290,6 +455,53 @@ class _LoginScreenState extends State<LoginScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _modeTab(
+    String label,
+    IconData icon, {
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: isLoading ? null : onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 150),
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? Colors.white : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+          boxShadow: selected
+              ? [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.06),
+                    blurRadius: 6,
+                    offset: const Offset(0, 1),
+                  ),
+                ]
+              : null,
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              icon,
+              size: 16,
+              color: selected ? AppTheme.primary : Colors.grey.shade500,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: selected ? AppTheme.ink : Colors.grey.shade500,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

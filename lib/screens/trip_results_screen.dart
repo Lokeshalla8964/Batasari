@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/trip_plan_model.dart';
 import 'booking/booking_screen.dart';
+import '../theme/app_theme.dart';
 
 class TripResultsScreen extends StatelessWidget {
   final String fromCity;
@@ -677,7 +678,7 @@ class TripResultsScreen extends StatelessWidget {
                 height: 52,
 
                 decoration: BoxDecoration(
-                  color: const Color(0xFF2563EB),
+                  color: AppTheme.primary,
                   borderRadius: BorderRadius.circular(16),
                 ),
 
@@ -700,7 +701,7 @@ class TripResultsScreen extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
-                        color: Color(0xFF2563EB),
+                        color: AppTheme.primary,
                       ),
                     ),
 
@@ -844,7 +845,7 @@ class TripResultsScreen extends StatelessWidget {
 
           const SizedBox(width: 6),
 
-          Icon(icon, size: 15, color: const Color(0xFF2563EB)),
+          Icon(icon, size: 15, color: AppTheme.primary),
 
           const SizedBox(width: 6),
 
@@ -879,7 +880,7 @@ class TripResultsScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(13),
           ),
 
-          child: Icon(icon, color: const Color(0xFF2563EB), size: 21),
+          child: Icon(icon, color: AppTheme.primary, size: 21),
         ),
 
         const SizedBox(width: 12),
@@ -944,7 +945,7 @@ class TripResultsScreen extends StatelessWidget {
             height: 42,
 
             decoration: BoxDecoration(
-              color: const Color(0xFF2563EB),
+              color: AppTheme.primary,
               borderRadius: BorderRadius.circular(13),
             ),
 
@@ -1169,7 +1170,7 @@ class TripResultsScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(10),
           ),
 
-          child: Icon(icon, size: 17, color: const Color(0xFF2563EB)),
+          child: Icon(icon, size: 17, color: AppTheme.primary),
         ),
 
         const SizedBox(width: 12),
@@ -1219,7 +1220,7 @@ class TripResultsScreen extends StatelessWidget {
         style: const TextStyle(
           fontSize: 9,
           fontWeight: FontWeight.w800,
-          color: Color(0xFF2563EB),
+          color: AppTheme.primary,
         ),
       ),
     );
@@ -1457,7 +1458,7 @@ class TripResultsScreen extends StatelessWidget {
             borderRadius: BorderRadius.circular(12),
           ),
 
-          child: Icon(icon, color: const Color(0xFF2563EB)),
+          child: Icon(icon, color: AppTheme.primary),
         ),
 
         const SizedBox(width: 13),
@@ -1705,7 +1706,7 @@ class TripResultsScreen extends StatelessWidget {
             },
 
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF2563EB),
+              backgroundColor: AppTheme.primary,
               foregroundColor: Colors.white,
               elevation: 0,
 

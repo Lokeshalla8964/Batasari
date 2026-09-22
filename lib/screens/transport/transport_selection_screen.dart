@@ -6,7 +6,11 @@ import '../../models/transport_model.dart';
 import 'seat_selection_screen.dart';
 import '../../services/bus_booking_service.dart';
 import '../../services/launch_service.dart';
+import '../../services/premium_gate.dart';
 import '../../services/transport_service.dart';
+import '../../widgets/demo_data_notice.dart';
+import 'compare_transport_screen.dart';
+import '../../theme/app_theme.dart';
 
 class TransportSelectionScreen extends StatefulWidget {
   // ============================================================
@@ -74,6 +78,139 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   BoardingPoint? selectedBoardingPoint;
 
   DroppingPoint? selectedDroppingPoint;
+
+  // ============================================================
+  // COMPARE MODE
+  // ============================================================
+
+  /// A second, independent selection mode layered on top of the
+  /// existing single-select booking flow above - not a replacement.
+  /// Off by default, so nothing here changes behaviour for anyone who
+  /// never taps Compare.
+  bool compareMode = false;
+
+  /// Indices into [transportOptions]. A Set rather than a List so
+  /// tapping an already-selected card removes it in one lookup rather
+  /// than a linear scan.
+  final Set<int> compareSelection = {};
+
+  /// Free accounts compare 2; Premium extends to 5. Same shape as the
+  /// group member cap in create_group_screen.dart tonight - a limit
+  /// with a real upsell behind it, not a hard wall.
+  static const int freeCompareLimit = 2;
+  static const int premiumCompareLimit = 5;
+
+  // ============================================================
+  // OPERATOR FILTER
+  // ============================================================
+
+  /// Which operators to show. "All" means everything Batasari can
+  /// offer here - not every bus that exists on the route. Anything
+  /// Batasari cannot show is on the operator's own site, which is what
+  /// the per-card booking link is for.
+  static const String filterAll = "All";
+  static const String filterGovernment = "Govt";
+  static const String filterPrivate = "Private";
+
+  String operatorFilter = filterAll;
+
+  /// Options matching the current filter, paired with their original
+  /// position in [transportOptions].
+  ///
+  /// The index has to travel with the option: selectedIndex and
+  /// compareSelection both index into the unfiltered list, and the
+  /// booking flow reads transportOptions[selectedIndex]. Renumbering
+  /// on filter would silently book a different bus than the one
+  /// tapped.
+  List<MapEntry<int, TransportModel>> get _visibleOptions {
+    final all = transportOptions.asMap().entries.toList();
+
+    switch (operatorFilter) {
+      case filterGovernment:
+        return all.where((e) => e.value.isGovernment).toList();
+
+      case filterPrivate:
+        return all.where((e) => !e.value.isGovernment).toList();
+
+      default:
+        return all;
+    }
+  }
+
+  /// Hidden when every option is the same type - a filter that cannot
+  /// change what you see is just another row to read past.
+  bool get _showOperatorFilter {
+    if (transportOptions.length < 2) return false;
+
+    final hasGovernment = transportOptions.any((o) => o.isGovernment);
+    final hasPrivate = transportOptions.any((o) => !o.isGovernment);
+
+    return hasGovernment && hasPrivate;
+  }
+
+  void _toggleCompareMode() {
+    setState(() {
+      compareMode = !compareMode;
+      compareSelection.clear();
+    });
+  }
+
+  Future<void> _toggleCompareSelection(int index) async {
+    if (compareSelection.contains(index)) {
+      setState(() => compareSelection.remove(index));
+      return;
+    }
+
+    if (compareSelection.length >= freeCompareLimit) {
+      final unlocked = await PremiumGate.require(
+        context,
+        feature: "Comparing more than $freeCompareLimit buses",
+        benefit: "Compare up to $premiumCompareLimit side by side "
+            "with Batasari Premium.",
+      );
+
+      if (!unlocked) {
+        return;
+      }
+
+      if (compareSelection.length >= premiumCompareLimit) {
+        showMessage("You can compare up to $premiumCompareLimit at once.");
+        return;
+      }
+    }
+
+    setState(() => compareSelection.add(index));
+  }
+
+  Future<void> _openCompare() async {
+    final selected = compareSelection.toList()..sort();
+
+    final chosenIndex = await Navigator.push<int>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CompareTransportScreen(
+          options: selected.map((i) => transportOptions[i]).toList(),
+          optionIndices: selected,
+          fromCity: widget.fromCity,
+          destination: widget.destination,
+        ),
+      ),
+    );
+
+    if (!mounted || chosenIndex == null) {
+      return;
+    }
+
+    // "Book this" on the compare screen hands back the original index
+    // in transportOptions - fall into the exact same booking path a
+    // normal card tap would, boarding/dropping points included.
+    setState(() {
+      compareMode = false;
+      compareSelection.clear();
+    });
+
+    selectTransport(chosenIndex);
+  }
 
   // ============================================================
   // INIT
@@ -330,12 +467,12 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               color: selected
-                                  ? Colors.blue.withValues(alpha: 0.06)
+                                  ? AppTheme.primary.withValues(alpha: 0.06)
                                   : Colors.white,
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
                                 color: selected
-                                    ? Colors.blue
+                                    ? AppTheme.primary
                                     : Colors.grey.shade300,
                                 width: selected ? 1.5 : 1,
                               ),
@@ -344,7 +481,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                               children: [
                                 Icon(
                                   Icons.location_on,
-                                  color: selected ? Colors.blue : Colors.grey,
+                                  color: selected ? AppTheme.primary : Colors.grey,
                                 ),
 
                                 const SizedBox(width: 12),
@@ -378,7 +515,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                                   selected
                                       ? Icons.radio_button_checked
                                       : Icons.radio_button_off,
-                                  color: selected ? Colors.blue : Colors.grey,
+                                  color: selected ? AppTheme.primary : Colors.grey,
                                 ),
                               ],
                             ),
@@ -623,10 +760,23 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
         surfaceTintColor: Colors.white,
         elevation: 0,
         centerTitle: true,
-        title: const Text(
-          "Choose Transport",
-          style: TextStyle(fontWeight: FontWeight.w700),
+        title: Text(
+          compareMode ? "Select to compare" : "Choose Transport",
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
+        // Comparing a single option is not a comparison, so the toggle
+        // only appears once there is something to compare.
+        actions: [
+          if (!isLoading && transportOptions.length >= 2)
+            TextButton.icon(
+              onPressed: _toggleCompareMode,
+              icon: Icon(
+                compareMode ? Icons.close : Icons.compare_arrows,
+                size: 18,
+              ),
+              label: Text(compareMode ? "Cancel" : "Compare"),
+            ),
+        ],
       ),
 
       body: SafeArea(
@@ -635,7 +785,9 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             Expanded(child: _buildBody()),
 
             // ========================================================
-            // ADD TO TRIP BUTTON
+            // BOTTOM BAR - compare mode swaps the action, everything
+            // else about this screen (including the button below when
+            // compareMode is off) is exactly what it was before.
             // ========================================================
             Container(
               padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
@@ -652,23 +804,49 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
               child: SizedBox(
                 width: double.infinity,
                 height: 55,
-                child: ElevatedButton.icon(
-                  onPressed: isLoading ? null : addToTrip,
-                  icon: const Icon(Icons.add_circle_outline),
-                  label: const Text(
-                    "Add to Trip",
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
-                    foregroundColor: Colors.white,
-                    disabledBackgroundColor: Colors.grey.shade300,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(15),
-                    ),
-                  ),
-                ),
+                child: compareMode
+                    ? ElevatedButton.icon(
+                        onPressed: compareSelection.length >= 2
+                            ? _openCompare
+                            : null,
+                        icon: const Icon(Icons.compare_arrows),
+                        label: Text(
+                          "Compare (${compareSelection.length})",
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: Colors.grey.shade300,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                        ),
+                      )
+                    : ElevatedButton.icon(
+                        onPressed: isLoading ? null : addToTrip,
+                        icon: const Icon(Icons.add_circle_outline),
+                        label: const Text(
+                          "Add to Trip",
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppTheme.primary,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor: Colors.grey.shade300,
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(15),
+                          ),
+                        ),
+                      ),
               ),
             ),
           ],
@@ -756,17 +934,128 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
           const SizedBox(height: 12),
 
+          if (_showOperatorFilter) ...[
+            _buildOperatorFilter(),
+            const SizedBox(height: 14),
+          ],
+
           if (transportOptions.isEmpty)
             _buildEmptyState()
+          else if (_visibleOptions.isEmpty)
+            _buildNoMatchState()
           else
-            ...transportOptions.asMap().entries.map(
+            ..._visibleOptions.map(
               (entry) =>
                   _buildTransportCard(index: entry.key, transport: entry.value),
             ),
 
           const SizedBox(height: 10),
 
-          _buildDemoNotice(),
+          DemoDataNotice(options: transportOptions),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // OPERATOR FILTER BAR
+  // ============================================================
+
+  Widget _buildOperatorFilter() {
+    final governmentCount = transportOptions
+        .where((o) => o.isGovernment)
+        .length;
+
+    final privateCount = transportOptions.length - governmentCount;
+
+    return SizedBox(
+      height: 36,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          _filterChip(filterAll, transportOptions.length),
+          const SizedBox(width: 8),
+          _filterChip(filterGovernment, governmentCount),
+          const SizedBox(width: 8),
+          _filterChip(filterPrivate, privateCount),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterChip(String label, int count) {
+    final selected = operatorFilter == label;
+
+    return ChoiceChip(
+      label: Text(
+        "$label ($count)",
+        style: TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: selected ? Colors.white : Colors.grey.shade700,
+        ),
+      ),
+      selected: selected,
+      showCheckmark: false,
+      selectedColor: AppTheme.primary,
+      backgroundColor: Colors.white,
+      side: BorderSide(
+        color: selected ? AppTheme.primary : Colors.grey.shade300,
+      ),
+      onSelected: (_) {
+        setState(() {
+          operatorFilter = label;
+
+          // A hidden card must not stay selected: the booking flow
+          // reads selectedIndex regardless of what is on screen, and
+          // booking a bus the user can no longer see is worse than
+          // making them pick again.
+          if (selectedIndex != null &&
+              !_visibleOptions.any((e) => e.key == selectedIndex)) {
+            selectedIndex = null;
+          }
+
+          compareSelection.removeWhere(
+            (i) => !_visibleOptions.any((e) => e.key == i),
+          );
+        });
+      },
+    );
+  }
+
+  Widget _buildNoMatchState() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.grey.shade50,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        children: [
+          Icon(
+            Icons.filter_alt_off_outlined,
+            size: 34,
+            color: Colors.grey.shade400,
+          ),
+
+          const SizedBox(height: 10),
+
+          Text(
+            operatorFilter == filterGovernment
+                ? "No government buses on this route"
+                : "No private buses on this route",
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+
+          const SizedBox(height: 6),
+
+          Text(
+            "Tap All to see everything Batasari has for this route.",
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+          ),
         ],
       ),
     );
@@ -793,7 +1082,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.my_location, color: Colors.blue),
+              const Icon(Icons.my_location, color: AppTheme.primary),
 
               const SizedBox(width: 10),
 
@@ -816,7 +1105,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
               child: Container(
                 width: 1,
                 height: 18,
-                color: Colors.blue.shade200,
+                color: AppTheme.primaryTint,
               ),
             ),
           ),
@@ -852,7 +1141,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                 const Icon(
                   Icons.calendar_month_outlined,
                   size: 18,
-                  color: Colors.blue,
+                  color: AppTheme.primary,
                 ),
 
                 const SizedBox(width: 8),
@@ -886,10 +1175,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: Colors.blue.withValues(alpha: 0.08),
+            color: AppTheme.primary.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(_transportIcon(widget.transportType), color: Colors.blue),
+          child: Icon(_transportIcon(widget.transportType), color: AppTheme.primary),
         ),
 
         const SizedBox(width: 12),
@@ -981,7 +1270,13 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
     required int index,
     required TransportModel transport,
   }) {
-    final bool selected = selectedIndex == index;
+    // In compare mode "selected" means "in the comparison set" rather
+    // than "the one being booked" - reusing the same flag lets the
+    // existing blue-highlight styling below serve both modes without
+    // being duplicated.
+    final bool selected = compareMode
+        ? compareSelection.contains(index)
+        : selectedIndex == index;
 
     final double total = calculateTotal(transport.price);
 
@@ -991,17 +1286,53 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
     return GestureDetector(
       onTap: () {
-        selectTransport(index);
+        if (compareMode) {
+          _toggleCompareSelection(index);
+        } else {
+          selectTransport(index);
+        }
       },
-      child: AnimatedContainer(
+      child: Stack(
+        children: [
+          _transportCardBody(
+            index: index,
+            transport: transport,
+            selected: selected,
+            total: total,
+            operatorType: operatorType,
+          ),
+
+          if (compareMode)
+            Positioned(
+              top: 10,
+              right: 10,
+              child: Icon(
+                selected ? Icons.check_circle : Icons.circle_outlined,
+                color: selected ? AppTheme.primary : Colors.grey.shade400,
+                size: 24,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _transportCardBody({
+    required int index,
+    required TransportModel transport,
+    required bool selected,
+    required double total,
+    required String operatorType,
+  }) {
+    return AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: selected ? Colors.blue.withValues(alpha: 0.05) : Colors.white,
+          color: selected ? AppTheme.primary.withValues(alpha: 0.05) : Colors.white,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: selected ? Colors.blue : Colors.grey.shade200,
+            color: selected ? AppTheme.primary : Colors.grey.shade200,
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -1017,13 +1348,13 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                   height: 48,
                   decoration: BoxDecoration(
                     color: selected
-                        ? Colors.blue
-                        : Colors.blue.withValues(alpha: 0.08),
+                        ? AppTheme.primary
+                        : AppTheme.primary.withValues(alpha: 0.08),
                     borderRadius: BorderRadius.circular(13),
                   ),
                   child: Icon(
                     _transportIcon(widget.transportType),
-                    color: selected ? Colors.white : Colors.blue,
+                    color: selected ? Colors.white : AppTheme.primary,
                   ),
                 ),
 
@@ -1063,7 +1394,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                             decoration: BoxDecoration(
                               color: transport.isGovernment
                                   ? Colors.green.withValues(alpha: 0.09)
-                                  : Colors.blue.withValues(alpha: 0.08),
+                                  : AppTheme.primary.withValues(alpha: 0.08),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -1073,7 +1404,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                                 fontWeight: FontWeight.w700,
                                 color: transport.isGovernment
                                     ? Colors.green
-                                    : Colors.blue,
+                                    : AppTheme.primary,
                               ),
                             ),
                           ),
@@ -1106,12 +1437,16 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                   ),
                 ),
 
-                Icon(
-                  selected
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_off,
-                  color: selected ? Colors.blue : Colors.grey,
-                ),
+                // Hidden in compare mode: the compare checkbox is drawn
+                // over the card's top-right corner, and showing both
+                // put two circles on every card.
+                if (!compareMode)
+                  Icon(
+                    selected
+                        ? Icons.radio_button_checked
+                        : Icons.radio_button_off,
+                    color: selected ? AppTheme.primary : Colors.grey,
+                  ),
               ],
             ),
 
@@ -1159,7 +1494,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w800,
-                    color: Colors.blue,
+                    color: AppTheme.primary,
                   ),
                 ),
               ],
@@ -1260,8 +1595,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             ],
           ],
         ),
-      ),
-    );
+      );
   }
 
   // ============================================================
@@ -1376,7 +1710,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.login, size: 18, color: Colors.blue),
+          const Icon(Icons.login, size: 18, color: AppTheme.primary),
 
           const SizedBox(width: 9),
 
@@ -1542,54 +1876,6 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
               onPressed: () => Navigator.pop(context),
               icon: const Icon(Icons.swap_horiz, size: 18),
               label: const Text("Choose another way to travel"),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
-  // DEMO NOTICE
-  // ============================================================
-
-  Widget _buildDemoNotice() {
-    // Train/flight results can be live now (when a provider key is
-    // configured and the lookup succeeds) while bus/cab always remain
-    // demonstration data - soften the wording rather than blanket-
-    // labelling everything shown as fake.
-    final bool anyLive = transportOptions.any((t) => t.isLive);
-
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.orange.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.orange.withValues(alpha: 0.18)),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(Icons.info_outline, color: Colors.orange, size: 20),
-
-          const SizedBox(width: 9),
-
-          Expanded(
-            child: Text(
-              anyLive
-                  ? "Fares marked “Live” are real, current prices. "
-                        "Bus and cab options remain demonstration data "
-                        "until a booking partner is connected."
-                  : "These are demonstration transport "
-                        "options for the current UI. Real-time "
-                        "availability, prices and boarding/"
-                        "dropping points will be connected "
-                        "through approved transport APIs later.",
-              style: TextStyle(
-                fontSize: 11.5,
-                height: 1.4,
-                color: Colors.grey.shade700,
-              ),
             ),
           ),
         ],

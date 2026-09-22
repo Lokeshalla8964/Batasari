@@ -5,6 +5,7 @@ import '../../data/hotel_data.dart';
 import '../../models/trip_plan_model.dart';
 import '../../widgets/network_photo.dart';
 import 'hotel_details_screen.dart';
+import '../../theme/app_theme.dart';
 
 class HotelSelectionScreen extends StatefulWidget {
   final TripPlan trip;
@@ -331,7 +332,7 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
                     style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF2563EB),
+                    backgroundColor: AppTheme.primary,
                     foregroundColor: Colors.white,
                     disabledBackgroundColor: Colors.grey.shade300,
                     elevation: 0,
@@ -491,10 +492,10 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
             onSelected: (_) {
               _changeFilter(filter);
             },
-            selectedColor: const Color(0xFF2563EB),
+            selectedColor: AppTheme.primary,
             backgroundColor: Colors.white,
             side: BorderSide(
-              color: selected ? const Color(0xFF2563EB) : Colors.grey.shade300,
+              color: selected ? AppTheme.primary : Colors.grey.shade300,
             ),
             labelStyle: TextStyle(
               color: selected ? Colors.white : const Color(0xFF172033),
@@ -531,10 +532,10 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: Colors.blue.withValues(alpha: 0.08),
+              color: AppTheme.primary.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: const Icon(Icons.hotel_outlined, color: Colors.blue),
+            child: const Icon(Icons.hotel_outlined, color: AppTheme.primary),
           ),
 
           const SizedBox(width: 12),
@@ -563,7 +564,7 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: Colors.blue,
+              color: AppTheme.primary,
             ),
           ),
         ],
@@ -585,7 +586,7 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
             width: 70,
             height: 70,
             decoration: BoxDecoration(
-              color: Colors.blue.withValues(alpha: 0.06),
+              color: AppTheme.primary.withValues(alpha: 0.06),
               shape: BoxShape.circle,
             ),
             child: const Icon(
@@ -626,8 +627,8 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
             icon: const Icon(Icons.refresh, size: 18),
             label: const Text('Reset Search'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFF2563EB),
-              side: const BorderSide(color: Color(0xFF2563EB)),
+              foregroundColor: AppTheme.primary,
+              side: const BorderSide(color: AppTheme.primary),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
@@ -658,10 +659,10 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: selected ? Colors.blue.withValues(alpha: 0.04) : Colors.white,
+          color: selected ? AppTheme.primary.withValues(alpha: 0.04) : Colors.white,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
-            color: selected ? Colors.blue : Colors.grey.shade200,
+            color: selected ? AppTheme.primary : Colors.grey.shade200,
             width: selected ? 1.5 : 1,
           ),
         ),
@@ -695,13 +696,13 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
               decoration: BoxDecoration(
-                color: Colors.blue.withValues(alpha: 0.08),
+                color: AppTheme.primary.withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 hotel.type,
                 style: const TextStyle(
-                  color: Colors.blue,
+                  color: AppTheme.primary,
                   fontSize: 12,
                   fontWeight: FontWeight.w700,
                 ),
@@ -798,7 +799,7 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
                     selectHotel(index);
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: selected ? Colors.green : Colors.blue,
+                    backgroundColor: selected ? Colors.green : AppTheme.primary,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     padding: const EdgeInsets.symmetric(

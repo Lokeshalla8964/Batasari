@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/trip_plan_model.dart';
 import '../../services/booking_pdf_service.dart';
+import '../../theme/app_theme.dart';
 
 class BookingConfirmationScreen extends StatefulWidget {
   final TripPlan trip;
@@ -269,9 +270,9 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                       ),
 
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: const Color(0xFF2563EB),
+                        foregroundColor: AppTheme.primary,
 
-                        side: const BorderSide(color: Color(0xFF2563EB)),
+                        side: const BorderSide(color: AppTheme.primary),
 
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(14),
@@ -336,7 +337,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
                       ),
 
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: AppTheme.primary,
 
                         foregroundColor: Colors.white,
 
@@ -401,7 +402,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
 
             child: const Icon(
               Icons.confirmation_number_outlined,
-              color: Color(0xFF2563EB),
+              color: AppTheme.primary,
             ),
           ),
 
@@ -458,7 +459,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             borderRadius: BorderRadius.circular(11),
           ),
 
-          child: Icon(icon, color: const Color(0xFF2563EB), size: 20),
+          child: Icon(icon, color: AppTheme.primary, size: 20),
         ),
 
         const SizedBox(width: 10),
@@ -580,7 +581,7 @@ class _BookingConfirmationScreenState extends State<BookingConfirmationScreen> {
             borderRadius: BorderRadius.circular(12),
           ),
 
-          child: Icon(icon, color: const Color(0xFF2563EB), size: 21),
+          child: Icon(icon, color: AppTheme.primary, size: 21),
         ),
 
         const SizedBox(width: 13),

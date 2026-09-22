@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/hotel_model.dart';
 import '../../services/launch_service.dart';
 import '../../widgets/network_photo.dart';
+import '../../theme/app_theme.dart';
 
 /// Full details for one stay option.
 ///
@@ -151,7 +152,7 @@ class HotelDetailsScreen extends StatelessWidget {
                           const Icon(
                             Icons.location_on_outlined,
                             size: 20,
-                            color: Colors.blue,
+                            color: AppTheme.primary,
                           ),
 
                           const SizedBox(width: 10),
@@ -322,7 +323,7 @@ class HotelDetailsScreen extends StatelessWidget {
                               style: const TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w800,
-                                color: Color(0xFF2563EB),
+                                color: AppTheme.primary,
                               ),
                             ),
                           ],
@@ -354,7 +355,7 @@ class HotelDetailsScreen extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: isSelected
                             ? Colors.green.shade600
-                            : const Color(0xFF2563EB),
+                            : AppTheme.primary,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(

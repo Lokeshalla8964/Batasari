@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
 class ChangePasswordScreen extends StatefulWidget {
   const ChangePasswordScreen({super.key});
@@ -60,7 +61,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
           key: _formKey,
           child: Column(
             children: [
-              const Icon(Icons.lock_outline, size: 80, color: Colors.blue),
+              const Icon(Icons.lock_outline, size: 80, color: AppTheme.primary),
 
               const SizedBox(height: 20),
 

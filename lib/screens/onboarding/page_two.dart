@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
 class PageTwo extends StatelessWidget {
   const PageTwo({super.key});
@@ -11,7 +12,7 @@ class PageTwo extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.travel_explore, size: 120, color: Colors.blue),
+            Icon(Icons.travel_explore, size: 120, color: AppTheme.primary),
             SizedBox(height: 30),
             Text(
               "Plan Amazing Trips",

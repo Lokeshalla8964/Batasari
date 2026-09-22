@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 enum NotificationKind { trip, booking, offer, safety, system }
 
@@ -21,7 +22,7 @@ extension NotificationKindStyle on NotificationKind {
   Color get color {
     switch (this) {
       case NotificationKind.trip:
-        return Colors.blue;
+        return AppTheme.primary;
       case NotificationKind.booking:
         return Colors.green;
       case NotificationKind.offer:

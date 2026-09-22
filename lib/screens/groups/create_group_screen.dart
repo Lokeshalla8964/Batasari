@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'group_chat_screen.dart';
 import '../groups/group_model.dart';
 import '../groups/group_data.dart';
+import '../../services/auth_service.dart';
+import '../premium/premium_upsell_dialog.dart';
+import '../../theme/app_theme.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   const CreateGroupScreen({super.key});
@@ -23,10 +26,32 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
 
   String joinMethod = "Anyone Can Join";
 
-  String maxMembers = "20";
+  String maxMembers = "15";
 
   bool useCustomMembers = false;
   bool acceptedRules = false;
+
+  /// Free groups top out at 15. A larger cap is what Batasari Premium
+  /// sells for group organisers, so anything past it goes through the
+  /// same upsell dialog the rest of the app uses rather than a silent
+  /// block.
+  static const int freeMemberCap = 15;
+
+  bool isPremium = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPremium();
+  }
+
+  Future<void> _loadPremium() async {
+    final premium = await AuthService.isPremium();
+
+    if (!mounted) return;
+
+    setState(() => isPremium = premium);
+  }
 
   @override
   void dispose() {
@@ -62,7 +87,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                   children: [
                     CircleAvatar(
                       radius: 45,
-                      backgroundColor: Colors.blue.shade50,
+                      backgroundColor: AppTheme.primaryWash,
                       child: const Icon(Icons.camera_alt, size: 35),
                     ),
                     const SizedBox(height: 10),
@@ -227,19 +252,54 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               // ============================================================
               DropdownButtonFormField<String>(
                 initialValue: maxMembers,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   labelText: 'Maximum Members',
-                  border: OutlineInputBorder(),
+                  border: const OutlineInputBorder(),
+                  helperText: isPremium
+                      ? null
+                      : 'Free groups top out at $freeMemberCap. '
+                            'Premium unlocks more.',
                 ),
                 items: const [
                   DropdownMenuItem<String>(value: '10', child: Text('10')),
-                  DropdownMenuItem<String>(value: '20', child: Text('20')),
-                  DropdownMenuItem<String>(value: '50', child: Text('50')),
-                  DropdownMenuItem<String>(value: '100', child: Text('100')),
+                  DropdownMenuItem<String>(value: '15', child: Text('15')),
+                  DropdownMenuItem<String>(
+                    value: '20',
+                    child: _MemberOptionLabel('20'),
+                  ),
+                  DropdownMenuItem<String>(
+                    value: '50',
+                    child: _MemberOptionLabel('50'),
+                  ),
+                  DropdownMenuItem<String>(
+                    value: '100',
+                    child: _MemberOptionLabel('100'),
+                  ),
                 ],
-                onChanged: (value) {
+                onChanged: (value) async {
                   if (value == null) {
                     return;
+                  }
+
+                  final wantsMore =
+                      (int.tryParse(value) ?? 0) > freeMemberCap;
+
+                  if (wantsMore && !isPremium) {
+                    await PremiumUpsellDialog.show(context);
+
+                    // The dropdown's own state does not change - it
+                    // still shows the old value, since the group was
+                    // never actually upgraded. Re-check in case they
+                    // bought it from the dialog just now.
+                    if (!mounted) return;
+
+                    final premiumNow = await AuthService.isPremium();
+
+                    if (!mounted) return;
+
+                    if (!premiumNow) return;
+
+                    setState(() => isPremium = true);
                   }
 
                   setState(() {
@@ -353,6 +413,27 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(builder: (_) => GroupChatScreen(groupName: groupName)),
+    );
+  }
+}
+
+/// A dropdown option above the free cap, marked so it reads as a
+/// premium tier while still being visible - showing what premium
+/// unlocks converts better than hiding it entirely.
+class _MemberOptionLabel extends StatelessWidget {
+  final String value;
+
+  const _MemberOptionLabel(this.value);
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(value),
+        const SizedBox(width: 6),
+        Icon(Icons.workspace_premium, size: 15, color: Colors.amber.shade700),
+      ],
     );
   }
 }

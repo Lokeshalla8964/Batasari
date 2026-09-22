@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
 class PersonalChatScreen extends StatefulWidget {
   final String name;
@@ -85,7 +86,7 @@ class _PersonalChatScreenState extends State<PersonalChatScreen> {
 
                       const SizedBox(width: 5),
 
-                      const Icon(Icons.verified, color: Colors.blue, size: 18),
+                      const Icon(Icons.verified, color: AppTheme.primary, size: 18),
                     ],
                   ),
 
@@ -157,7 +158,7 @@ class _PersonalChatScreenState extends State<PersonalChatScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         constraints: const BoxConstraints(maxWidth: 300),
         decoration: BoxDecoration(
-          color: isMe ? Colors.blue : Colors.white,
+          color: isMe ? AppTheme.primary : Colors.white,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(18),
             topRight: const Radius.circular(18),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../theme/app_theme.dart';
 
 class PageOne extends StatelessWidget {
   const PageOne({super.key});
@@ -11,7 +12,7 @@ class PageOne extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.people_alt_rounded, size: 120, color: Colors.blue),
+            Icon(Icons.people_alt_rounded, size: 120, color: AppTheme.primary),
             SizedBox(height: 30),
             Text(
               "Find Travel Partners",

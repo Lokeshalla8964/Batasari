@@ -192,6 +192,12 @@ class SupportService {
       return {
         "reply": data["reply"]?.toString() ?? "",
         "escalate": data["escalate"] == true,
+
+        // Set by the backend when the model could not be reached at
+        // all - a missing key, no credit, a rate limit. Passed through
+        // so the chat screen can say so instead of letting Dari look
+        // like an assistant that simply never knows anything.
+        "unavailable": data["assistantUnavailable"] == true,
         "category": data["category"]?.toString() ?? "Other",
         "subject": data["subject"]?.toString() ?? "Support request",
       };

@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../models/trip_plan_model.dart';
 import '../../services/payment_service.dart';
 import '../planner/booking_confirmation_screen.dart';
+import '../../theme/app_theme.dart';
 
 class PaymentScreen extends StatefulWidget {
   final TripPlan trip;
@@ -356,7 +357,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       onPressed: isProcessing ? null : processPayment,
 
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: AppTheme.primary,
 
                         foregroundColor: Colors.white,
 
@@ -640,7 +641,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
         value: addMembership,
         onChanged: _toggleMembership,
         controlAffinity: ListTileControlAffinity.leading,
-        activeColor: const Color(0xFF2563EB),
+        activeColor: AppTheme.primary,
         title: const Text(
           "Add Batasari Premium",
           style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
@@ -831,7 +832,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
               child: Icon(
                 icon,
                 color: selected
-                    ? const Color(0xFF2563EB)
+                    ? AppTheme.primary
                     : const Color(0xFF64748B),
               ),
             ),

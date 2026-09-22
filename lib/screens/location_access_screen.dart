@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'home/home_screen.dart';
+import '../theme/app_theme.dart';
 
 class LocationAccessScreen extends StatelessWidget {
   const LocationAccessScreen({super.key});
@@ -65,7 +66,7 @@ class LocationAccessScreen extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.location_on, size: 100, color: Colors.blue),
+                  const Icon(Icons.location_on, size: 100, color: AppTheme.primary),
                   const SizedBox(height: 30),
 
                   const Text(
@@ -85,7 +86,7 @@ class LocationAccessScreen extends StatelessWidget {
                   const SizedBox(height: 24),
 
                   const ListTile(
-                    leading: Icon(Icons.people, color: Colors.blue),
+                    leading: Icon(Icons.people, color: AppTheme.primary),
                     title: Text("Find nearby travelers"),
                   ),
 

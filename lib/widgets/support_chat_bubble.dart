@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../routing/app_navigator.dart';
 import '../routing/payment_route_observer.dart';
+import '../routing/route_names.dart';
+import '../screens/support/support_chat_screen.dart';
 import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 
@@ -20,9 +23,12 @@ import '../theme/app_theme.dart';
 /// resets on app restart, which is the behaviour a user expects from a
 /// nudge rather than a setting.
 ///
-/// Tapping shows "coming soon" instead of opening the chat: the support
-/// bot is built and works, but is deliberately held back from this
-/// release.
+/// Tapping opens Dari. The assistant itself may be unreachable - the
+/// model provider is not funded at the time of writing - and the chat
+/// screen says so plainly when that happens rather than answering
+/// every question with a shrug. The escalation path behind it works
+/// either way, which is why this is open at all: a question asked here
+/// reaches a person.
 class SupportChatBubble extends StatefulWidget {
   const SupportChatBubble({super.key});
 
@@ -52,16 +58,18 @@ class _SupportChatBubbleState extends State<SupportChatBubble> {
     );
   }
 
-  void _showComingSoon() {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-
-    messenger?.hideCurrentSnackBar();
-
-    messenger?.showSnackBar(
-      const SnackBar(
-        content: Text("AI travel assistant - coming soon."),
-        behavior: SnackBarBehavior.floating,
-        duration: Duration(seconds: 2),
+  void _openDari() {
+    // Pushed through the app's navigator key, not this widget's
+    // context: the bubble lives in MaterialApp.builder, above the
+    // Navigator, so there is no route to push onto from here.
+    //
+    // The route name is what PaymentRouteObserver watches to hide the
+    // bubble while the chat is open - without it, Dari's own screen
+    // would have Dari floating on top of it.
+    appNavigatorKey.currentState?.push(
+      MaterialPageRoute<void>(
+        builder: (_) => const SupportChatScreen(),
+        settings: const RouteSettings(name: kSupportChatRouteName),
       ),
     );
   }
@@ -106,10 +114,19 @@ class _SupportChatBubbleState extends State<SupportChatBubble> {
               child: FloatingActionButton(
                 heroTag: "support_chat_bubble",
                 backgroundColor: AppTheme.primary,
-                onPressed: _showComingSoon,
-                child: const Icon(
-                  Icons.smart_toy_outlined,
-                  color: Colors.white,
+                onPressed: _openDari,
+
+                // Dari's own mark rather than a generic robot icon.
+                // The avatar is already navy-on-navy against the
+                // button, so it is the road and arrow that read here,
+                // not the tile behind them.
+                child: ClipOval(
+                  child: Image.asset(
+                    "assets/brand/dari_avatar.png",
+                    width: _size,
+                    height: _size,
+                    fit: BoxFit.cover,
+                  ),
                 ),
               ),
             ),

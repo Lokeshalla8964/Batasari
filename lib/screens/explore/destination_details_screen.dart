@@ -5,6 +5,7 @@ import '../../models/nearby_place_model.dart';
 import '../../services/launch_service.dart';
 import '../../widgets/network_photo.dart';
 import '../planner/trip_planner_screen.dart';
+import '../../theme/app_theme.dart';
 
 /// Full page for one destination.
 ///
@@ -146,7 +147,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.blue.shade50,
+                          color: AppTheme.primaryWash,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
@@ -154,7 +155,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
-                            color: Colors.blue.shade700,
+                            color: AppTheme.primary,
                           ),
                         ),
                       );
@@ -262,7 +263,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: Colors.blue.shade50,
+                            color: AppTheme.primaryWash,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -270,7 +271,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
-                              color: Colors.blue.shade700,
+                              color: AppTheme.primary,
                             ),
                           ),
                         ),
@@ -303,7 +304,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                         ),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF2563EB),
+                        backgroundColor: AppTheme.primary,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -329,7 +330,7 @@ class DestinationDetailsScreen extends StatelessWidget {
     return Expanded(
       child: Column(
         children: [
-          Icon(icon, size: 19, color: Colors.blue),
+          Icon(icon, size: 19, color: AppTheme.primary),
 
           const SizedBox(height: 6),
 
@@ -430,7 +431,7 @@ class DestinationDetailsScreen extends StatelessWidget {
               context,
               place: place.address.isNotEmpty ? place.address : place.name,
             ),
-            icon: Icon(Icons.map_outlined, size: 20, color: Colors.blue.shade600),
+            icon: Icon(Icons.map_outlined, size: 20, color: AppTheme.primary),
           ),
         ],
       ),

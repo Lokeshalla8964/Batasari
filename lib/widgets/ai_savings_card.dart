@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 class AiSavingsCard extends StatelessWidget {
   const AiSavingsCard({super.key});
@@ -32,7 +33,7 @@ class AiSavingsCard extends StatelessWidget {
             ),
 
             ListTile(
-              leading: Icon(Icons.home, color: Colors.blue),
+              leading: Icon(Icons.home, color: AppTheme.primary),
               title: Text("Homestay instead of Hotel"),
               trailing: Text(
                 "Save ₹2,000",

@@ -23,7 +23,11 @@ import '../models/trip_plan_model.dart';
 class BookingPdfService {
   BookingPdfService._();
 
-  static const _blue = PdfColor.fromInt(0xFF2563EB);
+  // The logo navy, duplicated as a literal because PdfColor is the pdf
+  // package's own type and cannot take AppTheme.primary. Kept in step
+  // with it by hand - a ticket printed in a different blue from the app
+  // that issued it is the one place this would be noticed.
+  static const _blue = PdfColor.fromInt(0xFF02204D);
   static const _ink = PdfColor.fromInt(0xFF172033);
   static const _muted = PdfColor.fromInt(0xFF6B7280);
 

@@ -8,6 +8,7 @@ import '../../widgets/destination_card.dart';
 import '../../widgets/network_photo.dart';
 import 'category_screen.dart';
 import 'destination_details_screen.dart';
+import '../../theme/app_theme.dart';
 
 /// Categories a user can browse.
 ///
@@ -553,7 +554,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   children: [
                     Row(
                       children: [
-                        Icon(category.icon, size: 18, color: Colors.blue),
+                        Icon(category.icon, size: 18, color: AppTheme.primary),
 
                         const SizedBox(width: 8),
 

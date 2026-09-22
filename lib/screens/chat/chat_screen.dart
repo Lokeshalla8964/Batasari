@@ -5,6 +5,7 @@ import 'personal_chat_screen.dart';
 import '../groups/create_group_screen.dart';
 import '../groups/group_data.dart';
 import '../groups/group_chat_screen.dart';
+import '../../theme/app_theme.dart';
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({super.key});
@@ -118,7 +119,7 @@ class _ChatScreenState extends State<ChatScreen>
                 controller: _tabController,
 
                 indicator: BoxDecoration(
-                  color: Colors.blue,
+                  color: AppTheme.primary,
 
                   borderRadius: BorderRadius.circular(30),
                 ),
@@ -269,7 +270,7 @@ class _ChatScreenState extends State<ChatScreen>
 
                               child: Icon(
                                 Icons.verified,
-                                color: Colors.blue,
+                                color: AppTheme.primary,
                                 size: 18,
                               ),
                             ),

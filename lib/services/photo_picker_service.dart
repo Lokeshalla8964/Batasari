@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import '../theme/app_theme.dart';
 
 /// One picked image: the bytes to upload and the original filename,
 /// which callers use only to work out the file extension.
@@ -97,7 +98,7 @@ class PhotoPickerService {
             ListTile(
               leading: const Icon(
                 Icons.photo_camera_outlined,
-                color: Color(0xFF2563EB),
+                color: AppTheme.primary,
               ),
               title: const Text(
                 "Take a photo",
@@ -109,7 +110,7 @@ class PhotoPickerService {
             ListTile(
               leading: const Icon(
                 Icons.photo_library_outlined,
-                color: Color(0xFF2563EB),
+                color: AppTheme.primary,
               ),
               title: const Text(
                 "Choose from gallery",
