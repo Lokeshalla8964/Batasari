@@ -22,7 +22,16 @@
 //
 // Both rates are per MONTH. Multi-month plans multiply these, then
 // apply the plan's own discount.
-const MEMBERSHIP_INTRO_PRICE = 29;
+// Dropped from 29 to 9 to get the first cohort in. At this price the
+// month costs less than the service fee on a single booking, so the
+// point is not the subscription revenue - it is having members at all,
+// which is what the member rate on bookings is supposed to earn back.
+//
+// It stays honest because the mechanism below is real: the first
+// INTRO_MEMBER_LIMIT subscribers keep this rate while they keep
+// renewing, and the server switches to the standard price by counting
+// actual subscriptions. Nobody is being shown a countdown that resets.
+const MEMBERSHIP_INTRO_PRICE = 9;
 const MEMBERSHIP_STANDARD_PRICE = 49;
 
 const INTRO_MEMBER_LIMIT = 500;
