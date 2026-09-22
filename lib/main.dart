@@ -2,14 +2,20 @@ import 'package:flutter/material.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'routing/app_navigator.dart';
+import 'routing/app_routes.dart';
 import 'routing/payment_route_observer.dart';
-import 'screens/splash/splash_screen.dart';
+import 'routing/url_strategy.dart';
 import 'services/supabase_config.dart';
 import 'theme/app_theme.dart';
 import 'widgets/support_chat_bubble.dart';
+import 'widgets/web_app_shell.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Before runApp: the strategy decides how the first URL is read, so
+  // setting it afterwards would mis-parse the path the app opened on.
+  useCleanWebUrls();
 
   // Wrapped: a failed init used to take the whole app down before
   // the first frame. The app still opens offline - it just cannot sign
@@ -37,13 +43,32 @@ class Batasari extends StatelessWidget {
       theme: AppTheme.light,
       navigatorKey: appNavigatorKey,
       navigatorObservers: [PaymentRouteObserver()],
-      home: const SplashScreen(),
+
+      // "/" is the splash screen, which decides where the person
+      // belongs; the tabs and the auth screens have their own URLs so
+      // a refresh or a shared link lands somewhere real. See
+      // AppRoutes.
+      //
+      // initialRoute is deliberately not set. It overrides the route
+      // the platform started with - which on the web is the path in
+      // the address bar - so pinning it to "/" would send someone who
+      // opened /explore to the splash screen instead, defeating the
+      // point of having URLs at all. Left unset, it defaults to
+      // PlatformDispatcher.defaultRouteName: the browser's path on the
+      // web, and "/" on Android and iOS.
+      onGenerateRoute: AppRoutes.onGenerateRoute,
       builder: (context, child) {
-        return Stack(
-          children: [
-            child ?? const SizedBox.shrink(),
-            const SupportChatBubble(),
-          ],
+        // The shell wraps the bubble as well as the screens: on a wide
+        // browser window the app is a centred column, and a support
+        // bubble pinned to the far corner of the window would float in
+        // the backdrop, unattached to the app it belongs to.
+        return WebAppShell(
+          child: Stack(
+            children: [
+              child ?? const SizedBox.shrink(),
+              const SupportChatBubble(),
+            ],
+          ),
         );
       },
     );

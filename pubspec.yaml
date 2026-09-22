@@ -10,6 +10,11 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+
+  # Web-only, imported conditionally by lib/routing/url_strategy.dart
+  # so the app's URLs have no "#" in them.
+  flutter_web_plugins:
+    sdk: flutter
     
   razorpay_flutter: ^1.4.5
 

@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import '../../services/auth_gate.dart';
 import '../../services/auth_service.dart';
 import 'package:flutter/material.dart';
 
@@ -144,6 +145,18 @@ class _PaymentScreenState extends State<PaymentScreen> {
         ),
       );
 
+      return;
+    }
+
+    // Browsing this far needs no account - fares, seats and the fare
+    // breakdown are all open. This step is where one starts to mean
+    // something: the booking has to belong to somebody, and bookings
+    // rows are keyed by user_id.
+    if (!await AuthGate.require(context, action: "pay for this trip")) {
+      return;
+    }
+
+    if (!mounted) {
       return;
     }
 

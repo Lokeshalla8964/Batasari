@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../routing/app_routes.dart';
 import 'home_page.dart';
 import '../explore/explore_screen.dart';
 import '../planner/trip_planner_screen.dart';
@@ -17,18 +18,31 @@ class HomeScreen extends StatefulWidget {
   /// the one-time premium upsell popup below.
   final bool justLoggedIn;
 
-  const HomeScreen({super.key, this.justLoggedIn = false});
+  /// Which bottom-navigation tab to open on. Non-zero only when the
+  /// app was opened at a tab's own URL - see AppRoutes.
+  final int initialTab;
+
+  const HomeScreen({
+    super.key,
+    this.justLoggedIn = false,
+    this.initialTab = 0,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  int _selectedIndex = 0;
+  late int _selectedIndex = widget.initialTab;
 
   @override
   void initState() {
     super.initState();
+
+    // Someone who opened /explore directly is looking at Explore, but
+    // the address bar was only right by accident until the first tab
+    // tap. Stating it here keeps the two in step from the first frame.
+    AppRoutes.syncBrowserUrl(AppRoutes.tabPaths[_selectedIndex]);
 
     // Loads the user's photo into AuthService.avatarUrl once, here at
     // the app's entry point, so every avatar in the app has it without
@@ -82,7 +96,12 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   late final List<Widget> _pages = [
-    HomePage(onOpenExplore: () => setState(() => _selectedIndex = 1)),
+    HomePage(
+      onOpenExplore: () {
+        setState(() => _selectedIndex = 1);
+        AppRoutes.syncBrowserUrl(AppRoutes.explore);
+      },
+    ),
     const ExploreScreen(),
     const ConnectScreen(),
     const TripPlannerScreen(),
@@ -104,6 +123,8 @@ class _HomeScreenState extends State<HomeScreen> {
       setState(() {
         _selectedIndex = 0;
       });
+
+      AppRoutes.syncBrowserUrl(AppRoutes.home);
     }
   }
 
@@ -180,6 +201,10 @@ class _HomeScreenState extends State<HomeScreen> {
             setState(() {
               _selectedIndex = index;
             });
+
+            // Keeps the address bar honest about which tab is open,
+            // so a copied URL opens where the person was.
+            AppRoutes.syncBrowserUrl(AppRoutes.tabPaths[index]);
           },
 
           destinations: const [
