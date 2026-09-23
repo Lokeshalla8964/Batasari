@@ -1223,6 +1223,28 @@ app.get("/api/transport", async (req, res) => {
     }
   }
 
+  // Buses return nothing rather than invented fares.
+  //
+  // There is no live bus provider: ZuelPay is unreachable from this
+  // server and charges for API access, and every other Indian
+  // aggregator (TripJack, TBO, eTravos, redBus Seat Seller) is gated
+  // behind a registered travel business. TGSRTC's open GTFS feed was
+  // checked and covers Hyderabad city services only - 1,501 numbered
+  // city routes, no intercity stops, no fares - so it cannot fill this
+  // either.
+  //
+  // The demo catalogue that used to answer here listed operators,
+  // departure times and fares that were made up. On a screen a
+  // traveller uses to decide which bus to take, that is worse than an
+  // empty list: the app told them a 21:30 Garuda costs Rs 450 and
+  // nothing anywhere said otherwise until they tried to board it.
+  //
+  // An empty list is honest, and the app answers it with the real
+  // booking sites - see BookBusSheet.
+  if (type === "bus") {
+    return res.json([]);
+  }
+
   return res.json(getDemoOptions(from, to, type));
 });
 
