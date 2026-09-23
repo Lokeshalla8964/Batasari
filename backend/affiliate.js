@@ -32,6 +32,60 @@ const { createClient } = require("@supabase/supabase-js");
 // not turn a working button into an error page.
 const ALLOWED = ["from", "to", "date", "date_end", "travellers"];
 
+// Bus booking sites all want the same journey written differently: a
+// path slug here, a display name there, and three different date
+// formats between them. Rather than a column per partner, the derived
+// forms are computed from what the app already sends, so a new
+// operator is still just a row.
+//
+//   {from} / {to}             Hyderabad
+//   {from_slug} / {to_slug}   hyderabad
+//   {date}                    2026-10-02
+//   {date_dmy}                02-10-2026
+//   {date_dmon}               02-Oct-2026
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun",
+                "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+function slugify(value) {
+  return String(value)
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function derive(query) {
+  const out = {};
+
+  for (const key of ALLOWED) {
+    if (typeof query[key] === "string" && query[key].trim() !== "") {
+      out[key] = query[key].trim().slice(0, 120);
+    }
+  }
+
+  if (out.from) out.from_slug = slugify(out.from);
+  if (out.to) out.to_slug = slugify(out.to);
+
+  // Only an ISO date is accepted. A partner template asking for a
+  // different format gets it converted here; anything unparseable is
+  // dropped, which lands the traveller on the partner's own search
+  // form rather than on a page built from a date nobody meant.
+  const iso = out.date;
+
+  if (iso && /^\d{4}-\d{2}-\d{2}$/.test(iso)) {
+    const [y, m, d] = iso.split("-");
+    const monthIndex = Number(m) - 1;
+
+    out.date_dmy = `${d}-${m}-${y}`;
+
+    if (MONTHS[monthIndex]) {
+      out.date_dmon = `${d}-${MONTHS[monthIndex]}-${y}`;
+    }
+  }
+
+  return out;
+}
+
 // Templates are small and cached hard: this runs on every click, and a
 // partner row changes when somebody edits it by hand, not per request.
 const CACHE_TTL_MS = 60_000;
@@ -85,19 +139,15 @@ async function loadPartners(db) {
 // "{date}" in the URL - a partner template that expects a date and a
 // caller that has none should land on the merchant's search page, not
 // on a 404 with braces in it.
-function fillTemplate(template, query) {
+function fillTemplate(template, values) {
   return template.replace(/\{(\w+)\}/g, (_, key) => {
-    if (!ALLOWED.includes(key)) {
+    const value = values[key];
+
+    if (typeof value !== "string" || value === "") {
       return "";
     }
 
-    const value = query[key];
-
-    if (typeof value !== "string" || value.trim() === "") {
-      return "";
-    }
-
-    return encodeURIComponent(value.trim().slice(0, 120));
+    return encodeURIComponent(value);
   });
 }
 
@@ -171,7 +221,8 @@ function registerAffiliate(app) {
       return res.status(404).send("That booking link is not available.");
     }
 
-    const filled = fillTemplate(partner.url_template, req.query);
+    const values = derive(req.query);
+    const filled = fillTemplate(partner.url_template, values);
     const tripId = typeof req.query.trip === "string"
       ? req.query.trip.slice(0, 64)
       : null;
@@ -191,8 +242,8 @@ function registerAffiliate(app) {
     const params = {};
 
     for (const key of ALLOWED) {
-      if (typeof req.query[key] === "string") {
-        params[key] = req.query[key].slice(0, 120);
+      if (typeof values[key] === "string") {
+        params[key] = values[key];
       }
     }
 
