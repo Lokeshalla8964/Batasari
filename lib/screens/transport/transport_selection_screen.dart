@@ -1853,8 +1853,86 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   /// hill station 80 km away. The old copy just said "No transport
   /// options found" and left the user staring at it with nothing to
   /// do, so it now names the likely reason and offers the way out.
+  Widget _buildNoBusDataState() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppTheme.line),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.directions_bus_outlined,
+            size: 42,
+            color: AppTheme.primary,
+          ),
+
+          const SizedBox(height: 12),
+
+          const Text(
+            "We don't have live bus fares",
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.ink,
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          Text(
+            "Batasari doesn't sell bus tickets, and we'd rather show "
+            "you nothing than made-up times and prices. These sites "
+            "have the real ones for ${widget.fromCity} to "
+            "${widget.destination}.",
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 12.5,
+              height: 1.5,
+              color: AppTheme.muted,
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          SizedBox(
+            width: double.infinity,
+            height: 46,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                BookBusSheet.show(
+                  context,
+                  fromCity: widget.fromCity,
+                  destination: widget.destination,
+                  departureDate: widget.departureDate,
+                );
+              },
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text("Compare booking sites"),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildEmptyState() {
     final mode = widget.transportType.toLowerCase();
+
+    // Buses are empty for a different reason from everything else, and
+    // the traveller deserves the real one.
+    //
+    // A train with no results genuinely does not run that route. A bus
+    // with no results means Batasari has no live bus data at all -
+    // there is no provider it could come from without a registered
+    // travel business - so "no buses on this route" would be a lie
+    // about the road rather than a fact about us.
+    if (widget.transportType == "Bus") {
+      return _buildNoBusDataState();
+    }
 
     return Container(
       width: double.infinity,
