@@ -5,6 +5,7 @@ import '../../models/seat_model.dart';
 import '../../models/transport_model.dart';
 import 'seat_selection_screen.dart';
 import '../../services/bus_booking_service.dart';
+import '../../widgets/book_bus_sheet.dart';
 import '../../services/launch_service.dart';
 import '../../services/premium_gate.dart';
 import '../../services/transport_service.dart';
@@ -727,6 +728,29 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   }
 
   Future<void> _openProviderBooking(TransportModel transport) async {
+    // A bus has no single place to book it. The route may be carried by
+    // a private operator on redBus, an electric coach on NueGo, FlixBus
+    // on the intercity routes, or the state RTC - and no one site lists
+    // all of them. So buses open the comparison sheet rather than one
+    // link, which is also the honest answer to a screen that promises
+    // to compare.
+    //
+    // Everything else - a flight with a real provider deep link from
+    // the backend - still opens directly, because there the provider
+    // that sold the fare is the provider that books it.
+    if (widget.transportType == "Bus" &&
+        (transport.providerBookingUrl == null ||
+            transport.providerBookingUrl!.trim().isEmpty)) {
+      await BookBusSheet.show(
+        context,
+        fromCity: widget.fromCity,
+        destination: widget.destination,
+        departureDate: widget.departureDate,
+      );
+
+      return;
+    }
+
     final url = _resolveBookingUrl(transport);
 
     final ok = await LaunchService.openBooking(url);

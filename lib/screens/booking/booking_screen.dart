@@ -1,8 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/trip_plan_model.dart';
-import '../../routing/route_names.dart';
-import '../payment/payment_screen.dart';
+import '../../widgets/book_bus_sheet.dart';
 import '../../theme/app_theme.dart';
 
 class BookingScreen extends StatelessWidget {
@@ -173,16 +172,19 @@ class BookingScreen extends StatelessWidget {
                     width: double.infinity,
                     height: 56,
 
+                    // Was "Continue to Payment", which charged the
+                    // estimated total for a trip nothing had booked -
+                    // bus fares here are demonstration data and the
+                    // hotels come from a bundled list. The money was
+                    // real; the seat was not. See budget_summary_screen
+                    // for the full reasoning.
                     child: ElevatedButton(
                       onPressed: () {
-                        Navigator.push(
+                        BookBusSheet.show(
                           context,
-                          MaterialPageRoute(
-                            settings: const RouteSettings(
-                              name: kPaymentRouteName,
-                            ),
-                            builder: (_) => PaymentScreen(trip: trip),
-                          ),
+                          fromCity: trip.fromCity,
+                          destination: trip.destination,
+                          departureDate: trip.departureDate,
                         );
                       },
 
@@ -200,12 +202,12 @@ class BookingScreen extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.center,
 
                         children: [
-                          Icon(Icons.lock_outline, size: 19),
+                          Icon(Icons.directions_bus, size: 19),
 
                           SizedBox(width: 9),
 
                           Text(
-                            "Continue to Payment",
+                            "Book with an operator",
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w800,

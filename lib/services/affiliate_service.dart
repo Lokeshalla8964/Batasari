@@ -27,8 +27,10 @@ import 'api_config.dart';
 class AffiliateService {
   const AffiliateService._();
 
-  /// Which kinds have a live partner right now. Null until asked.
-  static Set<String>? _liveKinds;
+  /// Live partners, as the backend last reported them. Null until
+  /// asked; a failed call leaves it null so the next screen retries
+  /// rather than caching "there are none" for the session.
+  static List<AffiliatePartner>? _live;
 
   /// True when a partner of this kind is live and a button is worth
   /// showing.
@@ -37,10 +39,21 @@ class AffiliateService {
   /// A booking button that does nothing is worse than no button, and
   /// this is never the only way to reach the screen's own content.
   static Future<bool> hasPartner(String kind) async {
-    final known = _liveKinds;
+    final found = await partners(kind);
+
+    return found.isNotEmpty;
+  }
+
+  /// Every live partner of a kind - "bus", "hotel", "train".
+  ///
+  /// Fails closed: if the backend cannot be reached, the list is empty
+  /// and no buttons are drawn. A booking button that does nothing is
+  /// worse than no button.
+  static Future<List<AffiliatePartner>> partners(String kind) async {
+    final known = _live;
 
     if (known != null) {
-      return known.contains(kind);
+      return known.where((p) => p.kind == kind).toList();
     }
 
     try {
@@ -49,30 +62,39 @@ class AffiliateService {
           .timeout(const Duration(seconds: 8));
 
       if (response.statusCode != 200) {
-        return false;
+        return const [];
       }
 
       final data = jsonDecode(response.body);
 
       if (data is! Map || data["success"] != true) {
-        return false;
+        return const [];
       }
 
-      final kinds = <String>{};
+      final found = <AffiliatePartner>[];
 
       for (final entry in (data["partners"] as List? ?? const [])) {
-        if (entry is Map && entry["kind"] is String) {
-          kinds.add(entry["kind"] as String);
+        if (entry is Map &&
+            entry["slug"] is String &&
+            entry["name"] is String &&
+            entry["kind"] is String) {
+          found.add(
+            AffiliatePartner(
+              slug: entry["slug"] as String,
+              name: entry["name"] as String,
+              kind: entry["kind"] as String,
+            ),
+          );
         }
       }
 
-      _liveKinds = kinds;
+      _live = found;
 
-      return kinds.contains(kind);
+      return found.where((p) => p.kind == kind).toList();
     } catch (e) {
       debugPrint("AffiliateService: could not load partners - $e");
 
-      return false;
+      return const [];
     }
   }
 
@@ -116,4 +138,20 @@ class AffiliateService {
       return false;
     }
   }
+}
+
+/// A booking partner as the backend describes it: enough to draw a
+/// button, and nothing more. No URL and no affiliate tag - both stay
+/// server-side, where they can change without an app release and where
+/// nobody can read the tag out of an APK.
+class AffiliatePartner {
+  final String slug;
+  final String name;
+  final String kind;
+
+  const AffiliatePartner({
+    required this.slug,
+    required this.name,
+    required this.kind,
+  });
 }

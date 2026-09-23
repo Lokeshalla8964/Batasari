@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/trip_plan_model.dart';
 import '../../widgets/budget_bar.dart';
-import '../../routing/route_names.dart';
-import 'payment_screen.dart';
+import '../../widgets/book_bus_sheet.dart';
 import '../../theme/app_theme.dart';
 
 class BudgetSummaryScreen extends StatelessWidget {
@@ -183,24 +182,79 @@ class BudgetSummaryScreen extends StatelessWidget {
             ),
 
             const SizedBox(height: 30),
-            SizedBox(
+
+            // This used to be "Proceed to Payment", which charged the
+            // full estimated total through Razorpay and returned a PDF
+            // with a booking reference on it.
+            //
+            // Nothing was booked by that. Bus fares here are
+            // demonstration data - ZuelPay, the only aggregator wired
+            // up, is unreachable and charges for API access - and the
+            // hotels come from a bundled list, not from any system that
+            // can hold a room. So the money was real and the booking
+            // was not: a traveller who paid and turned up at the bus
+            // stand had no seat, and the reference on their PDF matched
+            // nothing at any operator.
+            //
+            // Until there is inventory Batasari can actually sell, the
+            // honest version of this screen is a plan and a route to
+            // the people who can sell it.
+            Container(
               width: double.infinity,
-              height: 55,
-              child: ElevatedButton.icon(
-                icon: const Icon(Icons.payment),
-                label: const Text(
-                  "Proceed to Payment",
-                  style: TextStyle(fontSize: 18),
-                ),
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      settings: const RouteSettings(name: kPaymentRouteName),
-                      builder: (_) => PaymentScreen(trip: trip),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                border: Border.all(color: AppTheme.line),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    "Book your trip",
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: AppTheme.ink,
                     ),
-                  );
-                },
+                  ),
+
+                  const SizedBox(height: 6),
+
+                  const Text(
+                    "Batasari plans the trip and splits the cost - it "
+                    "does not sell the tickets. The figures above are "
+                    "estimates; book each part with the operator and "
+                    "the real prices are theirs.",
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.45,
+                      color: AppTheme.muted,
+                    ),
+                  ),
+
+                  const SizedBox(height: 14),
+
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton.icon(
+                      icon: const Icon(Icons.directions_bus, size: 20),
+                      label: const Text(
+                        "Book the bus",
+                        style: TextStyle(fontSize: 15),
+                      ),
+                      onPressed: () {
+                        BookBusSheet.show(
+                          context,
+                          fromCity: trip.fromCity,
+                          destination: trip.destination,
+                          departureDate: trip.departureDate,
+                        );
+                      },
+                    ),
+                  ),
+                ],
               ),
             ),
 
