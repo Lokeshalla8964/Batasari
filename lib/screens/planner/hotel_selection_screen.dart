@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/hotel_model.dart';
 import '../../data/hotel_data.dart';
 import '../../models/trip_plan_model.dart';
+import '../../services/affiliate_service.dart';
 import '../../widgets/network_photo.dart';
 import 'hotel_details_screen.dart';
 import '../../theme/app_theme.dart';
@@ -28,6 +29,45 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
 
   final TextEditingController searchController = TextEditingController();
 
+  /// Whether a hotel partner is live, so the "Find stays" button in
+  /// the empty state is worth drawing. False until the backend says
+  /// otherwise - see AffiliateService.hasPartner.
+  bool _partnerLive = false;
+
+  Future<void> _checkPartner() async {
+    final live = await AffiliateService.hasPartner('hotel');
+
+    if (!mounted || live == _partnerLive) {
+      return;
+    }
+
+    setState(() {
+      _partnerLive = live;
+    });
+  }
+
+  Future<void> _openStaysPartner() async {
+    final opened = await AffiliateService.open(
+      slug: 'booking',
+      fromCity: widget.trip.fromCity,
+      destination: widget.trip.destination,
+      date: widget.trip.departureDate,
+      dateEnd: widget.trip.returnDate,
+      travellers: widget.trip.travelers,
+    );
+
+    if (!mounted || opened) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Could not open the partner site.'),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   String selectedFilter = 'All';
 
   // ============================================================
@@ -43,6 +83,10 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
     _searchHotels();
 
     searchController.addListener(_searchHotels);
+
+    // Asked once, on open, so the empty state already knows whether it
+    // has a partner button to draw by the time anyone reaches it.
+    _checkPartner();
   }
 
   // ============================================================
@@ -634,6 +678,65 @@ class _HotelSelectionScreenState extends State<HotelSelectionScreen> {
               ),
             ),
           ),
+
+          // The partner button lives here and nowhere else.
+          //
+          // This is the one moment it is honestly useful: Batasari has
+          // no hotel for this destination, so the traveller either
+          // leaves with somewhere to look or leaves with nothing. On a
+          // screen full of Batasari's own hotels it would be a button
+          // sending business away for a referral fee.
+          //
+          // Shown only when a hotel partner is actually live - before
+          // any programme approves us, hasPartner() is false and this
+          // is not drawn at all.
+          if (_partnerLive) ...[
+            const SizedBox(height: 22),
+
+            Text(
+              'Or look outside Batasari',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: Colors.grey.shade600,
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            FilledButton.icon(
+              onPressed: _openStaysPartner,
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text('Find stays'),
+              style: FilledButton.styleFrom(
+                backgroundColor: AppTheme.primary,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            // Said before they tap, not after they have booked. The
+            // commission costs them nothing, but who they are paying
+            // and who is answerable for the booking changes the moment
+            // they leave - so that is their decision to make knowingly.
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: Text(
+                'Opens a partner site. Booking and payment happen '
+                'there, not in Batasari, and we may earn a commission '
+                'at no extra cost to you.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  height: 1.4,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

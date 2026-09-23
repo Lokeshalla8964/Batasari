@@ -222,6 +222,11 @@ registerSupportAuto(app);
 const { registerPackages, recordPackageBooking } = require("./packages.js");
 registerPackages(app, { razorpay, priceOrder });
 
+// Outbound booking links for what Batasari does not sell itself -
+// hotels, trains, routes with no operator. /go/:slug, see affiliate.js.
+const { registerAffiliate } = require("./affiliate.js");
+registerAffiliate(app);
+
 // ============================================================
 // SEAT MAP
 // ============================================================
