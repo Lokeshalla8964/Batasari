@@ -97,7 +97,9 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
   static DateTimeRange _nextWeekend() {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    var saturday = today.add(Duration(days: (DateTime.saturday - today.weekday) % 7));
+    var saturday = today.add(
+      Duration(days: (DateTime.saturday - today.weekday) % 7),
+    );
 
     if (saturday == today) saturday = today.add(const Duration(days: 7));
 
@@ -164,18 +166,22 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
     final service = TransportService();
 
     final results = await Future.wait([
-      service.getTransportOptions(
-        fromCity: _from.text.trim(),
-        destination: _to.text.trim(),
-        departureDate: _dates.start,
-        transportType: "Train",
-      ).catchError((_) => <TransportModel>[]),
-      service.getTransportOptions(
-        fromCity: _from.text.trim(),
-        destination: _to.text.trim(),
-        departureDate: _dates.start,
-        transportType: "Flight",
-      ).catchError((_) => <TransportModel>[]),
+      service
+          .getTransportOptions(
+            fromCity: _from.text.trim(),
+            destination: _to.text.trim(),
+            departureDate: _dates.start,
+            transportType: "Train",
+          )
+          .catchError((_) => <TransportModel>[]),
+      service
+          .getTransportOptions(
+            fromCity: _from.text.trim(),
+            destination: _to.text.trim(),
+            departureDate: _dates.start,
+            transportType: "Flight",
+          )
+          .catchError((_) => <TransportModel>[]),
     ]);
 
     if (!mounted) return;
@@ -284,18 +290,19 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
       backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text("Compare trip costs")),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 48),
         children: [
           _inputs(),
           if (_comparing)
             const Padding(
-              padding: EdgeInsets.symmetric(vertical: 40),
+              padding: EdgeInsets.symmetric(vertical: 48),
               child: Column(
                 children: [
                   CircularProgressIndicator(),
-                  SizedBox(height: 12),
+                  SizedBox(height: 16),
                   Text(
                     "Checking live train and flight fares…",
+                    textAlign: TextAlign.center,
                     style: TextStyle(color: AppTheme.muted),
                   ),
                 ],
@@ -308,139 +315,128 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
     );
   }
 
+  /// The Autocomplete's own field controller, listened to once - its
+  /// fieldViewBuilder runs on every rebuild.
+  TextEditingController? _toField;
+
   Widget _inputs() {
     String d(DateTime x) => "${x.day}/${x.month}";
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: AppTheme.line),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          TextField(
+            controller: _from,
+            onChanged: (_) => setState(() => _compared = false),
+            decoration: const InputDecoration(
+              labelText: "From",
+              prefixIcon: Icon(Icons.trip_origin, size: 20),
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
+          Autocomplete<String>(
+            initialValue: TextEditingValue(text: _to.text),
+            optionsBuilder: (value) {
+              final q = value.text.trim().toLowerCase();
+
+              return destinations
+                  .map((d) => d.name)
+                  .where((n) => q.isEmpty || n.toLowerCase().contains(q));
+            },
+            onSelected: (v) => setState(() {
+              _to.text = v;
+              _compared = false;
+            }),
+            fieldViewBuilder: (context, controller, focus, onSubmit) {
+              if (!identical(_toField, controller)) {
+                _toField = controller;
+                controller.addListener(() {
+                  if (_to.text != controller.text) {
+                    _to.text = controller.text;
+                    if (_compared) setState(() => _compared = false);
+                  }
+                });
+              }
+
+              return TextField(
+                controller: controller,
+                focusNode: focus,
+                decoration: const InputDecoration(
+                  labelText: "To",
+                  prefixIcon: Icon(Icons.place_outlined, size: 20),
+                ),
+              );
+            },
+          ),
+
+          const SizedBox(height: 16),
+
+          InkWell(
+            onTap: _pickDates,
+            borderRadius: BorderRadius.circular(8),
+            child: InputDecorator(
+              decoration: const InputDecoration(
+                labelText: "Dates",
+                prefixIcon: Icon(Icons.calendar_month, size: 20),
+              ),
+              child: Text(
+                "${d(_dates.start)} – ${d(_dates.end)} · $_days "
+                "${_days == 1 ? "day" : "days"}",
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 16),
+
           Row(
             children: [
-              Expanded(
-                child: TextField(
-                  controller: _from,
-                  onChanged: (_) => setState(() => _compared = false),
-                  decoration: const InputDecoration(
-                    labelText: "From",
-                    prefixIcon: Icon(Icons.trip_origin, size: 18),
+              const Icon(Icons.people_outline, size: 20, color: AppTheme.muted),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  "Travellers",
+                  style: TextStyle(fontSize: 15, color: AppTheme.ink),
+                ),
+              ),
+              IconButton.outlined(
+                onPressed: _travellers > 1
+                    ? () => setState(() => _travellers--)
+                    : null,
+                icon: const Icon(Icons.remove, size: 18),
+              ),
+              SizedBox(
+                width: 44,
+                child: Text(
+                  "$_travellers",
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Autocomplete<String>(
-                  initialValue: TextEditingValue(text: _to.text),
-                  optionsBuilder: (value) {
-                    final q = value.text.trim().toLowerCase();
-
-                    return destinations
-                        .map((d) => d.name)
-                        .where((n) => q.isEmpty || n.toLowerCase().contains(q));
-                  },
-                  onSelected: (v) => setState(() {
-                    _to.text = v;
-                    _compared = false;
-                  }),
-                  fieldViewBuilder: (context, controller, focus, onSubmit) {
-                    controller.addListener(() {
-                      if (_to.text != controller.text) {
-                        _to.text = controller.text;
-                        if (_compared) setState(() => _compared = false);
-                      }
-                    });
-
-                    return TextField(
-                      controller: controller,
-                      focusNode: focus,
-                      decoration: const InputDecoration(
-                        labelText: "To",
-                        prefixIcon: Icon(Icons.place_outlined, size: 18),
-                      ),
-                    );
-                  },
-                ),
+              IconButton.outlined(
+                onPressed: _travellers < 20
+                    ? () => setState(() => _travellers++)
+                    : null,
+                icon: const Icon(Icons.add, size: 18),
               ),
             ],
           ),
 
-          const SizedBox(height: 12),
-
-          Row(
-            children: [
-              Expanded(
-                child: InkWell(
-                  onTap: _pickDates,
-                  borderRadius: BorderRadius.circular(8),
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: "Dates",
-                      prefixIcon: Icon(Icons.calendar_month, size: 18),
-                    ),
-                    child: Text(
-                      "${d(_dates.start)} – ${d(_dates.end)} · $_days "
-                      "${_days == 1 ? "day" : "days"}",
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                decoration: BoxDecoration(
-                  border: Border.all(color: AppTheme.line),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: _travellers > 1
-                          ? () => setState(() {
-                                _travellers--;
-                                _compared = _compared;
-                              })
-                          : null,
-                      icon: const Icon(Icons.remove, size: 18),
-                    ),
-                    Column(
-                      children: [
-                        Text(
-                          "$_travellers",
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const Text(
-                          "people",
-                          style: TextStyle(fontSize: 10, color: AppTheme.muted),
-                        ),
-                      ],
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      onPressed: _travellers < 20
-                          ? () => setState(() => _travellers++)
-                          : null,
-                      icon: const Icon(Icons.add, size: 18),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 14),
+          const SizedBox(height: 20),
 
           SizedBox(
-            width: double.infinity,
-            height: 48,
+            height: 52,
             child: ElevatedButton.icon(
               onPressed: _comparing ? null : _compare,
               icon: const Icon(Icons.compare_arrows),
@@ -464,34 +460,26 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
         : comfy.$2 + _stayPP(_stayComfort) + _foodPP(_foodComfort);
 
     return [
-      const SizedBox(height: 20),
+      const SizedBox(height: 28),
 
       if (cheapTotal != null && comfyTotal != null) ...[
-        Row(
-          children: [
-            Expanded(
-              child: _summaryCard(
-                label: "Cheapest",
-                perPerson: cheapTotal,
-                detail: "${cheap!.$1} · budget stay",
-                dark: true,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _summaryCard(
-                label: "Comfortable",
-                perPerson: comfyTotal,
-                detail: "${comfy!.$1} · comfort stay",
-                dark: false,
-              ),
-            ),
-          ],
+        _summaryCard(
+          label: "Cheapest",
+          perPerson: cheapTotal,
+          detail: "${cheap!.$1} · budget stay",
+          dark: true,
         ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 12),
+        _summaryCard(
+          label: "Comfortable",
+          perPerson: comfyTotal,
+          detail: "${comfy!.$1} · comfort stay",
+          dark: false,
+        ),
+        const SizedBox(height: 32),
       ],
 
-      _heading("Getting there", "per person, return"),
+      _heading("Getting there", "Per person, there and back"),
       _travelRow(
         icon: Icons.train_outlined,
         name: "Train",
@@ -539,27 +527,27 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
         onTap: _flights.isEmpty ? null : () => _openLive("Flight"),
       ),
 
-      const SizedBox(height: 22),
+      const SizedBox(height: 32),
 
       _heading(
         "Staying",
         _nights <= 0
-            ? "day trip - no stay needed"
-            : "per person · $_nights ${_nights == 1 ? "night" : "nights"} · $_rooms ${_rooms == 1 ? "room" : "rooms"}",
+            ? "Day trip - no stay needed"
+            : "Per person · $_nights ${_nights == 1 ? "night" : "nights"} · $_rooms ${_rooms == 1 ? "room" : "rooms"}",
       ),
       if (_nights > 0)
         Row(
           children: [
             _tier("Budget", _stayPP(_stayBudget)),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             _tier("Mid-range", _stayPP(_stayMid)),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             _tier("Comfort", _stayPP(_stayComfort)),
           ],
         ),
 
       if (_nights > 0 && _staysPartner) ...[
-        const SizedBox(height: 10),
+        const SizedBox(height: 14),
         OutlinedButton.icon(
           onPressed: () async {
             final hotels = await AffiliateService.partners("hotel");
@@ -578,37 +566,45 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
           icon: const Icon(Icons.open_in_new, size: 18),
           label: const Text("Find real stays and prices"),
         ),
+        const SizedBox(height: 6),
         const Text(
           "Opens a partner site - booking happens there. We may earn a "
           "commission at no extra cost to you.",
-          style: TextStyle(fontSize: 11, color: AppTheme.muted),
+          style: TextStyle(fontSize: 11.5, color: AppTheme.muted, height: 1.4),
         ),
       ],
 
-      const SizedBox(height: 22),
+      const SizedBox(height: 32),
 
-      _heading("Food", "per person · $_days ${_days == 1 ? "day" : "days"}"),
+      _heading("Food", "Per person · $_days ${_days == 1 ? "day" : "days"}"),
       Row(
         children: [
           _tier("Simple", _foodPP(_foodBudget)),
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           _tier("Comfortable", _foodPP(_foodComfort)),
         ],
       ),
 
-      const SizedBox(height: 18),
+      const SizedBox(height: 24),
 
-      const Text(
-        "Train and flight fares are live. Bus, driving, stays and food are "
-        "typical figures for comparing ideas - real prices vary. Local "
-        "transport and entry fees aren't included.",
-        style: TextStyle(fontSize: 11.5, color: AppTheme.muted, height: 1.45),
+      Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppTheme.primaryWash,
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: const Text(
+          "Train and flight fares are live. Bus, driving, stays and food "
+          "are typical figures for comparing ideas - real prices vary. "
+          "Local transport and entry fees aren't included.",
+          style: TextStyle(fontSize: 12, color: AppTheme.ink, height: 1.5),
+        ),
       ),
 
-      const SizedBox(height: 22),
+      const SizedBox(height: 28),
 
       SizedBox(
-        height: 50,
+        height: 52,
         child: ElevatedButton.icon(
           onPressed: () => Navigator.push(
             context,
@@ -623,9 +619,9 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
           label: const Text("Find people to split it with"),
         ),
       ),
-      const SizedBox(height: 10),
+      const SizedBox(height: 12),
       SizedBox(
-        height: 50,
+        height: 52,
         child: OutlinedButton.icon(
           onPressed: () => Navigator.push(
             context,
@@ -663,24 +659,22 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
 
   Widget _heading(String title, String subtitle) {
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
+      padding: const EdgeInsets.only(bottom: 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
             style: const TextStyle(
-              fontSize: 17,
+              fontSize: 18,
               fontWeight: FontWeight.w800,
               color: AppTheme.ink,
             ),
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              subtitle,
-              style: const TextStyle(fontSize: 12, color: AppTheme.muted),
-            ),
+          const SizedBox(height: 3),
+          Text(
+            subtitle,
+            style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
           ),
         ],
       ),
@@ -697,10 +691,11 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
     final sub = dark ? Colors.white70 : AppTheme.muted;
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      width: double.infinity,
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: dark ? AppTheme.primary : Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         border: dark ? null : Border.all(color: AppTheme.line),
       ),
       child: Column(
@@ -709,26 +704,39 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
           Text(
             label.toUpperCase(),
             style: TextStyle(
-              fontSize: 10.5,
+              fontSize: 11,
               letterSpacing: 1.2,
               fontWeight: FontWeight.w800,
               color: sub,
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
-            _money(perPerson),
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.w800,
-              color: fg,
-            ),
+          const SizedBox(height: 8),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.end,
+            spacing: 6,
+            children: [
+              Text(
+                _money(perPerson),
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w800,
+                  color: fg,
+                  height: 1.1,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 3),
+                child: Text(
+                  "per person",
+                  style: TextStyle(fontSize: 13, color: sub),
+                ),
+              ),
+            ],
           ),
-          Text("per person", style: TextStyle(fontSize: 11.5, color: sub)),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           Text(
-            "${_money(perPerson * _travellers)} for $_travellers · $detail",
-            style: TextStyle(fontSize: 11.5, color: sub, height: 1.35),
+            "${_money(perPerson * _travellers)} for all $_travellers · $detail",
+            style: TextStyle(fontSize: 13, color: sub, height: 1.4),
           ),
         ],
       ),
@@ -743,47 +751,98 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
     required bool live,
     VoidCallback? onTap,
   }) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.line),
-      ),
-      child: ListTile(
-        onTap: onTap,
-        leading: CircleAvatar(
-          backgroundColor: AppTheme.primaryWash,
-          child: Icon(icon, color: AppTheme.primary),
-        ),
-        title: Row(
-          children: [
-            Text(name, style: const TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
-              decoration: BoxDecoration(
-                color: live ? const Color(0xFFE6F6EE) : const Color(0xFFF1F2F5),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                live ? "LIVE" : "ESTIMATE",
-                style: TextStyle(
-                  fontSize: 9,
-                  fontWeight: FontWeight.w800,
-                  color: live ? AppTheme.success : AppTheme.muted,
-                ),
-              ),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppTheme.line),
             ),
-          ],
-        ),
-        subtitle: Text(note, style: const TextStyle(fontSize: 12)),
-        trailing: Text(
-          value ?? "—",
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            color: value == null ? AppTheme.muted : AppTheme.ink,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                CircleAvatar(
+                  radius: 20,
+                  backgroundColor: AppTheme.primaryWash,
+                  child: Icon(icon, color: AppTheme.primary, size: 20),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            name,
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: AppTheme.ink,
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: live
+                                  ? const Color(0xFFE6F6EE)
+                                  : const Color(0xFFF1F2F5),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              live ? "LIVE" : "ESTIMATE",
+                              style: TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w800,
+                                color: live ? AppTheme.success : AppTheme.muted,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        value ?? "—",
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: value == null ? AppTheme.muted : AppTheme.ink,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        note,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: AppTheme.muted,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (onTap != null) ...[
+                  const SizedBox(width: 8),
+                  const Padding(
+                    padding: EdgeInsets.only(top: 10),
+                    child: Icon(Icons.chevron_right, color: AppTheme.muted),
+                  ),
+                ],
+              ],
+            ),
           ),
         ),
       ),
@@ -793,26 +852,30 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
   Widget _tier(String label, double value) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 8),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(color: AppTheme.line),
         ),
         child: Column(
           children: [
-            Text(
-              _money(value),
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                _money(value),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.ink,
+                ),
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
             Text(
               label,
-              style: const TextStyle(fontSize: 11.5, color: AppTheme.muted),
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 12, color: AppTheme.muted),
             ),
           ],
         ),

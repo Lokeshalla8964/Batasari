@@ -207,6 +207,7 @@ class CompanionTripService {
     String? category,
     String? city,
     String? destination,
+
     /// "anyone", "women_only" or "men_only". Null means no filter,
     /// which shows every trip including those the poster has limited -
     /// browsing is not the same as being able to join, and hiding a
@@ -233,9 +234,7 @@ class CompanionTripService {
         query = query.ilike("destination", "%${destination.trim()}%");
       }
 
-      final rows = await query
-          .order("trip_date", ascending: true)
-          .limit(limit);
+      final rows = await query.order("trip_date", ascending: true).limit(limit);
 
       final trips = List<Map<String, dynamic>>.from(
         rows as List,
@@ -281,6 +280,80 @@ class CompanionTripService {
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Every trip the signed-in user has posted, any status, soonest
+  /// first. Empty when signed out or on failure.
+  static Future<List<CompanionTrip>> mine() async {
+    final uid = AuthService.user?.id;
+
+    if (uid == null) return const [];
+
+    try {
+      final rows = await _client
+          .from(_tripsTable)
+          .select()
+          .eq("creator_id", uid)
+          .order("trip_date", ascending: true);
+
+      return List<Map<String, dynamic>>.from(
+        rows as List,
+      ).map(CompanionTrip.fromJson).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Every trip the signed-in user has asked to join, with the creator
+  /// filled in - the card shows the request's state by itself. Declined
+  /// requests are left out: a trip you were turned down for is not
+  /// one of your trips.
+  static Future<List<CompanionTrip>> joined() async {
+    final uid = AuthService.user?.id;
+
+    if (uid == null) return const [];
+
+    try {
+      final requests = await _client
+          .from(_requestsTable)
+          .select("trip_id")
+          .eq("requester_id", uid)
+          .neq("status", "declined");
+
+      final ids = List<Map<String, dynamic>>.from(
+        requests as List,
+      ).map((r) => r["trip_id"].toString()).toList();
+
+      if (ids.isEmpty) return const [];
+
+      final rows = await _client
+          .from(_tripsTable)
+          .select()
+          .inFilter("id", ids)
+          .order("trip_date", ascending: true);
+
+      final trips = List<Map<String, dynamic>>.from(
+        rows as List,
+      ).map(CompanionTrip.fromJson).toList();
+
+      final withProfiles = <CompanionTrip>[];
+
+      for (final trip in trips) {
+        final profile = await _publicProfile(trip.creatorId);
+
+        withProfiles.add(
+          trip.withCreatorProfile(
+            name: profile.name,
+            avatarUrl: profile.avatarUrl,
+            verified: profile.verified,
+          ),
+        );
+      }
+
+      return withProfiles;
+    } catch (_) {
+      return const [];
     }
   }
 

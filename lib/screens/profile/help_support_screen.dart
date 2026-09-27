@@ -1,7 +1,6 @@
 import '../../routing/route_names.dart';
 import '../support/support_chat_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../services/auth_service.dart';
 import '../../services/support_service.dart';
@@ -10,26 +9,6 @@ import '../../theme/app_theme.dart';
 
 class HelpSupportScreen extends StatelessWidget {
   const HelpSupportScreen({super.key});
-
-  Future<void> _openEmail() async {
-    final Uri emailUri = Uri(
-      scheme: 'mailto',
-      path: 'support@batasariapp.com',
-      queryParameters: {'subject': 'Batasari Support Request'},
-    );
-
-    if (await canLaunchUrl(emailUri)) {
-      await launchUrl(emailUri);
-    }
-  }
-
-  Future<void> _makePhoneCall() async {
-    final Uri phoneUri = Uri(scheme: 'tel', path: '+916300649166');
-
-    if (await canLaunchUrl(phoneUri)) {
-      await launchUrl(phoneUri);
-    }
-  }
 
   void _showTicketDialog(BuildContext context) {
     final TextEditingController subjectController = TextEditingController();
@@ -234,8 +213,7 @@ class HelpSupportScreen extends StatelessWidget {
         title: const Text('Could not send'),
         content: const Text(
           'Your ticket was not saved, so nobody has seen it.\n\n'
-          'Check your connection and try again, or call us using the '
-          'number above.',
+          'Check your connection and try again.',
           textAlign: TextAlign.center,
         ),
         actions: [
@@ -262,8 +240,7 @@ class HelpSupportScreen extends StatelessWidget {
           ),
           title: const Text('Ticket raised'),
           content: const Text(
-            'Our team can see it now and will reply here.\n\n'
-            'Urgent? Call us using the number above.',
+            'Our team can see it now and will reply in My Support Tickets.',
             textAlign: TextAlign.center,
           ),
           actions: [
@@ -274,26 +251,6 @@ class HelpSupportScreen extends StatelessWidget {
                 },
                 child: const Text('Done'),
               ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  void _showFaqDialog(BuildContext context, String question, String answer) {
-    showDialog(
-      context: context,
-      builder: (context) {
-        return AlertDialog(
-          title: Text(question),
-          content: Text(answer),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: const Text('Close'),
             ),
           ],
         );
@@ -370,8 +327,8 @@ class HelpSupportScreen extends StatelessWidget {
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
               subtitle: const Text(
-                "Batasari's assistant - raises a ticket for anything "
-                'it cannot answer',
+                'Instant answers, any time - and anything it cannot '
+                'answer goes to our team',
               ),
               trailing: const Icon(Icons.arrow_forward_ios, size: 18),
               onTap: () {
@@ -428,111 +385,6 @@ class HelpSupportScreen extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 20),
-
-          const Text(
-            'Contact Us',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-
-          const SizedBox(height: 10),
-
-          // Email
-          Card(
-            child: ListTile(
-              leading: const CircleAvatar(child: Icon(Icons.email_outlined)),
-              title: const Text(
-                'Email Support',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text('support@batasariapp.com'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: _openEmail,
-            ),
-          ),
-
-          // Phone
-          Card(
-            child: ListTile(
-              leading: const CircleAvatar(child: Icon(Icons.phone_outlined)),
-              title: const Text(
-                'Call Support',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text('+91 63006 49166'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: _makePhoneCall,
-            ),
-          ),
-
-          const SizedBox(height: 20),
-
-          const Text(
-            'Frequently Asked Questions',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-
-          const SizedBox(height: 10),
-
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.help_outline),
-              title: const Text('How can I cancel my booking?'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: () {
-                _showFaqDialog(
-                  context,
-                  'How can I cancel my booking?',
-                  'Open My Trips, select your booking and choose the cancellation option if it is available for that booking.',
-                );
-              },
-            ),
-          ),
-
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.help_outline),
-              title: const Text('What if my payment failed?'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: () {
-                _showFaqDialog(
-                  context,
-                  'What if my payment failed?',
-                  'If money was deducted but your booking was not confirmed, please raise a Payment Issue ticket. Our support team can check the transaction.',
-                );
-              },
-            ),
-          ),
-
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.help_outline),
-              title: const Text('I have a problem with my booking.'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: () {
-                _showFaqDialog(
-                  context,
-                  'I have a problem with my booking.',
-                  'You can raise a Booking Issue ticket and provide your booking details so our support team can investigate it.',
-                );
-              },
-            ),
-          ),
-
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.help_outline),
-              title: const Text('How do I contact Batasari?'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: () {
-                _showFaqDialog(
-                  context,
-                  'How do I contact Batasari?',
-                  'You can contact us through email or call support from the Contact Us section.',
-                );
-              },
-            ),
-          ),
         ],
       ),
     );

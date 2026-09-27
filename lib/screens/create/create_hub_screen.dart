@@ -60,7 +60,11 @@ class CreateHubScreen extends StatelessWidget {
             const Text(
               "Start a trip on your own terms - with people you know, or "
               "people you're about to.",
-              style: TextStyle(fontSize: 13.5, color: AppTheme.muted, height: 1.4),
+              style: TextStyle(
+                fontSize: 13.5,
+                color: AppTheme.muted,
+                height: 1.4,
+              ),
             ),
 
             const SizedBox(height: 20),
@@ -79,55 +83,61 @@ class CreateHubScreen extends StatelessWidget {
 
             const SizedBox(height: 12),
 
-            Row(
-              children: [
-                Expanded(
-                  child: _Tile(
-                    icon: Icons.groups,
-                    title: "Start a squad",
-                    body: "For friends you already travel with",
-                    onTap: () => _push(context, const CreateGroupScreen()),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _Tile(
+                      icon: Icons.groups,
+                      title: "Start a squad",
+                      body: "For friends you already travel with",
+                      onTap: () => _push(context, const CreateGroupScreen()),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _Tile(
-                    icon: Icons.two_wheeler,
-                    title: "Post a ride",
-                    body: "Find riders for a weekend run",
-                    onTap: () => _push(
-                      context,
-                      const CreateCompanionTripScreen(
-                        category: kBikeRidesCategory,
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _Tile(
+                      icon: Icons.two_wheeler,
+                      title: "Post a ride",
+                      body: "Find riders for a weekend run",
+                      onTap: () => _push(
+                        context,
+                        const CreateCompanionTripScreen(
+                          category: kBikeRidesCategory,
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
 
             const SizedBox(height: 12),
 
-            Row(
-              children: [
-                Expanded(
-                  child: _Tile(
-                    icon: Icons.calculate_outlined,
-                    title: "Compare costs",
-                    body: "Every way to go, per person",
-                    onTap: () => _push(context, const TripCompareScreen()),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(
+                    child: _Tile(
+                      icon: Icons.calculate_outlined,
+                      title: "Compare costs",
+                      body: "Every way to go, per person",
+                      onTap: () => _push(context, const TripCompareScreen()),
+                    ),
                   ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _Tile(
-                    icon: Icons.photo_camera_outlined,
-                    title: "Share a moment",
-                    body: "A photo or a travel meme",
-                    onTap: () => _push(context, const CreatePostScreen()),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: _Tile(
+                      icon: Icons.photo_camera_outlined,
+                      title: "Share a moment",
+                      body: "A photo or a travel meme",
+                      onTap: () => _push(context, const CreatePostScreen()),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
 
             const SizedBox(height: 20),
@@ -254,7 +264,7 @@ class _Tile extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
         child: Container(
-          height: 132,
+          constraints: const BoxConstraints(minHeight: 132),
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
@@ -271,7 +281,7 @@ class _Tile extends StatelessWidget {
                 ),
                 child: Icon(icon, color: AppTheme.primary, size: 22),
               ),
-              const Spacer(),
+              const SizedBox(height: 14),
               Text(
                 title,
                 style: const TextStyle(
@@ -283,8 +293,6 @@ class _Tile extends StatelessWidget {
               const SizedBox(height: 3),
               Text(
                 body,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontSize: 12,
                   color: AppTheme.muted,

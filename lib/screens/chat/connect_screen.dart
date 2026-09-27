@@ -5,6 +5,7 @@ import '../../services/companion_trip_service.dart';
 import '../../services/premium_gate.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../explore/companion_trip_detail_screen.dart';
+import '../../widgets/scam_alert.dart';
 
 /// Every open companion trip, across all four categories.
 ///
@@ -85,6 +86,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
     super.initState();
     _load();
     _loadPremium();
+
+    // Once, the first time Connect is opened on this device.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ScamAlert.forConnect(context);
+    });
   }
 
   Future<void> _loadPremium() async {
@@ -170,16 +176,17 @@ class _ConnectScreenState extends State<ConnectScreen> {
               Text(
                 "${trips!.length} open "
                 "${trips!.length == 1 ? "trip" : "trips"}",
-                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
 
               const SizedBox(height: 12),
 
               ...trips!.map(
-                (trip) => CompanionTripCard(
-                  trip: trip,
-                  onTap: () => _openTrip(trip),
-                ),
+                (trip) =>
+                    CompanionTripCard(trip: trip, onTap: () => _openTrip(trip)),
               ),
             ],
           ],
@@ -359,10 +366,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
         labelText: label,
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 12,
-          vertical: 4,
-        ),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(13),
           borderSide: BorderSide(color: Colors.grey.shade300),
@@ -388,7 +392,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
   }
 
   Widget _empty() {
-    final filtered = (fromCity != null && fromCity != _anywhere) ||
+    final filtered =
+        (fromCity != null && fromCity != _anywhere) ||
         (destination != null && destination != _anywhere);
 
     return Padding(

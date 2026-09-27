@@ -11,6 +11,7 @@ import '../../theme/app_theme.dart';
 import 'squad_expenses_screen.dart';
 import 'squad_info_screen.dart';
 import 'trip_recap_screen.dart';
+import '../../widgets/scam_alert.dart';
 
 /// A squad's conversation - or, for a direct squad, a one-to-one chat.
 ///
@@ -58,6 +59,12 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     super.initState();
     _messages = SquadService.messages(squad.id);
     _loadMembers();
+
+    // Once per squad, the first time it is opened here - which covers
+    // making one, joining with a code and being accepted onto a trip.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) ScamAlert.forSquad(context, squad);
+    });
   }
 
   @override
@@ -241,18 +248,14 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
   void _openExpenses() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => SquadExpensesScreen(squad: squad),
-      ),
+      MaterialPageRoute(builder: (_) => SquadExpensesScreen(squad: squad)),
     );
   }
 
   void _openRecap() {
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (_) => TripRecapScreen(squad: squad),
-      ),
+      MaterialPageRoute(builder: (_) => TripRecapScreen(squad: squad)),
     );
   }
 
@@ -341,17 +344,16 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
             itemBuilder: (_) => [
               PopupMenuItem(
                 value: "info",
-                child: Text(squad.isDirect ? "Conversation info" : "Squad info"),
+                child: Text(
+                  squad.isDirect ? "Conversation info" : "Squad info",
+                ),
               ),
               const PopupMenuItem(
                 value: "location",
                 child: Text("Share my location"),
               ),
               if (!squad.isDirect)
-                const PopupMenuItem(
-                  value: "recap",
-                  child: Text("Trip recap"),
-                ),
+                const PopupMenuItem(value: "recap", child: Text("Trip recap")),
             ],
           ),
         ],
@@ -393,8 +395,10 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                   controller: _scroll,
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
                   itemCount: messages.length,
-                  itemBuilder: (context, index) =>
-                      _bubble(messages[index], index > 0 ? messages[index - 1] : null),
+                  itemBuilder: (context, index) => _bubble(
+                    messages[index],
+                    index > 0 ? messages[index - 1] : null,
+                  ),
                 );
               },
             ),
@@ -434,7 +438,8 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
 
     // The author's name only on the first of a run, and never in a
     // direct chat - there it is always the same other person.
-    final showName = !mine &&
+    final showName =
+        !mine &&
         !squad.isDirect &&
         (previous == null ||
             previous.userId != message.userId ||
@@ -490,8 +495,9 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     return Align(
       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
       child: Column(
-        crossAxisAlignment:
-            mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment: mine
+            ? CrossAxisAlignment.end
+            : CrossAxisAlignment.start,
         children: [
           if (showName)
             Padding(

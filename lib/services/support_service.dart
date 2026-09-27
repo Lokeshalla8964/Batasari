@@ -193,11 +193,14 @@ class SupportService {
         "reply": data["reply"]?.toString() ?? "",
         "escalate": data["escalate"] == true,
 
-        // Set by the backend when the model could not be reached at
-        // all - a missing key, no credit, a rate limit. Passed through
-        // so the chat screen can say so instead of letting Dari look
-        // like an assistant that simply never knows anything.
-        "unavailable": data["assistantUnavailable"] == true,
+        // The answer's advice is "send this to the team" - the chat
+        // shows a button for it rather than raising a ticket unasked.
+        "offerTicket": data["offerTicket"] == true,
+
+        // What to offer next, as tappable questions.
+        "suggestions": (data["suggestions"] as List? ?? const [])
+            .whereType<String>()
+            .toList(),
         "category": data["category"]?.toString() ?? "Other",
         "subject": data["subject"]?.toString() ?? "Support request",
       };

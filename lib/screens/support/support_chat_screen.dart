@@ -8,10 +8,31 @@ class _ChatMessage {
   final bool isMe;
   final bool isEscalationNotice;
 
-  const _ChatMessage(
+  /// Dari's opening line - shown, but not sent as history.
+  final bool isGreeting;
+
+  /// Set when the reply's advice is "send this to the team": what the
+  /// ticket would say. Cleared once sent, so the button goes away.
+  _TicketOffer? offer;
+
+  _ChatMessage(
     this.text, {
     required this.isMe,
     this.isEscalationNotice = false,
+    this.isGreeting = false,
+    this.offer,
+  });
+}
+
+class _TicketOffer {
+  final String subject;
+  final String category;
+  final String body;
+
+  const _TicketOffer({
+    required this.subject,
+    required this.category,
+    required this.body,
   });
 }
 
@@ -29,34 +50,21 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   final TextEditingController _inputController = TextEditingController();
 
   final List<_ChatMessage> _messages = [
-    const _ChatMessage(
-      "Hi, I'm Dari. Ask me anything about the app, your trips, or "
-      "planning one - and anything I can't answer myself, I'll pass "
-      "to the support team as a ticket.",
+    _ChatMessage(
+      "Hi, I'm Dari. Ask me anything about Batasari - finding people to "
+      "travel with, squads, splitting costs, Premium, payments or "
+      "safety. If I can't answer, I'll pass it to our team.",
       isMe: false,
+      isGreeting: true,
     ),
   ];
 
   bool _isProcessing = false;
 
-  /// True once a reply has come back saying the model could not be
-  /// reached - no key, no credit, rate limited.
-  ///
-  /// Worth showing, because the alternative is an assistant that
-  /// answers every single question with "I'll pass that to the team"
-  /// and looks broken rather than unfunded. The banner appears only
-  /// after a real failed attempt, so it disappears by itself the day
-  /// the provider is funded - there is no flag to remember to turn off.
-  bool _assistantDown = false;
-
-  /// Suggested questions, from the backend. Empty until they load, and
-  /// empty for good if the call fails - the chat works without them.
-  List<String> _faqs = const [];
-
-  /// Chips are a starting point, not furniture. Once the traveller has
-  /// asked something of their own, a row of suggestions is just clutter
-  /// sitting between them and the conversation.
-  bool get _showFaqs => _faqs.isNotEmpty && _messages.length <= 1;
+  /// Questions to offer next. The popular ones when the chat opens,
+  /// then whatever each reply suggests - so there is always somewhere
+  /// to go without typing.
+  List<String> _suggestions = const [];
 
   @override
   void initState() {
@@ -69,7 +77,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
     if (!mounted) return;
 
-    setState(() => _faqs = found);
+    setState(() => _suggestions = found);
   }
 
   @override
@@ -80,17 +88,13 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
   List<Map<String, String>> _historyForRequest() {
     return _messages
-        .where((m) => !m.isEscalationNotice)
+        .where((m) => !m.isEscalationNotice && !m.isGreeting)
         .map((m) => {"role": m.isMe ? "user" : "assistant", "content": m.text})
         .toList();
   }
 
-  /// Sends a suggested question as though it had been typed.
-  ///
-  /// Deliberately not a shortcut that renders a canned answer: it goes
-  /// through the assistant like any other message, so the reply is in
-  /// its voice, it lands in the history, and a follow-up question makes
-  /// sense in context.
+  /// Sends a suggested question as though it had been typed, so it
+  /// lands in the history like any other message.
   void _askSuggested(String question) {
     if (_isProcessing) return;
 
@@ -125,20 +129,34 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text("Could not reach support. Check your connection and try again."),
+          content: Text(
+            "Could not reach support. Check your connection and try again.",
+          ),
         ),
       );
 
       return;
     }
 
+    final suggestions = (result["suggestions"] as List<String>?) ?? const [];
+
     setState(() {
-      _messages.add(_ChatMessage(result["reply"] as String, isMe: false));
+      _messages.add(
+        _ChatMessage(
+          result["reply"] as String,
+          isMe: false,
+          offer: result["offerTicket"] == true
+              ? _TicketOffer(
+                  subject: result["subject"] as String,
+                  category: result["category"] as String,
+                  body: text,
+                )
+              : null,
+        ),
+      );
       _isProcessing = false;
 
-      if (result["unavailable"] == true) {
-        _assistantDown = true;
-      }
+      if (suggestions.isNotEmpty) _suggestions = suggestions;
     });
 
     if (result["escalate"] == true) {
@@ -157,7 +175,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   }) async {
     setState(() {
       _messages.add(
-        const _ChatMessage(
+        _ChatMessage(
           "Passing this to our support team...",
           isMe: false,
           isEscalationNotice: true,
@@ -181,8 +199,8 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         _ChatMessage(
           ticketId != null
               ? "A support ticket has been raised - our team will follow up soon."
-              : "Sign in to raise a support ticket, or use Email/Call Support "
-                    "from the Help & Support screen.",
+              : "Sign in first so our team can reply to you - then send "
+                    "it again.",
           isMe: false,
           isEscalationNotice: true,
         ),
@@ -233,38 +251,6 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
       ),
       body: Column(
         children: [
-          if (_assistantDown)
-            Container(
-              width: double.infinity,
-              color: const Color(0xFFFFF4E5),
-              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Icon(
-                    Icons.info_outline,
-                    size: 16,
-                    color: AppTheme.gold,
-                  ),
-
-                  const SizedBox(width: 8),
-
-                  Expanded(
-                    child: Text(
-                      "Dari can't answer questions at the moment. "
-                      "What you send here goes to our team as a "
-                      "support ticket, and they'll reply in the app.",
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: Colors.brown.shade800,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
           Expanded(
             child: ListView.builder(
               padding: const EdgeInsets.all(15),
@@ -273,7 +259,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
             ),
           ),
 
-          if (_showFaqs) _faqChips(),
+          if (_suggestions.isNotEmpty && !_isProcessing) _suggestionChips(),
 
           if (_isProcessing)
             const Padding(
@@ -291,48 +277,42 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     );
   }
 
-  Widget _faqChips() {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(15, 0, 15, 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              "People usually ask",
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w700,
-                color: Colors.grey.shade600,
-              ),
-            ),
+  Widget _suggestionChips() {
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(15, 0, 15, 6),
+        itemCount: _suggestions.length,
+        separatorBuilder: (_, _) => const SizedBox(width: 8),
+        itemBuilder: (context, i) {
+          final q = _suggestions[i];
 
-            const SizedBox(height: 8),
-
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _faqs
-                  .map(
-                    (q) => ActionChip(
-                      label: Text(
-                        q,
-                        style: const TextStyle(fontSize: 12.5),
-                      ),
-                      onPressed: () => _askSuggested(q),
-                      backgroundColor: Colors.white,
-                      side: BorderSide(color: Colors.grey.shade300),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                    ),
-                  )
-                  .toList(),
+          return ActionChip(
+            label: Text(q, style: const TextStyle(fontSize: 12.5)),
+            onPressed: () => _askSuggested(q),
+            backgroundColor: Colors.white,
+            side: BorderSide(color: Colors.grey.shade300),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
             ),
-          ],
-        ),
+          );
+        },
       ),
+    );
+  }
+
+  Future<void> _sendOffer(_ChatMessage message) async {
+    final offer = message.offer;
+
+    if (offer == null || _isProcessing) return;
+
+    setState(() => message.offer = null);
+
+    await _escalate(
+      subject: offer.subject,
+      category: offer.category,
+      body: offer.body,
     );
   }
 
@@ -347,36 +327,50 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         ? Colors.white
         : AppTheme.ink;
 
+    final bubble = Container(
+      margin: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      constraints: const BoxConstraints(maxWidth: 300),
+      decoration: BoxDecoration(
+        color: background,
+        border: message.isEscalationNotice
+            ? Border.all(color: Colors.amber.shade200)
+            : null,
+        borderRadius: BorderRadius.only(
+          topLeft: const Radius.circular(18),
+          topRight: const Radius.circular(18),
+          bottomLeft: Radius.circular(message.isMe ? 18 : 4),
+          bottomRight: Radius.circular(message.isMe ? 4 : 18),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.withValues(alpha: 0.10),
+            blurRadius: 5,
+            offset: const Offset(0, 2),
+          ),
+        ],
+      ),
+      child: Text(
+        message.text,
+        style: TextStyle(color: textColor, fontSize: 14.5, height: 1.4),
+      ),
+    );
+
     return Align(
       alignment: message.isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        margin: const EdgeInsets.symmetric(vertical: 6),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-        constraints: const BoxConstraints(maxWidth: 300),
-        decoration: BoxDecoration(
-          color: background,
-          border: message.isEscalationNotice
-              ? Border.all(color: Colors.amber.shade200)
-              : null,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(18),
-            topRight: const Radius.circular(18),
-            bottomLeft: Radius.circular(message.isMe ? 18 : 4),
-            bottomRight: Radius.circular(message.isMe ? 4 : 18),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.10),
-              blurRadius: 5,
-              offset: const Offset(0, 2),
+      child: message.offer == null
+          ? bubble
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                bubble,
+                OutlinedButton.icon(
+                  onPressed: () => _sendOffer(message),
+                  icon: const Icon(Icons.support_agent, size: 18),
+                  label: const Text("Send to our team"),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: Text(
-          message.text,
-          style: TextStyle(color: textColor, fontSize: 14.5, height: 1.4),
-        ),
-      ),
     );
   }
 

@@ -74,7 +74,7 @@ class SavedPassengerStore {
   /// What makes two entries the same person.
   ///
   /// Name plus phone, because that is how a traveller filling this
-  /// form thinks about it - saving "Lokesh / 6300649166" twice should
+  /// form thinks about it - saving "Ravi / 9876543210" twice should
   /// update one entry, not leave two identical rows to pick between.
   static String keyOf(Passenger passenger) {
     return "${passenger.fullName.trim().toLowerCase()}"

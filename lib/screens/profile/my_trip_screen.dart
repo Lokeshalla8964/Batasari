@@ -1,24 +1,20 @@
 import 'package:flutter/material.dart';
+
+import '../../models/companion_trip_model.dart';
+import '../../services/auth_service.dart';
+import '../../services/companion_trip_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/companion_trip_card.dart';
+import '../explore/companion_trip_detail_screen.dart';
+import '../explore/create_companion_trip_screen.dart';
 
-class Trip {
-  final String destination;
-  final String date;
-  final String transport;
-  final String status;
-  final String budget;
-  final int companions;
-
-  Trip({
-    required this.destination,
-    required this.date,
-    required this.transport,
-    required this.status,
-    required this.budget,
-    required this.companions,
-  });
-}
-
+/// Your trips: the ones you posted and the ones you asked to join.
+///
+/// This screen used to show a hardcoded list - Goa, Manali, Ooty,
+/// Mysore - with budgets and companion counts, to every user, as
+/// though they were that user's trips. Now it shows only real rows:
+/// trips you created, and trips you have a pending or accepted request
+/// on. Each card shows the request's state itself.
 class MyTripsScreen extends StatefulWidget {
   const MyTripsScreen({super.key});
 
@@ -26,181 +22,219 @@ class MyTripsScreen extends StatefulWidget {
   State<MyTripsScreen> createState() => _MyTripsScreenState();
 }
 
-class _MyTripsScreenState extends State<MyTripsScreen>
-    with SingleTickerProviderStateMixin {
-  late TabController _tabController;
-
-  final List<Trip> trips = [
-    Trip(
-      destination: "Goa",
-      date: "12 Aug - 16 Aug",
-      transport: "Flight",
-      status: "Upcoming",
-      budget: "₹18,000",
-      companions: 3,
-    ),
-    Trip(
-      destination: "Manali",
-      date: "20 Jul - 25 Jul",
-      transport: "Bus",
-      status: "Ongoing",
-      budget: "₹12,500",
-      companions: 2,
-    ),
-    Trip(
-      destination: "Ooty",
-      date: "10 Jun - 14 Jun",
-      transport: "Train",
-      status: "Completed",
-      budget: "₹9,000",
-      companions: 4,
-    ),
-    Trip(
-      destination: "Mysore",
-      date: "05 May - 08 May",
-      transport: "Car",
-      status: "Cancelled",
-      budget: "₹6,000",
-      companions: 1,
-    ),
-  ];
+class _MyTripsScreenState extends State<MyTripsScreen> {
+  List<CompanionTrip>? _posted;
+  List<CompanionTrip>? _joined;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _load();
   }
 
-  List<Trip> getTrips(String status) {
-    return trips.where((trip) => trip.status == status).toList();
+  Future<void> _load() async {
+    final results = await Future.wait([
+      CompanionTripService.mine(),
+      CompanionTripService.joined(),
+    ]);
+
+    if (!mounted) return;
+
+    setState(() {
+      _posted = results[0];
+      _joined = results[1];
+    });
   }
 
-  @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
+  Future<void> _open(CompanionTrip trip) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CompanionTripDetailScreen(tripId: trip.id),
+      ),
+    );
+
+    if (mounted) _load();
+  }
+
+  Future<void> _post() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) =>
+            const CreateCompanionTripScreen(category: "Weekend Trips"),
+      ),
+    );
+
+    if (mounted) _load();
+  }
+
+  static bool _isPast(CompanionTrip trip) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    return (trip.returnDate ?? trip.tripDate).isBefore(today);
   }
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
-      appBar: AppBar(
-        title: const Text("My Trips"),
-        centerTitle: true,
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabs: const [
-            Tab(text: "Upcoming"),
-            Tab(text: "Ongoing"),
-            Tab(text: "Completed"),
-            Tab(text: "Cancelled"),
+    return DefaultTabController(
+      length: 2,
+      child: Scaffold(
+        backgroundColor: AppTheme.background,
+        appBar: AppBar(
+          title: const Text("My trips"),
+          bottom: const TabBar(
+            tabs: [
+              Tab(text: "Upcoming"),
+              Tab(text: "Past"),
+            ],
+          ),
+        ),
+        body: !AuthService.isSignedIn
+            ? const Center(
+                child: _Message(
+                  icon: Icons.lock_outline,
+                  title: "Sign in to see your trips",
+                  body:
+                      "Trips you post and trips you ask to join show up here.",
+                ),
+              )
+            : (_posted == null || _joined == null)
+            ? const Center(child: CircularProgressIndicator())
+            : TabBarView(
+                children: [_list(upcoming: true), _list(upcoming: false)],
+              ),
+      ),
+    );
+  }
+
+  Widget _list({required bool upcoming}) {
+    bool keep(CompanionTrip t) => _isPast(t) != upcoming;
+
+    final posted = _posted!.where(keep).toList();
+    final joined = _joined!.where(keep).toList();
+
+    if (!upcoming) {
+      // Most recent first when looking back.
+      posted.sort((a, b) => b.tripDate.compareTo(a.tripDate));
+      joined.sort((a, b) => b.tripDate.compareTo(a.tripDate));
+    }
+
+    if (posted.isEmpty && joined.isEmpty) {
+      return RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          children: [
+            const SizedBox(height: 60),
+            _Message(
+              icon: Icons.luggage_outlined,
+              title: upcoming ? "No trips coming up" : "No past trips yet",
+              body: upcoming
+                  ? "Post a trip so people heading the same way can join "
+                        "you, or ask to join someone else's."
+                  : "Trips you've been on will be kept here.",
+              action: upcoming
+                  ? ElevatedButton.icon(
+                      onPressed: _post,
+                      icon: const Icon(Icons.add, size: 18),
+                      label: const Text("Post a trip"),
+                    )
+                  : null,
+            ),
           ],
         ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
         children: [
-          _buildTripList("Upcoming"),
-          _buildTripList("Ongoing"),
-          _buildTripList("Completed"),
-          _buildTripList("Cancelled"),
+          if (posted.isNotEmpty) ...[
+            const _Heading("You're organising"),
+            ...posted.map(_card),
+            const SizedBox(height: 16),
+          ],
+          if (joined.isNotEmpty) ...[
+            const _Heading("You asked to join"),
+            ...joined.map(_card),
+          ],
         ],
       ),
     );
   }
 
-  Widget _buildTripList(String status) {
-    final filteredTrips = getTrips(status);
+  Widget _card(CompanionTrip trip) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: CompanionTripCard(trip: trip, onTap: () => _open(trip)),
+    );
+  }
+}
 
-    if (filteredTrips.isEmpty) {
-      return Center(
-        child: Text(
-          "No $status trips",
-          style: const TextStyle(fontSize: 18, color: Colors.grey),
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 17,
+          fontWeight: FontWeight.w800,
+          color: AppTheme.ink,
         ),
-      );
-    }
+      ),
+    );
+  }
+}
 
-    return ListView.builder(
-      padding: const EdgeInsets.all(16),
-      itemCount: filteredTrips.length,
-      itemBuilder: (context, index) {
-        final trip = filteredTrips[index];
+class _Message extends StatelessWidget {
+  const _Message({
+    required this.icon,
+    required this.title,
+    required this.body,
+    this.action,
+  });
 
-        return Card(
-          margin: const EdgeInsets.only(bottom: 16),
-          elevation: 3,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Padding(
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    const Icon(Icons.location_on, color: AppTheme.primary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        trip.destination,
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    Chip(label: Text(trip.status)),
-                  ],
-                ),
+  final IconData icon;
+  final String title;
+  final String body;
+  final Widget? action;
 
-                const SizedBox(height: 16),
-
-                Row(
-                  children: [
-                    const Icon(Icons.calendar_today, size: 18),
-                    const SizedBox(width: 8),
-                    Text(trip.date),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-
-                Row(
-                  children: [
-                    const Icon(Icons.directions, size: 18),
-                    const SizedBox(width: 8),
-                    Text(trip.transport),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-
-                Row(
-                  children: [
-                    const Icon(Icons.currency_rupee, size: 18),
-                    const SizedBox(width: 8),
-                    Text("Budget: ${trip.budget}"),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-
-                Row(
-                  children: [
-                    const Icon(Icons.group, size: 18),
-                    const SizedBox(width: 8),
-                    Text("${trip.companions} Companion(s)"),
-                  ],
-                ),
-              ],
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 32),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 48, color: AppTheme.primary),
+          const SizedBox(height: 14),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.ink,
             ),
           ),
-        );
-      },
+          const SizedBox(height: 6),
+          Text(
+            body,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppTheme.muted, height: 1.45),
+          ),
+          if (action != null) ...[const SizedBox(height: 18), action!],
+        ],
+      ),
     );
   }
 }
