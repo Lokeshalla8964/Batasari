@@ -24,7 +24,7 @@
 // Every answer describes the app as it is. Where a number appears,
 // this is where it came from:
 //
-//   Rs 9 intro / Rs 49        backend/pricing.js MEMBERSHIP_*
+//   Rs 9 intro / Rs 29        backend/pricing.js MEMBERSHIP_*
 //   1 or 3 months             backend/pricing.js MEMBERSHIP_PLANS
 //   5 open join requests      enforce_free_request_limit (database)
 //   squads 15 / 100           create_group_screen.dart, squad limits
@@ -155,14 +155,13 @@ const FAQS = [
     id: "premium-price",
     question: "How much does Premium cost?",
     answer:
-      "Rs 9 a month right now, as a founding-member price for the " +
-      "first 500 members - they keep it while they renew. After that " +
-      "it is Rs 49 a month. You can pay for 1 month (Rs 9) or 3 months " +
-      "(Rs 27). Nothing in the app requires Premium to travel or to " +
+      "1 month is Rs 9 right now - a founding price for early " +
+      "members - and Rs 29 after that. 3 months is Rs 78 (Rs 87 with " +
+      "10% off). Nothing in the app requires Premium to travel or to " +
       "stay safe.",
     keywords: [
       "premium price", "premium cost", "price of premium",
-      "cost of premium", "9 rupees", "rs 9", "49",
+      "cost of premium", "9 rupees", "rs 9", "29", "78",
       ["premium", "cost"], ["premium", "price"], ["premium", "how much"],
       ["premium", "rupees"], ["premium", "rs"], ["premium", "pay"],
       ["membership", "cost"], ["membership", "price"],
@@ -427,7 +426,7 @@ const FAQS = [
     answer:
       "Yes. Finding and posting trips, squads, chat, splitting costs, " +
       "Nearby, Compare costs and every safety feature are free. " +
-      "Premium (Rs 9 a month for now) only adds extras like one-to-one " +
+      "Premium (Rs 9 a month for early members) only adds extras like one-to-one " +
       "messages and faster support.",
     keywords: [
       "free", "free to use", "cost money", "is it free", "paid app",

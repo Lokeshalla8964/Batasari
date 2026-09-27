@@ -56,15 +56,15 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
       offer = result;
       isLoadingPlans = false;
 
-      // Default to the longest intro-only plan when one is running -
-      // that is the founding-member offer, and the reason to act now.
+      // While the founding price runs, open on one month - the Rs 9
+      // it is advertised at. After that, on the plan that saves money.
       if (result != null && result.plans.isNotEmpty) {
-        final introPlan = result.plans.firstWhere(
-          (p) => p.id == "3m",
+        final pick = result.plans.firstWhere(
+          (p) => result.isIntro ? p.id == "1m" : p.hasDiscount,
           orElse: () => result.plans.first,
         );
 
-        selectedPlanId = introPlan.id;
+        selectedPlanId = pick.id;
       }
     });
   }
@@ -148,9 +148,8 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
   }
 
   /// The founding-member banner. Only shown while intro pricing is
-  /// actually running, and states the real remaining seat count from
-  /// the server rather than a permanent "limited offer!" that never
-  /// expires.
+  /// actually running - the server ends it by counting real members.
+  /// No count of spots is shown.
   Widget _introBanner(MembershipOffer o) {
     return Container(
       width: double.infinity,
@@ -184,9 +183,9 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                 const SizedBox(height: 3),
 
                 Text(
-                  "${_formatMoney(o.monthlyPrice)}/month instead of "
-                  "${_formatMoney(o.standardPrice)} - "
-                  "${o.introSeatsLeft} spots left at this price.",
+                  "${_formatMoney(o.monthlyPrice)}/month for early members. "
+                  "It goes up to ${_formatMoney(o.standardPrice)}/month "
+                  "after that.",
                   style: TextStyle(
                     fontSize: 12,
                     height: 1.4,
