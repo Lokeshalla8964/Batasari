@@ -75,9 +75,14 @@ function membershipPricing(memberCount) {
     .map((plan) => {
       const undiscounted = monthlyPrice * plan.months;
 
-      const price = Math.round(
-        undiscounted * (1 - plan.discountPercent / 100)
-      );
+      // No discount on top of the founding price. 10% off Rs 9 is less
+      // than a rupee a month, and it turned the advertised "Rs 9 a
+      // month" into "Rs 8/month" on the three-month plan - the one
+      // shown by default. The discount starts with the standard price,
+      // where it is worth having.
+      const discountPercent = isIntro ? 0 : plan.discountPercent;
+
+      const price = Math.round(undiscounted * (1 - discountPercent / 100));
 
       return {
         id: plan.id,
@@ -85,7 +90,7 @@ function membershipPricing(memberCount) {
         label: plan.label,
         price,
         undiscounted,
-        discountPercent: plan.discountPercent,
+        discountPercent,
         // What one month effectively costs on this plan - the number
         // that actually tells a user whether the longer plan is worth
         // it. Kept to one decimal so "24.2/month" reads honestly
