@@ -25,7 +25,7 @@
 // this is where it came from:
 //
 //   Rs 9 intro / Rs 49        backend/pricing.js MEMBERSHIP_*
-//   1 or 3 months, 10% off    backend/pricing.js MEMBERSHIP_PLANS
+//   1 or 3 months             backend/pricing.js MEMBERSHIP_PLANS
 //   5 open join requests      enforce_free_request_limit (database)
 //   squads 15 / 100           create_group_screen.dart, squad limits
 //   support 24h / 4h          set_ticket_sla (database)
@@ -157,9 +157,9 @@ const FAQS = [
     answer:
       "Rs 9 a month right now, as a founding-member price for the " +
       "first 500 members - they keep it while they renew. After that " +
-      "it is Rs 49 a month. You can pay for 1 month or 3 months, and " +
-      "3 months is 10% cheaper. Nothing in the app requires Premium " +
-      "to travel or to stay safe.",
+      "it is Rs 49 a month. You can pay for 1 month (Rs 9) or 3 months " +
+      "(Rs 27). Nothing in the app requires Premium to travel or to " +
+      "stay safe.",
     keywords: [
       "premium price", "premium cost", "price of premium",
       "cost of premium", "9 rupees", "rs 9", "49",
