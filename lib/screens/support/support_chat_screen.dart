@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import '../../services/premium_gate.dart';
 import '../../services/support_service.dart';
 import '../../theme/app_theme.dart';
+import '../profile/help_support_screen.dart';
 
 class _ChatMessage {
   final String text;
@@ -11,33 +13,22 @@ class _ChatMessage {
   /// Dari's opening line - shown, but not sent as history.
   final bool isGreeting;
 
-  /// Set when the reply's advice is "send this to the team": what the
-  /// ticket would say. Cleared once sent, so the button goes away.
-  _TicketOffer? offer;
+  /// Shows a button to the normal ticket form under the message - how
+  /// a free account reaches the team when Dari cannot help.
+  final bool linkToTicketForm;
 
   _ChatMessage(
     this.text, {
     required this.isMe,
     this.isEscalationNotice = false,
     this.isGreeting = false,
-    this.offer,
+    this.linkToTicketForm = false,
   });
 }
 
-class _TicketOffer {
-  final String subject;
-  final String category;
-  final String body;
-
-  const _TicketOffer({
-    required this.subject,
-    required this.category,
-    required this.body,
-  });
-}
-
-/// The AI support assistant - app/trip questions only, everything else
-/// escalates to a human ticket. Pushed with `kSupportChatRouteName` so
+/// The support assistant. When a person is needed, Premium members get
+/// a ticket raised for them; everyone else is pointed to the ticket
+/// form in Help & Support. Pushed with `kSupportChatRouteName` so
 /// `SupportChatBubble` hides itself while this screen is open.
 class SupportChatScreen extends StatefulWidget {
   const SupportChatScreen({super.key});
@@ -70,6 +61,9 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   void initState() {
     super.initState();
     _loadFaqs();
+
+    // Whether Dari raises tickets itself - a Premium perk.
+    PremiumGate.refresh();
   }
 
   Future<void> _loadFaqs() async {
@@ -141,30 +135,42 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     final suggestions = (result["suggestions"] as List<String>?) ?? const [];
 
     setState(() {
-      _messages.add(
-        _ChatMessage(
-          result["reply"] as String,
-          isMe: false,
-          offer: result["offerTicket"] == true
-              ? _TicketOffer(
-                  subject: result["subject"] as String,
-                  category: result["category"] as String,
-                  body: text,
-                )
-              : null,
-        ),
-      );
+      _messages.add(_ChatMessage(result["reply"] as String, isMe: false));
       _isProcessing = false;
 
       if (suggestions.isNotEmpty) _suggestions = suggestions;
     });
 
-    if (result["escalate"] == true) {
+    final needsTeam =
+        result["escalate"] == true || result["offerTicket"] == true;
+
+    if (!needsTeam) return;
+
+    // Premium: Dari raises the ticket itself. Everyone else raises it
+    // the normal way, from Help & Support.
+    await PremiumGate.refresh();
+
+    if (!mounted) return;
+
+    if (PremiumGate.isPremium) {
       await _escalate(
         subject: result["subject"] as String,
         category: result["category"] as String,
         body: text,
       );
+    } else {
+      setState(() {
+        _messages.add(
+          _ChatMessage(
+            "Our team can help with this. Raise a ticket from Help & "
+            "Support and they'll reply in My Support Tickets. (Premium "
+            "members get the ticket raised for them by Dari.)",
+            isMe: false,
+            isEscalationNotice: true,
+            linkToTicketForm: true,
+          ),
+        );
+      });
     }
   }
 
@@ -198,7 +204,8 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
       _messages.add(
         _ChatMessage(
           ticketId != null
-              ? "A support ticket has been raised - our team will follow up soon."
+              ? "I've raised a support ticket for you. Our team will "
+                    "reply in My Support Tickets, usually within 4 hours."
               : "Sign in first so our team can reply to you - then send "
                     "it again.",
           isMe: false,
@@ -302,20 +309,6 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     );
   }
 
-  Future<void> _sendOffer(_ChatMessage message) async {
-    final offer = message.offer;
-
-    if (offer == null || _isProcessing) return;
-
-    setState(() => message.offer = null);
-
-    await _escalate(
-      subject: offer.subject,
-      category: offer.category,
-      body: offer.body,
-    );
-  }
-
   Widget _bubble(_ChatMessage message) {
     final Color background = message.isEscalationNotice
         ? Colors.amber.shade50
@@ -358,16 +351,21 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
     return Align(
       alignment: message.isMe ? Alignment.centerRight : Alignment.centerLeft,
-      child: message.offer == null
+      child: !message.linkToTicketForm
           ? bubble
           : Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 bubble,
                 OutlinedButton.icon(
-                  onPressed: () => _sendOffer(message),
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const HelpSupportScreen(),
+                    ),
+                  ),
                   icon: const Icon(Icons.support_agent, size: 18),
-                  label: const Text("Send to our team"),
+                  label: const Text("Raise a support ticket"),
                 ),
               ],
             ),

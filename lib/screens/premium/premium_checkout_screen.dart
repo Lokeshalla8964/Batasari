@@ -5,6 +5,7 @@ import '../../services/auth_service.dart';
 import '../../services/membership_service.dart';
 import '../../services/payment_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/premium_renew_banner.dart' show premiumDate;
 
 /// Buys Batasari Premium on its own - no trip attached. Reached from
 /// the post-login upsell dialog and from the "Batasari Premium" entry
@@ -33,10 +34,46 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
 
   bool isProcessing = false;
 
+  /// The member's own dates, when they have Premium or just had it -
+  /// so a renewal shows what it adds to.
+  PremiumStatus? status;
+
   @override
   void initState() {
     super.initState();
     _loadPlans();
+    _loadStatus();
+  }
+
+  Future<void> _loadStatus() async {
+    final found = await MembershipService.myStatus();
+
+    if (mounted) setState(() => status = found);
+  }
+
+  Widget _statusBanner(PremiumStatus s) {
+    final ended = s.inGrace;
+
+    return Container(
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 16),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: ended
+            ? AppTheme.gold.withValues(alpha: 0.10)
+            : AppTheme.primaryWash,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        ended
+            ? "Your Premium ended on ${premiumDate(s.expiresAt!)}. You "
+                  "keep it until ${premiumDate(s.graceUntil!)} - renew by "
+                  "then or your account goes back to free."
+            : "You have Premium until ${premiumDate(s.expiresAt!)}. "
+                  "Renewing now adds to that - you lose no days.",
+        style: const TextStyle(fontSize: 13, color: AppTheme.ink, height: 1.4),
+      ),
+    );
   }
 
   @override
@@ -108,8 +145,7 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
       standalone: true,
       addMembership: true,
       planId: selectedPlanId,
-      description:
-          "Batasari Premium - ${selectedPlan?.label ?? "membership"}",
+      description: "Batasari Premium - ${selectedPlan?.label ?? "membership"}",
       name: AuthService.displayName,
       email: AuthService.email ?? "",
       phone: "",
@@ -273,10 +309,7 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                   Text(
                     "${_formatMoney(plan.perMonth)}/month"
                     "${plan.hasDiscount ? " · save ${_formatMoney(plan.savings)}" : ""}",
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: Colors.grey.shade600,
-                    ),
+                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                   ),
                 ],
               ),
@@ -401,11 +434,7 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(
-                      Icons.wifi_off,
-                      color: Colors.orange,
-                      size: 20,
-                    ),
+                    const Icon(Icons.wifi_off, color: Colors.orange, size: 20),
 
                     const SizedBox(width: 10),
 
@@ -424,6 +453,11 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                 ),
               )
             else ...[
+              if (status != null &&
+                  status!.isPremium &&
+                  status!.expiresAt != null)
+                _statusBanner(status!),
+
               if (offer!.isIntro) _introBanner(offer!),
 
               const Text(
@@ -467,7 +501,9 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
             const _BenefitRow(
               icon: Icons.headset_mic_outlined,
               title: "Priority support",
-              subtitle: "Answered within 4 hours instead of 24.",
+              subtitle:
+                  "Answered within 4 hours instead of 24 - and when Dari "
+                  "can't solve something, it raises the ticket for you.",
             ),
             const _BenefitRow(
               icon: Icons.workspace_premium_outlined,

@@ -20,9 +20,7 @@ class PremiumUpsellDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(
@@ -74,7 +72,9 @@ class PremiumUpsellDialog extends StatelessWidget {
             const _Benefit(text: "Message any traveller one to one"),
             const _Benefit(text: "Unlimited join requests (free: 5 at a time)"),
             const _Benefit(text: "Squads of up to 100 people (free: 15)"),
-            const _Benefit(text: "Support answers within 4 hours, not 24"),
+            const _Benefit(
+              text: "Support within 4 hours - Dari raises tickets for you",
+            ),
             const _Benefit(text: "Premium badge in your squads"),
 
             const SizedBox(height: 22),

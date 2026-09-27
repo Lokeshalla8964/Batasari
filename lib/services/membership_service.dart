@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'api_config.dart';
 
@@ -94,6 +95,37 @@ class MembershipOffer {
   }
 }
 
+/// The signed-in member's own Premium dates, from my_premium_status().
+///
+/// Premium keeps working for 2 days after [expiresAt] (see user_tier in
+/// the database), so a member has time to renew; [inGrace] is true in
+/// those 2 days, and the app says so.
+class PremiumStatus {
+  final bool isPremium;
+  final DateTime? expiresAt;
+  final DateTime? graceUntil;
+  final bool inGrace;
+
+  const PremiumStatus({
+    required this.isPremium,
+    required this.expiresAt,
+    required this.graceUntil,
+    required this.inGrace,
+  });
+
+  factory PremiumStatus.fromJson(Map<String, dynamic> json) {
+    DateTime? at(dynamic v) =>
+        v == null ? null : DateTime.tryParse(v.toString())?.toLocal();
+
+    return PremiumStatus(
+      isPremium: json["tier"] == "premium",
+      expiresAt: at(json["expires_at"]),
+      graceUntil: at(json["grace_until"]),
+      inGrace: json["in_grace"] == true,
+    );
+  }
+}
+
 /// Reads membership pricing from the server.
 ///
 /// Prices are deliberately never hardcoded in the app: the server
@@ -102,6 +134,22 @@ class MembershipOffer {
 /// months ago can't sell membership at a price that no longer exists.
 class MembershipService {
   MembershipService._();
+
+  /// Null when signed out, never subscribed, or on failure.
+  static Future<PremiumStatus?> myStatus() async {
+    try {
+      if (Supabase.instance.client.auth.currentSession == null) return null;
+
+      final data = await Supabase.instance.client.rpc("my_premium_status");
+
+      if (data is! Map) return null;
+
+      return PremiumStatus.fromJson(Map<String, dynamic>.from(data));
+    } catch (e) {
+      debugPrint("Premium status error: $e");
+      return null;
+    }
+  }
 
   static Future<MembershipOffer?> fetchOffer() async {
     try {

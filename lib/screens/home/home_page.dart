@@ -29,6 +29,7 @@ import '../safety/safety_screen.dart';
 import '../profile/profile_screen.dart';
 import '../planner/trip_compare_screen.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/premium_renew_banner.dart';
 
 const Color _bg = Color(0xFFF7F8FC);
 const Color _ink = Color(0xFF172033);
@@ -138,19 +139,18 @@ class _HomePageState extends State<HomePage> {
         .where((t) => t.tripDate.isBefore(weekOut))
         .toList();
 
-    final activeSquads = squads
-        .where((s) => !s.isDirect && !s.isFinished)
-        .toList()
-      ..sort((a, b) {
-        final ad = a.startDate;
-        final bd = b.startDate;
+    final activeSquads =
+        squads.where((s) => !s.isDirect && !s.isFinished).toList()
+          ..sort((a, b) {
+            final ad = a.startDate;
+            final bd = b.startDate;
 
-        if (ad == null && bd == null) return 0;
-        if (ad == null) return 1;
-        if (bd == null) return -1;
+            if (ad == null && bd == null) return 0;
+            if (ad == null) return 1;
+            if (bd == null) return -1;
 
-        return ad.compareTo(bd);
-      });
+            return ad.compareTo(bd);
+          });
 
     setState(() {
       companionsThisWeek = thisWeek.isNotEmpty;
@@ -187,10 +187,7 @@ class _HomePageState extends State<HomePage> {
   // ============================================================
 
   Future<void> _openAndRefresh(Widget screen) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => screen),
-    );
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
 
     if (!mounted) {
       return;
@@ -296,8 +293,7 @@ class _HomePageState extends State<HomePage> {
               // BELL
               // ------------------------------------------------
               InkWell(
-                onTap: () =>
-                    _openAndRefresh(const NotificationsScreen()),
+                onTap: () => _openAndRefresh(const NotificationsScreen()),
                 borderRadius: BorderRadius.circular(22),
                 child: Container(
                   width: 44,
@@ -333,8 +329,7 @@ class _HomePageState extends State<HomePage> {
                             decoration: BoxDecoration(
                               color: const Color(0xFFDC2626),
                               borderRadius: BorderRadius.circular(9),
-                              border:
-                                  Border.all(color: Colors.white, width: 2),
+                              border: Border.all(color: Colors.white, width: 2),
                             ),
                             child: Text(
                               "$unread",
@@ -432,8 +427,7 @@ class _HomePageState extends State<HomePage> {
   List<Widget> _searchResults() {
     // matchesQuery already searches name, description, budget,
     // categories and nearby place names - so "caves" finds Araku.
-    final results =
-        destinations.where((d) => d.matchesQuery(query)).toList();
+    final results = destinations.where((d) => d.matchesQuery(query)).toList();
 
     if (results.isEmpty) {
       return [
@@ -441,11 +435,7 @@ class _HomePageState extends State<HomePage> {
           padding: const EdgeInsets.fromLTRB(16, 60, 16, 0),
           child: Column(
             children: [
-              Icon(
-                Icons.search_off,
-                size: 56,
-                color: Colors.grey.shade400,
-              ),
+              Icon(Icons.search_off, size: 56, color: Colors.grey.shade400),
               const SizedBox(height: 14),
               const Text(
                 "Nothing matches that",
@@ -485,10 +475,7 @@ class _HomePageState extends State<HomePage> {
         child: Column(
           children: [
             for (final d in results)
-              DestinationCard(
-                destination: d,
-                onTap: () => _openDestination(d),
-              ),
+              DestinationCard(destination: d, onTap: () => _openDestination(d)),
           ],
         ),
       ),
@@ -505,6 +492,7 @@ class _HomePageState extends State<HomePage> {
     // everything else. Quick actions used to come first, which put a
     // row of tools above the people - the reason anyone opens this.
     return [
+      const PremiumRenewBanner(),
       _yourSquads(),
       _companions(),
       _quickActions(),
@@ -600,8 +588,18 @@ class _HomePageState extends State<HomePage> {
     }
 
     const months = [
-      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
     ];
 
     String? when(Squad s) {
@@ -610,9 +608,11 @@ class _HomePageState extends State<HomePage> {
       if (d == null) return null;
 
       final today = DateTime.now();
-      final days = DateTime(d.year, d.month, d.day)
-          .difference(DateTime(today.year, today.month, today.day))
-          .inDays;
+      final days = DateTime(
+        d.year,
+        d.month,
+        d.day,
+      ).difference(DateTime(today.year, today.month, today.day)).inDays;
 
       if (days == 0) return "Today";
       if (days == 1) return "Tomorrow";
@@ -720,9 +720,7 @@ class _HomePageState extends State<HomePage> {
     final spotsLeft = trip.spotsTotal - trip.spotsFilled;
 
     return GestureDetector(
-      onTap: () => _openAndRefresh(
-        CompanionTripDetailScreen(tripId: trip.id),
-      ),
+      onTap: () => _openAndRefresh(CompanionTripDetailScreen(tripId: trip.id)),
       child: Container(
         width: 210,
         padding: const EdgeInsets.all(14),
@@ -747,7 +745,11 @@ class _HomePageState extends State<HomePage> {
                       : null,
                   child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
                       ? null
-                      : const Icon(Icons.person, color: AppTheme.primary, size: 16),
+                      : const Icon(
+                          Icons.person,
+                          color: AppTheme.primary,
+                          size: 16,
+                        ),
                 ),
 
                 const SizedBox(width: 8),
@@ -1088,8 +1090,18 @@ class _HomePageState extends State<HomePage> {
 
   String _shortDate(DateTime d) {
     const months = [
-      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
     ];
 
     return "${d.day} ${months[d.month - 1]}";
@@ -1143,8 +1155,10 @@ class _HomePageState extends State<HomePage> {
               top: 11,
               left: 11,
               child: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.62),
                   borderRadius: BorderRadius.circular(20),
@@ -1275,5 +1289,4 @@ class _HomePageState extends State<HomePage> {
       ),
     );
   }
-
 }
