@@ -128,6 +128,25 @@ let _memberCountCache = { value: null, at: 0 };
 // interval in the user_tier() database function.
 const PREMIUM_GRACE_MS = 2 * 24 * 60 * 60 * 1000;
 
+// The same day of the month, [months] later - 17 Oct becomes 17 Nov.
+// When that day does not exist, the last day of the month instead:
+// plain setMonth turned 31 Jan + 1 month into 3 March.
+function addMonthsClamped(date, months) {
+  const d = new Date(date);
+  const day = d.getUTCDate();
+
+  d.setUTCDate(1);
+  d.setUTCMonth(d.getUTCMonth() + months);
+
+  const lastDay = new Date(
+    Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)
+  ).getUTCDate();
+
+  d.setUTCDate(Math.min(day, lastDay));
+
+  return d;
+}
+
 const MEMBER_COUNT_TTL_MS = 30_000;
 
 async function membershipMemberCount() {
@@ -826,8 +845,12 @@ app.post("/api/payment/verify", async (req, res) => {
             renewing && existing.started_at
               ? new Date(existing.started_at)
               : now;
-          const expiresAt = new Date(renewing ? currentEnd : now);
-          expiresAt.setMonth(expiresAt.getMonth() + grantMonths);
+          // From the day it was bought (or the current end date, when
+          // renewing) - never lined up to the 1st of a month.
+          const expiresAt = addMonthsClamped(
+            renewing ? currentEnd : now,
+            grantMonths
+          );
 
           const { error: upsertErr } = await supabaseAdmin
             .from("subscriptions")
