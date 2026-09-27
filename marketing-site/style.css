@@ -356,3 +356,14 @@ footer a {
 }
 
 .summary strong { color: var(--ink); }
+
+/* The one call to action on the home page. */
+.button {
+  display: inline-block;
+  padding: 12px 22px;
+  border-radius: 12px;
+  background: #02204D;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+}
