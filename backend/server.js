@@ -82,7 +82,7 @@ const supabaseAdmin = createClient(
 // order notes handling in create-order/verify below.
 async function resolveUser(accessToken) {
   if (!accessToken || typeof accessToken !== "string") {
-    return { userId: null, tier: "free" };
+    return { userId: null, tier: "free", email: null };
   }
 
   try {
@@ -90,8 +90,10 @@ async function resolveUser(accessToken) {
       await supabaseAdmin.auth.getUser(accessToken);
 
     if (userErr || !userData?.user?.id) {
-      return { userId: null, tier: "free" };
+      return { userId: null, tier: "free", email: null };
     }
+
+    const email = userData.user.email || null;
 
     const { data: tier, error: tierErr } = await supabaseAdmin.rpc(
       "user_tier",
@@ -99,13 +101,17 @@ async function resolveUser(accessToken) {
     );
 
     if (tierErr) {
-      return { userId: userData.user.id, tier: "free" };
+      return { userId: userData.user.id, tier: "free", email };
     }
 
-    return { userId: userData.user.id, tier: tier === "premium" ? "premium" : "free" };
+    return {
+      userId: userData.user.id,
+      tier: tier === "premium" ? "premium" : "free",
+      email,
+    };
   } catch (err) {
     console.warn("resolveUser failed, defaulting to free/null:", err.message);
-    return { userId: null, tier: "free" };
+    return { userId: null, tier: "free", email: null };
   }
 }
 
@@ -128,6 +134,14 @@ let _memberCountCache = { value: null, at: 0 };
 // with no money moved. True until live keys are set in the environment.
 const PAYMENTS_IN_TEST_MODE = String(process.env.RAZORPAY_KEY_ID || "")
   .startsWith("rzp_test_");
+
+// The account given to Razorpay's reviewers (password sign-in), which
+// may use the test checkout while everyone else is blocked.
+const REVIEWER_EMAILS = new Set(["reviewer@batasariapp.com"]);
+
+function isReviewer(email) {
+  return Boolean(email) && REVIEWER_EMAILS.has(String(email).toLowerCase());
+}
 
 // How long Premium keeps working after it ends - must match the
 // interval in the user_tier() database function.
@@ -195,7 +209,7 @@ async function priceOrder(
   accessToken,
   { addMembership = false, standalone = false, planId = "1m" } = {}
 ) {
-  const { userId, tier } = await resolveUser(accessToken);
+  const { userId, tier, email } = await resolveUser(accessToken);
 
   // Only looked up when a membership is actually being priced.
   const memberCount =
@@ -210,7 +224,7 @@ async function priceOrder(
     memberCount,
   });
 
-  return { userId, tier, quote };
+  return { userId, tier, email, quote };
 }
 
 // ============================================================
@@ -405,16 +419,6 @@ app.post("/api/payment/create-order", async (req, res) => {
     const isStandalone = standalone === true;
     const wantsMembership = addMembership === true || isStandalone;
 
-    // With test keys every payment "succeeds" without money moving,
-    // so selling Premium would hand it out free - and use up founding
-    // places. Refused until live keys are set.
-    if (wantsMembership && PAYMENTS_IN_TEST_MODE) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "Premium payments open soon - we're finishing payment setup.",
-      });
-    }
 
     // baseAmount is what the transport/hotel provider charges, in
     // RUPEES, BEFORE Batasari's service fee. Not required for a
@@ -431,11 +435,27 @@ app.post("/api/payment/create-order", async (req, res) => {
       });
     }
 
-    const { userId, tier, quote } = await priceOrder(baseAmountInRupees, accessToken, {
-      addMembership: addMembership === true,
-      standalone: isStandalone,
-      planId,
-    });
+    const { userId, tier, email, quote } = await priceOrder(
+      baseAmountInRupees,
+      accessToken,
+      {
+        addMembership: addMembership === true,
+        standalone: isStandalone,
+        planId,
+      }
+    );
+
+    // With test keys every payment "succeeds" without money moving,
+    // so selling Premium would hand it out free - and use up founding
+    // places. Refused until live keys are set, except for the account
+    // Razorpay's reviewers use to check the checkout before approving.
+    if (wantsMembership && PAYMENTS_IN_TEST_MODE && !isReviewer(email)) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Premium payments open soon - we're finishing payment setup.",
+      });
+    }
 
     if (!quote.ok) {
       return res.status(400).json({ success: false, message: quote.message });
@@ -486,6 +506,10 @@ app.post("/api/payment/create-order", async (req, res) => {
         membershipPlanId: wantsMembership
           ? String(quote.membershipPlan?.id ?? "1m")
           : "",
+
+        // Lets a reviewer's test-mode payment turn Premium on (see
+        // verify). Stamped here, server-side, never taken from the app.
+        reviewer: isReviewer(email) ? "true" : "false",
 
         // Read back at verify time to write the booking. Stored by
         // Razorpay at creation and unrewritable afterwards, which is
@@ -823,8 +847,14 @@ app.post("/api/payment/verify", async (req, res) => {
       const notes = order.notes || {};
       const userId = notes.userId;
 
-      // A test-mode payment moved no money, so it grants nothing.
-      if (PAYMENTS_IN_TEST_MODE && notes.addMembership === "true") {
+      // A test-mode payment moved no money, so it grants nothing -
+      // except to the reviewer account, so a reviewer sees the flow
+      // through to Premium turning on.
+      if (
+        PAYMENTS_IN_TEST_MODE &&
+        notes.addMembership === "true" &&
+        notes.reviewer !== "true"
+      ) {
         console.warn(
           "Test-mode payment - membership not granted:",
           razorpay_payment_id
