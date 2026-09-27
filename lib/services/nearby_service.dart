@@ -95,7 +95,7 @@ class NearbyService {
     );
 
     try {
-      final response = await http.get(uri).timeout(const Duration(seconds: 15));
+      final response = await http.get(uri).timeout(const Duration(seconds: 35));
 
       if (response.statusCode != 200) return null;
 

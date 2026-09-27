@@ -137,7 +137,7 @@ function queryFor(category, lat, lng, radius) {
     ],
   };
 
-  return `[out:json][timeout:8];(${(parts[category] || parts.sights).join("")});out center tags 120;`;
+  return `[out:json][timeout:22];(${(parts[category] || parts.sights).join("")});out center tags 120;`;
 }
 
 function kindOf(tags) {
@@ -225,10 +225,15 @@ function shape(elements, lat, lng) {
     .slice(0, 60);
 }
 
-// The serverless function this runs in is killed at 10 seconds, so the
+// The function this runs in is allowed 30 seconds (vercel.json). The
 // whole lookup - first server, and the fallback if it fails - shares
-// one 8.5-second budget rather than each server getting its own.
-const LOOKUP_BUDGET_MS = 8500;
+// one 25-second budget rather than each server getting its own, which
+// leaves room to answer from a stale cache if both run out.
+//
+// It used to be 8.5 seconds under the default 10-second limit, and the
+// free public servers regularly take 12 to 18 under load - so roughly
+// half of all live lookups failed.
+const LOOKUP_BUDGET_MS = 25000;
 
 async function overpass(query) {
   let lastError = null;
