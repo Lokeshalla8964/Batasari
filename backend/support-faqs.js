@@ -141,8 +141,10 @@ const FAQS = [
       "Premium gets your support questions answered first - within " +
       "4 hours instead of 24 - lets you message any traveller one to " +
       "one, removes the limit of 5 open join requests, lets your " +
-      "squads grow past 15 people to 100, and shows a Premium badge " +
-      "in your squads. Get it from Profile -> Batasari Premium. " +
+      "squads grow past 15 people to 100, has me raise a support " +
+      "ticket for you automatically when I can't solve something, " +
+      "and shows a Premium badge in your squads. Get it from " +
+      "Profile -> Batasari Premium. " +
       "Safety features, squad chat and splitting costs stay free for " +
       "everyone.",
     keywords: [
@@ -174,8 +176,10 @@ const FAQS = [
     answer:
       "No. You pay once for 1 or 3 months and it simply ends when that " +
       "time is up - nothing is charged again unless you choose to " +
-      "renew. Your squads, chats and trips stay; only the Premium " +
-      "extras stop.",
+      "renew. You get 2 extra days after it ends to renew without " +
+      "losing anything; after that the account goes back to free. " +
+      "Your squads, chats and trips stay; only the Premium extras " +
+      "stop. Renewing early adds to the time you have left.",
     keywords: [
       "renew", "renewal", "auto renew", "autopay", "auto pay",
       "auto debit", "cancel premium", "stop premium", "unsubscribe",
@@ -192,8 +196,7 @@ const FAQS = [
       "Sorry about that. If money left your account but the payment " +
       "shows as failed, the bank normally returns it on its own within " +
       "about a week. If you paid for Premium and it hasn't turned on, " +
-      "send this to our team with the date and amount and we'll check " +
-      "it.",
+      "our team will check it - include the date and the amount.",
     keywords: [
       "payment failed", "payment fail", "payment not", "money deducted",
       "deducted", "amount deducted", "debited", "charged twice",
@@ -410,9 +413,9 @@ const FAQS = [
     question: "How do I delete my account?",
     ticket: "Account Issue",
     answer:
-      "Send a request to our team using the button below and we'll " +
-      "delete your account and your data. You'll get a reply in My " +
-      "Support Tickets when it's done.",
+      "Our team deletes your account and your data on request, through " +
+      "a support ticket. You'll get a reply in My Support Tickets when " +
+      "it's done.",
     keywords: [
       "delete account", "delete my account", "remove account",
       "remove my account", "close account", "close my account",
@@ -465,9 +468,8 @@ const FAQS = [
     ticket: "Other",
     answer:
       "Sorry about that. Try closing and reopening the app, and check " +
-      "your internet connection. If it still happens, send it to our " +
-      "team using the button below - say what you tapped and what went " +
-      "wrong.",
+      "your internet connection. If it still happens, our team needs " +
+      "to know - say what you tapped and what went wrong.",
     keywords: [
       "bug", "not working", "doesnt work", "does not work", "crash",
       "crashes", "crashed", "error", "stuck", "broken", "glitch",
@@ -480,10 +482,10 @@ const FAQS = [
     question: "How do I reach the support team?",
     ticket: "Other",
     answer:
-      "Send your question to our team using the button below, or go to " +
-      "Profile -> Help & Support -> Raise a Support Ticket. Replies " +
-      "appear in My Support Tickets - within 24 hours, or 4 hours with " +
-      "Premium.",
+      "Raise a support ticket from Profile -> Help & Support -> Raise " +
+      "a Support Ticket. Replies appear in My Support Tickets - within " +
+      "24 hours, or 4 hours with Premium, and Premium members don't " +
+      "need the form: I raise the ticket for them.",
     keywords: [
       "human", "real person", "agent", "talk to", "speak to",
       "customer care", "customer service", "support team", "contact",

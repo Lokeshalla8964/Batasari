@@ -124,6 +124,10 @@ async function resolveUser(accessToken) {
 // boundary, where either price is defensible.
 let _memberCountCache = { value: null, at: 0 };
 
+// How long Premium keeps working after it ends - must match the
+// interval in the user_tier() database function.
+const PREMIUM_GRACE_MS = 2 * 24 * 60 * 60 * 1000;
+
 const MEMBER_COUNT_TTL_MS = 30_000;
 
 async function membershipMemberCount() {
@@ -787,7 +791,7 @@ app.post("/api/payment/verify", async (req, res) => {
       if (notes.addMembership === "true" && userId) {
         const { data: existing } = await supabaseAdmin
           .from("subscriptions")
-          .select("razorpay_subscription_id")
+          .select("razorpay_subscription_id, started_at, expires_at")
           .eq("user_id", userId)
           .maybeSingle();
 
@@ -805,8 +809,24 @@ app.post("/api/payment/verify", async (req, res) => {
           const grantMonths =
             Number.isFinite(months) && months > 0 ? Math.floor(months) : 1;
 
-          const startedAt = new Date();
-          const expiresAt = new Date(startedAt);
+          // A renewal continues from the current end date while the
+          // membership is still running or inside its 2-day grace
+          // window (see user_tier), so renewing early loses no days
+          // and renewing in the grace window leaves no gap. After
+          // that, a new period starts today.
+          const now = new Date();
+          const currentEnd = existing?.expires_at
+            ? new Date(existing.expires_at)
+            : null;
+          const renewing =
+            currentEnd !== null &&
+            currentEnd.getTime() + PREMIUM_GRACE_MS > now.getTime();
+
+          const startedAt =
+            renewing && existing.started_at
+              ? new Date(existing.started_at)
+              : now;
+          const expiresAt = new Date(renewing ? currentEnd : now);
           expiresAt.setMonth(expiresAt.getMonth() + grantMonths);
 
           const { error: upsertErr } = await supabaseAdmin

@@ -222,9 +222,8 @@ function noAnswer() {
   return {
     success: true,
     reply:
-      "I don't have an answer for that one yet. Tap \"Send to our " +
-      "team\" and they'll reply in My Support Tickets - or try one " +
-      "of these:",
+      "I don't have an answer for that one yet - our support team " +
+      "can help. Or try one of these:",
     escalate: false,
     offerTicket: true,
     category: "Other",
@@ -305,10 +304,10 @@ function registerSupportBot(app) {
       });
     }
 
-    // Nothing written down fits, and there is no model to ask: say so,
-    // offer the questions Dari can answer, and let the traveller send
-    // it to the team with one tap rather than raising a ticket for
-    // every stray message.
+    // Nothing written down fits, and there is no model to ask: say so
+    // and offer the questions Dari can answer. offerTicket tells the
+    // app a person is needed - it raises the ticket itself for Premium
+    // members, and points everyone else to the ticket form.
     if (!process.env.ANTHROPIC_API_KEY) {
       return res.json(noAnswer());
     }
