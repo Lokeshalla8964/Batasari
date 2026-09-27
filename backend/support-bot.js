@@ -27,7 +27,12 @@ const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 // questions, Claude Haiku 4.5 ("claude-haiku-4-5") costs roughly a
 // fifth as much and is very likely sufficient - but that is a cost
 // decision for the owner, not something to assume. One line to change.
-const { faqQuestions, faqPromptSection, faqAnswerFor } = require("./support-faqs.js");
+const {
+  faqQuestions,
+  faqPromptSection,
+  faqMatch,
+  chipQuestions,
+} = require("./support-faqs.js");
 
 const MODEL = "claude-opus-5";
 
@@ -212,6 +217,22 @@ async function fileBugQuietly(parsed, userId) {
 // ROUTE
 // ------------------------------------------------------------
 
+/// The reply when nothing Dari knows fits the question.
+function noAnswer() {
+  return {
+    success: true,
+    reply:
+      "I don't have an answer for that one yet. Tap \"Send to our " +
+      "team\" and they'll reply in My Support Tickets - or try one " +
+      "of these:",
+    escalate: false,
+    offerTicket: true,
+    category: "Other",
+    subject: "Support request",
+    suggestions: chipQuestions().slice(0, 4),
+  };
+}
+
 function registerSupportBot(app) {
   // The suggestion chips.
   //
@@ -234,16 +255,11 @@ function registerSupportBot(app) {
       });
     }
 
-    // A runaway or malicious client should not be able to send an
-    // unbounded conversation and bill the owner for it.
-    if (messages.length > 20) {
-      return res.status(400).json({
-        success: false,
-        message: "Conversation too long. Start a new chat.",
-      });
-    }
-
+    // Only the recent turns are sent on - enough for context, and a
+    // runaway client cannot bill the owner for an unbounded history.
+    // Trimmed rather than refused: refusing broke a long chat outright.
     const cleaned = messages
+      .slice(-20)
       .filter(
         (m) =>
           m &&
@@ -256,34 +272,45 @@ function registerSupportBot(app) {
         content: String(m.content).slice(0, 2000),
       }));
 
-    if (!cleaned.length || cleaned[0].role !== "user") {
+    // The app opens with Dari's own greeting and sends it as history,
+    // so a conversation can start with an assistant turn. That used to
+    // be refused with a 400 - which the app showed as "Could not reach
+    // support" for every message, suggested questions included. The
+    // leading assistant turns are dropped instead.
+    while (cleaned.length && cleaned[0].role !== "user") cleaned.shift();
+
+    if (!cleaned.length) {
       return res.status(400).json({
         success: false,
         message: "Conversation must start with a user message.",
       });
     }
 
-    // A suggested question is answered from the stored answer, without
-    // calling the model at all.
-    //
-    // The chips in the app are generated from support-faqs.js, so every
-    // one of them has an answer sitting right here. Sending them to the
-    // model anyway meant that while the model was unreachable - no key,
-    // no credit, a rate limit - every question the app itself suggested
-    // came back "unavailable" and turned into a support ticket. Now the
-    // common questions are answered instantly, for free, whatever state
-    // the model is in; only questions nobody wrote down go to it.
+    // Answered from support-faqs.js first - free, instant, and working
+    // whatever state the model is in. Suggested questions match word
+    // for word; typed ones match by keyword. Only a question nothing
+    // fits goes on to the model.
     const lastUser = [...cleaned].reverse().find((m) => m.role === "user");
-    const stored = lastUser ? faqAnswerFor(lastUser.content) : null;
+    const hit = lastUser ? faqMatch(lastUser.content) : null;
 
-    if (stored) {
+    if (hit) {
       return res.json({
         success: true,
-        reply: stored,
+        reply: hit.reply,
         escalate: false,
-        category: "Other",
-        subject: "FAQ",
+        offerTicket: Boolean(hit.ticket),
+        category: hit.ticket || "Other",
+        subject: "Support request",
+        suggestions: hit.suggestions,
       });
+    }
+
+    // Nothing written down fits, and there is no model to ask: say so,
+    // offer the questions Dari can answer, and let the traveller send
+    // it to the team with one tap rather than raising a ticket for
+    // every stray message.
+    if (!process.env.ANTHROPIC_API_KEY) {
+      return res.json(noAnswer());
     }
 
     try {
@@ -342,18 +369,9 @@ function registerSupportBot(app) {
         console.error("Support bot error:", error);
       }
 
-      // The assistant failing must never mean the user cannot reach a
-      // person. Every failure routes to a human.
-      return res.json({
-        success: true,
-        reply:
-          "Dari is unavailable right now. I can pass this to "
-          + "our team instead.",
-        escalate: true,
-        category: "Other",
-        subject: "Support request",
-        assistantUnavailable: true,
-      });
+      // The model failing must never mean the user cannot reach a
+      // person: the reply offers the team, one tap away.
+      return res.json(noAnswer());
     }
   });
 }

@@ -2,68 +2,154 @@
 // FREQUENTLY ASKED QUESTIONS
 // ============================================================
 //
-// The single source for both the suggestion chips in the app's chat and
-// the facts the assistant answers from.
+// What Dari, the support assistant, knows - and, while the model is
+// unfunded, everything it can answer. One file feeds three things:
 //
-// Why one file rather than a list in each
-// ---------------------------------------
-// A chip is a promise that the question behind it has an answer. If the
-// chips are written in the Flutter screen and the assistant's knowledge
-// is written in support-bot.js, the two drift - and that failure shows
-// up in the worst possible way: the traveller taps a question the app
-// itself suggested, the assistant does not know it, and raises a
-// support ticket. Better no chip than one that does that.
+//   - the suggestion chips in the app's chat (entries with chip: true)
+//   - the answer to any message, matched by keyword (faqMatch)
+//   - the facts folded into the model's prompt, for the day it is on
 //
-// So the chips are generated from this list, and the assistant's prompt
-// is built from this list. A question can only be offered if the answer
-// is sitting right here.
+// Matching by keyword is what makes this work without the model. The
+// old version answered only a chip's exact wording, so "how much is
+// premium" - the same question, typed - went to a model with no
+// credit and came back "unavailable". Now each answer lists the words
+// people actually use for it, and a typed question is scored against
+// every entry.
 //
-// Every answer is checked against the code, not written from memory.
-// Where a number appears, this is where it came from:
+// A keyword is either a phrase ("join request") or a list of words that
+// must all appear, in any order (["cancel", "ticket"]). Lists and
+// multi-word phrases outweigh single words, so "cancel my bus ticket"
+// lands on cancellations rather than on buses.
 //
-//   service fee 12% / 10%   backend/pricing.js SERVICE_FEE_*_PERCENT
-//   compare 2 / 5 buses     transport_selection_screen.dart
-//   connections 5 / no cap  premium_gate.dart freeConnectionLimit
-//   private messages        chat_screen.dart PremiumGate.require
-//   group size cap 15       create_group_screen.dart
-//   Rs 29 intro / Rs 49     GET /api/membership/plans
-//   routes covered          probed against GET /api/transport
-//   phone number rule       get_accepted_companion_contact()
+// Every answer describes the app as it is. Where a number appears,
+// this is where it came from:
+//
+//   Rs 9 intro / Rs 49        backend/pricing.js MEMBERSHIP_*
+//   1 or 3 months, 10% off    backend/pricing.js MEMBERSHIP_PLANS
+//   5 open join requests      enforce_free_request_limit (database)
+//   squads 15 / 100           create_group_screen.dart, squad limits
+//   support 24h / 4h          set_ticket_sla (database)
+//   phone number rule         get_accepted_companion_contact()
 //
 // If one of those changes, this file is wrong until it is changed too.
-// That is the cost of stating numbers to customers, and it is cheaper
-// than the alternative, which is an assistant that quotes a fee nobody
-// charges any more.
 
 const FAQS = [
   {
     id: "find-companions",
-    question: "How do I find travellers going the same way?",
+    chip: true,
+    question: "How do I find people going the same way?",
     answer:
-      "Open Connect from the bottom bar to see the trips other " +
-      "travellers have posted, or open a category in Explore and look " +
-      "at its Find Companions tab. When one suits you, send a request " +
-      "to join and the person who posted it decides.",
+      "Three places: the Connect tab lists every trip people have " +
+      "posted, each destination's page shows who's going there, and " +
+      "Explore has a \"Leaving soon\" row. Open a trip and tap Request " +
+      "to Join - once the organiser accepts, you're in a squad together " +
+      "with a group chat and a cost split.",
+    keywords: [
+      "find people", "travel buddy", "travel buddies", "companion",
+      "companions", "travel partner", "find travellers", "find travelers",
+      "same way", "going the same", "people going", "who is going",
+      "whos going", "travel with someone", "travel together", "solo",
+      "alone", "connect", "strangers", "meet people", "new people",
+    ],
+  },
+  {
+    id: "join-trip",
+    question: "How do I join someone's trip?",
+    answer:
+      "Open the trip - from Connect, Explore or a destination's page - " +
+      "and tap Request to Join. The person who posted it decides. When " +
+      "they accept, you're added to the trip's squad to chat, plan and " +
+      "split costs. You can see your requests in My trips on the home " +
+      "screen. Free accounts can have 5 open requests at a time; " +
+      "Premium has no limit.",
+    keywords: [
+      "join a trip", "join trip", "join someone", "join their trip",
+      "request to join", "join request", "my request", "requests",
+      "accepted", "accept my request", "pending", "declined",
+      ["join", "trip"],
+    ],
   },
   {
     id: "post-trip",
-    question: "How do I post my own trip for others to join?",
+    chip: true,
+    question: "How do I post my own trip?",
     answer:
-      "In Explore, open the category your trip fits and use Post a trip " +
-      "on the Find Companions tab. You set the city, destination, dates " +
-      "and how many spots are open, and other travellers can then ask " +
-      "to join you.",
+      "Tap Create at the bottom, then Post a trip - or open a " +
+      "destination and tap \"Post a trip to...\". Add where you're " +
+      "starting from, the dates and how many spots are open. People " +
+      "heading the same way can then ask to join, and you choose who " +
+      "comes.",
+    keywords: [
+      "post a trip", "post trip", "post my trip", "create a trip",
+      "create trip", "add a trip", "add trip", "my own trip", "host",
+      "organise", "organize", "organiser", "organizer",
+      ["post", "trip"], ["create", "trip"],
+    ],
+  },
+  {
+    id: "my-trips",
+    question: "Where can I see my trips?",
+    answer:
+      "Home -> My trips shows the trips you've posted and the ones " +
+      "you've asked to join, with whether each request is pending or " +
+      "accepted. Your squads are in the Chat tab.",
+    keywords: [
+      "my trips", "my trip", "trips i posted", "my bookings",
+      "my booking", "where are my", "see my trip", "upcoming trip",
+      "past trips", "trip history",
+    ],
+  },
+  {
+    id: "squads",
+    chip: true,
+    question: "What is a squad?",
+    answer:
+      "A squad is a private group for one trip: a group chat, the plan " +
+      "and a shared expense list. Start one from Create -> Start a " +
+      "squad, or from the Chat tab. Friends join with the squad's code " +
+      "(Chat -> Join with code). When you accept someone onto a trip " +
+      "you posted, they join its squad automatically. A squad holds up " +
+      "to 15 people, or 100 with Premium.",
+    keywords: [
+      "squad", "squads", "group", "groups", "group chat", "invite",
+      "invite code", "join code", "join with code", "add friends",
+      "add my friends", "friends",
+    ],
+  },
+  {
+    id: "split-costs",
+    chip: true,
+    question: "How do I split costs with my squad?",
+    answer:
+      "Open the squad, then Split costs -> Add expense: what it was, " +
+      "how much, and who paid. Batasari works out who owes whom in the " +
+      "fewest payments, and Pay by UPI opens your UPI app with the " +
+      "amount filled in. Add your UPI ID once so friends can pay you " +
+      "back. Batasari never holds the money.",
+    keywords: [
+      "split", "splitting", "expense", "expenses", "settle", "settle up",
+      "who owes", "owe", "owes", "upi", "pay back", "share cost",
+      "share the cost", "bill", "bills", "gpay", "phonepe", "paytm",
+      "split money", ["split", "money"], ["split", "friends"],
+    ],
   },
   {
     id: "premium",
+    chip: true,
     question: "What does Batasari Premium include?",
     answer:
       "Premium gets your support questions answered first - within " +
       "4 hours instead of 24 - lets you message any traveller one to " +
       "one, removes the limit of 5 open join requests, lets your " +
       "squads grow past 15 people to 100, and shows a Premium badge " +
-      "in your squads. Safety features, squad chat and splitting " +
-      "costs are free for everyone.",
+      "in your squads. Get it from Profile -> Batasari Premium. " +
+      "Safety features, squad chat and splitting costs stay free for " +
+      "everyone.",
+    keywords: [
+      "premium", "membership", "member", "subscription", "subscribe",
+      "upgrade", "benefits", "perks", "features", "pro",
+      ["premium", "include"], ["premium", "get"], ["premium", "why"],
+    ],
   },
   {
     id: "premium-price",
@@ -74,88 +160,474 @@ const FAQS = [
       "it is Rs 49 a month. You can pay for 1 month or 3 months, and " +
       "3 months is 10% cheaper. Nothing in the app requires Premium " +
       "to travel or to stay safe.",
+    keywords: [
+      "premium price", "premium cost", "price of premium",
+      "cost of premium", "9 rupees", "rs 9", "49",
+      ["premium", "cost"], ["premium", "price"], ["premium", "how much"],
+      ["premium", "rupees"], ["premium", "rs"], ["premium", "pay"],
+      ["membership", "cost"], ["membership", "price"],
+      ["3", "months"], ["three", "months"], ["1", "month"],
+    ],
+  },
+  {
+    id: "premium-renew",
+    question: "Does Premium renew automatically?",
+    answer:
+      "No. You pay once for 1 or 3 months and it simply ends when that " +
+      "time is up - nothing is charged again unless you choose to " +
+      "renew. Your squads, chats and trips stay; only the Premium " +
+      "extras stop.",
+    keywords: [
+      "renew", "renewal", "auto renew", "autopay", "auto pay",
+      "auto debit", "cancel premium", "stop premium", "unsubscribe",
+      "expire", "expires", "expiry", "charged again",
+      ["cancel", "premium"], ["cancel", "membership"],
+      ["cancel", "subscription"],
+    ],
+  },
+  {
+    id: "payment-failed",
+    question: "My payment failed but money was deducted",
+    ticket: "Payment Issue",
+    answer:
+      "Sorry about that. If money left your account but the payment " +
+      "shows as failed, the bank normally returns it on its own within " +
+      "about a week. If you paid for Premium and it hasn't turned on, " +
+      "send this to our team with the date and amount and we'll check " +
+      "it.",
+    keywords: [
+      "payment failed", "payment fail", "payment not", "money deducted",
+      "deducted", "amount deducted", "debited", "charged twice",
+      "double charged", "payment issue", "payment problem",
+      "transaction failed", "refund", "refunds", "money back",
+      "not activated", ["paid", "not"], ["payment", "pending"],
+    ],
+  },
+  {
+    id: "bookings",
+    chip: true,
+    question: "Can I book buses, trains or flights here?",
+    answer:
+      "Batasari compares - it doesn't sell tickets. Train and flight " +
+      "fares are live, and tapping one opens the site that sells it. " +
+      "For buses, Batasari shows the sites that run that route - " +
+      "TGSRTC, APSRTC, redBus, NueGo, FlixBus and more - side by side " +
+      "so you can pick. The booking, payment and ticket are with that " +
+      "site.",
+    keywords: [
+      "book", "booking", "ticket", "tickets", "bus", "buses", "train",
+      "trains", "flight", "flights", "irctc", "redbus", "abhibus",
+      "tgsrtc", "apsrtc", "rtc", "nuego", "flixbus", "reserve", "seat",
+      "seats", "transport",
+    ],
+  },
+  {
+    id: "cancel-booking",
+    question: "How do I cancel a ticket or get my ticket refunded?",
+    answer:
+      "Tickets are booked on the site you chose - IRCTC, redBus, " +
+      "TGSRTC and so on - so cancelling and refunds happen there: use " +
+      "that site or app, or the confirmation email they sent you. " +
+      "Batasari can't cancel them because it never held the booking.",
+    keywords: [
+      "cancellation", "cancel my booking", "cancel booking",
+      "cancel ticket", "ticket refund",
+      ["cancel", "ticket"], ["cancel", "booking"], ["cancel", "bus"],
+      ["cancel", "train"], ["cancel", "flight"], ["refund", "ticket"],
+      ["refund", "booking"], ["refund", "bus"], ["refund", "train"],
+    ],
+  },
+  {
+    id: "fares-live",
+    question: "Are the prices shown real?",
+    answer:
+      "Train and flight fares come live and are marked LIVE. Bus, " +
+      "driving, stay and food figures in Compare costs are typical " +
+      "estimates, marked ESTIMATE - good for comparing ideas, not a " +
+      "quote. Batasari never shows made-up bus fares; it links you to " +
+      "the sites that sell them.",
+    keywords: [
+      "real price", "real prices", "live price", "live fare", "fares",
+      "fare", "accurate", "estimate", "estimates", "correct price",
+      "prices real", "dummy", ["price", "real"], ["price", "fake"],
+      ["price", "wrong"], ["prices", "wrong"],
+    ],
+  },
+  {
+    id: "compare-costs",
+    chip: true,
+    question: "How do I work out what a trip will cost?",
+    answer:
+      "Create -> Compare costs. Pick where from, where to, the dates " +
+      "and how many people, and it shows every way to go - train, bus, " +
+      "shared car, flight - plus stay and food, per person, with the " +
+      "cheapest and a comfortable option at the top.",
+    keywords: [
+      "budget", "trip cost", "cost of trip", "cost of a trip",
+      "how much will", "estimate cost", "compare", "compare costs",
+      "planner", "plan my trip", "plan a trip", "itinerary", "cheapest",
+      "cheap", "expensive", "calculate", ["trip", "cost"],
+      ["trip", "how much"],
+    ],
+  },
+  {
+    id: "nearby",
+    question: "How does Nearby work?",
+    answer:
+      "Home -> Nearby shows real places around you - sights, food, " +
+      "stays, and hospitals and police under Emergency - from " +
+      "OpenStreetMap, with call and directions buttons. Allow location " +
+      "when asked. Every destination's page has the same list for that " +
+      "place.",
+    keywords: [
+      "near me", "nearby", "near by", "around me", "restaurants",
+      "restaurant", "food", "places near", "location", "gps", "map",
+      "directions", "hospital", "hospitals", "petrol", "atm",
+    ],
+  },
+  {
+    id: "stays",
+    question: "Can I book hotels?",
+    answer:
+      "Not inside Batasari yet. Compare costs gives typical stay " +
+      "prices per person, and Nearby -> Stays lists real hotels and " +
+      "guest houses around a place, with their phone numbers where " +
+      "known. Book with them directly or on your usual hotel site.",
+    keywords: [
+      "hotel", "hotels", "stay", "stays", "room", "rooms",
+      "accommodation", "lodge", "resort", "hostel", "homestay",
+      "book hotel", "oyo",
+    ],
   },
   {
     id: "phone-privacy",
     question: "Can other travellers see my phone number?",
     answer:
       "No. A number is only shared once both people have agreed - that " +
-      "is, after a request to join a trip has been accepted. Anyone just " +
-      "browsing trips cannot see it, and nor can someone whose request " +
-      "you have not accepted.",
-  },
-  {
-    id: "fares-live",
-    question: "Are the bus fares shown real?",
-    answer:
-      "Not on every route yet. Some fares are demonstration data while " +
-      "we finish connecting a bus supplier, and the app marks those " +
-      "where they appear. We would rather tell you that than have you " +
-      "turn up for a bus at a price we cannot honour.",
-  },
-  {
-    id: "routes",
-    question: "Which routes have buses right now?",
-    answer:
-      "Buses are mapped from Hyderabad to Ananthagiri Hills, Tirupati " +
-      "and Araku Valley so far, and more are added as supplier " +
-      "integrations are approved. You can still plan a trip and find " +
-      "travel companions for any destination in Explore.",
+      "is, after a request to join a trip has been accepted. Anyone " +
+      "just browsing trips cannot see it, and nor can someone whose " +
+      "request you have not accepted.",
+    keywords: [
+      "phone number", "my number", "mobile number", "contact number",
+      "privacy", "private", "see my number", "personal details",
+      "who can see", "data", ["see", "number"], ["share", "number"],
+    ],
   },
   {
     id: "safety",
+    chip: true,
     question: "What safety features are there?",
     answer:
-      "Safety on the home screen has emergency contacts, a direct call " +
-      "to 112, and Safe mode. You can block or report any traveller " +
-      "from their profile. All of it is free - none of it is behind " +
-      "Premium.",
+      "Home -> Safety has your emergency contacts, a one-tap call to " +
+      "112, and Safe mode. Nearby -> Emergency lists the closest " +
+      "hospitals and police. You can report a squad or a one-to-one " +
+      "conversation from its info screen. All of it is free. In an " +
+      "emergency, call 112 first.",
+    keywords: [
+      "safety", "safe", "emergency", "sos", "112", "police", "danger",
+      "unsafe", "harass", "harassment", "harassing", "report", "block",
+      "women", "girls",
+    ],
   },
   {
-    id: "my-trips",
-    question: "Where do I see the trips I have planned?",
+    id: "scams",
+    chip: true,
+    question: "How do I stay safe from scams?",
     answer:
-      "My trips on the home screen keeps everything you have planned or " +
-      "booked, with the itinerary, transport and stay for each one.",
+      "Never pay a stranger in advance to \"book\" a trip, a seat or a " +
+      "hotel for you, and never share an OTP, your UPI PIN or bank " +
+      "details - Batasari will never ask for them. Pay your own share " +
+      "only after you've met, and only through Split costs in your " +
+      "squad. Meet first in a public place, and tell someone at home " +
+      "your plan. If anyone asks for money or pushes you to move to " +
+      "another app, report the squad or conversation from its info " +
+      "screen.",
+    keywords: [
+      "scam", "scams", "scammer", "fraud", "fake", "cheat", "cheated",
+      "cheating", "suspicious", "trust", "advance", "advance payment",
+      "otp", "upi pin", "asking money", "asked money", "asking for money",
+      "send money", ["ask", "money"], ["asking", "money"],
+      ["asked", "money"], ["pay", "advance"],
+    ],
+  },
+  {
+    id: "posts",
+    question: "How do I post, edit or delete a travel post?",
+    answer:
+      "Home -> Post opens Travel Humour. Tap + to share a photo or a " +
+      "meme. On your own post, the menu (the three dots) has Edit " +
+      "caption and Delete post.",
+    keywords: [
+      "post a photo", "photo", "photos", "pic", "pics", "meme", "memes",
+      "humour", "humor", "travel post", "my post", "edit post",
+      "delete post", "caption", "feed", "reel", "reels",
+      ["delete", "post"], ["edit", "post"],
+    ],
+  },
+  {
+    id: "instagram",
+    question: "Can I share my trip on Instagram?",
+    answer:
+      "Yes. In a squad, open Trip recap to make a card of your trip " +
+      "and share it straight to your Instagram story. Trips and posts " +
+      "also have a share button for WhatsApp and anything else on " +
+      "your phone.",
+    keywords: [
+      "instagram", "insta", "story", "stories", "share", "whatsapp",
+      "recap", "facebook", "snapchat",
+    ],
+  },
+  {
+    id: "bikers",
+    question: "What is Bikers?",
+    answer:
+      "Bikers is for ride groups. Home -> Bikers shows the rides " +
+      "people have posted, and Create -> Post a ride finds riders for " +
+      "yours. Joining works like any trip: request, get accepted, ride " +
+      "together.",
+    keywords: [
+      "bike", "bikes", "biker", "bikers", "ride", "rides", "riding",
+      "rider", "riders", "motorcycle", "bullet", "royal enfield",
+      "road trip",
+    ],
+  },
+  {
+    id: "account",
+    question: "How do I sign in or change my profile?",
+    answer:
+      "Sign in with your email or mobile number - you're sent a " +
+      "6-digit code, no password needed. Profile -> Edit Profile " +
+      "changes your name, photo and details.",
+    keywords: [
+      "sign in", "signin", "login", "log in", "sign up", "signup",
+      "register", "otp", "code not", "verification code", "account",
+      ["otp", "not"], ["otp", "received"], ["otp", "late"], ["code", "not"],
+      "profile", "edit profile", "change name", "profile photo",
+      "profile picture", "password", "logout", "log out", "sign out",
+    ],
+  },
+  {
+    id: "delete-account",
+    question: "How do I delete my account?",
+    ticket: "Account Issue",
+    answer:
+      "Send a request to our team using the button below and we'll " +
+      "delete your account and your data. You'll get a reply in My " +
+      "Support Tickets when it's done.",
+    keywords: [
+      "delete account", "delete my account", "remove account",
+      "remove my account", "close account", "close my account",
+      "deactivate", "delete my data", "erase",
+      ["delete", "account"], ["remove", "account"],
+    ],
+  },
+  {
+    id: "free",
+    question: "Is Batasari free?",
+    answer:
+      "Yes. Finding and posting trips, squads, chat, splitting costs, " +
+      "Nearby, Compare costs and every safety feature are free. " +
+      "Premium (Rs 9 a month for now) only adds extras like one-to-one " +
+      "messages and faster support.",
+    keywords: [
+      "free", "free to use", "cost money", "is it free", "paid app",
+      "charges", "hidden charges",
+    ],
+  },
+  {
+    id: "destinations",
+    question: "Which places does Batasari cover?",
+    answer:
+      "You can post a trip to anywhere. Explore has guides for places " +
+      "across Telangana and Andhra Pradesh - Ananthagiri Hills, Araku, " +
+      "Tirupati, Srisailam, Warangal, Gandikota, Bhadrachalam and more " +
+      "- each with who's going, what's nearby and what it costs.",
+    keywords: [
+      "destinations", "destination", "places", "where to go", "cities",
+      "city", "telangana", "andhra", "weekend", "getaway", "tourist",
+      "visit", "explore", "suggest a place", "recommend",
+    ],
+  },
+  {
+    id: "website",
+    question: "Can I use Batasari on the web?",
+    answer:
+      "Yes - app.batasariapp.com works in any browser, including on " +
+      "iPhone. You can look around without signing in; sign in to " +
+      "post, join or chat.",
+    keywords: [
+      "website", "web", "browser", "laptop", "computer", "desktop",
+      "iphone", "ios", "apple",
+    ],
+  },
+  {
+    id: "bug",
+    question: "Something isn't working in the app",
+    ticket: "Other",
+    answer:
+      "Sorry about that. Try closing and reopening the app, and check " +
+      "your internet connection. If it still happens, send it to our " +
+      "team using the button below - say what you tapped and what went " +
+      "wrong.",
+    keywords: [
+      "bug", "not working", "doesnt work", "does not work", "crash",
+      "crashes", "crashed", "error", "stuck", "broken", "glitch",
+      "not loading", "not opening", "wont open", "freeze", "slow",
+      "blank", "problem", "issue",
+    ],
+  },
+  {
+    id: "contact-team",
+    question: "How do I reach the support team?",
+    ticket: "Other",
+    answer:
+      "Send your question to our team using the button below, or go to " +
+      "Profile -> Help & Support -> Raise a Support Ticket. Replies " +
+      "appear in My Support Tickets - within 24 hours, or 4 hours with " +
+      "Premium.",
+    keywords: [
+      "human", "real person", "agent", "talk to", "speak to",
+      "customer care", "customer service", "support team", "contact",
+      "call", "helpline", "email", "complaint", "complain", "executive",
+      "support", "team", "someone",
+    ],
   },
 ];
 
-/// The chips the app shows.
-///
-/// Questions only. The answers stay on the server so there is one copy
-/// of them, and so the assistant is the thing that says them - a chip
-/// that rendered its own canned answer would be a second voice that
-/// cannot be corrected without shipping a new app build.
-function faqQuestions() {
-  return FAQS.map((f) => ({ id: f.id, question: f.question }));
+// ------------------------------------------------------------
+// MATCHING
+// ------------------------------------------------------------
+
+const GREETING = /^(hi+|hey+|hello+|helo|hii+|namaste|namaskaram|good (morning|afternoon|evening)|yo|sup)\b[\s!.]*$/;
+const THANKS = /^(thanks?|thank you|thx|ty|ok+|okay|cool|great|nice|got it|super|done)\b[\s!.]*$/;
+
+function normalise(text) {
+  return String(text || "")
+    .toLowerCase()
+    .replace(/[’']/g, "")
+    .replace(/[^a-z0-9₹\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-/// Folded into the assistant's system prompt, so it answers these
-/// consistently rather than deciding afresh each time whether it knows
-/// them well enough.
+function hasPhrase(text, phrase) {
+  // Whole words, with an optional plural "s" on the last one.
+  const escaped = phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(^| )${escaped}s?( |$)`).test(text);
+}
+
+function scoreOf(faq, text) {
+  let score = 0;
+
+  for (const k of faq.keywords || []) {
+    if (Array.isArray(k)) {
+      if (k.every((w) => hasPhrase(text, w))) score += 3;
+    } else if (hasPhrase(text, k)) {
+      score += k.includes(" ") ? 3 : 2;
+    }
+  }
+
+  return score;
+}
+
+function chipQuestions() {
+  return FAQS.filter((f) => f.chip).map((f) => f.question);
+}
+
+/// Up to [n] questions to offer next, best related first, then the
+/// popular ones - never the one just answered.
+function suggestionsAfter(ranked, answeredId, n = 3) {
+  const out = [];
+
+  for (const r of ranked) {
+    if (out.length >= n) break;
+    if (r.faq.id !== answeredId && r.score > 0) out.push(r.faq.question);
+  }
+
+  for (const q of chipQuestions()) {
+    if (out.length >= n) break;
+    const f = FAQS.find((x) => x.question === q);
+    if (f.id !== answeredId && !out.includes(q)) out.push(q);
+  }
+
+  return out;
+}
+
+/// The reply for a message, or null when nothing fits well enough and
+/// it should go to the model or the team.
+///
+/// Returns { reply, faqId, ticket, suggestions }. `ticket` is the
+/// ticket category when the answer's own advice is "send this to the
+/// team" - the app shows a button for it.
+function faqMatch(message) {
+  const text = normalise(message);
+
+  if (!text) return null;
+
+  if (GREETING.test(text)) {
+    return {
+      reply:
+        "Hi! I'm Dari. Ask me anything about Batasari - finding people " +
+        "to travel with, squads, splitting costs, Premium, payments or " +
+        "safety.",
+      faqId: "greeting",
+      ticket: null,
+      suggestions: chipQuestions().slice(0, 4),
+    };
+  }
+
+  if (THANKS.test(text)) {
+    return {
+      reply: "Happy to help. Anything else?",
+      faqId: "thanks",
+      ticket: null,
+      suggestions: chipQuestions().slice(0, 3),
+    };
+  }
+
+  // A chip's exact wording always gets its own answer.
+  const exact = FAQS.find((f) => normalise(f.question) === text);
+
+  const ranked = FAQS.map((faq) => ({ faq, score: scoreOf(faq, text) }))
+    .sort((a, b) => b.score - a.score);
+
+  const best = exact ? { faq: exact, score: 99 } : ranked[0];
+
+  if (!best || best.score < 2) return null;
+
+  return {
+    reply: best.faq.answer,
+    faqId: best.faq.id,
+    ticket: best.faq.ticket || null,
+    suggestions: suggestionsAfter(ranked, best.faq.id),
+  };
+}
+
+/// Kept for callers of the old exact-match helper.
+function faqAnswerFor(message) {
+  const hit = faqMatch(message);
+  return hit ? hit.reply : null;
+}
+
+/// The chips the app shows when a chat opens.
+function faqQuestions() {
+  return FAQS.filter((f) => f.chip).map((f) => ({
+    id: f.id,
+    question: f.question,
+  }));
+}
+
+/// Folded into the model's system prompt, so it answers these the
+/// same way.
 function faqPromptSection() {
   return FAQS.map((f) => `Q: ${f.question}\nA: ${f.answer}`).join("\n\n");
 }
 
-/// The stored answer when a message is one of the suggested questions,
-/// word for word - which is what tapping a suggestion chip sends.
-///
-/// Matched exactly (case and spacing aside), never fuzzily: an answer
-/// to a question the traveller did not quite ask is worse than handing
-/// it to the assistant or a person.
-function faqAnswerFor(message) {
-  const wanted = String(message || "")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, " ");
-
-  if (!wanted) return null;
-
-  const hit = FAQS.find(
-    (f) => f.question.trim().toLowerCase().replace(/\s+/g, " ") === wanted
-  );
-
-  return hit ? hit.answer : null;
-}
-
-module.exports = { FAQS, faqQuestions, faqPromptSection, faqAnswerFor };
+module.exports = {
+  FAQS,
+  faqQuestions,
+  faqPromptSection,
+  faqAnswerFor,
+  faqMatch,
+  chipQuestions,
+};
