@@ -522,10 +522,21 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
                                 )
                               : null,
                         ),
-                        title: Text(
-                          m.userId == SquadService.myUserId
-                              ? "${m.displayName} (you)"
-                              : m.displayName,
+                        title: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                m.userId == SquadService.myUserId
+                                    ? "${m.displayName} (you)"
+                                    : m.displayName,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (m.isPremium) ...[
+                              const SizedBox(width: 6),
+                              const _PremiumBadge(),
+                            ],
+                          ],
                         ),
                         subtitle: m.isOwner && !_squad.isDirect
                             ? const Text("Organiser")
@@ -599,6 +610,30 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
       ),
       clipBehavior: Clip.antiAlias,
       child: child,
+    );
+  }
+}
+
+class _PremiumBadge extends StatelessWidget {
+  const _PremiumBadge();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: AppTheme.gold,
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: const Text(
+        "PREMIUM",
+        style: TextStyle(
+          fontSize: 9,
+          fontWeight: FontWeight.w900,
+          color: Colors.white,
+          letterSpacing: 0.5,
+        ),
+      ),
     );
   }
 }

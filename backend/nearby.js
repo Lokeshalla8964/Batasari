@@ -1,0 +1,359 @@
+// ============================================================
+// NEARBY PLACES - LIVE, FROM OPENSTREETMAP
+// ============================================================
+//
+// GET /api/nearby?lat=17.36&lng=78.47&category=sights&radius=5000
+//
+// Real places around a point: sights, food, stays, and emergency
+// services, with exact distances. Replaces the hand-written lists in
+// destination_data.dart, which knew five places per destination, had
+// distances written by eye, and - because Home's "Nearby" opened the
+// first destination in the list when you had no trip planned - showed
+// most people places around Ananthagiri Hills wherever they were.
+//
+// WHY OPENSTREETMAP
+// -----------------
+// Free, no API key, no billing account, and good coverage here: a test
+// around Charminar returned the Nizam's Museum, police stations and
+// hospitals by name. Google Places would be richer and costs money per
+// request, which this app does not have.
+//
+// The price of free is etiquette. The public Overpass servers ask for
+// an identifying User-Agent, modest query sizes, and no hammering - so
+// every answer is cached, keyed on a rounded position, and a second
+// server is tried only when the first fails.
+//
+// ATTRIBUTION
+// -----------
+// OpenStreetMap data is ODbL-licensed: any screen showing it must say
+// "© OpenStreetMap contributors". The app does; the response carries
+// the line so it cannot be forgotten.
+
+const { createClient } = require("@supabase/supabase-js");
+
+const OVERPASS_SERVERS = [
+  "https://overpass-api.de/api/interpreter",
+  "https://overpass.kumi.systems/api/interpreter",
+];
+
+const USER_AGENT = "Batasari/1.0 (support@batasariapp.com)";
+
+// Default search radius per category, in metres. Sights are worth a
+// longer trip than a cup of tea; emergency help is worth a longer one
+// than either.
+const DEFAULT_RADIUS = {
+  sights: 10000,
+  food: 3000,
+  stays: 8000,
+  emergency: 10000,
+};
+
+const MAX_RADIUS = 30000;
+
+// Results live six hours. Places do not move; a museum's opening hours
+// changing within the afternoon is not a risk worth another query to a
+// free public server.
+const CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
+// The persistent cache (nearby_cache in Supabase) keeps an area for a
+// week. The in-memory map above is only a fast first check that dies
+// with the function instance; this is the one that makes a slow free
+// server tolerable.
+const STORE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+function makeStore() {
+  if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return null;
+  }
+
+  return createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_SERVICE_ROLE_KEY
+  );
+}
+
+async function readStore(db, key) {
+  if (!db) return null;
+
+  try {
+    const { data } = await db
+      .from("nearby_cache")
+      .select("body, fetched_at")
+      .eq("key", key)
+      .maybeSingle();
+
+    if (!data) return null;
+
+    return { at: new Date(data.fetched_at).getTime(), body: data.body };
+  } catch {
+    return null;
+  }
+}
+
+function writeStore(db, key, body) {
+  if (!db) return;
+
+  db.from("nearby_cache")
+    .upsert({ key, body, fetched_at: new Date().toISOString() })
+    .then(({ error }) => {
+      if (error) console.error("[nearby] cache write failed:", error.message);
+    });
+}
+const CACHE_MAX = 500;
+const cache = new Map();
+
+// Names that describe what a place is rather than which place it is.
+// OSM is full of nodes named just "Masjid" or "Temple"; a list of eight
+// of them tells a traveller nothing and buries the ones with names.
+const GENERIC_NAMES = new Set([
+  "masjid", "mandir", "temple", "church", "mosque", "dargah", "gurudwara",
+  "hospital", "clinic", "hotel", "restaurant", "lodge", "cafe", "café",
+  "park", "police station", "pharmacy", "medical", "medical shop", "atm",
+  "petrol bunk", "petrol pump", "bus stop", "view point", "viewpoint",
+]);
+
+function queryFor(category, lat, lng, radius) {
+  const around = `(around:${radius},${lat},${lng})`;
+
+  const parts = {
+    sights: [
+      `nwr["tourism"~"^(attraction|viewpoint|museum|zoo|theme_park|gallery)$"]${around};`,
+      `nwr["historic"~"^(monument|fort|castle|memorial|archaeological_site|ruins|palace)$"]${around};`,
+      `nwr["natural"~"^(waterfall|peak|cave_entrance|beach)$"]["name"]${around};`,
+      `nwr["leisure"~"^(park|nature_reserve)$"]["name"]${around};`,
+      // Places of worship only when notable enough to have a Wikipedia
+      // or Wikidata entry - otherwise every neighbourhood shrine in a
+      // 15 km radius drowns the list.
+      `nwr["amenity"="place_of_worship"]["wikidata"]${around};`,
+    ],
+    food: [
+      `nwr["amenity"~"^(restaurant|cafe|fast_food)$"]["name"]${around};`,
+    ],
+    stays: [
+      `nwr["tourism"~"^(hotel|guest_house|hostel|resort|motel)$"]["name"]${around};`,
+    ],
+    emergency: [
+      `nwr["amenity"~"^(hospital|clinic|police|pharmacy|fire_station)$"]["name"]${around};`,
+    ],
+  };
+
+  return `[out:json][timeout:8];(${(parts[category] || parts.sights).join("")});out center tags 120;`;
+}
+
+function kindOf(tags) {
+  const t = tags || {};
+
+  if (t.amenity === "place_of_worship") {
+    return ({ hindu: "Temple", muslim: "Mosque", christian: "Church",
+              sikh: "Gurudwara", buddhist: "Buddhist site", jain: "Jain temple" })[t.religion]
+      || "Place of worship";
+  }
+
+  const labels = {
+    viewpoint: "Viewpoint", museum: "Museum", attraction: "Attraction",
+    zoo: "Zoo", theme_park: "Theme park", gallery: "Gallery",
+    monument: "Monument", fort: "Fort", castle: "Fort", memorial: "Memorial",
+    archaeological_site: "Heritage site", ruins: "Ruins", palace: "Palace",
+    waterfall: "Waterfall", peak: "Hilltop", cave_entrance: "Cave", beach: "Beach",
+    park: "Park", nature_reserve: "Nature reserve",
+    restaurant: "Restaurant", cafe: "Café", fast_food: "Quick bites",
+    hotel: "Hotel", guest_house: "Guest house", hostel: "Hostel",
+    resort: "Resort", motel: "Motel",
+    hospital: "Hospital", clinic: "Clinic", police: "Police",
+    pharmacy: "Pharmacy", fire_station: "Fire station",
+  };
+
+  const key = t.tourism || t.historic || t.natural || t.leisure || t.amenity;
+
+  return labels[key] || "Place";
+}
+
+function metresBetween(lat1, lng1, lat2, lng2) {
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+
+  return Math.round(2 * 6371000 * Math.asin(Math.sqrt(a)));
+}
+
+function shape(elements, lat, lng) {
+  const byName = new Map();
+
+  for (const el of elements || []) {
+    const tags = el.tags || {};
+    const name = (tags["name:en"] || tags.name || "").trim();
+
+    if (name.length < 3 || GENERIC_NAMES.has(name.toLowerCase())) continue;
+
+    const pLat = el.lat ?? el.center?.lat;
+    const pLng = el.lon ?? el.center?.lon;
+
+    if (typeof pLat !== "number" || typeof pLng !== "number") continue;
+
+    const place = {
+      id: `${el.type}/${el.id}`,
+      name,
+      kind: kindOf(tags),
+      lat: pLat,
+      lng: pLng,
+      distanceM: metresBetween(lat, lng, pLat, pLng),
+      notable: Boolean(tags.wikidata || tags.wikipedia),
+      openingHours: tags.opening_hours || null,
+      phone: tags.phone || tags["contact:phone"] || null,
+      website: tags.website || tags["contact:website"] || null,
+    };
+
+    // The same place is often mapped twice - a node and the building
+    // around it. Keep whichever is closer.
+    const key = name.toLowerCase();
+    const existing = byName.get(key);
+
+    if (!existing || place.distanceM < existing.distanceM) {
+      byName.set(key, place);
+    }
+  }
+
+  // Notable first, then nearest: the fort people travel for belongs
+  // above the café that happens to be a hundred metres closer.
+  return [...byName.values()]
+    .sort((a, b) =>
+      a.notable !== b.notable ? (a.notable ? -1 : 1) : a.distanceM - b.distanceM
+    )
+    .slice(0, 60);
+}
+
+// The serverless function this runs in is killed at 10 seconds, so the
+// whole lookup - first server, and the fallback if it fails - shares
+// one 8.5-second budget rather than each server getting its own.
+const LOOKUP_BUDGET_MS = 8500;
+
+async function overpass(query) {
+  let lastError = null;
+  const deadline = Date.now() + LOOKUP_BUDGET_MS;
+
+  for (const server of OVERPASS_SERVERS) {
+    const remaining = deadline - Date.now();
+
+    if (remaining < 1500) break;
+
+    try {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), remaining);
+
+      const response = await fetch(server, {
+        method: "POST",
+        headers: {
+          "User-Agent": USER_AGENT,
+          "Content-Type": "application/x-www-form-urlencoded",
+        },
+        body: "data=" + encodeURIComponent(query),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timer);
+
+      if (!response.ok) {
+        lastError = new Error(`Overpass ${response.status}`);
+        continue;
+      }
+
+      const json = await response.json();
+
+      return json.elements || [];
+    } catch (error) {
+      lastError = error;
+    }
+  }
+
+  throw lastError || new Error("No Overpass server answered");
+}
+
+function cacheKey(category, lat, lng, radius) {
+  return `${category}:${lat.toFixed(2)}:${lng.toFixed(2)}:${radius}`;
+}
+
+function registerNearby(app) {
+  const db = makeStore();
+
+  app.get("/api/nearby", async (req, res) => {
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+    const category = String(req.query.category || "sights");
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
+        Math.abs(lat) > 90 || Math.abs(lng) > 180) {
+      return res.status(400).json({ success: false, message: "lat and lng are required." });
+    }
+
+    if (!DEFAULT_RADIUS[category]) {
+      return res.status(400).json({ success: false, message: "Unknown category." });
+    }
+
+    const radius = Math.min(
+      MAX_RADIUS,
+      Math.max(500, Number(req.query.radius) || DEFAULT_RADIUS[category])
+    );
+
+    // Rounded to ~1 km so travellers standing near each other share a
+    // cached answer instead of each costing the public server a query.
+    const key = cacheKey(category, lat, lng, radius);
+    let hit = cache.get(key);
+
+    if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
+      return res.json({ success: true, cached: true, ...hit.body });
+    }
+
+    const stored = await readStore(db, key);
+
+    if (stored && Date.now() - stored.at < STORE_TTL_MS) {
+      cache.set(key, stored);
+      return res.json({ success: true, cached: true, ...stored.body });
+    }
+
+    hit = hit || stored;
+
+    try {
+      const elements = await overpass(queryFor(category, lat, lng, radius));
+
+      const body = {
+        category,
+        radius,
+        places: shape(elements, lat, lng),
+        attribution: "© OpenStreetMap contributors",
+      };
+
+      if (cache.size >= CACHE_MAX) {
+        cache.delete(cache.keys().next().value);
+      }
+
+      cache.set(key, { at: Date.now(), body });
+      writeStore(db, key, body);
+
+      return res.json({ success: true, cached: false, ...body });
+    } catch (error) {
+      console.error("[nearby] lookup failed:", error.message);
+
+      // A stale answer beats none for someone standing somewhere
+      // unfamiliar looking for a hospital.
+      if (hit) {
+        return res.json({ success: true, cached: true, stale: true, ...hit.body });
+      }
+
+      return res.status(502).json({
+        success: false,
+        message: "Nearby places are unavailable right now. Try again shortly.",
+      });
+    }
+  });
+}
+
+module.exports = {
+  registerNearby,
+  DEFAULT_RADIUS,
+  cacheKey,
+  _shape: shape,
+  _queryFor: queryFor,
+};

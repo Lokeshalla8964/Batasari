@@ -443,23 +443,49 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
               const SizedBox(height: 14),
             ],
 
+            // Only what the app actually does, each enforced where it
+            // can't be skipped. This list used to lead with a lower
+            // booking fee on tickets Batasari does not sell, promise
+            // push notifications the app has no way to send, and
+            // offer to remove a request limit nothing enforced.
             const _BenefitRow(
-              icon: Icons.percent,
-              title: "10% booking fee instead of 12%",
-              subtitle: "On every bus, train, flight, cab and hotel booking.",
+              icon: Icons.chat_bubble_outline,
+              title: "Message any traveller",
+              subtitle:
+                  "Ask an organiser about the trip before you commit. "
+                  "Replying to messages is always free.",
+            ),
+            const _BenefitRow(
+              icon: Icons.all_inclusive,
+              title: "Unlimited join requests",
+              subtitle: "Free accounts can have 5 waiting for an answer.",
+            ),
+            const _BenefitRow(
+              icon: Icons.groups_outlined,
+              title: "Squads of up to 100",
+              subtitle: "Free squads top out at 15 people.",
             ),
             const _BenefitRow(
               icon: Icons.headset_mic_outlined,
-              title: "Faster support",
-              subtitle: "Non-urgent questions get answered sooner.",
+              title: "Priority support",
+              subtitle: "Answered within 4 hours instead of 24.",
             ),
             const _BenefitRow(
-              icon: Icons.notifications_active_outlined,
-              title: "Instant notifications",
-              subtitle:
-                  "Trip and booking updates arrive right away, not in a "
-                  "daily summary. Safety alerts are always instant for "
-                  "everyone, paid or not.",
+              icon: Icons.workspace_premium_outlined,
+              title: "Premium badge",
+              subtitle: "Shown next to your name in every squad.",
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                "Squad chat, splitting costs, trip recaps and every safety "
+                "feature stay free for everyone.",
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.grey.shade600,
+                  height: 1.4,
+                ),
+              ),
             ),
 
             const SizedBox(height: 26),

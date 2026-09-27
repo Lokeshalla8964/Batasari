@@ -46,7 +46,7 @@ class PremiumUpsellDialog extends StatelessWidget {
             const SizedBox(height: 16),
 
             const Text(
-              "Travel more, pay less",
+              "Travel with more people",
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
@@ -67,13 +67,15 @@ class PremiumUpsellDialog extends StatelessWidget {
 
             const SizedBox(height: 18),
 
-            const _Benefit(text: "10% booking fee instead of 12%"),
-            const _Benefit(text: "Faster support responses"),
-            const _Benefit(
-              text:
-                  "Instant notifications, not the 9:00 PM daily digest "
-                  "- safety alerts are always instant for everyone",
-            ),
+            // Every line here is something the app actually does. The
+            // list used to open with a lower booking fee on tickets
+            // Batasari no longer sells, and promised push notifications
+            // from an app that has none.
+            const _Benefit(text: "Message any traveller one to one"),
+            const _Benefit(text: "Unlimited join requests (free: 5 at a time)"),
+            const _Benefit(text: "Squads of up to 100 people (free: 15)"),
+            const _Benefit(text: "Support answers within 4 hours, not 24"),
+            const _Benefit(text: "Premium badge in your squads"),
 
             const SizedBox(height: 22),
 

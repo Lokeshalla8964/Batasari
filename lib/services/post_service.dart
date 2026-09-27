@@ -107,16 +107,71 @@ class PostService {
     }
 
     try {
-      await _client
+      // .select() so a refused edit is visible. Row-level security does
+      // not raise on an update it filters out - it just changes zero
+      // rows - and without reading the result back this reported
+      // success for every edit while saving none of them.
+      final rows = await _client
           .from(_table)
           .update({"caption": caption.trim()})
           .eq("id", id)
-          .eq("author_id", uid);
+          .eq("author_id", uid)
+          .select("id");
 
-      return true;
+      return (rows as List).isNotEmpty;
     } catch (_) {
       return false;
     }
+  }
+
+  /// Deletes the caller's own post, and then its photo.
+  ///
+  /// The row goes first: once it is gone the post has left every feed,
+  /// which is what the author asked for. The photo is removed after,
+  /// best effort - a leftover file costs a little storage, whereas
+  /// deleting the photo first and then failing on the row would leave
+  /// a post in the feed with a broken image.
+  static Future<bool> delete({
+    required String id,
+    required String imageUrl,
+  }) async {
+    final uid = AuthService.user?.id;
+
+    if (uid == null) {
+      return false;
+    }
+
+    try {
+      final rows = await _client
+          .from(_table)
+          .delete()
+          .eq("id", id)
+          .eq("author_id", uid)
+          .select("id");
+
+      if ((rows as List).isEmpty) {
+        return false;
+      }
+    } catch (_) {
+      return false;
+    }
+
+    final marker = "/$_bucket/";
+    final at = imageUrl.indexOf(marker);
+
+    if (at != -1) {
+      final path = Uri.decodeComponent(
+        imageUrl.substring(at + marker.length).split("?").first,
+      );
+
+      try {
+        await _client.storage.from(_bucket).remove([path]);
+      } catch (_) {
+        // Orphaned file; the post itself is already gone.
+      }
+    }
+
+    return true;
   }
 
   /// Every user's posts, newest first, capped so the feed doesn't

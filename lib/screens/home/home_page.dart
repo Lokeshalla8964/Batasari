@@ -22,13 +22,12 @@ import '../explore/companion_trip_detail_screen.dart';
 import '../explore/destination_details_screen.dart';
 import '../memes/meme_feed_screen.dart';
 import '../notifications/notifications_screen.dart';
-import '../../models/nearby_place_model.dart';
 import '../planner/budget_summary_screen.dart';
-import '../planner/nearby_places_screen.dart';
+import '../nearby/live_nearby_screen.dart';
 import '../profile/my_trip_screen.dart';
 import '../safety/safety_screen.dart';
 import '../profile/profile_screen.dart';
-import '../planner/trip_planner_screen.dart';
+import '../planner/trip_compare_screen.dart';
 import '../../theme/app_theme.dart';
 
 const Color _bg = Color(0xFFF7F8FC);
@@ -201,20 +200,14 @@ class _HomePageState extends State<HomePage> {
     setState(() {});
   }
 
+  /// Real places around wherever the traveller is standing.
+  ///
+  /// This used to open the destination of the first planned trip - or,
+  /// for anyone without one, the first destination in the list - so
+  /// most people tapping "Nearby" in Hyderabad got Ananthagiri Hills,
+  /// 80 km away.
   void _openNearby() {
-    final trips = TripStore.upcoming;
-
-    final where = trips.isNotEmpty
-        ? trips.first.destination
-        : destinations.first.name;
-
-    _openAndRefresh(
-      NearbyPlacesScreen(
-        destinationName: where,
-        travellers: trips.isNotEmpty ? trips.first.travelers : 1,
-        initialSelection: const <NearbyPlace>[],
-      ),
-    );
+    _openAndRefresh(const LiveNearbyScreen.nearMe());
   }
 
   void _openDestination(Destination d) {
@@ -990,7 +983,7 @@ class _HomePageState extends State<HomePage> {
           SizedBox(
             height: 48,
             child: ElevatedButton(
-              onPressed: () => _openAndRefresh(const TripPlannerScreen()),
+              onPressed: () => _openAndRefresh(const TripCompareScreen()),
               style: ElevatedButton.styleFrom(
                 elevation: 0,
                 backgroundColor: _primary,

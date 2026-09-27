@@ -27,7 +27,7 @@ const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 // questions, Claude Haiku 4.5 ("claude-haiku-4-5") costs roughly a
 // fifth as much and is very likely sufficient - but that is a cost
 // decision for the owner, not something to assume. One line to change.
-const { faqQuestions, faqPromptSection } = require("./support-faqs.js");
+const { faqQuestions, faqPromptSection, faqAnswerFor } = require("./support-faqs.js");
 
 const MODEL = "claude-opus-5";
 
@@ -260,6 +260,29 @@ function registerSupportBot(app) {
       return res.status(400).json({
         success: false,
         message: "Conversation must start with a user message.",
+      });
+    }
+
+    // A suggested question is answered from the stored answer, without
+    // calling the model at all.
+    //
+    // The chips in the app are generated from support-faqs.js, so every
+    // one of them has an answer sitting right here. Sending them to the
+    // model anyway meant that while the model was unreachable - no key,
+    // no credit, a rate limit - every question the app itself suggested
+    // came back "unavailable" and turned into a support ticket. Now the
+    // common questions are answered instantly, for free, whatever state
+    // the model is in; only questions nobody wrote down go to it.
+    const lastUser = [...cleaned].reverse().find((m) => m.role === "user");
+    const stored = lastUser ? faqAnswerFor(lastUser.content) : null;
+
+    if (stored) {
+      return res.json({
+        success: true,
+        reply: stored,
+        escalate: false,
+        category: "Other",
+        subject: "FAQ",
       });
     }
 

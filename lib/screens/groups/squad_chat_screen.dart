@@ -496,13 +496,26 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
           if (showName)
             Padding(
               padding: const EdgeInsets.only(left: 6, bottom: 2, top: 6),
-              child: Text(
-                name,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.primarySoft,
-                ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    name,
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.primarySoft,
+                    ),
+                  ),
+                  if (author?.isPremium == true) ...[
+                    const SizedBox(width: 4),
+                    const Icon(
+                      Icons.workspace_premium,
+                      size: 13,
+                      color: AppTheme.gold,
+                    ),
+                  ],
+                ],
               ),
             ),
           Container(

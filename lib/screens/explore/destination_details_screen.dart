@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../models/destination_model.dart';
 import '../../models/nearby_place_model.dart';
+import '../../data/destination_coordinates.dart';
 import '../../services/launch_service.dart';
+import '../../widgets/going_there_section.dart';
+import '../nearby/live_nearby_screen.dart';
 import '../../widgets/network_photo.dart';
-import '../planner/trip_planner_screen.dart';
+import '../planner/trip_compare_screen.dart';
 import '../../theme/app_theme.dart';
 
 /// Full page for one destination.
@@ -45,7 +48,7 @@ class DestinationDetailsScreen extends StatelessWidget {
       context,
       MaterialPageRoute(
         builder: (_) =>
-            TripPlannerScreen(initialDestination: destination.name),
+            TripCompareScreen(initialDestination: destination.name),
       ),
     );
   }
@@ -240,6 +243,16 @@ class DestinationDetailsScreen extends StatelessWidget {
                   ),
 
                   // ================================================
+                  // WHO'S GOING
+                  // ================================================
+                  // Above the sights on purpose: the reason to open a
+                  // destination in Batasari rather than a search engine
+                  // is finding people heading there.
+                  const SizedBox(height: 26),
+
+                  GoingThereSection(destination: destination.name),
+
+                  // ================================================
                   // PLACES TO VISIT
                   // ================================================
                   if (destination.nearbyPlaces.isNotEmpty) ...[
@@ -285,6 +298,42 @@ class DestinationDetailsScreen extends StatelessWidget {
                     ),
                   ],
 
+                  // Live, from OpenStreetMap: every mapped sight, eating
+                  // place, stay and hospital around here, with exact
+                  // distances. The list above is the handful worth the
+                  // trip; this is everything else, including where the
+                  // nearest hospital is.
+                  if (coordinatesFor(destination.name) != null) ...[
+                    const SizedBox(height: 10),
+
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        final c = coordinatesFor(destination.name)!;
+
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => LiveNearbyScreen.around(
+                              title: "Around ${destination.name}",
+                              lat: c.lat,
+                              lng: c.lng,
+                            ),
+                          ),
+                        );
+                      },
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(13),
+                        ),
+                      ),
+                      icon: const Icon(Icons.map_outlined),
+                      label: const Text(
+                        "More places, food, stays & hospitals nearby",
+                      ),
+                    ),
+                  ],
+
                   const SizedBox(height: 26),
 
                   // ================================================
@@ -297,7 +346,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                       onPressed: () => _planTrip(context),
                       icon: const Icon(Icons.map),
                       label: const Text(
-                        "Plan a trip here",
+                        "Compare trip costs",
                         style: TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w800,

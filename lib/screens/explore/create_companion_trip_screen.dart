@@ -18,10 +18,16 @@ class CreateCompanionTripScreen extends StatefulWidget {
   /// The trip being edited, or null when posting a new one.
   final CompanionTrip? existing;
 
+  /// Pre-fills the destination for a new trip - set when posting from a
+  /// destination's own page, so "Post a trip to Tirupati" does not ask
+  /// where you're going.
+  final String? initialDestination;
+
   const CreateCompanionTripScreen({
     super.key,
     required this.category,
     this.existing,
+    this.initialDestination,
   });
 
   @override
@@ -69,6 +75,10 @@ class _CreateCompanionTripScreenState
     super.initState();
 
     final existing = widget.existing;
+
+    if (existing == null && widget.initialDestination != null) {
+      destinationController.text = widget.initialDestination!;
+    }
 
     if (existing != null) {
       cityController.text = existing.city;

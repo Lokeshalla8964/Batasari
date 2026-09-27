@@ -196,6 +196,50 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
     await _loadPosts();
   }
 
+  Future<void> _deletePost(TravelMeme meme) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text("Delete this post?"),
+        content: const Text(
+          "It will be removed from the feed for everyone. This can't be "
+          "undone.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text("Cancel"),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text("Delete"),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true || !mounted) {
+      return;
+    }
+
+    final ok = await PostService.delete(id: meme.id, imageUrl: meme.imageUrl);
+
+    if (!mounted) {
+      return;
+    }
+
+    if (!ok) {
+      _say("Could not delete the post. Check your connection.");
+      return;
+    }
+
+    _say("Post deleted.");
+
+    setState(() => loadingPosts = true);
+    await _loadPosts();
+  }
+
   void toggleLike(TravelMeme meme) {
     setState(() {
       if (liked.contains(meme.id)) {
@@ -440,14 +484,42 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                     ),
 
                   if (_isMine(meme))
-                    IconButton(
-                      tooltip: "Edit caption",
-                      onPressed: () => _editCaption(meme),
+                    PopupMenuButton<String>(
+                      tooltip: "Your post",
                       icon: Icon(
-                        Icons.edit_outlined,
-                        size: 20,
-                        color: Colors.grey.shade600,
+                        Icons.more_horiz,
+                        color: Colors.grey.shade700,
                       ),
+                      onSelected: (value) {
+                        if (value == "edit") _editCaption(meme);
+                        if (value == "delete") _deletePost(meme);
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: "edit",
+                          child: ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.edit_outlined),
+                            title: Text("Edit caption"),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: "delete",
+                          child: ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(
+                              Icons.delete_outline,
+                              color: Colors.red,
+                            ),
+                            title: Text(
+                              "Delete post",
+                              style: TextStyle(color: Colors.red),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                 ],
               ],

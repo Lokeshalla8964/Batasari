@@ -5,6 +5,7 @@ import '../../services/auth_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../../models/squad_model.dart';
 import '../../services/premium_gate.dart';
+import '../premium/premium_checkout_screen.dart';
 import '../../services/share_service.dart';
 import '../../services/squad_service.dart';
 import '../groups/squad_chat_screen.dart';
@@ -147,16 +148,30 @@ class _CompanionTripDetailScreenState
   Future<void> _requestToJoin() async {
     setState(() => acting = true);
 
-    final ok = await CompanionTripService.requestToJoin(widget.tripId);
+    final error = await CompanionTripService.requestToJoin(widget.tripId);
 
     if (!mounted) return;
 
     setState(() => acting = false);
 
-    if (!ok) {
+    if (error != null) {
+      final atLimit = CompanionTripService.isRequestLimit(error);
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Could not send your request. Please try again."),
+        SnackBar(
+          content: Text(error),
+          duration: Duration(seconds: atLimit ? 6 : 4),
+          action: atLimit
+              ? SnackBarAction(
+                  label: "Premium",
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const PremiumCheckoutScreen(),
+                    ),
+                  ),
+                )
+              : null,
         ),
       );
       return;

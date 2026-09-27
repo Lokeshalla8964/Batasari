@@ -27,6 +27,20 @@ class LaunchService {
     return _open(url);
   }
 
+  /// Turn-by-turn directions to an exact point.
+  ///
+  /// For live places, which carry real coordinates from OpenStreetMap.
+  /// A text search for "Hospital, Medak" can land on the wrong one of
+  /// twenty; a coordinate cannot.
+  static Future<bool> directionsTo({
+    required double lat,
+    required double lng,
+  }) {
+    return _open(
+      "https://www.google.com/maps/dir/?api=1&destination=$lat,$lng",
+    );
+  }
+
   /// Opens a provider's booking page.
   ///
   /// Deep-link only. Booking inside the app would need a partner API

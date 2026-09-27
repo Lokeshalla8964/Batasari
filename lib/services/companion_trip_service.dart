@@ -292,11 +292,17 @@ class CompanionTripService {
   /// the expected case where one already exists (unique constraint on
   /// trip_id+requester_id), which reads to the user as "already
   /// requested" rather than a generic error.
-  static Future<bool> requestToJoin(String tripId) async {
+  /// Null on success, or a sentence to show the traveller.
+  ///
+  /// Returns the database's own wording when it refuses - most often
+  /// the free-account limit of 5 open requests - because "Could not
+  /// send your request" told someone at their limit to keep retrying a
+  /// request that could never go through.
+  static Future<String?> requestToJoin(String tripId) async {
     final uid = AuthService.user?.id;
 
     if (uid == null) {
-      return false;
+      return "Sign in to ask to join a trip.";
     }
 
     try {
@@ -305,11 +311,22 @@ class CompanionTripService {
         "requester_id": uid,
       });
 
-      return true;
+      return null;
+    } on PostgrestException catch (e) {
+      if (e.code == "23505") {
+        return "You've already asked to join this trip.";
+      }
+
+      return e.message;
     } catch (_) {
-      return false;
+      return "Could not send your request. Check your connection.";
     }
   }
+
+  /// True when [message] is the free-account request limit - the one
+  /// refusal Premium can actually fix.
+  static bool isRequestLimit(String message) =>
+      message.contains("5 join requests");
 
   /// The signed-in user's own request against one trip, if any - used
   /// to render "Request to Join" vs "Requested" vs "Accepted" on a

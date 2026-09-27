@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 
 import '../../data/destination_data.dart';
+import '../../models/companion_trip_model.dart';
 import '../../models/destination_model.dart';
+import '../../services/companion_trip_service.dart';
 import '../../services/package_operator_service.dart';
 import '../../widgets/verified_badge_chip.dart';
 import '../../widgets/destination_card.dart';
 import '../../widgets/network_photo.dart';
 import 'category_screen.dart';
+import 'companion_trip_detail_screen.dart';
 import 'destination_details_screen.dart';
 import '../../theme/app_theme.dart';
 
@@ -22,6 +25,35 @@ const List<_ExploreCategory> _categories = [
   _ExploreCategory("Adventure Trips", Icons.hiking),
   _ExploreCategory("Spiritual Trips", Icons.temple_hindu),
   _ExploreCategory("Hidden Gems", Icons.explore),
+];
+
+/// Quick filters over the destinations, named the way people decide
+/// where to go rather than the way a travel catalogue files them. Each
+/// is a rule over data the destinations already carry - distance,
+/// budget, category - so none can promise something that is not there.
+class _Vibe {
+  final String label;
+  final IconData icon;
+  final bool Function(Destination d) test;
+
+  const _Vibe(this.label, this.icon, this.test);
+}
+
+int _budgetRupees(Destination d) {
+  final digits = RegExp(r"\d+").firstMatch(d.budget.replaceAll(",", ""))?.group(0);
+
+  return int.tryParse(digits ?? "") ?? 1 << 30;
+}
+
+final List<_Vibe> _vibes = [
+  _Vibe("All", Icons.apps, (_) => true),
+  _Vibe("Go today", Icons.bolt, (d) => (d.distanceKm ?? 9999) <= 120),
+  _Vibe("Under ₹1.5k", Icons.savings_outlined, (d) => _budgetRupees(d) <= 1500),
+  _Vibe("Ride-worthy", Icons.two_wheeler, (d) => (d.distanceKm ?? 9999) <= 250),
+  _Vibe("Temples", Icons.temple_hindu_outlined, (d) => d.isInCategory("Spiritual Trips")),
+  _Vibe("Heritage", Icons.account_balance_outlined, (d) => d.isInCategory("Heritage")),
+  _Vibe("Outdoors", Icons.hiking, (d) => d.isInCategory("Adventure Trips")),
+  _Vibe("Hidden gems", Icons.diamond_outlined, (d) => d.isInCategory("Hidden Gems")),
 ];
 
 class _ExploreCategory {
@@ -48,10 +80,55 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   String query = "";
 
+  /// Open trips people have posted, soonest first - the live part of
+  /// Explore. Null until loaded.
+  List<CompanionTrip>? upcomingTrips;
+
+  int _vibe = 0;
+
   @override
   void initState() {
     super.initState();
     _loadOperators();
+    _loadTrips();
+  }
+
+  Future<void> _loadTrips() async {
+    final found = await CompanionTripService.browse(limit: 50);
+
+    if (!mounted) return;
+
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    setState(() {
+      upcomingTrips = found.where((t) => !t.tripDate.isBefore(today)).toList();
+    });
+  }
+
+  /// How many open trips are heading to [d] - the social proof on each
+  /// destination tile. Matched loosely because destinations are typed
+  /// in by whoever posts the trip.
+  int _goingTo(Destination d) {
+    final name = d.name.toLowerCase();
+    final short = name.split(" ").first;
+
+    return (upcomingTrips ?? const <CompanionTrip>[]).where((t) {
+      final where = (t.destination ?? "").toLowerCase();
+
+      return where.isNotEmpty && (where.contains(name) || where.contains(short));
+    }).length;
+  }
+
+  void _openTrip(CompanionTrip trip) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CompanionTripDetailScreen(tripId: trip.id),
+      ),
+    );
+
+    if (mounted) _loadTrips();
   }
 
   Future<void> _loadOperators() async {
@@ -121,12 +198,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return hero;
   }
 
-  List<Destination> get featured {
-    final sorted = [...destinations]
-      ..sort((a, b) => b.rating.compareTo(a.rating));
-
-    return sorted.take(3).toList();
-  }
 
   void openDestination(Destination destination) {
     Navigator.push(
@@ -292,40 +363,75 @@ class _ExploreScreenState extends State<ExploreScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // ================================================
-        // FEATURED
+        // LEAVING SOON
+        // ================================================
+        // What replaced "Top rated". Those ratings were editorial
+        // numbers - the data file says as much - shown as though
+        // travellers had given them. Real people posting real trips
+        // is the one thing on this screen nobody else can show.
+        if (upcomingTrips != null && upcomingTrips!.isNotEmpty) ...[
+          const Text(
+            "Leaving soon",
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            "Trips people have posted. Ask to join one.",
+            style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 112,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: upcomingTrips!.length.clamp(0, 10),
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, index) =>
+                  _tripChip(upcomingTrips![index]),
+            ),
+          ),
+          const SizedBox(height: 26),
+        ],
+
+        // ================================================
+        // PICK A VIBE
         // ================================================
         const Text(
-          "Top rated",
+          "Pick a vibe",
           style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
         ),
-
-        const SizedBox(height: 4),
-
-        Text(
-          "The highest rated places on Batasari.",
-          style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
-        ),
-
-        const SizedBox(height: 14),
-
+        const SizedBox(height: 12),
         SizedBox(
-          height: 232,
+          height: 40,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            itemCount: featured.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 12),
-            itemBuilder: (context, index) {
-              final d = featured[index];
+            itemCount: _vibes.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final v = _vibes[i];
+              final on = i == _vibe;
 
-              return DestinationCard(
-                destination: d,
-                compact: true,
-                onTap: () => openDestination(d),
+              return ChoiceChip(
+                avatar: Icon(
+                  v.icon,
+                  size: 17,
+                  color: on ? Colors.white : AppTheme.primary,
+                ),
+                label: Text(v.label),
+                selected: on,
+                showCheckmark: false,
+                selectedColor: AppTheme.primary,
+                labelStyle: TextStyle(
+                  color: on ? Colors.white : AppTheme.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+                onSelected: (_) => setState(() => _vibe = i),
               );
             },
           ),
         ),
-
+        const SizedBox(height: 14),
+        _vibeGrid(),
         const SizedBox(height: 26),
 
         // ================================================
@@ -513,6 +619,193 @@ class _ExploreScreenState extends State<ExploreScreen> {
           // they are on this list at all.
           const VerifiedBadgeChip(verified: true),
         ],
+      ),
+    );
+  }
+
+  Widget _tripChip(CompanionTrip trip) {
+    const months = [
+      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+
+    final where = (trip.destination == null || trip.destination!.trim().isEmpty)
+        ? trip.city
+        : trip.destination!;
+    final spots = trip.spotsTotal - trip.spotsFilled;
+
+    return InkWell(
+      onTap: () => _openTrip(trip),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        width: 200,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.line),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(
+                  trip.category == "Bike Rides"
+                      ? Icons.two_wheeler
+                      : Icons.directions_walk,
+                  size: 16,
+                  color: AppTheme.primary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  "${trip.tripDate.day} ${months[trip.tripDate.month - 1]}",
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.primary,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              where,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+              ),
+            ),
+            Text(
+              "from ${trip.city}",
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+            ),
+            const Spacer(),
+            Text(
+              spots > 0
+                  ? "$spots ${spots == 1 ? "spot" : "spots"} left"
+                  : "Full",
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: spots > 0 ? AppTheme.success : AppTheme.muted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _vibeGrid() {
+    final picks = destinations.where(_vibes[_vibe].test).toList();
+
+    if (picks.isEmpty) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 20),
+        child: Text(
+          "Nothing matches that yet.",
+          style: TextStyle(color: Colors.grey.shade600),
+        ),
+      );
+    }
+
+    return GridView.builder(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: picks.length,
+      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        mainAxisSpacing: 12,
+        crossAxisSpacing: 12,
+        childAspectRatio: 0.78,
+      ),
+      itemBuilder: (context, i) => _vibeTile(picks[i]),
+    );
+  }
+
+  Widget _vibeTile(Destination d) {
+    final going = _goingTo(d);
+
+    return InkWell(
+      onTap: () => openDestination(d),
+      borderRadius: BorderRadius.circular(18),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(18),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            NetworkPhoto(url: d.coverImage, radius: 0),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.transparent, Color(0xCC02204D)],
+                  stops: [0.45, 1],
+                ),
+              ),
+            ),
+            if (going > 0)
+              Positioned(
+                top: 10,
+                left: 10,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.people, size: 13, color: AppTheme.primary),
+                      const SizedBox(width: 4),
+                      Text(
+                        "$going going",
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            Positioned(
+              left: 12,
+              right: 12,
+              bottom: 12,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    d.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      height: 1.15,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    "${d.distance} · ${d.budget}",
+                    style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

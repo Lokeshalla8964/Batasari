@@ -58,20 +58,22 @@ const FAQS = [
     id: "premium",
     question: "What does Batasari Premium include?",
     answer:
-      "Premium lowers the booking service fee from 12% to 10%, lets you " +
-      "compare five buses side by side instead of two, removes the " +
-      "five-connection limit, unlocks private messages, allows larger " +
-      "groups, and gets non-urgent notifications to you faster. Safety " +
-      "features are free for everyone either way.",
+      "Premium gets your support questions answered first - within " +
+      "4 hours instead of 24 - lets you message any traveller one to " +
+      "one, removes the limit of 5 open join requests, lets your " +
+      "squads grow past 15 people to 100, and shows a Premium badge " +
+      "in your squads. Safety features, squad chat and splitting " +
+      "costs are free for everyone.",
   },
   {
     id: "premium-price",
     question: "How much does Premium cost?",
     answer:
-      "It is Rs 29 a month at the moment as an introductory price, on a " +
-      "limited number of seats. The standard price after that is Rs 49 " +
-      "a month. You can also pay for three or six months at once. " +
-      "Nothing in the app requires Premium to travel or to stay safe.",
+      "Rs 9 a month right now, as a founding-member price for the " +
+      "first 500 members - they keep it while they renew. After that " +
+      "it is Rs 49 a month. You can pay for 1 month or 3 months, and " +
+      "3 months is 10% cheaper. Nothing in the app requires Premium " +
+      "to travel or to stay safe.",
   },
   {
     id: "phone-privacy",
@@ -135,4 +137,25 @@ function faqPromptSection() {
   return FAQS.map((f) => `Q: ${f.question}\nA: ${f.answer}`).join("\n\n");
 }
 
-module.exports = { FAQS, faqQuestions, faqPromptSection };
+/// The stored answer when a message is one of the suggested questions,
+/// word for word - which is what tapping a suggestion chip sends.
+///
+/// Matched exactly (case and spacing aside), never fuzzily: an answer
+/// to a question the traveller did not quite ask is worse than handing
+/// it to the assistant or a person.
+function faqAnswerFor(message) {
+  const wanted = String(message || "")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+
+  if (!wanted) return null;
+
+  const hit = FAQS.find(
+    (f) => f.question.trim().toLowerCase().replace(/\s+/g, " ") === wanted
+  );
+
+  return hit ? hit.answer : null;
+}
+
+module.exports = { FAQS, faqQuestions, faqPromptSection, faqAnswerFor };

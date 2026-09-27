@@ -96,6 +96,7 @@ class SquadMember {
   final String? imageUrl;
   final String? upiId;
   final String role;
+  final bool isPremium;
 
   const SquadMember({
     required this.userId,
@@ -103,6 +104,7 @@ class SquadMember {
     required this.imageUrl,
     required this.upiId,
     required this.role,
+    this.isPremium = false,
   });
 
   bool get isOwner => role == "owner";
@@ -132,6 +134,7 @@ class SquadMember {
       imageUrl: json["profile_image_url"] as String?,
       upiId: json["upi_id"] as String?,
       role: (json["role"] as String?) ?? "member",
+      isPremium: json["is_premium"] == true,
     );
   }
 }
