@@ -124,6 +124,11 @@ async function resolveUser(accessToken) {
 // boundary, where either price is defensible.
 let _memberCountCache = { value: null, at: 0 };
 
+// Test keys (rzp_test_...) simulate payments: they report success
+// with no money moved. True until live keys are set in the environment.
+const PAYMENTS_IN_TEST_MODE = String(process.env.RAZORPAY_KEY_ID || "")
+  .startsWith("rzp_test_");
+
 // How long Premium keeps working after it ends - must match the
 // interval in the user_tier() database function.
 const PREMIUM_GRACE_MS = 2 * 24 * 60 * 60 * 1000;
@@ -399,6 +404,17 @@ app.post("/api/payment/create-order", async (req, res) => {
 
     const isStandalone = standalone === true;
     const wantsMembership = addMembership === true || isStandalone;
+
+    // With test keys every payment "succeeds" without money moving,
+    // so selling Premium would hand it out free - and use up founding
+    // places. Refused until live keys are set.
+    if (wantsMembership && PAYMENTS_IN_TEST_MODE) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Premium payments open soon - we're finishing payment setup.",
+      });
+    }
 
     // baseAmount is what the transport/hotel provider charges, in
     // RUPEES, BEFORE Batasari's service fee. Not required for a
@@ -807,7 +823,13 @@ app.post("/api/payment/verify", async (req, res) => {
       const notes = order.notes || {};
       const userId = notes.userId;
 
-      if (notes.addMembership === "true" && userId) {
+      // A test-mode payment moved no money, so it grants nothing.
+      if (PAYMENTS_IN_TEST_MODE && notes.addMembership === "true") {
+        console.warn(
+          "Test-mode payment - membership not granted:",
+          razorpay_payment_id
+        );
+      } else if (notes.addMembership === "true" && userId) {
         const { data: existing } = await supabaseAdmin
           .from("subscriptions")
           .select("razorpay_subscription_id, started_at, expires_at")
