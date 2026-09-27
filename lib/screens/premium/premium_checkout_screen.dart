@@ -69,7 +69,7 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
             ? "Your Premium ended on ${premiumDate(s.expiresAt!)}. You "
                   "keep it until ${premiumDate(s.graceUntil!)} - renew by "
                   "then or your account goes back to free."
-            : "You have Premium until ${premiumDate(s.expiresAt!)}. "
+            : "Your Premium ends on ${premiumDate(s.expiresAt!)}. "
                   "Renewing now adds to that - you lose no days.",
         style: const TextStyle(fontSize: 13, color: AppTheme.ink, height: 1.4),
       ),
@@ -453,8 +453,9 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                 ),
               )
             else ...[
+              // Only near the end, never the whole month.
               if (status != null &&
-                  status!.isPremium &&
+                  status!.needsRenewal &&
                   status!.expiresAt != null)
                 _statusBanner(status!),
 

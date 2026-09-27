@@ -113,6 +113,21 @@ class PremiumStatus {
     required this.inGrace,
   });
 
+  /// In the last 2 days before it ends.
+  bool get endingSoon {
+    final end = expiresAt;
+
+    if (end == null || inGrace) return false;
+
+    final left = end.difference(DateTime.now());
+
+    return !left.isNegative && left <= const Duration(days: 2);
+  }
+
+  /// When to remind: the 2 days before it ends and the 2 days after.
+  /// Never the rest of the month.
+  bool get needsRenewal => isPremium && (endingSoon || inGrace);
+
   factory PremiumStatus.fromJson(Map<String, dynamic> json) {
     DateTime? at(dynamic v) =>
         v == null ? null : DateTime.tryParse(v.toString())?.toLocal();

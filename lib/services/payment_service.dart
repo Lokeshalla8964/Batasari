@@ -168,7 +168,12 @@ class PaymentService {
 
       _razorpay.open(options);
     } catch (e) {
-      _showMessage("Payment Error: ${e.toString()}");
+      final reason = e.toString().replaceFirst("Exception: ", "");
+
+      _showMessage("Couldn't start the payment: $reason");
+
+      // Without this the Pay button stayed on its spinner for good.
+      _onFailed?.call(reason);
     }
   }
 
@@ -269,9 +274,48 @@ class PaymentService {
     debugPrint("Message: ${response.message}");
     debugPrint("================================");
 
-    _showMessage("Payment failed. Please try again.");
+    final reason = _reasonFrom(response.message);
 
-    _onFailed?.call(response.message ?? "Payment failed.");
+    _showMessage(
+      reason == null
+          ? "Payment failed. Please try again."
+          : "Payment failed: $reason",
+    );
+
+    _onFailed?.call(reason ?? "Payment failed.");
+  }
+
+  /// Razorpay's own explanation, when it gave one. Its message is often
+  /// JSON - {"error": {"description": "..."}} - and a plain "Payment
+  /// failed" hid reasons like a cancelled UPI request or a declined
+  /// card, leaving nobody able to tell what went wrong.
+  static String? _reasonFrom(String? message) {
+    if (message == null || message.trim().isEmpty) return null;
+
+    try {
+      final data = jsonDecode(message);
+
+      if (data is Map) {
+        final error = data["error"];
+
+        if (error is Map) {
+          final description = error["description"]?.toString();
+          final reason = error["reason"]?.toString();
+
+          if (description != null && description.isNotEmpty) {
+            return description;
+          }
+
+          if (reason != null && reason.isNotEmpty) {
+            return reason.replaceAll("_", " ");
+          }
+        }
+      }
+    } catch (_) {
+      // Not JSON - use it as it is.
+    }
+
+    return message.trim();
   }
 
   // --------------------------------------------------
