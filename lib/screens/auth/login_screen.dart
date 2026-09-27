@@ -3,7 +3,9 @@ import 'package:flutter/services.dart';
 
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
+import '../home/home_screen.dart';
 import 'otp_screen.dart';
+import 'user_details_screen.dart';
 
 /// Sign in.
 ///
@@ -58,7 +60,9 @@ class _LoginScreenState extends State<LoginScreen> {
   /// 10 digits after stripping a leading 0 or +91.
   bool _looksLikePhone(String value) {
     final digits = value.replaceAll(RegExp(r"[^\d]"), "");
-    final local = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+    final local = digits.length > 10
+        ? digits.substring(digits.length - 10)
+        : digits;
 
     return local.length == 10 && RegExp(r"^[6-9]").hasMatch(local);
   }
@@ -66,7 +70,9 @@ class _LoginScreenState extends State<LoginScreen> {
   /// E.164, which is what Supabase's phone auth requires.
   String _toE164(String value) {
     final digits = value.replaceAll(RegExp(r"[^\d]"), "");
-    final local = digits.length > 10 ? digits.substring(digits.length - 10) : digits;
+    final local = digits.length > 10
+        ? digits.substring(digits.length - 10)
+        : digits;
 
     return "+91$local";
   }
@@ -158,6 +164,97 @@ class _LoginScreenState extends State<LoginScreen> {
       if (!mounted) {
         return;
       }
+
+      setState(() {
+        isLoading = false;
+        error = AuthService.readableError(e);
+      });
+    }
+  }
+
+  /// Email and password, for the few accounts that have one - such as
+  /// the account Razorpay's reviewers are given. Everyone else uses a
+  /// code, which is why this is a small link and not a tab.
+  Future<void> _passwordSignIn() async {
+    final email = TextEditingController(text: emailController.text.trim());
+    final password = TextEditingController();
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Sign in with password"),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: email,
+              keyboardType: TextInputType.emailAddress,
+              autofillHints: const [AutofillHints.email],
+              decoration: const InputDecoration(labelText: "Email"),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: password,
+              obscureText: true,
+              autofillHints: const [AutofillHints.password],
+              decoration: const InputDecoration(labelText: "Password"),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Cancel"),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text("Sign in"),
+          ),
+        ],
+      ),
+    );
+
+    final emailText = email.text.trim();
+    final passwordText = password.text;
+
+    email.dispose();
+    password.dispose();
+
+    if (ok != true || !mounted) return;
+
+    if (!_looksLikeEmail(emailText) || passwordText.isEmpty) {
+      setState(() => error = "Enter your email and password");
+      return;
+    }
+
+    setState(() {
+      isLoading = true;
+      error = null;
+    });
+
+    try {
+      await AuthService.signInWithPassword(
+        email: emailText,
+        password: passwordText,
+      );
+
+      final row = await AuthService.profile();
+      final storedName = row?["full_name"];
+      final needsDetails = storedName is! String || storedName.trim().isEmpty;
+
+      if (!mounted) return;
+
+      Navigator.pushAndRemoveUntil(
+        context,
+        MaterialPageRoute(
+          builder: (_) => needsDetails
+              ? const UserDetailsScreen()
+              : const HomeScreen(justLoggedIn: true),
+        ),
+        (route) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
 
       setState(() {
         isLoading = false;
@@ -421,11 +518,21 @@ class _LoginScreenState extends State<LoginScreen> {
                   // ----------------------------------------------
                   // WHAT THEY GET
                   // ----------------------------------------------
+                  if (useEmail)
+                    Center(
+                      child: TextButton(
+                        onPressed: isLoading ? null : _passwordSignIn,
+                        child: const Text("Have a password? Sign in"),
+                      ),
+                    ),
+
+                  const SizedBox(height: 8),
+
                   _point(
                     Icons.shield_outlined,
-                    "Safety alerts are free, always",
-                    "Cancelled buses and closed roads reach every user "
-                        "instantly, paid or not.",
+                    "Safety tools are free, always",
+                    "Emergency contacts, a one-tap call to 112 and the "
+                        "nearest hospitals - for everyone, paid or not.",
                   ),
 
                   const SizedBox(height: 14),

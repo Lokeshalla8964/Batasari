@@ -1,11 +1,14 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'api_config.dart';
+import 'web_checkout.dart';
 
 class PaymentService {
   final Razorpay _razorpay = Razorpay();
@@ -166,7 +169,11 @@ class PaymentService {
         "theme": {"color": "#000000"},
       };
 
-      _razorpay.open(options);
+      if (kIsWeb) {
+        await _openOnWeb(options);
+      } else {
+        _razorpay.open(options);
+      }
     } catch (e) {
       final reason = e.toString().replaceFirst("Exception: ", "");
 
@@ -174,6 +181,29 @@ class PaymentService {
 
       // Without this the Pay button stayed on its spinner for good.
       _onFailed?.call(reason);
+    }
+  }
+
+  /// The web build: Razorpay's browser checkout, reported back through
+  /// the same success and failure paths as the mobile SDK - so the
+  /// backend verifies a web payment exactly like any other.
+  Future<void> _openOnWeb(Map<String, Object?> options) async {
+    final result = await openWebCheckout(options);
+
+    if (result.succeeded) {
+      await _handlePaymentSuccess(
+        PaymentSuccessResponse(
+          result.paymentId,
+          result.orderId,
+          result.signature,
+          null,
+        ),
+      );
+    } else if (result.dismissed) {
+      _onFailed?.call("Payment cancelled.");
+    } else {
+      _showMessage("Payment failed: ${result.failure}");
+      _onFailed?.call(result.failure ?? "Payment failed.");
     }
   }
 

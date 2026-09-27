@@ -37,8 +37,9 @@ class AuthService {
   /// email address while their real name sat in the database. Filled
   /// by [refreshProfile] and published so every screen showing the
   /// name updates the moment it changes.
-  static final ValueNotifier<String?> profileName =
-      ValueNotifier<String?>(null);
+  static final ValueNotifier<String?> profileName = ValueNotifier<String?>(
+    null,
+  );
 
   /// Best available display name, in order of trustworthiness:
   /// the profile row, then auth metadata, then the part of the email
@@ -50,8 +51,8 @@ class AuthService {
       return stored.trim();
     }
 
-    final meta = user?.userMetadata?["full_name"] ??
-        user?.userMetadata?["display_name"];
+    final meta =
+        user?.userMetadata?["full_name"] ?? user?.userMetadata?["display_name"];
 
     if (meta is String && meta.trim().isNotEmpty) {
       return meta.trim();
@@ -77,8 +78,8 @@ class AuthService {
       return true;
     }
 
-    final meta = user?.userMetadata?["full_name"] ??
-        user?.userMetadata?["display_name"];
+    final meta =
+        user?.userMetadata?["full_name"] ?? user?.userMetadata?["display_name"];
 
     return meta is String && meta.trim().isNotEmpty;
   }
@@ -149,6 +150,19 @@ class AuthService {
     );
   }
 
+  /// Email and password - for accounts given a password, such as the
+  /// one Razorpay's reviewers use to check the payment flow. Everyone
+  /// else signs in with a code.
+  static Future<void> signInWithPassword({
+    required String email,
+    required String password,
+  }) async {
+    await _client.auth.signInWithPassword(
+      email: email.trim(),
+      password: password,
+    );
+  }
+
   /// Texts a 6-digit code to an E.164 phone number (e.g. "+919876543210").
   /// Creates the account if the number is new.
   ///
@@ -199,11 +213,7 @@ class AuthService {
     }
 
     try {
-      return await _client
-          .from("profiles")
-          .select()
-          .eq("id", id)
-          .maybeSingle();
+      return await _client.from("profiles").select().eq("id", id).maybeSingle();
     } catch (_) {
       return null;
     }
@@ -239,8 +249,9 @@ class AuthService {
 
         // Publish immediately so the home greeting and every other
         // place showing the name updates without a re-fetch.
-        profileName.value =
-            displayName.trim().isEmpty ? null : displayName.trim();
+        profileName.value = displayName.trim().isEmpty
+            ? null
+            : displayName.trim();
       }
 
       return true;
@@ -281,8 +292,9 @@ class AuthService {
 
     avatarUrl.value = (url is String && url.trim().isNotEmpty) ? url : null;
 
-    profileName.value =
-        (name is String && name.trim().isNotEmpty) ? name.trim() : null;
+    profileName.value = (name is String && name.trim().isNotEmpty)
+        ? name.trim()
+        : null;
   }
 
   /// Kept as the old name so existing callers keep working - it always
@@ -371,10 +383,7 @@ class AuthService {
     }
 
     try {
-      final value = await _client.rpc(
-        "user_tier",
-        params: {"uid": id},
-      );
+      final value = await _client.rpc("user_tier", params: {"uid": id});
 
       return value?.toString() ?? "free";
     } catch (_) {

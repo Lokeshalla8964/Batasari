@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../services/auth_service.dart';
@@ -122,21 +121,6 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
   String _formatMoney(num amount) => "₹${amount.round()}";
 
   Future<void> _pay() async {
-    if (kIsWeb) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            "Payments are only available in the Android or iOS app. "
-            "Card details cannot be taken in the browser.",
-          ),
-          behavior: SnackBarBehavior.floating,
-          duration: Duration(seconds: 5),
-        ),
-      );
-
-      return;
-    }
-
     setState(() => isProcessing = true);
 
     await _paymentService.startPayment(
