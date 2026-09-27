@@ -90,6 +90,49 @@ async function readStore(db, key) {
   }
 }
 
+/// The closest cached answer for this category within [maxMetres], with
+/// every distance recomputed from where the traveller actually is.
+///
+/// The fallback for when the public map servers are too busy to answer
+/// at all - which they say outright ("The server is probably too busy
+/// to handle your request"). Places carry their own coordinates, so
+/// re-measuring from the real position keeps every distance true; the
+/// only approximation is which area was searched, and within a few
+/// kilometres that is the same neighbourhood.
+async function nearestStored(db, category, lat, lng, maxMetres = 8000) {
+  if (!db) return null;
+
+  try {
+    const { data } = await db
+      .from("nearby_cache")
+      .select("key, body")
+      .like("key", `${category}:%`);
+
+    let best = null;
+
+    for (const row of data || []) {
+      const [, la, ln] = row.key.split(":");
+      const d = metresBetween(lat, lng, Number(la), Number(ln));
+
+      if (d <= maxMetres && (!best || d < best.d)) {
+        best = { d, body: row.body };
+      }
+    }
+
+    if (!best) return null;
+
+    const places = (best.body.places || [])
+      .map((p) => ({ ...p, distanceM: metresBetween(lat, lng, p.lat, p.lng) }))
+      .sort((a, b) =>
+        a.notable !== b.notable ? (a.notable ? -1 : 1) : a.distanceM - b.distanceM
+      );
+
+    return { ...best.body, places, approximate: true };
+  } catch {
+    return null;
+  }
+}
+
 function writeStore(db, key, body) {
   if (!db) return;
 
@@ -320,6 +363,17 @@ function registerNearby(app) {
 
     hit = hit || stored;
 
+    // A cached area within 3 km is the same neighbourhood: answer from
+    // it at once, re-measured from here, rather than make someone wait
+    // on a busy public server for a list that would barely differ.
+    if (!hit) {
+      const close = await nearestStored(db, category, lat, lng, 3000);
+
+      if (close) {
+        return res.json({ success: true, cached: true, ...close });
+      }
+    }
+
     try {
       const elements = await overpass(queryFor(category, lat, lng, radius));
 
@@ -345,6 +399,12 @@ function registerNearby(app) {
       // unfamiliar looking for a hospital.
       if (hit) {
         return res.json({ success: true, cached: true, stale: true, ...hit.body });
+      }
+
+      const near = await nearestStored(db, category, lat, lng);
+
+      if (near) {
+        return res.json({ success: true, cached: true, ...near });
       }
 
       return res.status(502).json({
