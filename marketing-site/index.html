@@ -8,8 +8,8 @@
 
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Batasari - Bus travel in Telangana and Andhra Pradesh</title>
-<meta name="description" content="Batasari is a bus travel app for Telangana and Andhra Pradesh. Compare fares, find travellers going your way, and plan the trip in one place. Premium membership Rs.29/month.">
+<title>Batasari - Find people to travel with in Telangana and Andhra Pradesh</title>
+<meta name="description" content="Batasari helps you find travellers going your way, plan trips with your group, split costs and compare every way to get there - across Telangana and Andhra Pradesh. Free to use, with an optional Premium membership.">
 <link rel="icon" type="image/png" href="/favicon.png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="stylesheet" href="style.css">
@@ -27,119 +27,81 @@
 
 <main>
   <section class="hero">
-    <h1>Bus travel across Telangana and Andhra Pradesh &ndash; and someone to travel with.</h1>
-    <p>Batasari compares bus fares side by side, then shows you which Batasari travellers are heading the same way, so you can share the journey and split the cost instead of travelling alone.</p>
+    <h1>Find people to travel with &ndash; and plan the trip together.</h1>
+    <p>Batasari is a travel app for Telangana and Andhra Pradesh. Post where you&rsquo;re going or join someone else&rsquo;s trip, plan it with your group, split the costs, and compare every way to get there.</p>
+    <p><a class="button" href="https://app.batasariapp.com">Open Batasari</a></p>
   </section>
 
   <!-- ============================================================
-       SEARCH
+       SERVICES - what Batasari actually does and charges for. Stated
+       plainly with prices, because this is the section a payment
+       provider checks when verifying the business.
 
-       Above the marketing copy on purpose. Nobody arrives at a travel
-       site wanting to read about it; they arrive wanting to know what
-       leaves on Friday and what it costs. The copy below still has to
-       exist - a payment provider verifying the business reads it - but
-       it is not what the page is for.
-
-       Only routes that actually return buses are offered; see
-       routes.js for why.
+       Batasari does not sell tickets. It used to say it sold bus
+       travel with a service fee; the app now compares options and
+       links to the operator's own site to book. Keep this list to
+       what the app does today.
        ============================================================ -->
-  <form class="search" id="form" action="/search.html" method="get">
-    <div class="search-row">
-      <div>
-        <label for="from">From</label>
-        <select id="from" name="from"></select>
-      </div>
-      <div>
-        <label for="to">To</label>
-        <select id="to" name="to"></select>
-      </div>
-      <div>
-        <label for="date">Date</label>
-        <input id="date" name="date" type="date">
-      </div>
-      <div>
-        <button type="submit">Search buses</button>
-      </div>
-    </div>
-  </form>
-
-  <!-- ============================================================
-       SERVICES - what Batasari actually sells. Kept high on the page
-       and stated plainly with prices, because this is the section a
-       payment provider checks when verifying the business.
-
-       Bus only. Train, flight, hotel and cab are switched off in the
-       app, so they are not advertised here. Add them back to this
-       section on the day they work, not before.
-       ============================================================ -->
-  <!-- Internal links to the route pages. A sitemap alone is a hint;
-       a crawler follows links, and these are the pages meant to rank. -->
-  <section class="card">
-    <h2>Popular routes</h2>
-    <p>
-      <a href="/bus/hyderabad-to-tirupati.html">Hyderabad to Tirupati</a> &middot;
-      <a href="/bus/hyderabad-to-araku-valley.html">Hyderabad to Araku Valley</a> &middot;
-      <a href="/bus/hyderabad-to-ananthagiri-hills.html">Hyderabad to Ananthagiri Hills</a>
-    </p>
-  </section>
-
   <section class="card" id="services">
     <h2>Services we offer</h2>
-    <p>Batasari sells bus travel and one optional membership. These are the only things a customer ever pays for:</p>
+    <p>Batasari is free to use. The only thing a customer ever pays Batasari for is the optional <strong>Batasari Premium</strong> membership.</p>
   </section>
 
   <section class="features">
     <div class="feature">
-      <h3>1. Bus ticket booking</h3>
-      <p>Search and compare bus services on routes across Telangana and Andhra Pradesh, including APSRTC and TGSRTC. Fares are set by the operator and shown in full before you pay &ndash; typically <strong>&#8377;100 &ndash; &#8377;1,500</strong> per seat depending on route, operator and class.</p>
+      <h3>1. Find travellers going your way</h3>
+      <p>Post your trip &ndash; where, when, how many spots &ndash; or ask to join someone else&rsquo;s. The organiser decides who comes. Free with every account.</p>
     </div>
     <div class="feature">
-      <h3>2. Compare buses side by side</h3>
-      <p>Put two buses next to each other &ndash; departure, arrival, duration, seat type and fare in one view &ndash; before you commit. Premium members can compare up to five.</p>
+      <h3>2. Squads: plan and split costs</h3>
+      <p>A private group for each trip with a group chat and a shared expense list. Batasari works out who owes whom, and members pay each other directly by UPI &ndash; Batasari never holds the money. Free.</p>
     </div>
     <div class="feature">
-      <h3>3. Find travellers going your way</h3>
-      <p>Post the route and date you are travelling, or join someone else&rsquo;s trip. Share the journey, split the cost, and travel with company rather than alone. Free with every account.</p>
+      <h3>3. Compare trip costs</h3>
+      <p>Every way to go, per person: live train and flight fares, and typical bus, stay and food costs. Tickets are booked on the operator&rsquo;s or partner&rsquo;s own website, at their prices. Free.</p>
     </div>
     <div class="feature">
-      <h3>4. Batasari Premium membership</h3>
-      <p>Optional monthly membership at <strong>&#8377;29/month</strong>. Reduces the booking service fee, raises the group and comparison limits, and adds faster support and instant notifications.</p>
+      <h3>4. Nearby places and safety</h3>
+      <p>Sights, food, stays and the nearest hospitals and police around you, emergency contacts and a one-tap call to 112. Free.</p>
     </div>
     <div class="feature">
-      <h3>5. Trip planning tools</h3>
-      <p>Included free with every account &ndash; itinerary building, budget summaries and nearby-attraction suggestions for your destination.</p>
+      <h3>5. Batasari Premium membership</h3>
+      <p>Optional. Message any traveller one to one, unlimited join requests, squads of up to 100 people, priority support within 4 hours, and a Premium badge.</p>
     </div>
   </section>
 
   <!-- ============================================================
-       PRICING - the exact charges a customer sees.
+       PRICING - the exact charges a customer sees. Must match
+       backend/pricing.js.
        ============================================================ -->
   <section class="card" id="pricing">
     <h2>Pricing and charges</h2>
-    <p><strong>Bus fares</strong> are set by the transport operator, and are shown in full before you book.</p>
-    <p><strong>Booking service fee</strong> &ndash; Batasari adds a service fee on top of the fare for arranging the booking: <strong>12%</strong> for free accounts, reduced to <strong>10%</strong> for Premium members. The exact fee is always itemised on the payment screen before you pay.</p>
-    <p><strong>Batasari Premium</strong> &ndash; <strong>&#8377;29 per month</strong>. A one-time monthly charge, not an auto-renewing subscription.</p>
+    <p><strong>Using Batasari</strong> &ndash; free.</p>
+    <p><strong>Batasari Premium, 1 month</strong> &ndash; <strong>&#8377;29</strong>. Early members get a founding price of <strong>&#8377;9</strong> while it lasts.</p>
+    <p><strong>Batasari Premium, 3 months</strong> &ndash; <strong>&#8377;78</strong> (&#8377;87 less 10%).</p>
+    <p>Each is a one-time payment for that period, not an auto-renewing subscription &ndash; nothing is charged again unless you choose to renew. The period runs from the day you pay: pay on 17 October and one month lasts until 17 November.</p>
+    <p><strong>Tickets and stays</strong> booked through links in the app are paid to that operator or website at their own prices. Batasari adds no fee; we may earn a commission from the partner at no extra cost to you.</p>
     <p>All prices are in Indian Rupees (INR) and include applicable taxes. Payments are processed securely through Razorpay, supporting UPI, credit and debit cards, and netbanking.</p>
   </section>
 
   <section class="card">
-    <h2>Where we operate</h2>
-    <p>Batasari covers bus travel from Hyderabad to Tirupati, Warangal, Srisailam, Nagarjuna Sagar, Araku Valley, Ananthagiri Hills, Bhongir, Medak, Kuntala, Gandikota, Bhadrachalam and Gulbarga, with more destinations being added. The service operates within India only.</p>
+    <h2>How buying Premium works</h2>
+    <p><strong>1.</strong> Sign in to the Batasari app and open Profile &rarr; Batasari Premium. <strong>2.</strong> Choose 1 month or 3 months &ndash; the exact price is shown before you pay. <strong>3.</strong> Pay through Razorpay. <strong>4.</strong> Premium turns on straight away and lasts until the same date one or three months later.</p>
   </section>
 
   <section class="card">
-    <h2>How a booking works</h2>
-    <p><strong>1.</strong> Search your route and date in the app. <strong>2.</strong> Compare the available buses on fare, timing and seat type. <strong>3.</strong> Enter passenger details, which Batasari can save for your next trip. <strong>4.</strong> Review the fare and service fee on the payment screen. <strong>5.</strong> Complete the booking through Batasari or its booking partner, and keep the trip, the passengers and the budget together in the app.</p>
+    <h2>Where we operate</h2>
+    <p>Batasari has guides for places across Telangana and Andhra Pradesh &ndash; Tirupati, Araku Valley, Ananthagiri Hills, Srisailam, Warangal, Nagarjuna Sagar, Gandikota, Bhadrachalam, Bhongir, Medak, Kuntala, Gulbarga and Hyderabad&rsquo;s Old City &ndash; and travellers can post trips to anywhere. The service operates within India only.</p>
   </section>
 
   <section class="card">
     <h2>About Batasari</h2>
-    <p>Batasari is a bus travel platform built for travellers in Telangana and Andhra Pradesh who want honest fares, a straightforward way to organise a trip, and the option of travelling with company rather than alone. The app is available for Android.</p>
+    <p>Batasari is a travel-companion app for people in Telangana and Andhra Pradesh who would rather travel with company than alone, and want an honest picture of what a trip costs. It is available for Android and on the web at <a href="https://app.batasariapp.com">app.batasariapp.com</a>.</p>
   </section>
 
   <section class="card contact-block">
     <h2>Get in touch</h2>
-    <p>Questions about a booking, a refund, or the app &ndash; reach us at <a href="mailto:support@batasariapp.com">support@batasariapp.com</a>. We reply within 1&ndash;2 business days.</p>
+    <p>Questions about Premium, a refund, or the app &ndash; the fastest way is Dari, the assistant in the app (Profile &rarr; Help &amp; Support). Or email <a href="mailto:support@batasariapp.com">support@batasariapp.com</a>. We reply within 1&ndash;2 business days.</p>
   </section>
 </main>
 
@@ -152,38 +114,6 @@
     <a href="/contact.html">Contact</a>
   </div>
 </footer>
-<script src="routes.js"></script>
-<script>
-// The homepage search box. Submits to search.html as a plain GET, so
-// it works with JavaScript disabled as far as the results page, and
-// the resulting URL is shareable.
-(function () {
-  var from = document.getElementById("from");
-  var to = document.getElementById("to");
-  var date = document.getElementById("date");
 
-  function drawDestinations() {
-    var dests = ROUTES[from.value] || [];
-    to.innerHTML = dests.map(function (d) {
-      return '<option value="' + d + '">' + d + "</option>";
-    }).join("");
-  }
-
-  from.innerHTML = Object.keys(ROUTES).map(function (o) {
-    return '<option value="' + o + '">' + o + "</option>";
-  }).join("");
-
-  drawDestinations();
-  from.onchange = drawDestinations;
-
-  var d = new Date();
-  var iso = d.getFullYear() + "-" +
-    String(d.getMonth() + 1).padStart(2, "0") + "-" +
-    String(d.getDate()).padStart(2, "0");
-
-  date.value = iso;
-  date.min = iso;
-})();
-</script>
 </body>
 </html>
