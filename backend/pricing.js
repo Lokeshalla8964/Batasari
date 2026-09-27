@@ -13,28 +13,22 @@
 // MEMBERSHIP PRICING
 // ============================================================
 //
-// Founding-member pricing: the first INTRO_MEMBER_LIMIT people to
-// subscribe pay the intro rate for as long as they keep renewing;
-// everyone after pays the standard rate. The switch is automatic -
-// the server counts real subscriptions (see membershipPricing below)
-// rather than anyone flipping a flag by hand, so the price can never
-// drift from how many members actually exist.
+// Founding-member pricing: while fewer than INTRO_MEMBER_LIMIT people
+// have ever subscribed, the price is the intro rate; after that it is
+// the standard rate. The switch is automatic - the server counts real
+// subscriptions (see membershipPricing below) rather than anyone
+// flipping a flag by hand.
+//
+// The app says "for early members" and shows no count. It never shows
+// a number of spots, real or otherwise: a made-up count is false
+// urgency, which India's dark-pattern guidelines (2023) prohibit.
 //
 // Both rates are per MONTH. Multi-month plans multiply these, then
-// apply the plan's own discount.
-// Dropped from 29 to 9 to get the first cohort in. At this price the
-// month costs less than the service fee on a single booking, so the
-// point is not the subscription revenue - it is having members at all,
-// which is what the member rate on bookings is supposed to earn back.
-//
-// It stays honest because the mechanism below is real: the first
-// INTRO_MEMBER_LIMIT subscribers keep this rate while they keep
-// renewing, and the server switches to the standard price by counting
-// actual subscriptions. Nobody is being shown a countdown that resets.
+// apply the plan's own discount (standard price only - see below).
 const MEMBERSHIP_INTRO_PRICE = 9;
-const MEMBERSHIP_STANDARD_PRICE = 49;
+const MEMBERSHIP_STANDARD_PRICE = 29;
 
-const INTRO_MEMBER_LIMIT = 500;
+const INTRO_MEMBER_LIMIT = 200;
 
 // Kept as the old name so existing callers that just want "the
 // current headline monthly price" keep working.
@@ -50,10 +44,13 @@ const MEMBERSHIP_LABEL = "Batasari membership - 1 month";
 // is the "try it" plan; three months is the one worth recommending,
 // and its discount is the reason.
 //
-// `discountPercent` is the saving versus paying the monthly rate that
-// many times, and is shown to the user as the reason to pick it.
+// `discountPercent` is the saving versus paying the standard monthly
+// rate that many times, and is shown to the user as the reason to pick
+// it. `introPrice` marks the plan the founding price applies to - one
+// month only; three months is always the standard rate less 10%
+// (Rs 87 -> Rs 78).
 const MEMBERSHIP_PLANS = [
-  { id: "1m", months: 1, label: "1 month", discountPercent: 0 },
+  { id: "1m", months: 1, label: "1 month", discountPercent: 0, introPrice: true },
   { id: "3m", months: 3, label: "3 months", discountPercent: 10 },
 ];
 
@@ -73,14 +70,13 @@ function membershipPricing(memberCount) {
   const plans = MEMBERSHIP_PLANS
     .filter((plan) => isIntro || !plan.introOnly)
     .map((plan) => {
-      const undiscounted = monthlyPrice * plan.months;
+      const intro = isIntro && plan.introPrice === true;
 
-      // No discount on top of the founding price. 10% off Rs 9 is less
-      // than a rupee a month, and it turned the advertised "Rs 9 a
-      // month" into "Rs 8/month" on the three-month plan - the one
-      // shown by default. The discount starts with the standard price,
-      // where it is worth having.
-      const discountPercent = isIntro ? 0 : plan.discountPercent;
+      const rate = intro ? MEMBERSHIP_INTRO_PRICE : MEMBERSHIP_STANDARD_PRICE;
+
+      const undiscounted = rate * plan.months;
+
+      const discountPercent = intro ? 0 : plan.discountPercent;
 
       const price = Math.round(undiscounted * (1 - discountPercent / 100));
 
