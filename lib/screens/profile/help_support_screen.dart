@@ -14,7 +14,7 @@ class HelpSupportScreen extends StatelessWidget {
   Future<void> _openEmail() async {
     final Uri emailUri = Uri(
       scheme: 'mailto',
-      path: 'support@batasari.app',
+      path: 'support@batasariapp.com',
       queryParameters: {'subject': 'Batasari Support Request'},
     );
 
@@ -24,7 +24,7 @@ class HelpSupportScreen extends StatelessWidget {
   }
 
   Future<void> _makePhoneCall() async {
-    final Uri phoneUri = Uri(scheme: 'tel', path: '+919999999999');
+    final Uri phoneUri = Uri(scheme: 'tel', path: '+916300649166');
 
     if (await canLaunchUrl(phoneUri)) {
       await launchUrl(phoneUri);
@@ -445,7 +445,7 @@ class HelpSupportScreen extends StatelessWidget {
                 'Email Support',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              subtitle: const Text('support@batasari.app'),
+              subtitle: const Text('support@batasariapp.com'),
               trailing: const Icon(Icons.arrow_forward_ios, size: 18),
               onTap: _openEmail,
             ),
@@ -459,7 +459,7 @@ class HelpSupportScreen extends StatelessWidget {
                 'Call Support',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              subtitle: const Text('+91 99999 99999'),
+              subtitle: const Text('+91 63006 49166'),
               trailing: const Icon(Icons.arrow_forward_ios, size: 18),
               onTap: _makePhoneCall,
             ),

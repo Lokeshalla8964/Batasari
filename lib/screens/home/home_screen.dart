@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../routing/app_routes.dart';
 import 'home_page.dart';
 import '../explore/explore_screen.dart';
-import '../planner/trip_planner_screen.dart';
+import '../create/create_hub_screen.dart';
 import '../chat/chat_screen.dart';
 import '../chat/connect_screen.dart';
 import '../premium/premium_upsell_dialog.dart';
@@ -105,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ),
     const ExploreScreen(),
     const ConnectScreen(),
-    const TripPlannerScreen(),
+    const CreateHubScreen(),
     const ChatScreen(),
   ];
 

@@ -184,6 +184,36 @@ class ShareService {
     }
   }
 
+  /// Sends an image rendered in the app - the trip recap card - straight
+  /// into an Instagram story, through the same native bridge the meme
+  /// feed uses. The bytes go to a temp file first because Instagram
+  /// only accepts a content:// URI from a FileProvider.
+  static Future<bool> shareBytesToInstagramStory(Uint8List bytes) async {
+    if (kIsWeb) return false;
+
+    try {
+      final dir = await getTemporaryDirectory();
+      final file = File(
+        "${dir.path}/batasari_story_${DateTime.now().millisecondsSinceEpoch}.png",
+      );
+
+      await file.writeAsBytes(bytes);
+
+      final ok = await _channel.invokeMethod<bool>(
+        "instagramStory",
+        {"path": file.path},
+      );
+
+      return ok ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Whether Instagram is installed, so the button can be hidden when
   /// tapping it could only fail.
   static Future<bool> hasInstagram() async {

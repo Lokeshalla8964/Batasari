@@ -82,6 +82,24 @@ class SquadService {
     }
   }
 
+  /// The squad made for a companion trip, if the caller is in it.
+  /// Null for someone not (yet) accepted - RLS hides the squad from
+  /// them, which is exactly the answer they should get.
+  static Future<Squad?> forCompanionTrip(String tripId) async {
+    try {
+      final row = await _client
+          .from("trip_groups")
+          .select()
+          .eq("companion_trip_id", tripId)
+          .maybeSingle();
+
+      return row == null ? null : Squad.fromJson(row);
+    } catch (e) {
+      debugPrint("SquadService.forCompanionTrip: $e");
+      return null;
+    }
+  }
+
   // ============================================================
   // CREATE / JOIN / LEAVE
   // ============================================================
@@ -306,12 +324,19 @@ class SquadService {
     await _client.from("trip_group_expenses").delete().eq("id", expenseId);
   }
 
-  /// Who owes whom, splitting every expense equally across the squad.
+  /// Who owes whom, splitting the trip's total equally across the squad.
   ///
   /// Worked in paise, not rupees as doubles: Rs 100 split three ways is
-  /// 33.33 + 33.33 + 33.34, and floating point would otherwise leave a
-  /// stray Rs 0.01 that nobody can settle and that makes the balance
-  /// look permanently wrong.
+  /// 33.34 + 33.33 + 33.33, and floating point would otherwise leave a
+  /// stray paisa that nobody can settle.
+  ///
+  /// The split is rounded once, on the total - not per expense. Rounding
+  /// each expense and handing its leftover paisa to the same first
+  /// people meant those people quietly overpaid a little on every
+  /// expense, and a squad where everyone had paid exactly their share
+  /// was still told to send each other a few paise. Rounding the total
+  /// leaves nobody more than a single paisa off, however many expenses
+  /// there are.
   ///
   /// Payments are paired greedily - biggest debtor to biggest creditor
   /// - which keeps the number of UPI transfers close to the minimum.
@@ -324,25 +349,35 @@ class SquadService {
     if (members.isEmpty || expenses.isEmpty) return const [];
 
     final sharers = members.map((m) => m.userId).toList();
-    final balance = <String, int>{for (final id in sharers) id: 0};
+    final paid = <String, int>{};
+    var total = 0;
 
     for (final e in expenses) {
       final paise = (e.amount * 100).round();
-      final base = paise ~/ sharers.length;
-      var remainder = paise - base * sharers.length;
 
-      balance[e.paidBy] = (balance[e.paidBy] ?? 0) + paise;
+      paid[e.paidBy] = (paid[e.paidBy] ?? 0) + paise;
+      total += paise;
+    }
 
-      for (final id in sharers) {
-        var share = base;
+    final base = total ~/ sharers.length;
+    var remainder = total - base * sharers.length;
 
-        if (remainder > 0) {
-          share += 1;
-          remainder -= 1;
-        }
+    final balance = <String, int>{};
 
-        balance[id] = (balance[id] ?? 0) - share;
+    for (final id in sharers) {
+      var share = base;
+
+      if (remainder > 0) {
+        share += 1;
+        remainder -= 1;
       }
+
+      balance[id] = (paid[id] ?? 0) - share;
+    }
+
+    // A payer who has left the squad is owed everything they paid.
+    for (final entry in paid.entries) {
+      balance.putIfAbsent(entry.key, () => entry.value);
     }
 
     final creditors = balance.entries.where((e) => e.value > 0).toList()

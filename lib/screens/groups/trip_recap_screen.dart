@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -37,12 +38,20 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
   bool _loading = true;
   bool _sharing = false;
 
+  /// Only shown when Instagram is installed - on the web, or a phone
+  /// without it, the button could only fail.
+  bool _hasInstagram = false;
+
   Squad get squad => widget.squad;
 
   @override
   void initState() {
     super.initState();
     _load();
+
+    ShareService.hasInstagram().then((ok) {
+      if (mounted) setState(() => _hasInstagram = ok);
+    });
   }
 
   Future<void> _load() async {
@@ -92,28 +101,44 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
         "${end.day} ${months[end.month - 1]} ${end.year}";
   }
 
-  Future<void> _share() async {
+  Future<Uint8List?> _render() async {
+    final boundary = _cardKey.currentContext?.findRenderObject()
+        as RenderRepaintBoundary?;
+
+    if (boundary == null) return null;
+
+    final image = await boundary.toImage(pixelRatio: 3);
+    final data = await image.toByteData(format: ui.ImageByteFormat.png);
+
+    return data?.buffer.asUint8List();
+  }
+
+  Future<void> _share({bool toInstagram = false}) async {
     if (_sharing) return;
 
     setState(() => _sharing = true);
 
     try {
-      final boundary = _cardKey.currentContext?.findRenderObject()
-          as RenderRepaintBoundary?;
+      final bytes = await _render();
 
-      if (boundary == null) return;
+      if (bytes == null) return;
 
-      final image = await boundary.toImage(pixelRatio: 3);
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
+      var ok = false;
 
-      if (data == null) return;
+      if (toInstagram) {
+        ok = await ShareService.shareBytesToInstagramStory(bytes);
+      }
 
-      final ok = await ShareService.shareImageBytes(
-        bytes: data.buffer.asUint8List(),
-        caption:
-            "${squad.destination ?? squad.name} with the squad. "
-            "Planned on Batasari - batasariapp.com",
-      );
+      // Instagram refused or is not the target - the share sheet still
+      // reaches WhatsApp and everything else.
+      if (!ok) {
+        ok = await ShareService.shareImageBytes(
+          bytes: bytes,
+          caption:
+              "${squad.destination ?? squad.name} with the squad. "
+              "Planned on Batasari - batasariapp.com",
+        );
+      }
 
       if (!ok && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -160,10 +185,26 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
 
                 const SizedBox(height: 20),
 
+                if (_hasInstagram) ...[
+                  SizedBox(
+                    height: 50,
+                    child: ElevatedButton.icon(
+                      onPressed:
+                          _sharing ? null : () => _share(toInstagram: true),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFD62976),
+                      ),
+                      icon: const Icon(Icons.camera_alt_outlined),
+                      label: const Text("Post to Instagram story"),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
                 SizedBox(
                   height: 50,
                   child: ElevatedButton.icon(
-                    onPressed: _sharing ? null : _share,
+                    onPressed: _sharing ? null : () => _share(),
                     icon: _sharing
                         ? const SizedBox(
                             width: 18,

@@ -1,0 +1,300 @@
+import 'package:flutter/material.dart';
+
+import '../../services/auth_service.dart';
+import '../../services/squad_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/join_squad_sheet.dart';
+import '../bikers/bikers_screen.dart' show kBikeRidesCategory;
+import '../explore/create_companion_trip_screen.dart';
+import '../groups/create_group_screen.dart';
+import '../groups/squad_chat_screen.dart';
+import '../memes/create_post_screen.dart';
+import '../planner/trip_planner_screen.dart';
+
+/// The Create tab: every way to start something in Batasari.
+///
+/// It used to open the budget planner directly - a calculator, as the
+/// one creative action in a travel app built around finding people.
+/// The planner is still here, one tap in. But what the app is for comes
+/// first: post a trip so strangers heading the same way can join, or
+/// make a squad for the friends you already have.
+class CreateHubScreen extends StatelessWidget {
+  const CreateHubScreen({super.key});
+
+  Future<void> _joinWithCode(BuildContext context) async {
+    final id = await JoinSquadSheet.show(context);
+
+    if (id == null || !context.mounted) return;
+
+    final squad = await SquadService.byId(id);
+
+    if (squad != null && context.mounted) {
+      await SquadChatScreen.open(context, squad);
+    }
+  }
+
+  void _push(BuildContext context, Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final name = AuthService.displayName.split(" ").first;
+
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+          children: [
+            Text(
+              "Where to next, $name?",
+              style: const TextStyle(
+                fontSize: 24,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+                letterSpacing: -0.3,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              "Start a trip on your own terms - with people you know, or "
+              "people you're about to.",
+              style: TextStyle(fontSize: 13.5, color: AppTheme.muted, height: 1.4),
+            ),
+
+            const SizedBox(height: 20),
+
+            _HeroCard(
+              icon: Icons.travel_explore,
+              title: "Post a trip",
+              body:
+                  "Going somewhere? Post it and let travellers heading the "
+                  "same way ask to join. Accept them and you're a squad.",
+              onTap: () => _push(
+                context,
+                const CreateCompanionTripScreen(category: "Weekend Trips"),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            Row(
+              children: [
+                Expanded(
+                  child: _Tile(
+                    icon: Icons.groups,
+                    title: "Start a squad",
+                    body: "For friends you already travel with",
+                    onTap: () => _push(context, const CreateGroupScreen()),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _Tile(
+                    icon: Icons.two_wheeler,
+                    title: "Post a ride",
+                    body: "Find riders for a weekend run",
+                    onTap: () => _push(
+                      context,
+                      const CreateCompanionTripScreen(
+                        category: kBikeRidesCategory,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 12),
+
+            Row(
+              children: [
+                Expanded(
+                  child: _Tile(
+                    icon: Icons.calculate_outlined,
+                    title: "Plan a budget",
+                    body: "Transport, stays, cost per head",
+                    onTap: () => _push(context, const TripPlannerScreen()),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: _Tile(
+                    icon: Icons.photo_camera_outlined,
+                    title: "Share a moment",
+                    body: "A photo or a travel meme",
+                    onTap: () => _push(context, const CreatePostScreen()),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: 20),
+
+            OutlinedButton.icon(
+              onPressed: () => _joinWithCode(context),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(50),
+                side: const BorderSide(color: AppTheme.line),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              icon: const Icon(Icons.vpn_key_outlined),
+              label: const Text("Got an invite code? Join a squad"),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Ink(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [AppTheme.primary, AppTheme.primarySoft],
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: Colors.white, size: 26),
+              ),
+              const SizedBox(height: 14),
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                body,
+                style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 13,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Row(
+                children: [
+                  Text(
+                    "Post a trip",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(width: 6),
+                  Icon(Icons.arrow_forward, color: Colors.white, size: 18),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Tile extends StatelessWidget {
+  const _Tile({
+    required this.icon,
+    required this.title,
+    required this.body,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          height: 132,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppTheme.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryWash,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(icon, color: AppTheme.primary, size: 22),
+              ),
+              const Spacer(),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.ink,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                body,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: AppTheme.muted,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

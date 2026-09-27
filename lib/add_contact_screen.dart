@@ -2,7 +2,11 @@ import 'package:flutter/material.dart';
 import 'theme/app_theme.dart';
 
 class AddContactScreen extends StatefulWidget {
-  const AddContactScreen({super.key});
+  const AddContactScreen({super.key, this.initial});
+
+  /// When set, the screen edits this contact instead of adding one.
+  /// Keys: name, phone, relationship.
+  final Map<String, String>? initial;
 
   @override
   State<AddContactScreen> createState() => _AddContactScreenState();
@@ -15,6 +19,26 @@ class _AddContactScreenState extends State<AddContactScreen> {
   final TextEditingController phoneController = TextEditingController();
 
   String relationship = "Father";
+
+  bool get editing => widget.initial != null;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final initial = widget.initial;
+
+    if (initial != null) {
+      nameController.text = initial["name"] ?? "";
+      phoneController.text = initial["phone"] ?? "";
+
+      final r = initial["relationship"];
+
+      if (r != null && relationships.contains(r)) {
+        relationship = r;
+      }
+    }
+  }
 
   final List<String> relationships = [
     "Father",
@@ -83,8 +107,8 @@ class _AddContactScreenState extends State<AddContactScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
-          "Add Emergency Contact",
+        title: Text(
+          editing ? "Edit Emergency Contact" : "Add Emergency Contact",
           style: TextStyle(fontWeight: FontWeight.w600),
         ),
         centerTitle: true,

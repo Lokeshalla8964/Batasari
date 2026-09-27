@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import '../auth/login_screen.dart';
 import '../home/home_screen.dart';
@@ -60,15 +61,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
 
-          // The way past the sign-in form.
+          // Web only.
           //
-          // Onboarding used to end at LoginScreen with nothing else on
-          // the screen, which on the web means a stranger who followed
-          // a link to a bus route is asked for their email before they
-          // are shown a single fare. They leave. An account is asked
-          // for later, at the point it buys them something - see
-          // AuthGate.
-          Padding(
+          // On the web a stranger follows a link to a bus route and is
+          // asked for their email before being shown a single fare -
+          // so they leave. Someone who has installed the Android app
+          // has already decided to be here, and signing in up front is
+          // what keeps their trips, groups and bookings attached to an
+          // account from the first tap. The gate stays there.
+          if (kIsWeb)
+            Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: TextButton(
               onPressed: () {

@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'add_contact_screen.dart';
 import 'services/launch_service.dart';
@@ -25,18 +28,139 @@ class EmergencyContactsScreen extends StatefulWidget {
 }
 
 class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
-  final List<EmergencyContact> contacts = [
-    EmergencyContact(
-      name: "Father",
-      phone: "+91 9876543210",
-      relationship: "Father",
-    ),
-    EmergencyContact(
-      name: "Mother",
-      phone: "+91 9876543211",
-      relationship: "Mother",
-    ),
-  ];
+  /// Saved on the phone, not in Supabase, on purpose: the moment these
+  /// are needed is the moment the network is least likely to be there.
+  /// A contact list that needs a server to load is one that fails in a
+  /// ghat road with no signal.
+  ///
+  /// It used to start pre-filled with "Father +91 9876543210" and
+  /// "Mother +91 9876543211" - numbers that belong to strangers, or to
+  /// nobody - and to forget any contact the user added the moment the
+  /// app closed. So after a restart, "Call Father" on the emergency
+  /// screen dialled someone else's father. It starts empty now, and
+  /// what you add stays.
+  static const String _prefsKey = "emergency_contacts_v1";
+
+  final List<EmergencyContact> contacts = [];
+  bool loading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_prefsKey);
+
+      if (raw != null) {
+        final list = (jsonDecode(raw) as List).cast<Map<String, dynamic>>();
+
+        contacts
+          ..clear()
+          ..addAll(
+            list.map(
+              (m) => EmergencyContact(
+                name: m["name"] as String? ?? "",
+                phone: m["phone"] as String? ?? "",
+                relationship: m["relationship"] as String? ?? "Other",
+              ),
+            ),
+          );
+      }
+    } catch (e) {
+      debugPrint("EmergencyContacts: could not load - $e");
+    }
+
+    if (mounted) setState(() => loading = false);
+  }
+
+  Future<void> _save() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      await prefs.setString(
+        _prefsKey,
+        jsonEncode([
+          for (final c in contacts)
+            {
+              "name": c.name,
+              "phone": c.phone,
+              "relationship": c.relationship,
+            },
+        ]),
+      );
+    } catch (e) {
+      debugPrint("EmergencyContacts: could not save - $e");
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text("Could not save your contacts on this phone."),
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _edit(int index) async {
+    final current = contacts[index];
+
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => AddContactScreen(
+          initial: {
+            "name": current.name,
+            "phone": current.phone,
+            "relationship": current.relationship,
+          },
+        ),
+      ),
+    );
+
+    if (result == null || !mounted) return;
+
+    setState(() {
+      contacts[index] = EmergencyContact(
+        name: result["name"],
+        phone: result["phone"],
+        relationship: result["relationship"],
+      );
+    });
+
+    await _save();
+  }
+
+  Future<void> _delete(int index) async {
+    final contact = contacts[index];
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text("Remove contact?"),
+        content: Text("${contact.name} will no longer be on your emergency list."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text("Cancel"),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text("Remove"),
+          ),
+        ],
+      ),
+    );
+
+    if (ok != true || !mounted) return;
+
+    setState(() => contacts.removeAt(index));
+
+    await _save();
+  }
 
   // ============================================================
   // CALL / SMS
@@ -101,6 +225,8 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
           ),
         );
       });
+
+      await _save();
     }
   }
 
@@ -124,11 +250,31 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
         label: const Text("Add Contact"),
       ),
 
-      body: contacts.isEmpty
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : contacts.isEmpty
           ? const Center(
-              child: Text(
-                "No Emergency Contacts Added",
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w500),
+              child: Padding(
+                padding: EdgeInsets.all(32),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.contact_phone_outlined, size: 48, color: AppTheme.muted),
+                    SizedBox(height: 12),
+                    Text(
+                      "No emergency contacts yet",
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                    ),
+                    SizedBox(height: 8),
+                    Text(
+                      "Add the people you'd want called if something goes "
+                      "wrong on a trip. They're saved on this phone, so they "
+                      "work even without signal.",
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: AppTheme.muted, height: 1.45),
+                    ),
+                  ],
+                ),
               ),
             )
           : ListView.builder(
@@ -213,32 +359,18 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             IconButton(
+                              tooltip: "Edit",
                               icon: const Icon(
                                 Icons.edit,
                                 color: Colors.orange,
                               ),
-                              onPressed: () {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text("Edit feature coming soon."),
-                                  ),
-                                );
-                              },
+                              onPressed: () => _edit(index),
                             ),
 
                             IconButton(
+                              tooltip: "Remove",
                               icon: const Icon(Icons.delete, color: Colors.red),
-                              onPressed: () {
-                                setState(() {
-                                  contacts.removeAt(index);
-                                });
-
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text("Contact deleted."),
-                                  ),
-                                );
-                              },
+                              onPressed: () => _delete(index),
                             ),
                           ],
                         ),

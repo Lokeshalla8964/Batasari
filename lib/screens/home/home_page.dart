@@ -6,6 +6,9 @@ import '../../services/post_service.dart';
 import '../../models/destination_model.dart';
 import '../../models/companion_trip_model.dart';
 import '../../models/meme_model.dart';
+import '../../models/squad_model.dart';
+import '../../services/squad_service.dart';
+import '../groups/squad_chat_screen.dart';
 import '../../models/trip_plan_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/notification_service.dart';
@@ -69,6 +72,16 @@ class _HomePageState extends State<HomePage> {
   /// only inside a category tab.
   List<CompanionTrip> companionTrips = const [];
 
+  /// True when [companionTrips] are all within the next seven days -
+  /// the strip is titled "This weekend" then, and "Coming up" when the
+  /// nearest open trips are further out.
+  bool companionsThisWeek = false;
+
+  /// Squads the traveller is in whose trip has not happened yet, soonest
+  /// first. The first thing on Home when there are any: a trip you are
+  /// already going on matters more than any you might join.
+  List<Squad> mySquads = const [];
+
   String get userName => AuthService.displayName;
 
   @override
@@ -107,14 +120,45 @@ class _HomePageState extends State<HomePage> {
     // carousel this section used to show.
     final posts = await PostService.feed(limit: 8);
 
-    final companions = await CompanionTripService.browse(limit: 6);
+    final companions = await CompanionTripService.browse(limit: 30);
+    final squads = await SquadService.mySquads();
 
     if (!mounted) {
       return;
     }
 
+    final today = DateTime.now();
+    final startOfToday = DateTime(today.year, today.month, today.day);
+    final weekOut = startOfToday.add(const Duration(days: 8));
+
+    final upcoming = companions
+        .where((t) => !t.tripDate.isBefore(startOfToday))
+        .toList();
+
+    final thisWeek = upcoming
+        .where((t) => t.tripDate.isBefore(weekOut))
+        .toList();
+
+    final activeSquads = squads
+        .where((s) => !s.isDirect && !s.isFinished)
+        .toList()
+      ..sort((a, b) {
+        final ad = a.startDate;
+        final bd = b.startDate;
+
+        if (ad == null && bd == null) return 0;
+        if (ad == null) return 1;
+        if (bd == null) return -1;
+
+        return ad.compareTo(bd);
+      });
+
     setState(() {
-      companionTrips = companions;
+      companionsThisWeek = thisWeek.isNotEmpty;
+      companionTrips = (thisWeek.isNotEmpty ? thisWeek : upcoming)
+          .take(8)
+          .toList();
+      mySquads = activeSquads.take(6).toList();
       recentPosts = posts;
       loading = false;
     });
@@ -463,9 +507,14 @@ class _HomePageState extends State<HomePage> {
   // ============================================================
 
   List<Widget> _feed() {
+    // The loop the app is built around, in order: the trips you are
+    // already on, the ones people are leaving on this week, then
+    // everything else. Quick actions used to come first, which put a
+    // row of tools above the people - the reason anyone opens this.
     return [
-      _quickActions(),
+      _yourSquads(),
       _companions(),
+      _quickActions(),
       _yourTrips(),
       _memeCard(),
       _popular(),
@@ -498,9 +547,9 @@ class _HomePageState extends State<HomePage> {
         children: [
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
-                  "Travelling soon",
+                  companionsThisWeek ? "This weekend" : "Coming up",
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
@@ -517,7 +566,11 @@ class _HomePageState extends State<HomePage> {
           ),
 
           Text(
-            "People heading out soon. Join them and split the cost.",
+            companionsThisWeek
+                ? "Leaving in the next 7 days. Join one - accepted trips "
+                      "become a squad with a chat and a cost split."
+                : "The next trips people have posted. Join them and "
+                      "split the cost.",
             style: const TextStyle(fontSize: 12.5, color: _muted),
           ),
 
@@ -539,6 +592,128 @@ class _HomePageState extends State<HomePage> {
           ),
 
           const SizedBox(height: 22),
+        ],
+      ),
+    );
+  }
+
+  // ============================================================
+  // YOUR SQUADS
+  // ============================================================
+
+  Widget _yourSquads() {
+    if (mySquads.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    const months = [
+      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+
+    String? when(Squad s) {
+      final d = s.startDate;
+
+      if (d == null) return null;
+
+      final today = DateTime.now();
+      final days = DateTime(d.year, d.month, d.day)
+          .difference(DateTime(today.year, today.month, today.day))
+          .inDays;
+
+      if (days == 0) return "Today";
+      if (days == 1) return "Tomorrow";
+      if (days > 1 && days < 7) return "In $days days";
+
+      return "${d.day} ${months[d.month - 1]}";
+    }
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            "Your squads",
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: _ink,
+            ),
+          ),
+
+          const SizedBox(height: 10),
+
+          SizedBox(
+            height: 78,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: mySquads.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (context, index) {
+                final squad = mySquads[index];
+                final label = when(squad);
+
+                return InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () async {
+                    await SquadChatScreen.open(context, squad);
+
+                    if (mounted) _load();
+                  },
+                  child: Container(
+                    width: 200,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primary,
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        const CircleAvatar(
+                          radius: 18,
+                          backgroundColor: Colors.white24,
+                          child: Icon(
+                            Icons.groups,
+                            color: Colors.white,
+                            size: 20,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                squad.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                label ?? (squad.destination ?? "Open chat"),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
         ],
       ),
     );

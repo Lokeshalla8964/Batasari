@@ -1,0 +1,828 @@
+import 'package:flutter/material.dart';
+
+import '../../models/companion_trip_model.dart';
+import '../../services/auth_service.dart';
+import '../../services/companion_trip_service.dart';
+import '../../models/squad_model.dart';
+import '../../services/premium_gate.dart';
+import '../../services/share_service.dart';
+import '../../services/squad_service.dart';
+import '../groups/squad_chat_screen.dart';
+import '../../widgets/verified_badge_chip.dart';
+import 'create_companion_trip_screen.dart';
+import '../../theme/app_theme.dart';
+
+/// Full view of one posted trip: request-to-join for anyone else,
+/// a pending-requests inbox for the creator, and the accepted view -
+/// cost split plus an on-demand "Reveal contact" action - for anyone
+/// on an accepted request.
+class CompanionTripDetailScreen extends StatefulWidget {
+  final String tripId;
+
+  const CompanionTripDetailScreen({super.key, required this.tripId});
+
+  @override
+  State<CompanionTripDetailScreen> createState() =>
+      _CompanionTripDetailScreenState();
+}
+
+class _CompanionTripDetailScreenState
+    extends State<CompanionTripDetailScreen> {
+  CompanionTrip? trip;
+  CompanionTripRequest? myRequest;
+  List<CompanionTripRequest> incomingRequests = const [];
+
+  /// The squad this trip became, once someone was accepted. Null for
+  /// anyone not in it - the database will not show it to them.
+  Squad? squad;
+
+  bool loading = true;
+  bool acting = false;
+
+  bool get isMine => trip?.creatorId == AuthService.user?.id;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => loading = true);
+
+    final loadedTrip = await CompanionTripService.get(widget.tripId);
+
+    if (!mounted) return;
+
+    if (loadedTrip == null) {
+      setState(() {
+        trip = null;
+        loading = false;
+      });
+      return;
+    }
+
+    final mine = loadedTrip.creatorId == AuthService.user?.id;
+
+    final results = await Future.wait([
+      mine
+          ? CompanionTripService.requestsForMyTrip(widget.tripId)
+          : Future.value(const <CompanionTripRequest>[]),
+      mine
+          ? Future.value(null)
+          : CompanionTripService.myRequestFor(widget.tripId),
+      SquadService.forCompanionTrip(widget.tripId),
+    ]);
+
+    if (!mounted) return;
+
+    setState(() {
+      trip = loadedTrip;
+      incomingRequests = results[0] as List<CompanionTripRequest>;
+      myRequest = results[1] as CompanionTripRequest?;
+      squad = results[2] as Squad?;
+      loading = false;
+    });
+  }
+
+  /// A private conversation with the organiser, before or after
+  /// requesting to join - the questions people actually have ("is it a
+  /// sleeper bus?", "are you okay with a first-timer?") are not ones a
+  /// join request can carry.
+  ///
+  /// Starting one is Premium, as private messaging always has been
+  /// here. Replying to one someone else started never is.
+  Future<void> _message(CompanionTrip trip) async {
+    if (AuthService.user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Sign in to message travellers.")),
+      );
+      return;
+    }
+
+    final allowed = await PremiumGate.require(
+      context,
+      feature: "private messages",
+      benefit:
+          "Message travellers directly, one to one, before you commit to "
+          "a trip. Squad chats stay free for everyone.",
+    );
+
+    if (!allowed || !mounted) return;
+
+    setState(() => acting = true);
+
+    try {
+      final id = await SquadService.openDirect(trip.creatorId);
+      final direct = await SquadService.byId(id);
+
+      if (!mounted) return;
+
+      setState(() => acting = false);
+
+      if (direct != null) {
+        await SquadChatScreen.open(context, direct);
+      }
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() => acting = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Could not open a conversation.")),
+      );
+    }
+  }
+
+  Future<void> _openSquad() async {
+    final s = squad;
+
+    if (s == null) return;
+
+    await SquadChatScreen.open(context, s);
+
+    if (mounted) _load();
+  }
+
+  Future<void> _requestToJoin() async {
+    setState(() => acting = true);
+
+    final ok = await CompanionTripService.requestToJoin(widget.tripId);
+
+    if (!mounted) return;
+
+    setState(() => acting = false);
+
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text("Could not send your request. Please try again."),
+        ),
+      );
+      return;
+    }
+
+    await _load();
+  }
+
+  Future<void> _respond(CompanionTripRequest request, bool accept) async {
+    setState(() => acting = true);
+
+    final ok = await CompanionTripService.respond(
+      requestId: request.id,
+      accept: accept,
+    );
+
+    if (!mounted) return;
+
+    setState(() => acting = false);
+
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            accept
+                ? "Could not accept. The trip may already be full."
+                : "Could not update that request. Please try again.",
+          ),
+        ),
+      );
+      return;
+    }
+
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F8FC),
+
+      appBar: AppBar(
+        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.white,
+        elevation: 0,
+        title: const Text(
+          "Trip details",
+          style: TextStyle(fontWeight: FontWeight.w800),
+        ),
+        actions: [
+          if (trip != null)
+            IconButton(
+              tooltip: "Invite others",
+              icon: const Icon(Icons.ios_share),
+              onPressed: () => _invite(trip!),
+            ),
+
+          // Only the person who posted it can change or remove it -
+          // matching the row policies, which enforce the same thing
+          // server-side regardless of what this menu shows.
+          if (trip != null && isMine)
+            PopupMenuButton<String>(
+              tooltip: "Trip options",
+              onSelected: (value) {
+                if (value == "edit") {
+                  _edit(trip!);
+                } else if (value == "delete") {
+                  _confirmDelete(trip!);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(
+                  value: "edit",
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(Icons.edit_outlined, size: 20),
+                    title: Text("Edit trip"),
+                  ),
+                ),
+                PopupMenuItem(
+                  value: "delete",
+                  child: ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      Icons.delete_outline,
+                      size: 20,
+                      color: Colors.red,
+                    ),
+                    title: Text(
+                      "Delete trip",
+                      style: TextStyle(color: Colors.red),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+        ],
+      ),
+
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : trip == null
+          ? _notFound()
+          : _body(trip!),
+    );
+  }
+
+  /// Opens the post form pre-filled with this trip, then reloads if
+  /// anything was saved.
+  Future<void> _edit(CompanionTrip trip) async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CreateCompanionTripScreen(
+          category: trip.category,
+          existing: trip,
+        ),
+      ),
+    );
+
+    if (saved == true && mounted) {
+      _load();
+    }
+  }
+
+  /// Deletes the trip, after confirming.
+  ///
+  /// The confirmation names how many people are already on it, because
+  /// deleting is not just removing a post at that point - it cancels on
+  /// people who were accepted, and they get no notification (there is
+  /// no notification system for this yet).
+  Future<void> _confirmDelete(CompanionTrip trip) async {
+    final joined = trip.spotsFilled;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text("Delete this trip?"),
+        content: Text(
+          joined > 0
+              ? "$joined ${joined == 1 ? "person has" : "people have"} "
+                    "already joined. They will not be told, so let them "
+                    "know yourself before deleting."
+              : "This removes the trip and any join requests. It cannot "
+                    "be undone.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text("Cancel"),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text("Delete"),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) {
+      return;
+    }
+
+    setState(() => acting = true);
+
+    final ok = await CompanionTripService.delete(trip.id);
+
+    if (!mounted) return;
+
+    setState(() => acting = false);
+
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Could not delete the trip.")),
+      );
+      return;
+    }
+
+    // true tells whoever opened this screen that the list it came from
+    // is now stale.
+    Navigator.pop(context, true);
+  }
+
+  /// Shares the trip as plain text, for WhatsApp.
+  ///
+  /// Written to be readable by someone who does not have Batasari:
+  /// where, when, how many spots, and what it costs each. A link would
+  /// be better than an install prompt, but there is no web page for a
+  /// trip yet - until there is, the text has to carry it alone.
+  Future<void> _invite(CompanionTrip trip) async {
+    final where = (trip.destination == null || trip.destination!.trim().isEmpty)
+        ? trip.city
+        : "${trip.destination} (from ${trip.city})";
+
+    final date =
+        "${trip.tripDate.day}/${trip.tripDate.month}/${trip.tripDate.year}";
+
+    final spotsLeft = trip.spotsTotal - trip.spotsFilled;
+
+    final lines = <String>[
+      "Going to $where on $date.",
+      if (spotsLeft > 0)
+        "$spotsLeft ${spotsLeft == 1 ? "spot" : "spots"} left."
+      else
+        "Trip is full.",
+      if (trip.costPerPerson > 0)
+        "Around Rs.${trip.costPerPerson.round()} each, split between us.",
+      if (trip.notes != null && trip.notes!.trim().isNotEmpty)
+        "\n${trip.notes!.trim()}",
+      "\nJoin me on Batasari.",
+    ];
+
+    final ok = await ShareService.shareText(lines.join("\n"));
+
+    if (!mounted || ok) {
+      return;
+    }
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text("Could not open the share sheet.")),
+    );
+  }
+
+  Widget _notFound() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.search_off, size: 52, color: Colors.grey.shade400),
+            const SizedBox(height: 14),
+            const Text(
+              "This trip is no longer available",
+              style: TextStyle(fontWeight: FontWeight.w700),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _body(CompanionTrip trip) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _posterCard(trip),
+
+          const SizedBox(height: 16),
+
+          _tripCard(trip),
+
+          const SizedBox(height: 16),
+
+          if (isMine) _pendingRequestsCard(trip),
+
+          if (!isMine) _joinAreaCard(trip),
+
+          if (myRequest?.isAccepted == true)
+            _acceptedCard(myRequest!, trip),
+
+          if (squad != null) _squadCard(),
+        ],
+      ),
+    );
+  }
+
+  Widget _squadCard() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: _card(
+        child: Row(
+          children: [
+            const CircleAvatar(
+              backgroundColor: AppTheme.primaryWash,
+              child: Icon(Icons.groups, color: AppTheme.primary),
+            ),
+            const SizedBox(width: 12),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "Your squad for this trip",
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                  SizedBox(height: 2),
+                  Text(
+                    "Chat, share locations and split the cost.",
+                    style: TextStyle(fontSize: 12.5, color: AppTheme.muted),
+                  ),
+                ],
+              ),
+            ),
+            ElevatedButton(
+              onPressed: _openSquad,
+              child: const Text("Open"),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _card({required Widget child}) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: child,
+    );
+  }
+
+  Widget _posterCard(CompanionTrip trip) {
+    return _card(
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: AppTheme.primaryWash,
+            backgroundImage: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
+                ? NetworkImage(trip.creatorAvatarUrl!)
+                : null,
+            child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
+                ? null
+                : const Icon(Icons.person, color: AppTheme.primary),
+          ),
+
+          const SizedBox(width: 12),
+
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  trip.creatorName?.trim().isNotEmpty == true
+                      ? trip.creatorName!
+                      : "A traveller",
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 4),
+                VerifiedBadgeChip(verified: trip.creatorVerified),
+              ],
+            ),
+          ),
+
+          if (!isMine)
+            OutlinedButton.icon(
+              onPressed: acting ? null : () => _message(trip),
+              icon: const Icon(Icons.chat_bubble_outline, size: 16),
+              label: const Text("Message"),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _tripCard(CompanionTrip trip) {
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            trip.category,
+            style: const TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.primary,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            trip.isHiddenGems
+                ? "Outing in ${trip.city}"
+                : (trip.destination?.trim().isNotEmpty == true
+                      ? "${trip.city} → ${trip.destination}"
+                      : trip.city),
+            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+          ),
+          if (trip.notes?.trim().isNotEmpty == true) ...[
+            const SizedBox(height: 8),
+            Text(trip.notes!.trim()),
+          ],
+          const SizedBox(height: 12),
+          Text(
+            "${trip.spotsFilled + 1}/${trip.spotsTotal + 1} going"
+            "${trip.isFull ? " · Full" : ""}",
+            style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _joinAreaCard(CompanionTrip trip) {
+    final request = myRequest;
+
+    String label;
+    Color color;
+    VoidCallback? onTap;
+
+    if (trip.isFull && request == null) {
+      label = "This trip is full";
+      color = Colors.grey;
+      onTap = null;
+    } else if (request == null) {
+      label = "Request to Join";
+      color = AppTheme.primary;
+      onTap = acting ? null : _requestToJoin;
+    } else if (request.isPending) {
+      label = "Request sent - waiting for the poster";
+      color = Colors.orange;
+      onTap = null;
+    } else if (request.isAccepted) {
+      label = "You're in! See details below.";
+      color = Colors.green;
+      onTap = null;
+    } else {
+      label = "Your request was not accepted";
+      color = Colors.grey;
+      onTap = null;
+    }
+
+    return _card(
+      child: SizedBox(
+        width: double.infinity,
+        child: onTap != null
+            ? ElevatedButton(
+                onPressed: onTap,
+                style: ElevatedButton.styleFrom(backgroundColor: color),
+                child: acting
+                    ? const SizedBox(
+                        height: 18,
+                        width: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(label),
+              )
+            : Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(color: color, fontWeight: FontWeight.w700),
+              ),
+      ),
+    );
+  }
+
+  Widget _pendingRequestsCard(CompanionTrip trip) {
+    final pending = incomingRequests.where((r) => r.isPending).toList();
+
+    return _card(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            "Join requests (${pending.length})",
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          ),
+
+          if (pending.isEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              "Nobody has asked to join yet.",
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+            ),
+          ],
+
+          for (final request in pending) ...[
+            const Divider(height: 24),
+            Row(
+              children: [
+                CircleAvatar(
+                  radius: 16,
+                  backgroundColor: AppTheme.primaryWash,
+                  backgroundImage:
+                      (request.requesterAvatarUrl?.isNotEmpty ?? false)
+                      ? NetworkImage(request.requesterAvatarUrl!)
+                      : null,
+                  child: (request.requesterAvatarUrl?.isNotEmpty ?? false)
+                      ? null
+                      : const Icon(Icons.person, size: 16, color: AppTheme.primary),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          request.requesterName?.trim().isNotEmpty == true
+                              ? request.requesterName!
+                              : "A traveller",
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w600),
+                        ),
+                      ),
+                      if (request.requesterVerified) ...[
+                        const SizedBox(width: 6),
+                        const VerifiedBadgeChip(verified: true),
+                      ],
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: acting ? null : () => _respond(request, true),
+                  icon: const Icon(Icons.check_circle, color: Colors.green),
+                  tooltip: "Accept",
+                ),
+                IconButton(
+                  onPressed: acting ? null : () => _respond(request, false),
+                  icon: const Icon(Icons.cancel, color: Colors.red),
+                  tooltip: "Decline",
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _acceptedCard(CompanionTripRequest request, CompanionTrip trip) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: _card(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              "Trip confirmed",
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            ),
+            const SizedBox(height: 12),
+            _costRow("Transport", trip.transportCost),
+            _costRow("Hotel", trip.hotelCost),
+            const Divider(height: 20),
+            _costRow(
+              "Estimated cost per person",
+              trip.costPerPerson,
+              bold: true,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              "Each person books their own tickets - Batasari doesn't "
+              "sell them. Record what you pay in the squad's Split costs "
+              "and it works out who owes whom.",
+              style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 16),
+            _RevealContact(requestId: request.id),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _costRow(String label, double amount, {bool bold = false}) {
+    final style = TextStyle(
+      fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
+      fontSize: bold ? 15 : 13.5,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 3),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Text(label, style: style),
+          Text("₹${amount.round()}", style: style),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fetches both phone numbers only when tapped - not stored beyond
+/// this widget's own state, and only reachable at all once the
+/// request this screen is showing is genuinely accepted.
+class _RevealContact extends StatefulWidget {
+  final String requestId;
+
+  const _RevealContact({required this.requestId});
+
+  @override
+  State<_RevealContact> createState() => _RevealContactState();
+}
+
+class _RevealContactState extends State<_RevealContact> {
+  bool loading = false;
+  ({String? posterPhone, String? companionPhone})? contact;
+  bool failed = false;
+
+  Future<void> _reveal() async {
+    setState(() {
+      loading = true;
+      failed = false;
+    });
+
+    final result = await CompanionTripService.revealedContact(
+      widget.requestId,
+    );
+
+    if (!mounted) return;
+
+    setState(() {
+      loading = false;
+      contact = result;
+      failed = result == null;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (contact != null) {
+      final numbers = [
+        contact!.posterPhone,
+        contact!.companionPhone,
+      ].whereType<String>().where((p) => p.isNotEmpty).toSet();
+
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final number in numbers)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.call, size: 16, color: Colors.green),
+                  const SizedBox(width: 8),
+                  Text(
+                    number,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
+    }
+
+    return SizedBox(
+      width: double.infinity,
+      child: OutlinedButton.icon(
+        onPressed: loading ? null : _reveal,
+        icon: loading
+            ? const SizedBox(
+                height: 16,
+                width: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.phone),
+        label: Text(
+          failed ? "Could not load - try again" : "Reveal contact number",
+        ),
+      ),
+    );
+  }
+}

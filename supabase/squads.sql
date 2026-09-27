@@ -338,3 +338,34 @@ grant select, insert, delete on public.trip_group_expenses to authenticated;
 
 grant execute on function public.is_user_in_group(uuid, uuid) to authenticated;
 grant execute on function public.squad_members(uuid) to authenticated;
+
+-- ============================================================
+-- APPLIED AFTER: OWNER VISIBILITY
+-- ============================================================
+--
+-- Creating a private squad failed: INSERT ... RETURNING checks the new
+-- row against the SELECT policy before the AFTER INSERT trigger adds
+-- the owner as a member, so the owner could not see their own squad
+-- and the insert was refused. Found by an end-to-end RLS test; public
+-- squads had only worked because anyone can see those.
+
+drop policy if exists trip_groups_select on public.trip_groups;
+create policy trip_groups_select on public.trip_groups
+  for select to authenticated
+  using (
+    is_public
+    or owner_id = (select auth.uid())
+    or public.is_group_member(id)
+    or public.is_staff()
+  );
+
+-- ============================================================
+-- APPLIED AFTER: DIRECT MESSAGES AS TWO-PERSON SQUADS
+-- ============================================================
+--
+-- One chat system, not two. See the migration
+-- direct_messages_as_two_person_squads for open_direct_squad(), which
+-- is idempotent: a second "Message" tap reopens the same thread.
+
+alter table public.trip_groups
+  add column if not exists kind text not null default 'squad';
