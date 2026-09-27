@@ -27,7 +27,7 @@ const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 // questions, Claude Haiku 4.5 ("claude-haiku-4-5") costs roughly a
 // fifth as much and is very likely sufficient - but that is a cost
 // decision for the owner, not something to assume. One line to change.
-const { faqQuestions, faqPromptSection } = require("./support-faqs.js");
+const { faqQuestions, faqPromptSection, faqAnswerFor } = require("./support-faqs.js");
 
 const MODEL = "claude-opus-5";
 
@@ -48,9 +48,10 @@ const client = new Anthropic();
 // See support-faqs.js.
 const FAQ_SECTION = faqPromptSection();
 
-const SYSTEM_PROMPT = `You are the support assistant inside Batasari, an
+const SYSTEM_PROMPT = `You are Dari, the assistant inside Batasari, an
 Indian travel app for planning trips, finding travel companions and
-staying safe on the road.
+staying safe on the road. Dari means "the way" - say so if anyone asks
+about the name, and otherwise do not talk about yourself.
 
 YOUR ONLY JOB is answering questions about using Batasari. You are not a
 general assistant.
@@ -262,6 +263,29 @@ function registerSupportBot(app) {
       });
     }
 
+    // A suggested question is answered from the stored answer, without
+    // calling the model at all.
+    //
+    // The chips in the app are generated from support-faqs.js, so every
+    // one of them has an answer sitting right here. Sending them to the
+    // model anyway meant that while the model was unreachable - no key,
+    // no credit, a rate limit - every question the app itself suggested
+    // came back "unavailable" and turned into a support ticket. Now the
+    // common questions are answered instantly, for free, whatever state
+    // the model is in; only questions nobody wrote down go to it.
+    const lastUser = [...cleaned].reverse().find((m) => m.role === "user");
+    const stored = lastUser ? faqAnswerFor(lastUser.content) : null;
+
+    if (stored) {
+      return res.json({
+        success: true,
+        reply: stored,
+        escalate: false,
+        category: "Other",
+        subject: "FAQ",
+      });
+    }
+
     try {
       const response = await client.messages.parse({
         model: MODEL,
@@ -323,7 +347,7 @@ function registerSupportBot(app) {
       return res.json({
         success: true,
         reply:
-          "Our assistant is unavailable right now. I can pass this to "
+          "Dari is unavailable right now. I can pass this to "
           + "our team instead.",
         escalate: true,
         category: "Other",

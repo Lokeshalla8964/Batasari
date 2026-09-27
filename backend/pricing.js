@@ -42,20 +42,19 @@ const MEMBERSHIP_PRICE = MEMBERSHIP_INTRO_PRICE;
 
 const MEMBERSHIP_LABEL = "Batasari membership - 1 month";
 
-// Plans a member can buy. `discountPercent` is the saving versus
-// paying the monthly rate that many times - it is what makes a longer
-// commitment worth choosing, and is shown to the user as the reason.
+// Plans a member can buy: one month, or three.
 //
-// `introOnly` plans are offered only while intro pricing is running.
-// The 3-month plan is deliberately introOnly and undiscounted: at the
-// intro rate it already works out cheaper per month than the standard
-// rate will be, so it is the founding-member offer rather than a
-// permanent discount tier.
+// Two choices rather than four. Six- and twelve-month plans asked a
+// traveller to commit a year to an app they met a week ago, and a
+// menu of four made the decision harder than the price did. One month
+// is the "try it" plan; three months is the one worth recommending,
+// and its discount is the reason.
+//
+// `discountPercent` is the saving versus paying the monthly rate that
+// many times, and is shown to the user as the reason to pick it.
 const MEMBERSHIP_PLANS = [
   { id: "1m", months: 1, label: "1 month", discountPercent: 0 },
-  { id: "3m", months: 3, label: "3 months", discountPercent: 0, introOnly: true },
-  { id: "6m", months: 6, label: "6 months", discountPercent: 10 },
-  { id: "12m", months: 12, label: "12 months", discountPercent: 20 },
+  { id: "3m", months: 3, label: "3 months", discountPercent: 10 },
 ];
 
 /// Works out the current monthly rate and which plans are on offer,

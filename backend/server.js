@@ -227,6 +227,10 @@ registerPackages(app, { razorpay, priceOrder });
 const { registerAffiliate } = require("./affiliate.js");
 registerAffiliate(app);
 
+// Live nearby places from OpenStreetMap. /api/nearby, see nearby.js.
+const { registerNearby } = require("./nearby.js");
+registerNearby(app);
+
 // ============================================================
 // SEAT MAP
 // ============================================================
