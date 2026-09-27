@@ -19,7 +19,9 @@ class PaymentRouteObserver extends NavigatorObserver {
     final top = _stack.isEmpty ? null : _stack.last;
 
     hideBubble.value =
-        top == kPaymentRouteName || top == kSupportChatRouteName;
+        top == kPaymentRouteName ||
+        top == kSupportChatRouteName ||
+        top == kSquadChatRouteName;
   }
 
   @override

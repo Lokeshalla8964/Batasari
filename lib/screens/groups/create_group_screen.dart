@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
-import 'group_chat_screen.dart';
-import '../groups/group_model.dart';
-import '../groups/group_data.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'squad_chat_screen.dart';
+import '../../routing/route_names.dart';
 import '../../services/auth_service.dart';
+import '../../services/squad_service.dart';
 import '../premium/premium_upsell_dialog.dart';
 import '../../theme/app_theme.dart';
 
@@ -21,6 +23,15 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   final TextEditingController destinationController = TextEditingController();
   final TextEditingController descriptionController = TextEditingController();
   final TextEditingController customMembersController = TextEditingController();
+  final TextEditingController fromCityController = TextEditingController(
+    text: "Hyderabad",
+  );
+
+  /// Optional. With dates, the squad shows up in "This weekend" and its
+  /// recap knows how long the trip was.
+  DateTimeRange? tripDates;
+
+  bool saving = false;
 
   bool isPublic = true;
 
@@ -59,6 +70,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
     destinationController.dispose();
     descriptionController.dispose();
     customMembersController.dispose();
+    fromCityController.dispose();
 
     super.dispose();
   }
@@ -68,7 +80,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
     return Scaffold(
       appBar: AppBar(
         title: const Text(
-          'Create Group',
+          'Create Squad',
           style: TextStyle(fontWeight: FontWeight.bold),
         ),
       ),
@@ -79,40 +91,31 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // ============================================================
-              // GROUP PHOTO
-              // ============================================================
-              Center(
-                child: Column(
-                  children: [
-                    CircleAvatar(
-                      radius: 45,
-                      backgroundColor: AppTheme.primaryWash,
-                      child: const Icon(Icons.camera_alt, size: 35),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Add Group Photo',
-                      style: TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                  ],
-                ),
+              // No photo picker here: it used to say "Add Group Photo"
+              // above an icon that did nothing when tapped, and squads
+              // have nowhere to store one.
+              const Text(
+                'A squad is the people going on one trip together - '
+                'with its own chat and a shared cost split.',
+                style: TextStyle(color: AppTheme.muted, height: 1.4),
               ),
 
-              const SizedBox(height: 25),
+              const SizedBox(height: 20),
 
               // ============================================================
               // GROUP NAME
               // ============================================================
               TextFormField(
                 controller: groupNameController,
+                maxLength: 60,
                 decoration: const InputDecoration(
-                  labelText: 'Group Name',
+                  labelText: 'Squad name',
+                  hintText: 'Araku monsoon ride',
                   border: OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
-                    return 'Group Name is required';
+                    return 'Give your squad a name';
                   }
 
                   return null;
@@ -142,22 +145,55 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               const SizedBox(height: 18),
 
               // ============================================================
+              // FROM + DATES
+              // ============================================================
+              TextFormField(
+                controller: fromCityController,
+                decoration: const InputDecoration(
+                  labelText: 'Starting from',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              InkWell(
+                onTap: _pickDates,
+                borderRadius: BorderRadius.circular(4),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: 'Trip dates (optional)',
+                    border: const OutlineInputBorder(),
+                    suffixIcon: tripDates == null
+                        ? const Icon(Icons.calendar_month)
+                        : IconButton(
+                            tooltip: 'Clear dates',
+                            onPressed: () => setState(() => tripDates = null),
+                            icon: const Icon(Icons.close),
+                          ),
+                  ),
+                  child: Text(
+                    tripDates == null ? 'Pick dates' : _formatRange(tripDates!),
+                    style: TextStyle(
+                      color: tripDates == null ? AppTheme.muted : AppTheme.ink,
+                    ),
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 18),
+
+              // ============================================================
               // DESCRIPTION
               // ============================================================
               TextFormField(
                 controller: descriptionController,
                 maxLines: 4,
+                maxLength: 500,
                 decoration: const InputDecoration(
-                  labelText: 'Description',
+                  labelText: "What's the plan? (optional)",
                   border: OutlineInputBorder(),
                 ),
-                validator: (value) {
-                  if (value == null || value.trim().isEmpty) {
-                    return 'Description is required';
-                  }
-
-                  return null;
-                },
               ),
 
               const SizedBox(height: 25),
@@ -192,7 +228,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                   children: [
                     RadioListTile<bool>(
                       value: true,
-                      title: const Text('🌍 Public Group'),
+                      title: const Text('🌍 Public squad'),
                       subtitle: const Text(
                         'Anyone can find and join/request to join',
                       ),
@@ -200,8 +236,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
 
                     RadioListTile<bool>(
                       value: false,
-                      title: const Text('🔒 Private Group'),
-                      subtitle: const Text('Only invited members can join'),
+                      title: const Text('🔒 Private squad'),
+                      subtitle: const Text(
+                        'Only people with the invite code can join',
+                      ),
                     ),
                   ],
                 ),
@@ -344,11 +382,17 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                 width: double.infinity,
                 height: 55,
                 child: ElevatedButton(
-                  onPressed: _createGroup,
-                  child: const Text(
-                    'Create Group',
-                    style: TextStyle(fontSize: 18),
-                  ),
+                  onPressed: saving ? null : _createGroup,
+                  child: saving
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Text(
+                          'Create Squad',
+                          style: TextStyle(fontSize: 18),
+                        ),
                 ),
               ),
             ],
@@ -362,24 +406,41 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   // CREATE GROUP
   // ============================================================
 
-  void _createGroup() {
-    debugPrint('CreateGroupScreen: Create Group button pressed');
+  String _formatRange(DateTimeRange range) {
+    String d(DateTime x) => '${x.day}/${x.month}/${x.year}';
 
+    return range.start == range.end
+        ? d(range.start)
+        : '${d(range.start)} - ${d(range.end)}';
+  }
+
+  Future<void> _pickDates() async {
+    final now = DateTime.now();
+
+    final picked = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year, now.month, now.day),
+      lastDate: now.add(const Duration(days: 365)),
+      initialDateRange: tripDates,
+    );
+
+    if (picked != null && mounted) {
+      setState(() => tripDates = picked);
+    }
+  }
+
+  Future<void> _createGroup() async {
     final isValid = _formKey.currentState?.validate() ?? false;
 
     if (!isValid) {
-      debugPrint('CreateGroupScreen: Form validation failed');
-
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please fill all required fields.')),
+        const SnackBar(content: Text('Please fill the required fields.')),
       );
 
       return;
     }
 
     if (!acceptedRules) {
-      debugPrint('CreateGroupScreen: Community guidelines not accepted');
-
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Please accept the Batasari Community Guidelines.'),
@@ -389,31 +450,49 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
       return;
     }
 
-    final groupName = groupNameController.text.trim();
-    final destination = destinationController.text.trim();
-    final description = descriptionController.text.trim();
+    setState(() => saving = true);
 
-    debugPrint('CreateGroupScreen: Group name = $groupName');
-    debugPrint('CreateGroupScreen: Destination = $destination');
-    debugPrint('CreateGroupScreen: Public = $isPublic');
-    debugPrint('CreateGroupScreen: Join method = $joinMethod');
-    debugPrint('CreateGroupScreen: Maximum members = $maxMembers');
-    debugPrint('CreateGroupScreen: Description = $description');
+    try {
+      final squad = await SquadService.create(
+        name: groupNameController.text,
+        destination: destinationController.text,
+        description: descriptionController.text,
+        fromCity: fromCityController.text,
+        startDate: tripDates?.start,
+        endDate: tripDates?.end,
+        isPublic: isPublic,
+        openToAnyone: joinMethod == 'Anyone Can Join',
+        maxMembers: int.tryParse(maxMembers) ?? freeMemberCap,
+      );
 
-    groups.add(
-      GroupModel(name: groupName, isPublic: isPublic, members: '1 Member'),
-    );
+      if (!mounted) return;
 
-    debugPrint('CreateGroupScreen: Group added successfully');
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          settings: const RouteSettings(name: kSquadChatRouteName),
+          builder: (_) => SquadChatScreen(squad: squad),
+        ),
+      );
+    } on PostgrestException catch (e) {
+      if (!mounted) return;
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Group Created Successfully 🎉')),
-    );
+      setState(() => saving = false);
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (_) => GroupChatScreen(groupName: groupName)),
-    );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not create the squad: ${e.message}')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() => saving = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not create the squad. Check your connection.'),
+        ),
+      );
+    }
   }
 }
 

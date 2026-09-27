@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path_provider/path_provider.dart';
@@ -82,6 +84,42 @@ class ShareService {
         [XFile(file.path)],
         text: "$caption\n\nvia Batasari",
       );
+
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Shares an image already rendered in memory - the trip recap card.
+  ///
+  /// On a phone the bytes go to a temp file first, because the share
+  /// sheet (and Instagram in particular) wants a real file. A browser
+  /// has no file system to write to, so there the bytes are handed over
+  /// directly and the browser's own share or download takes them.
+  static Future<bool> shareImageBytes({
+    required Uint8List bytes,
+    required String caption,
+    String fileName = "batasari-trip.png",
+  }) async {
+    try {
+      if (kIsWeb) {
+        await Share.shareXFiles(
+          [XFile.fromData(bytes, mimeType: "image/png", name: fileName)],
+          text: caption,
+        );
+
+        return true;
+      }
+
+      final dir = await getTemporaryDirectory();
+      final file = File(
+        "${dir.path}/${DateTime.now().millisecondsSinceEpoch}_$fileName",
+      );
+
+      await file.writeAsBytes(bytes);
+
+      await Share.shareXFiles([XFile(file.path)], text: caption);
 
       return true;
     } catch (_) {
