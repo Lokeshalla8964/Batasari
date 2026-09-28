@@ -114,7 +114,7 @@ const SYSTEM_PROMPT = `You are deciding whether a Batasari support
 ticket can be closed with a single explanatory reply, or whether it
 needs a human.
 
-Batasari is an Indian bus travel app for Telangana and Andhra Pradesh.
+Batasari is a travel-companion app for travellers across India.
 Travellers compare bus fares, post trips so others can join them, and
 book through the app. Premium costs Rs 29 a month and reduces the
 booking service fee, raises group and comparison limits, and speeds up
