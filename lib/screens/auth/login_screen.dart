@@ -39,6 +39,10 @@ class _LoginScreenState extends State<LoginScreen> {
   /// in case that is not set up yet.
   bool useEmail = true;
 
+  /// Phone sign-in needs a paid SMS provider in Supabase Auth. Turn this
+  /// on once one is set up.
+  static const bool _phoneSignInEnabled = false;
+
   bool isLoading = false;
 
   String? error;
@@ -377,33 +381,37 @@ class _LoginScreenState extends State<LoginScreen> {
           // ----------------------------------------------
           // EMAIL / PHONE TOGGLE
           // ----------------------------------------------
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF3F4F6),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _modeTab(
-                    "Email",
-                    Icons.alternate_email,
-                    selected: useEmail,
-                    onTap: () => _switchTo(true),
+          // Hidden until an SMS provider is connected in Supabase Auth:
+          // without one every phone code fails, and no account has ever
+          // signed in by phone. Email codes go out through Resend.
+          if (_phoneSignInEnabled)
+            Container(
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3F4F6),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _modeTab(
+                      "Email",
+                      Icons.alternate_email,
+                      selected: useEmail,
+                      onTap: () => _switchTo(true),
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: _modeTab(
-                    "Phone",
-                    Icons.sms_outlined,
-                    selected: !useEmail,
-                    onTap: () => _switchTo(false),
+                  Expanded(
+                    child: _modeTab(
+                      "Phone",
+                      Icons.sms_outlined,
+                      selected: !useEmail,
+                      onTap: () => _switchTo(false),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
 
           const SizedBox(height: 18),
 

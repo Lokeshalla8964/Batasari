@@ -91,10 +91,7 @@ class _SupportChatBubbleState extends State<SupportChatBubble> {
         // screen's own bottom-right FAB (e.g. Travel Humour's "+").
         final current =
             _position ??
-            Offset(
-              _margin,
-              screen.height - _size - padding.bottom - 24,
-            );
+            Offset(_margin, screen.height - _size - padding.bottom - 24);
 
         final clamped = _clamp(current, screen, padding);
 

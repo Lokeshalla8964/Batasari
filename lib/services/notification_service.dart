@@ -82,9 +82,7 @@ class NotificationService {
     _items
       ..clear()
       ..addAll(
-        seeded.map(
-          (n) => readIds.contains(n.id) ? n.copyWith(read: true) : n,
-        ),
+        seeded.map((n) => readIds.contains(n.id) ? n.copyWith(read: true) : n),
       );
 
     _sort();

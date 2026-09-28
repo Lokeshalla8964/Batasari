@@ -70,18 +70,17 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
     });
 
     try {
-      final uri = Uri.parse(
-        "${ApiConfig.baseUrl}/api/transport/${widget.busId}/seats",
-      ).replace(
-        queryParameters: {
-          "price": widget.basePrice.toString(),
-          "vehicleType": widget.vehicleType,
-        },
-      );
+      final uri =
+          Uri.parse(
+            "${ApiConfig.baseUrl}/api/transport/${widget.busId}/seats",
+          ).replace(
+            queryParameters: {
+              "price": widget.basePrice.toString(),
+              "vehicleType": widget.vehicleType,
+            },
+          );
 
-      final response = await http
-          .get(uri)
-          .timeout(const Duration(seconds: 20));
+      final response = await http.get(uri).timeout(const Duration(seconds: 20));
 
       if (!mounted) {
         return;

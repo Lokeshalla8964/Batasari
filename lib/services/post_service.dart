@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/meme_model.dart';
 import 'auth_service.dart';
+import 'block_service.dart';
 
 /// Real user posts (photo + caption) shown mixed into the Travel
 /// Humour feed. Who sees what is decided by Row Level Security on the
@@ -184,9 +185,12 @@ class PostService {
           .order("created_at", ascending: false)
           .limit(limit);
 
-      return List<Map<String, dynamic>>.from(
-        rows as List,
-      ).map(TravelMeme.fromPostRow).toList();
+      final hidden = await BlockService.hiddenIds();
+
+      return List<Map<String, dynamic>>.from(rows as List)
+          .map(TravelMeme.fromPostRow)
+          .where((m) => m.authorId == null || !hidden.contains(m.authorId))
+          .toList();
     } catch (_) {
       return const [];
     }

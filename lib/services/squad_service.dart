@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../models/squad_model.dart';
+import 'block_service.dart';
 
 /// Everything a squad does, in one place: create, join, talk, split the
 /// cost, settle up.
@@ -242,7 +243,11 @@ class SquadService {
         .order("created_at", ascending: true)
         .limit(300)
         .map(
-          (rows) => rows.map(SquadMessage.fromJson).toList(),
+          (rows) => rows
+              .map(SquadMessage.fromJson)
+              // Messages from anyone on either side of a block are hidden.
+              .where((m) => !BlockService.hiddenNow.contains(m.userId))
+              .toList(),
         );
   }
 

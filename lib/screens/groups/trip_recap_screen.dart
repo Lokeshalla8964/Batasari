@@ -83,8 +83,18 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
 
   String? get _dateLine {
     const months = [
-      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
     ];
 
     final start = squad.startDate;
@@ -102,8 +112,8 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
   }
 
   Future<Uint8List?> _render() async {
-    final boundary = _cardKey.currentContext?.findRenderObject()
-        as RenderRepaintBoundary?;
+    final boundary =
+        _cardKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
 
     if (boundary == null) return null;
 
@@ -177,10 +187,7 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
                   ),
 
                 Center(
-                  child: RepaintBoundary(
-                    key: _cardKey,
-                    child: _card(),
-                  ),
+                  child: RepaintBoundary(key: _cardKey, child: _card()),
                 ),
 
                 const SizedBox(height: 20),
@@ -189,8 +196,9 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
                   SizedBox(
                     height: 50,
                     child: ElevatedButton.icon(
-                      onPressed:
-                          _sharing ? null : () => _share(toInstagram: true),
+                      onPressed: _sharing
+                          ? null
+                          : () => _share(toInstagram: true),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: const Color(0xFFD62976),
                       ),
@@ -307,7 +315,10 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
 
             Row(
               children: [
-                _stat("${_members.length}", _members.length == 1 ? "traveller" : "travellers"),
+                _stat(
+                  "${_members.length}",
+                  _members.length == 1 ? "traveller" : "travellers",
+                ),
                 if (_days != null) _stat("$_days", _days == 1 ? "day" : "days"),
                 if (_total > 0) _stat("₹${perHead.round()}", "each"),
               ],
@@ -322,7 +333,10 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
                   Container(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(color: const Color(0xFF02204D), width: 2),
+                      border: Border.all(
+                        color: const Color(0xFF02204D),
+                        width: 2,
+                      ),
                     ),
                     child: CircleAvatar(
                       radius: 16,
@@ -344,7 +358,11 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
 
             const Text(
               "Plan the trip, split the cost,\nnever travel alone.",
-              style: TextStyle(color: Colors.white60, fontSize: 12, height: 1.4),
+              style: TextStyle(
+                color: Colors.white60,
+                fontSize: 12,
+                height: 1.4,
+              ),
             ),
             const SizedBox(height: 4),
             const Text(

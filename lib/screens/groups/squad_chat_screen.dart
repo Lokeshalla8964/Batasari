@@ -12,6 +12,7 @@ import 'squad_expenses_screen.dart';
 import 'squad_info_screen.dart';
 import 'trip_recap_screen.dart';
 import '../../widgets/scam_alert.dart';
+import '../../services/block_service.dart';
 
 /// A squad's conversation - or, for a direct squad, a one-to-one chat.
 ///
@@ -59,6 +60,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     super.initState();
     _messages = SquadService.messages(squad.id);
     _loadMembers();
+    BlockService.hiddenIds();
 
     // Once per squad, the first time it is opened here - which covers
     // making one, joining with a code and being accepted onto a trip.

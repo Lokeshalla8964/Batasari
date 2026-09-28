@@ -453,7 +453,8 @@ final List<Destination> destinations = [
         icon: Icons.temple_hindu,
         isPaid: true,
         price: 150,
-        address: "Srisailam Mallikarjuna Swamy Temple, Srisailam, "
+        address:
+            "Srisailam Mallikarjuna Swamy Temple, Srisailam, "
             "Andhra Pradesh",
       ),
 
@@ -538,7 +539,8 @@ final List<Destination> destinations = [
         icon: Icons.directions_boat,
         isPaid: true,
         price: 150,
-        address: "Nagarjunakonda Island Museum, Nalgonda District, "
+        address:
+            "Nagarjunakonda Island Museum, Nalgonda District, "
             "Telangana",
       ),
 
@@ -586,11 +588,7 @@ final List<Destination> destinations = [
   // -------------------------
   Destination(
     name: "Gandikota",
-    categories: const [
-      "Weekend Trips",
-      "Adventure Trips",
-      "Hidden Gems",
-    ],
+    categories: const ["Weekend Trips", "Adventure Trips", "Hidden Gems"],
     image: "assets/images/destinations/gandikota.jpg",
     description:
         "A fort on the edge of a deep gorge cut by the Penna river, "
@@ -623,7 +621,8 @@ final List<Destination> destinations = [
         distance: "1 km",
         icon: Icons.landscape,
         isPaid: false,
-        address: "Gandikota Gorge View Point, Kadapa District, "
+        address:
+            "Gandikota Gorge View Point, Kadapa District, "
             "Andhra Pradesh",
       ),
 
@@ -681,7 +680,8 @@ final List<Destination> destinations = [
         distance: "0 km",
         icon: Icons.temple_hindu,
         isPaid: false,
-        address: "Sri Sita Ramachandraswamy Temple, Bhadrachalam, "
+        address:
+            "Sri Sita Ramachandraswamy Temple, Bhadrachalam, "
             "Telangana",
       ),
 
@@ -719,7 +719,8 @@ final List<Destination> destinations = [
         icon: Icons.forest,
         isPaid: true,
         price: 50,
-        address: "Kinnerasani Wildlife Sanctuary, Bhadradri Kothagudem "
+        address:
+            "Kinnerasani Wildlife Sanctuary, Bhadradri Kothagudem "
             "District, Telangana",
       ),
     ],
@@ -783,7 +784,8 @@ final List<Destination> destinations = [
         distance: "35 km",
         icon: Icons.temple_hindu,
         isPaid: false,
-        address: "Yadadri Lakshmi Narasimha Swamy Temple, Yadagirigutta, "
+        address:
+            "Yadadri Lakshmi Narasimha Swamy Temple, Yadagirigutta, "
             "Telangana",
       ),
 
@@ -884,11 +886,7 @@ final List<Destination> destinations = [
   // -------------------------
   Destination(
     name: "Kuntala",
-    categories: const [
-      "Adventure Trips",
-      "Budget Trips",
-      "Hidden Gems",
-    ],
+    categories: const ["Adventure Trips", "Budget Trips", "Hidden Gems"],
     image: "assets/images/destinations/kuntala.jpg",
     description:
         "The tallest waterfall in Telangana, in the Adilabad forests. "
@@ -935,7 +933,8 @@ final List<Destination> destinations = [
         distance: "50 km",
         icon: Icons.temple_hindu,
         isPaid: false,
-        address: "Gnana Saraswati Temple, Basar, Nirmal District, "
+        address:
+            "Gnana Saraswati Temple, Basar, Nirmal District, "
             "Telangana",
       ),
 
@@ -949,7 +948,8 @@ final List<Destination> destinations = [
         icon: Icons.forest,
         isPaid: true,
         price: 300,
-        address: "Kawal Tiger Reserve, Jannaram, Mancherial District, "
+        address:
+            "Kawal Tiger Reserve, Jannaram, Mancherial District, "
             "Telangana",
       ),
     ],

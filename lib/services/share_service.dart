@@ -23,9 +23,7 @@ import 'package:share_plus/share_plus.dart';
 class ShareService {
   ShareService._();
 
-  static const MethodChannel _channel = MethodChannel(
-    "batasari/share",
-  );
+  static const MethodChannel _channel = MethodChannel("batasari/share");
 
   // ============================================================
   // IMAGE FETCH
@@ -80,10 +78,9 @@ class ShareService {
     }
 
     try {
-      await Share.shareXFiles(
-        [XFile(file.path)],
-        text: "$caption\n\nvia Batasari",
-      );
+      await Share.shareXFiles([
+        XFile(file.path),
+      ], text: "$caption\n\nvia Batasari");
 
       return true;
     } catch (_) {
@@ -104,10 +101,9 @@ class ShareService {
   }) async {
     try {
       if (kIsWeb) {
-        await Share.shareXFiles(
-          [XFile.fromData(bytes, mimeType: "image/png", name: fileName)],
-          text: caption,
-        );
+        await Share.shareXFiles([
+          XFile.fromData(bytes, mimeType: "image/png", name: fileName),
+        ], text: caption);
 
         return true;
       }
@@ -161,9 +157,7 @@ class ShareService {
   ///
   /// Returns false when Instagram is not installed or the intent is
   /// refused, so the caller can fall back to [shareImage].
-  static Future<bool> shareToInstagramStory({
-    required String imageUrl,
-  }) async {
+  static Future<bool> shareToInstagramStory({required String imageUrl}) async {
     final file = await _download(imageUrl);
 
     if (file == null) {
@@ -171,10 +165,9 @@ class ShareService {
     }
 
     try {
-      final ok = await _channel.invokeMethod<bool>(
-        "instagramStory",
-        {"path": file.path},
-      );
+      final ok = await _channel.invokeMethod<bool>("instagramStory", {
+        "path": file.path,
+      });
 
       return ok ?? false;
     } on PlatformException {
@@ -199,10 +192,9 @@ class ShareService {
 
       await file.writeAsBytes(bytes);
 
-      final ok = await _channel.invokeMethod<bool>(
-        "instagramStory",
-        {"path": file.path},
-      );
+      final ok = await _channel.invokeMethod<bool>("instagramStory", {
+        "path": file.path,
+      });
 
       return ok ?? false;
     } on PlatformException {

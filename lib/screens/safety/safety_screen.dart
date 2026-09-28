@@ -145,11 +145,7 @@ class SafetyScreen extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.info_outline,
-                  size: 17,
-                  color: AppTheme.muted,
-                ),
+                const Icon(Icons.info_outline, size: 17, color: AppTheme.muted),
                 const SizedBox(width: 10),
                 const Expanded(
                   child: Text(
@@ -182,10 +178,8 @@ class SafetyScreen extends StatelessWidget {
     required Widget screen,
   }) {
     return InkWell(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => screen),
-      ),
+      onTap: () =>
+          Navigator.push(context, MaterialPageRoute(builder: (_) => screen)),
       borderRadius: BorderRadius.circular(18),
       child: Container(
         padding: const EdgeInsets.all(13),
@@ -230,11 +224,7 @@ class SafetyScreen extends StatelessWidget {
               ),
             ),
 
-            const Icon(
-              Icons.chevron_right,
-              size: 20,
-              color: Color(0xFF9CA3AF),
-            ),
+            const Icon(Icons.chevron_right, size: 20, color: Color(0xFF9CA3AF)),
           ],
         ),
       ),

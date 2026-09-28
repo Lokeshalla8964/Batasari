@@ -25,10 +25,10 @@ class LiveNearbyScreen extends StatefulWidget {
 
   /// Around the traveller's current location.
   const LiveNearbyScreen.nearMe({super.key})
-      : title = "Near you",
-        lat = null,
-        lng = null,
-        nearMe = true;
+    : title = "Near you",
+      lat = null,
+      lng = null,
+      nearMe = true;
 
   final String title;
   final double? lat;
@@ -92,7 +92,9 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
 
     try {
       if (!await Geolocator.isLocationServiceEnabled()) {
-        _fail("Turn on location in your phone settings to see what's near you.");
+        _fail(
+          "Turn on location in your phone settings to see what's near you.",
+        );
         return false;
       }
 

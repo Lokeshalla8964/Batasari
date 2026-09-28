@@ -99,10 +99,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
               children: [
                 _planBanner(),
                 const SizedBox(height: 14),
-                for (final n in items) ...[
-                  _row(n),
-                  const SizedBox(height: 10),
-                ],
+                for (final n in items) ...[_row(n), const SizedBox(height: 10)],
               ],
             ),
     );

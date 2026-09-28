@@ -112,10 +112,7 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
                   Text(
                     "${t["category"] ?? "General"} · "
                     "${_when(t["created_at"])}",
-                    style: const TextStyle(
-                      fontSize: 12,
-                      color: AppTheme.muted,
-                    ),
+                    style: const TextStyle(fontSize: 12, color: AppTheme.muted),
                   ),
                 ],
               ),
@@ -124,10 +121,7 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
             const SizedBox(width: 10),
 
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 9,
-                vertical: 4,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
               decoration: BoxDecoration(
                 color: bg,
                 borderRadius: BorderRadius.circular(20),
@@ -258,9 +252,7 @@ class _TicketThreadState extends State<_TicketThread> {
 
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Could not send. Check your connection."),
-        ),
+        const SnackBar(content: Text("Could not send. Check your connection.")),
       );
       return;
     }
@@ -408,9 +400,7 @@ class _TicketThreadState extends State<_TicketThread> {
       decoration: BoxDecoration(
         color: mine ? const Color(0xFFF3F4F6) : const Color(0xFFEFF6FF),
         borderRadius: BorderRadius.circular(14),
-        border: mine
-            ? null
-            : Border.all(color: const Color(0xFFDBEAFE)),
+        border: mine ? null : Border.all(color: const Color(0xFFDBEAFE)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -473,8 +463,18 @@ String _when(Object? iso) {
   if (diff.inDays < 7) return "${diff.inDays}d ago";
 
   const months = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
   ];
 
   return "${parsed.day} ${months[parsed.month - 1]}";

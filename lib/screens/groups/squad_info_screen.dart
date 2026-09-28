@@ -8,6 +8,7 @@ import '../../services/support_service.dart';
 import '../../theme/app_theme.dart';
 import 'squad_expenses_screen.dart';
 import 'trip_recap_screen.dart';
+import '../../widgets/block_person.dart';
 
 /// Everything about one squad: who is in it, how to get people in,
 /// and how to get out.
@@ -72,8 +73,18 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
 
   String _date(DateTime d) {
     const months = [
-      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
     ];
 
     return "${d.day} ${months[d.month - 1]} ${d.year}";
@@ -263,17 +274,11 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
         (
           Icons.route,
           "Route",
-          [_squad.fromCity, _squad.destination]
-              .whereType<String>()
-              .join(" → "),
+          [_squad.fromCity, _squad.destination].whereType<String>().join(" → "),
         ),
       if (_dates != null) (Icons.calendar_month, "Dates", _dates!),
       if (!_squad.isDirect)
-        (
-          Icons.people,
-          "Members",
-          "${_members.length} of ${_squad.maxMembers}",
-        ),
+        (Icons.people, "Members", "${_members.length} of ${_squad.maxMembers}"),
       if (_squad.description != null && _squad.description!.trim().isNotEmpty)
         (Icons.notes, "About", _squad.description!.trim()),
     ];
@@ -398,10 +403,7 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
                       children: [
                         const Text(
                           "Invite code",
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: AppTheme.muted,
-                          ),
+                          style: TextStyle(fontSize: 12, color: AppTheme.muted),
                         ),
                         const SizedBox(height: 4),
                         Row(
@@ -541,9 +543,30 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
                         subtitle: m.isOwner && !_squad.isDirect
                             ? const Text("Organiser")
                             : null,
-                        trailing: m.isOwner && !_squad.isDirect
-                            ? const Icon(Icons.star, color: AppTheme.gold)
-                            : null,
+                        trailing: m.userId == SquadService.myUserId
+                            ? (m.isOwner && !_squad.isDirect
+                                  ? const Icon(Icons.star, color: AppTheme.gold)
+                                  : null)
+                            : PopupMenuButton<String>(
+                                tooltip: "More",
+                                icon: m.isOwner && !_squad.isDirect
+                                    ? const Icon(
+                                        Icons.star,
+                                        color: AppTheme.gold,
+                                      )
+                                    : const Icon(Icons.more_vert),
+                                onSelected: (_) => confirmAndBlock(
+                                  context,
+                                  userId: m.userId,
+                                  name: m.displayName,
+                                ),
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: "block",
+                                    child: Text("Block"),
+                                  ),
+                                ],
+                              ),
                       ),
                   ],
                 ),
@@ -587,7 +610,9 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
                         color: AppTheme.muted,
                       ),
                       title: Text(
-                        _squad.isDirect ? "Report conversation" : "Report squad",
+                        _squad.isDirect
+                            ? "Report conversation"
+                            : "Report squad",
                       ),
                       onTap: _report,
                     ),

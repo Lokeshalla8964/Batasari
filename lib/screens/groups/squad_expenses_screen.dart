@@ -218,7 +218,9 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
     // ID on the clipboard still lets them pay from wherever they bank.
     if (!opened) {
       await Clipboard.setData(ClipboardData(text: upi));
-      _snack("No UPI app found. Copied $upi - pay ${_money(s.amount)} from your bank app.");
+      _snack(
+        "No UPI app found. Copied $upi - pay ${_money(s.amount)} from your bank app.",
+      );
     }
   }
 
@@ -260,7 +262,9 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
                   const SizedBox(height: 8),
 
                   if (_expenses.isEmpty)
-                    _note("Add what each person paid and this works out who owes whom.")
+                    _note(
+                      "Add what each person paid and this works out who owes whom.",
+                    )
                   else if (settlements.isEmpty)
                     _note("All square. Nobody owes anybody.")
                   else
@@ -271,7 +275,9 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
                   const SizedBox(height: 8),
 
                   if (_expenses.isEmpty)
-                    _note("Nothing recorded yet. Tap Add expense after someone pays for tickets, food or a room.")
+                    _note(
+                      "Nothing recorded yet. Tap Add expense after someone pays for tickets, food or a room.",
+                    )
                   else
                     for (final e in _expenses) _expenseTile(e),
 
@@ -300,17 +306,16 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
       ),
       child: Row(
         children: [
-          Expanded(
-            child: _stat("Trip total", _money(total)),
-          ),
+          Expanded(child: _stat("Trip total", _money(total))),
           Container(width: 1, height: 36, color: Colors.white24),
           Expanded(
-            child: _stat("Per person", _money(double.parse(perHead.toStringAsFixed(2)))),
+            child: _stat(
+              "Per person",
+              _money(double.parse(perHead.toStringAsFixed(2))),
+            ),
           ),
           Container(width: 1, height: 36, color: Colors.white24),
-          Expanded(
-            child: _stat("People", "${_members.length}"),
-          ),
+          Expanded(child: _stat("People", "${_members.length}")),
         ],
       ),
     );
@@ -385,7 +390,11 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
       ),
       child: Text(
         text,
-        style: const TextStyle(color: AppTheme.muted, fontSize: 13, height: 1.45),
+        style: const TextStyle(
+          color: AppTheme.muted,
+          fontSize: 13,
+          height: 1.45,
+        ),
       ),
     );
   }
@@ -401,8 +410,8 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
         color: iPay
             ? const Color(0xFFFFF1F1)
             : iGet
-                ? const Color(0xFFEFFAF4)
-                : Colors.white,
+            ? const Color(0xFFEFFAF4)
+            : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: AppTheme.line),
       ),
@@ -514,7 +523,13 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
   bool _saving = false;
   String? _error;
 
-  static const _suggestions = ["Bus tickets", "Room", "Food", "Fuel", "Entry fees"];
+  static const _suggestions = [
+    "Bus tickets",
+    "Room",
+    "Food",
+    "Fuel",
+    "Entry fees",
+  ];
 
   @override
   void dispose() {
@@ -604,7 +619,9 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
             controller: _amount,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r"^\d{0,7}(\.\d{0,2})?")),
+              FilteringTextInputFormatter.allow(
+                RegExp(r"^\d{0,7}(\.\d{0,2})?"),
+              ),
             ],
             decoration: const InputDecoration(
               labelText: "Amount",

@@ -319,8 +319,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                     return;
                   }
 
-                  final wantsMore =
-                      (int.tryParse(value) ?? 0) > freeMemberCap;
+                  final wantsMore = (int.tryParse(value) ?? 0) > freeMemberCap;
 
                   if (wantsMore && !isPremium) {
                     await PremiumUpsellDialog.show(context);
@@ -358,9 +357,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               CheckboxListTile(
                 value: acceptedRules,
                 contentPadding: EdgeInsets.zero,
-                title: const Text(
-                  'I agree to Batasari Community Guidelines',
-                ),
+                title: const Text('I agree to Batasari Community Guidelines'),
                 onChanged: (value) {
                   setState(() {
                     acceptedRules = value ?? false;

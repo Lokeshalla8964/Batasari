@@ -18,11 +18,7 @@ class BudgetBar extends StatelessWidget {
   /// Shown above the bar. Defaults to a plain label.
   final String label;
 
-  const BudgetBar({
-    super.key,
-    required this.trip,
-    this.label = "Your budget",
-  });
+  const BudgetBar({super.key, required this.trip, this.label = "Your budget"});
 
   @override
   Widget build(BuildContext context) {

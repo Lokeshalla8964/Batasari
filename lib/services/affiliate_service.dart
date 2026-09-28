@@ -115,8 +115,7 @@ class AffiliateService {
     int? travellers,
     String? tripId,
   }) async {
-    String day(DateTime value) =>
-        value.toIso8601String().substring(0, 10);
+    String day(DateTime value) => value.toIso8601String().substring(0, 10);
 
     final query = <String, String>{
       if (fromCity != null && fromCity.isNotEmpty) "from": fromCity,
@@ -127,8 +126,9 @@ class AffiliateService {
       if (tripId != null && tripId.isNotEmpty) "trip": tripId,
     };
 
-    final uri = Uri.parse("${ApiConfig.baseUrl}/go/$slug")
-        .replace(queryParameters: query);
+    final uri = Uri.parse(
+      "${ApiConfig.baseUrl}/go/$slug",
+    ).replace(queryParameters: query);
 
     try {
       return await launchUrl(uri, mode: LaunchMode.externalApplication);

@@ -2,6 +2,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/companion_trip_model.dart';
 import 'auth_service.dart';
+import 'block_service.dart';
 
 /// Posting and joining a travel-companion trip.
 ///
@@ -244,9 +245,13 @@ class CompanionTripService {
 
       final rows = await query.order("trip_date", ascending: true).limit(limit);
 
-      final trips = List<Map<String, dynamic>>.from(
-        rows as List,
-      ).map(CompanionTrip.fromJson).toList();
+      // Nobody sees trips from people on either side of a block.
+      final hidden = await BlockService.hiddenIds();
+
+      final trips = List<Map<String, dynamic>>.from(rows as List)
+          .map(CompanionTrip.fromJson)
+          .where((t) => !hidden.contains(t.creatorId))
+          .toList();
 
       final withProfiles = <CompanionTrip>[];
 
@@ -341,9 +346,13 @@ class CompanionTripService {
           .inFilter("id", ids)
           .order("trip_date", ascending: true);
 
-      final trips = List<Map<String, dynamic>>.from(
-        rows as List,
-      ).map(CompanionTrip.fromJson).toList();
+      // Nobody sees trips from people on either side of a block.
+      final hidden = await BlockService.hiddenIds();
+
+      final trips = List<Map<String, dynamic>>.from(rows as List)
+          .map(CompanionTrip.fromJson)
+          .where((t) => !hidden.contains(t.creatorId))
+          .toList();
 
       final withProfiles = <CompanionTrip>[];
 

@@ -282,14 +282,10 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
           // blank beats a plausible-looking number nobody measured.
           _dataRow("Rating", options.map((_) => _pending()).toList()),
 
-          _dataRow(
-            "Price",
-            [
-              for (var i = 0; i < options.length; i++)
-                _priceCell(options[i], best: i == flagCheapest),
-            ],
-            striped: true,
-          ),
+          _dataRow("Price", [
+            for (var i = 0; i < options.length; i++)
+              _priceCell(options[i], best: i == flagCheapest),
+          ], striped: true),
 
           _dataRow("Cancellation", options.map((_) => _pending()).toList()),
 
@@ -331,7 +327,10 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
   TableRow _dataRow(String label, List<Widget> cells, {bool striped = false}) {
     return TableRow(
       decoration: striped
-          ? BoxDecoration(color: _stripe, borderRadius: BorderRadius.circular(9))
+          ? BoxDecoration(
+              color: _stripe,
+              borderRadius: BorderRadius.circular(9),
+            )
           : null,
 
       children: [

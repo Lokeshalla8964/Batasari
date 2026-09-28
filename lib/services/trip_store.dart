@@ -56,9 +56,7 @@ class TripStore {
       _trips
         ..clear()
         ..addAll(
-          decoded
-              .whereType<Map<String, dynamic>>()
-              .map(TripPlan.fromJson),
+          decoded.whereType<Map<String, dynamic>>().map(TripPlan.fromJson),
         );
     } catch (_) {
       // A corrupt or half-written entry must not take the app down on
@@ -124,9 +122,7 @@ class TripStore {
 
     final today = DateTime(now.year, now.month, now.day);
 
-    final list = _trips
-        .where((t) => !t.returnDate.isBefore(today))
-        .toList()
+    final list = _trips.where((t) => !t.returnDate.isBefore(today)).toList()
       ..sort((a, b) => a.departureDate.compareTo(b.departureDate));
 
     return list;
@@ -138,9 +134,7 @@ class TripStore {
 
     final today = DateTime(now.year, now.month, now.day);
 
-    final list = _trips
-        .where((t) => t.returnDate.isBefore(today))
-        .toList()
+    final list = _trips.where((t) => t.returnDate.isBefore(today)).toList()
       ..sort((a, b) => b.returnDate.compareTo(a.returnDate));
 
     return list;

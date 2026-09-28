@@ -340,9 +340,10 @@ const FAQS = [
     answer:
       "Home -> Safety has your emergency contacts, a one-tap call to " +
       "112, and Safe mode. Nearby -> Emergency lists the closest " +
-      "hospitals and police. You can report a squad or a one-to-one " +
-      "conversation from its info screen. All of it is free. In an " +
-      "emergency, call 112 first.",
+      "hospitals and police. You can block anyone - from their trip, " +
+      "their join request or a squad's member list - and report a squad " +
+      "or a one-to-one conversation from its info screen. All of it is " +
+      "free. In an emergency, call 112 first.",
     keywords: [
       "safety", "safe", "emergency", "sos", "112", "police", "danger",
       "unsafe", "harass", "harassment", "harassing", "report", "block",

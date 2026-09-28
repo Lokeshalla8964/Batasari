@@ -89,8 +89,18 @@ class AppNotification {
     if (diff.inDays < 7) return "${diff.inDays}d ago";
 
     const months = [
-      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
     ];
 
     return "${createdAt.day} ${months[createdAt.month - 1]}";

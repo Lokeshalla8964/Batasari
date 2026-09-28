@@ -99,11 +99,9 @@ class SeatLayout {
 
   const SeatLayout({required this.seats});
 
-  List<Seat> get lower =>
-      seats.where((s) => s.deck == SeatDeck.lower).toList();
+  List<Seat> get lower => seats.where((s) => s.deck == SeatDeck.lower).toList();
 
-  List<Seat> get upper =>
-      seats.where((s) => s.deck == SeatDeck.upper).toList();
+  List<Seat> get upper => seats.where((s) => s.deck == SeatDeck.upper).toList();
 
   bool get hasUpperDeck => upper.isNotEmpty;
 
@@ -115,10 +113,7 @@ class SeatLayout {
 
   static SeatLayout fromJson(List<dynamic> raw) {
     return SeatLayout(
-      seats: raw
-          .whereType<Map<String, dynamic>>()
-          .map(Seat.fromJson)
-          .toList(),
+      seats: raw.whereType<Map<String, dynamic>>().map(Seat.fromJson).toList(),
     );
   }
 }

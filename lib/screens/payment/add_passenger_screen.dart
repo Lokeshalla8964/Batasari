@@ -775,11 +775,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(
-                  Icons.info_outline,
-                  size: 15,
-                  color: Colors.grey.shade600,
-                ),
+                Icon(Icons.info_outline, size: 15, color: Colors.grey.shade600),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(

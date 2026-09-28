@@ -70,10 +70,10 @@ class _BookBusSheetState extends State<BookBusSheet> {
   /// by hand and cannot be derived from a city name. Null when either
   /// city has no verified id - no guessing.
   String? get _abhiBusUrl => BusBookingService.buildBookingUrl(
-        fromCity: widget.fromCity,
-        destination: widget.destination,
-        departureDate: widget.departureDate,
-      );
+    fromCity: widget.fromCity,
+    destination: widget.destination,
+    departureDate: widget.departureDate,
+  );
 
   @override
   void initState() {
@@ -276,11 +276,7 @@ class _BookBusSheetState extends State<BookBusSheet> {
                 ),
               ),
 
-              const Icon(
-                Icons.open_in_new,
-                size: 18,
-                color: AppTheme.primary,
-              ),
+              const Icon(Icons.open_in_new, size: 18, color: AppTheme.primary),
             ],
           ),
         ),

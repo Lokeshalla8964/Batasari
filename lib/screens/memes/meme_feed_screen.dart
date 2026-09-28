@@ -81,9 +81,9 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
       return;
     }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message)),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
   }
 
   // ============================================================
@@ -153,10 +153,8 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
           ),
 
           FilledButton(
-            onPressed: () => Navigator.pop(
-              dialogContext,
-              controller.text.trim(),
-            ),
+            onPressed: () =>
+                Navigator.pop(dialogContext, controller.text.trim()),
             child: const Text("Save"),
           ),
         ],
@@ -178,10 +176,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
       return;
     }
 
-    final ok = await PostService.updateCaption(
-      id: meme.id,
-      caption: saved,
-    );
+    final ok = await PostService.updateCaption(id: meme.id, caption: saved);
 
     if (!mounted) {
       return;
@@ -486,10 +481,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                   if (_isMine(meme))
                     PopupMenuButton<String>(
                       tooltip: "Your post",
-                      icon: Icon(
-                        Icons.more_horiz,
-                        color: Colors.grey.shade700,
-                      ),
+                      icon: Icon(Icons.more_horiz, color: Colors.grey.shade700),
                       onSelected: (value) {
                         if (value == "edit") _editCaption(meme);
                         if (value == "delete") _deletePost(meme);

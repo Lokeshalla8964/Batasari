@@ -97,10 +97,7 @@ class _GoingThereSectionState extends State<GoingThereSection> {
               ),
             ),
             if (trips != null && trips.isNotEmpty)
-              TextButton(
-                onPressed: _post,
-                child: const Text("Post yours"),
-              ),
+              TextButton(onPressed: _post, child: const Text("Post yours")),
           ],
         ),
 
@@ -156,7 +153,9 @@ class _GoingThereSectionState extends State<GoingThereSection> {
             ),
           )
         else
-          ...trips.take(5).map(
+          ...trips
+              .take(5)
+              .map(
                 (trip) => Padding(
                   padding: const EdgeInsets.only(bottom: 10),
                   child: CompanionTripCard(

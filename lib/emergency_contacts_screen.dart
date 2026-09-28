@@ -85,11 +85,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
         _prefsKey,
         jsonEncode([
           for (final c in contacts)
-            {
-              "name": c.name,
-              "phone": c.phone,
-              "relationship": c.relationship,
-            },
+            {"name": c.name, "phone": c.phone, "relationship": c.relationship},
         ]),
       );
     } catch (e) {
@@ -141,7 +137,9 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text("Remove contact?"),
-        content: Text("${contact.name} will no longer be on your emergency list."),
+        content: Text(
+          "${contact.name} will no longer be on your emergency list.",
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -259,11 +257,18 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.contact_phone_outlined, size: 48, color: AppTheme.muted),
+                    Icon(
+                      Icons.contact_phone_outlined,
+                      size: 48,
+                      color: AppTheme.muted,
+                    ),
                     SizedBox(height: 12),
                     Text(
                       "No emergency contacts yet",
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                     SizedBox(height: 8),
                     Text(

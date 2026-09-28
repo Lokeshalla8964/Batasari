@@ -53,10 +53,7 @@ class Destination {
 
   /// Photos for the gallery, always including the cover.
   List<String> get galleryImages {
-    return [
-      if (image.isNotEmpty) image,
-      ...images,
-    ];
+    return [if (image.isNotEmpty) image, ...images];
   }
 
   /// Furthest a destination can be and still be a weekend trip.

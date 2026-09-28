@@ -13,6 +13,7 @@ import '../../widgets/verified_badge_chip.dart';
 import 'create_companion_trip_screen.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/traveller_about.dart';
+import '../../widgets/block_person.dart';
 
 /// Full view of one posted trip: request-to-join for anyone else,
 /// a pending-requests inbox for the creator, and the accepted view -
@@ -524,12 +525,29 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                 ),
               ),
 
-              if (!isMine)
+              if (!isMine) ...[
                 OutlinedButton.icon(
                   onPressed: acting ? null : () => _message(trip),
                   icon: const Icon(Icons.chat_bubble_outline, size: 16),
                   label: const Text("Message"),
                 ),
+                PopupMenuButton<String>(
+                  tooltip: "More",
+                  onSelected: (_) async {
+                    final blocked = await confirmAndBlock(
+                      context,
+                      userId: trip.creatorId,
+                      name: trip.creatorName?.trim().isNotEmpty == true
+                          ? trip.creatorName!.trim()
+                          : "this traveller",
+                    );
+                    if (blocked && mounted) Navigator.pop(context);
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: "block", child: Text("Block")),
+                  ],
+                ),
+              ],
             ],
           ),
 
@@ -714,6 +732,26 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                   onPressed: acting ? null : () => _respond(request, false),
                   icon: const Icon(Icons.cancel, color: Colors.red),
                   tooltip: "Decline",
+                ),
+                PopupMenuButton<String>(
+                  tooltip: "More",
+                  onSelected: (_) async {
+                    final blocked = await confirmAndBlock(
+                      context,
+                      userId: request.requesterId,
+                      name: request.requesterName?.trim().isNotEmpty == true
+                          ? request.requesterName!.trim()
+                          : "this traveller",
+                    );
+                    // Blocking someone also turns their request down.
+                    if (blocked && mounted) await _respond(request, false);
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(
+                      value: "block",
+                      child: Text("Decline and block"),
+                    ),
+                  ],
                 ),
               ],
             ),

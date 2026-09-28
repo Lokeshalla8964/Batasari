@@ -78,8 +78,9 @@ class _ChatScreenState extends State<ChatScreen>
         final other = members.where((m) => m.userId != SquadService.myUserId);
 
         setState(() {
-          _directNames[s.id] =
-              other.isEmpty ? "Conversation" : other.first.displayName;
+          _directNames[s.id] = other.isEmpty
+              ? "Conversation"
+              : other.first.displayName;
         });
       });
     }
@@ -224,11 +225,7 @@ class _ChatScreenState extends State<ChatScreen>
                 ? const Center(child: CircularProgressIndicator())
                 : TabBarView(
                     controller: _tabs,
-                    children: [
-                      _squadsTab(),
-                      _discoverTab(),
-                      _personalTab(),
-                    ],
+                    children: [_squadsTab(), _discoverTab(), _personalTab()],
                   ),
           ),
         ],
@@ -346,8 +343,18 @@ class _ChatScreenState extends State<ChatScreen>
     if (d == null) return null;
 
     const months = [
-      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
     ];
 
     return "${d.day} ${months[d.month - 1]}";
@@ -391,7 +398,9 @@ class _ChatScreenState extends State<ChatScreen>
       title: s.name,
       subtitle: parts.join(" · "),
       trailing: trailing ?? const Icon(Icons.chevron_right),
-      onTap: mine ? () => _open(s) : (s.isOpenToJoin ? () => _joinOpen(s) : null),
+      onTap: mine
+          ? () => _open(s)
+          : (s.isOpenToJoin ? () => _joinOpen(s) : null),
     );
   }
 
@@ -465,10 +474,7 @@ class _ChatScreenState extends State<ChatScreen>
                     color: Colors.grey.shade600,
                   ),
                 ),
-                if (action != null) ...[
-                  const SizedBox(height: 10),
-                  action,
-                ],
+                if (action != null) ...[const SizedBox(height: 10), action],
               ],
             ),
           ),

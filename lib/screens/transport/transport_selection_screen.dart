@@ -166,7 +166,8 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
       final unlocked = await PremiumGate.require(
         context,
         feature: "Comparing more than $freeCompareLimit buses",
-        benefit: "Compare up to $premiumCompareLimit side by side "
+        benefit:
+            "Compare up to $premiumCompareLimit side by side "
             "with Batasari Premium.",
       );
 
@@ -482,7 +483,9 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                               children: [
                                 Icon(
                                   Icons.location_on,
-                                  color: selected ? AppTheme.primary : Colors.grey,
+                                  color: selected
+                                      ? AppTheme.primary
+                                      : Colors.grey,
                                 ),
 
                                 const SizedBox(width: 12),
@@ -516,7 +519,9 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                                   selected
                                       ? Icons.radio_button_checked
                                       : Icons.radio_button_off,
-                                  color: selected ? AppTheme.primary : Colors.grey,
+                                  color: selected
+                                      ? AppTheme.primary
+                                      : Colors.grey,
                                 ),
                               ],
                             ),
@@ -1202,7 +1207,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             color: AppTheme.primary.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Icon(_transportIcon(widget.transportType), color: AppTheme.primary),
+          child: Icon(
+            _transportIcon(widget.transportType),
+            color: AppTheme.primary,
+          ),
         ),
 
         const SizedBox(width: 12),
@@ -1349,66 +1357,94 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
     required String operatorType,
   }) {
     return AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: selected ? AppTheme.primary.withValues(alpha: 0.05) : Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: selected ? AppTheme.primary : Colors.grey.shade200,
-            width: selected ? 1.5 : 1,
-          ),
+      duration: const Duration(milliseconds: 180),
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: selected
+            ? AppTheme.primary.withValues(alpha: 0.05)
+            : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: selected ? AppTheme.primary : Colors.grey.shade200,
+          width: selected ? 1.5 : 1,
         ),
-        child: Column(
-          children: [
-            // ==================================================
-            // HEADER
-            // ==================================================
-            Row(
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? AppTheme.primary
-                        : AppTheme.primary.withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(13),
-                  ),
-                  child: Icon(
-                    _transportIcon(widget.transportType),
-                    color: selected ? Colors.white : AppTheme.primary,
-                  ),
+      ),
+      child: Column(
+        children: [
+          // ==================================================
+          // HEADER
+          // ==================================================
+          Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppTheme.primary
+                      : AppTheme.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(13),
                 ),
+                child: Icon(
+                  _transportIcon(widget.transportType),
+                  color: selected ? Colors.white : AppTheme.primary,
+                ),
+              ),
 
-                const SizedBox(width: 13),
+              const SizedBox(width: 13),
 
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        transport.operatorName,
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      transport.operatorName,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
                       ),
+                    ),
 
-                      const SizedBox(height: 4),
+                    const SizedBox(height: 4),
 
-                      Row(
-                        children: [
-                          Text(
-                            transport.vehicleType,
+                    Row(
+                      children: [
+                        Text(
+                          transport.vehicleType,
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: Colors.grey.shade600,
+                          ),
+                        ),
+
+                        const SizedBox(width: 7),
+
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 7,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: transport.isGovernment
+                                ? Colors.green.withValues(alpha: 0.09)
+                                : AppTheme.primary.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            operatorType,
                             style: TextStyle(
-                              fontSize: 12,
-                              color: Colors.grey.shade600,
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w700,
+                              color: transport.isGovernment
+                                  ? Colors.green
+                                  : AppTheme.primary,
                             ),
                           ),
+                        ),
 
-                          const SizedBox(width: 7),
+                        if (transport.isLive) ...[
+                          const SizedBox(width: 6),
 
                           Container(
                             padding: const EdgeInsets.symmetric(
@@ -1416,210 +1452,180 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: transport.isGovernment
-                                  ? Colors.green.withValues(alpha: 0.09)
-                                  : AppTheme.primary.withValues(alpha: 0.08),
+                              color: Colors.teal.withValues(alpha: 0.1),
                               borderRadius: BorderRadius.circular(6),
                             ),
-                            child: Text(
-                              operatorType,
+                            child: const Text(
+                              "Live",
                               style: TextStyle(
                                 fontSize: 9.5,
                                 fontWeight: FontWeight.w700,
-                                color: transport.isGovernment
-                                    ? Colors.green
-                                    : AppTheme.primary,
+                                color: Colors.teal,
                               ),
                             ),
                           ),
-
-                          if (transport.isLive) ...[
-                            const SizedBox(width: 6),
-
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.teal.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(6),
-                              ),
-                              child: const Text(
-                                "Live",
-                                style: TextStyle(
-                                  fontSize: 9.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Colors.teal,
-                                ),
-                              ),
-                            ),
-                          ],
                         ],
-                      ),
-                    ],
-                  ),
-                ),
-
-                // Hidden in compare mode: the compare checkbox is drawn
-                // over the card's top-right corner, and showing both
-                // put two circles on every card.
-                if (!compareMode)
-                  Icon(
-                    selected
-                        ? Icons.radio_button_checked
-                        : Icons.radio_button_off,
-                    color: selected ? AppTheme.primary : Colors.grey,
-                  ),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
-            // ==================================================
-            // TIME
-            // ==================================================
-            Row(
-              children: [
-                Expanded(child: _timeColumn("Departure", transport.departure)),
-
-                const Icon(Icons.arrow_forward, size: 18, color: Colors.grey),
-
-                Expanded(child: _timeColumn("Arrival", transport.arrival)),
-              ],
-            ),
-
-            const SizedBox(height: 14),
-
-            // ==================================================
-            // DURATION + PRICE
-            // ==================================================
-            Row(
-              children: [
-                const Icon(
-                  Icons.schedule_outlined,
-                  size: 17,
-                  color: Colors.grey,
-                ),
-
-                const SizedBox(width: 6),
-
-                Expanded(
-                  child: Text(
-                    transport.duration,
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                  ),
-                ),
-
-                Text(
-                  transport.price <= 0
-                      ? "Price later"
-                      : "₹${transport.price.round()}",
-                  style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.primary,
-                  ),
-                ),
-              ],
-            ),
-
-            // ==================================================
-            // BOARDING / DROPPING POINTS
-            // ==================================================
-            if (hasStopPoints(transport)) ...[
-              const SizedBox(height: 15),
-
-              _buildStopPointsSection(transport, index),
-            ],
-
-            // ==================================================
-            // ROUTE NOTE
-            // ==================================================
-            if (transport.routeNote != null &&
-                transport.routeNote!.trim().isNotEmpty) ...[
-              const SizedBox(height: 10),
-
-              Text(
-                transport.routeNote!,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  color: Colors.grey.shade600,
-                  height: 1.4,
-                ),
-              ),
-            ],
-
-            // ==================================================
-            // BOOK EXTERNALLY
-            // ==================================================
-            if (_resolveBookingUrl(transport) != null) ...[
-              const SizedBox(height: 12),
-
-              SizedBox(
-                width: double.infinity,
-                height: 44,
-                child: OutlinedButton.icon(
-                  onPressed: () => _openProviderBooking(transport),
-                  icon: const Icon(Icons.open_in_new, size: 16),
-                  label: Text(
-                    widget.transportType == "Bus" &&
-                            transport.providerBookingUrl == null
-                        ? "Book real tickets on AbhiBus"
-                        : "Book on ${transport.provider}",
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-
-            // ==================================================
-            // TOTAL
-            // ==================================================
-            if (selected && passengerCount > 0 && transport.price > 0) ...[
-              const SizedBox(height: 12),
-
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade50,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        "Estimated for passengers",
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-
-                    Text(
-                      "₹${total.round()}",
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      ],
                     ),
                   ],
                 ),
               ),
+
+              // Hidden in compare mode: the compare checkbox is drawn
+              // over the card's top-right corner, and showing both
+              // put two circles on every card.
+              if (!compareMode)
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_off,
+                  color: selected ? AppTheme.primary : Colors.grey,
+                ),
             ],
+          ),
+
+          const SizedBox(height: 16),
+
+          // ==================================================
+          // TIME
+          // ==================================================
+          Row(
+            children: [
+              Expanded(child: _timeColumn("Departure", transport.departure)),
+
+              const Icon(Icons.arrow_forward, size: 18, color: Colors.grey),
+
+              Expanded(child: _timeColumn("Arrival", transport.arrival)),
+            ],
+          ),
+
+          const SizedBox(height: 14),
+
+          // ==================================================
+          // DURATION + PRICE
+          // ==================================================
+          Row(
+            children: [
+              const Icon(Icons.schedule_outlined, size: 17, color: Colors.grey),
+
+              const SizedBox(width: 6),
+
+              Expanded(
+                child: Text(
+                  transport.duration,
+                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                ),
+              ),
+
+              Text(
+                transport.price <= 0
+                    ? "Price later"
+                    : "₹${transport.price.round()}",
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.primary,
+                ),
+              ),
+            ],
+          ),
+
+          // ==================================================
+          // BOARDING / DROPPING POINTS
+          // ==================================================
+          if (hasStopPoints(transport)) ...[
+            const SizedBox(height: 15),
+
+            _buildStopPointsSection(transport, index),
           ],
-        ),
-      );
+
+          // ==================================================
+          // ROUTE NOTE
+          // ==================================================
+          if (transport.routeNote != null &&
+              transport.routeNote!.trim().isNotEmpty) ...[
+            const SizedBox(height: 10),
+
+            Text(
+              transport.routeNote!,
+              style: TextStyle(
+                fontSize: 11.5,
+                color: Colors.grey.shade600,
+                height: 1.4,
+              ),
+            ),
+          ],
+
+          // ==================================================
+          // BOOK EXTERNALLY
+          // ==================================================
+          if (_resolveBookingUrl(transport) != null) ...[
+            const SizedBox(height: 12),
+
+            SizedBox(
+              width: double.infinity,
+              height: 44,
+              child: OutlinedButton.icon(
+                onPressed: () => _openProviderBooking(transport),
+                icon: const Icon(Icons.open_in_new, size: 16),
+                label: Text(
+                  widget.transportType == "Bus" &&
+                          transport.providerBookingUrl == null
+                      ? "Book real tickets on AbhiBus"
+                      : "Book on ${transport.provider}",
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ),
+          ],
+
+          // ==================================================
+          // TOTAL
+          // ==================================================
+          if (selected && passengerCount > 0 && transport.price > 0) ...[
+            const SizedBox(height: 12),
+
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade50,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      "Estimated for passengers",
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+
+                  Text(
+                    "₹${total.round()}",
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   // ============================================================

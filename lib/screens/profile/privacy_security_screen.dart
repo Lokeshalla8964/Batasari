@@ -5,6 +5,7 @@ import '../../services/support_service.dart';
 import '../../theme/app_theme.dart';
 import 'privacy_policy_screen.dart';
 import 'terms_conditions_screen.dart';
+import 'blocked_people_screen.dart';
 
 /// Privacy & Security: how a member's details are actually protected,
 /// the policies, and a way to have the account deleted.
@@ -168,6 +169,19 @@ class PrivacySecurityScreen extends StatelessWidget {
                   "that squad's chat.",
             ),
             const SizedBox(height: 8),
+          ]),
+
+          _card("People", [
+            ListTile(
+              leading: const Icon(Icons.block),
+              title: const Text("Blocked people"),
+              subtitle: const Text("See who you've blocked, or unblock"),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const BlockedPeopleScreen()),
+              ),
+            ),
           ]),
 
           _card("Your data", [

@@ -50,9 +50,9 @@ class PackageOperatorService {
     try {
       final rows = await _client.rpc("public_package_operators");
 
-      return List<Map<String, dynamic>>.from(rows as List)
-          .map(PackageOperator.fromJson)
-          .toList();
+      return List<Map<String, dynamic>>.from(
+        rows as List,
+      ).map(PackageOperator.fromJson).toList();
     } catch (_) {
       // An empty list and a failed call look the same to the caller on
       // purpose: the section renders the same "none yet" state either
