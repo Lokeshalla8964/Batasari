@@ -1,5 +1,5 @@
 -- Applied as migrations my_updates, my_updates_wording and
--- my_updates_verification.
+-- my_updates_verification and my_updates_photos.
 --
 -- What's new for the signed-in user since a moment in time - the
 -- phone's notifications are built from this (no Firebase: the app asks
@@ -59,7 +59,7 @@ as $function$
     left join public.profiles p on p.id = m.user_id
     where m.created_at > p_since
       and m.user_id <> me.id
-      and m.kind = 'text'
+      and m.kind in ('text', 'photo')
       and m.user_id not in (select uid from hidden)
     group by g.id, g.name, g.kind
   ),
