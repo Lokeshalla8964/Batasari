@@ -7,6 +7,7 @@ import '../home/home_screen.dart';
 import 'otp_screen.dart';
 import 'user_details_screen.dart';
 import '../../widgets/policy_links.dart';
+import '../../widgets/web_layout.dart';
 import '../../routing/app_routes.dart';
 
 /// Sign in.
@@ -278,306 +279,314 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
+    final hero = Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF1D4ED8), Color(0xFF0B1F4B)],
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(28, 0, 28, 0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(17),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.22),
+                  ),
+                ),
+                padding: const EdgeInsets.all(11),
+                child: Image.asset(
+                  "assets/brand/logo_white.png",
+                  filterQuality: FilterQuality.high,
+                ),
+              ),
+
+              const SizedBox(height: 22),
+
+              const Text(
+                "Batasari",
+                style: TextStyle(
+                  fontSize: 32,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  letterSpacing: -0.6,
+                ),
+              ),
+
+              const SizedBox(height: 10),
+
+              Text(
+                "Plan the trip, split the cost,\nand never travel alone.",
+                style: TextStyle(
+                  fontSize: 15,
+                  height: 1.5,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.white.withValues(alpha: 0.72),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+
+    final sheet = SingleChildScrollView(
+      padding: EdgeInsets.fromLTRB(24, 28, 24, 24 + bottomInset),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            "Sign in or sign up",
+            style: TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.ink,
+              letterSpacing: -0.3,
+            ),
+          ),
+
+          const SizedBox(height: 7),
+
+          Text(
+            useEmail
+                ? "We will email you a sign-in code. No password "
+                      "to remember."
+                : "We will text you a sign-in code. No password "
+                      "to remember.",
+            style: const TextStyle(
+              fontSize: 13.5,
+              height: 1.5,
+              color: AppTheme.muted,
+            ),
+          ),
+
+          const SizedBox(height: 18),
+
+          // ----------------------------------------------
+          // EMAIL / PHONE TOGGLE
+          // ----------------------------------------------
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF3F4F6),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: _modeTab(
+                    "Email",
+                    Icons.alternate_email,
+                    selected: useEmail,
+                    onTap: () => _switchTo(true),
+                  ),
+                ),
+                Expanded(
+                  child: _modeTab(
+                    "Phone",
+                    Icons.sms_outlined,
+                    selected: !useEmail,
+                    onTap: () => _switchTo(false),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 18),
+
+          if (useEmail)
+            TextField(
+              key: const ValueKey("email-field"),
+              controller: emailController,
+              focusNode: emailFocus,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.done,
+              autocorrect: false,
+              enabled: !isLoading,
+              onChanged: (_) {
+                if (error != null) {
+                  setState(() => error = null);
+                }
+              },
+              onSubmitted: (_) => _sendCode(),
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.ink,
+              ),
+              decoration: InputDecoration(
+                hintText: "you@example.com",
+                prefixIcon: const Icon(
+                  Icons.alternate_email,
+                  size: 20,
+                  color: Color(0xFF9CA3AF),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 17,
+                ),
+                errorText: error,
+                errorMaxLines: 2,
+              ),
+            )
+          else
+            TextField(
+              key: const ValueKey("phone-field"),
+              controller: phoneController,
+              focusNode: phoneFocus,
+              keyboardType: TextInputType.phone,
+              textInputAction: TextInputAction.done,
+              enabled: !isLoading,
+              maxLength: 10,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onChanged: (_) {
+                if (error != null) {
+                  setState(() => error = null);
+                }
+              },
+              onSubmitted: (_) => _sendCode(),
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: AppTheme.ink,
+              ),
+              decoration: InputDecoration(
+                counterText: "",
+                hintText: "98765 43210",
+                prefixIcon: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: Align(
+                    widthFactor: 1,
+                    child: Text(
+                      "+91",
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.ink,
+                      ),
+                    ),
+                  ),
+                ),
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 17,
+                ),
+                errorText: error,
+                errorMaxLines: 2,
+              ),
+            ),
+
+          const SizedBox(height: 18),
+
+          SizedBox(
+            width: double.infinity,
+            height: 54,
+            child: ElevatedButton(
+              onPressed: isLoading ? null : _sendCode,
+              child: isLoading
+                  ? const SizedBox(
+                      height: 20,
+                      width: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : const Text("Continue"),
+            ),
+          ),
+
+          const SizedBox(height: 22),
+
+          // ----------------------------------------------
+          // WHAT THEY GET
+          // ----------------------------------------------
+          if (useEmail)
+            Center(
+              child: TextButton(
+                onPressed: isLoading ? null : _passwordSignIn,
+                child: const Text("Have a password? Sign in"),
+              ),
+            ),
+
+          const SizedBox(height: 8),
+
+          _point(
+            Icons.shield_outlined,
+            "Safety tools are free, always",
+            "Emergency contacts, a one-tap call to 112 and the "
+                "nearest hospitals - for everyone, paid or not.",
+          ),
+
+          const SizedBox(height: 14),
+
+          _point(
+            Icons.groups_outlined,
+            "Find people going your way",
+            "Share the cab, split the stay, halve the cost.",
+          ),
+
+          const SizedBox(height: 26),
+
+          Center(
+            child: Text(
+              "By continuing you agree to our Terms and "
+              "Privacy Policy.",
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11.5,
+                height: 1.5,
+                color: Colors.grey.shade500,
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 4),
+
+          const PolicyLinks(),
+        ],
+      ),
+    );
+
     return Scaffold(
       backgroundColor: Colors.white,
 
-      body: Column(
-        children: [
-          // ------------------------------------------------------
-          // HERO
-          // ------------------------------------------------------
-          Expanded(
-            flex: 5,
-            child: Container(
-              width: double.infinity,
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [Color(0xFF1D4ED8), Color(0xFF0B1F4B)],
-                ),
-              ),
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(28, 0, 28, 0),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 54,
-                        height: 54,
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(17),
-                          border: Border.all(
-                            color: Colors.white.withValues(alpha: 0.22),
-                          ),
-                        ),
-                        child: const Icon(
-                          Icons.explore_outlined,
-                          color: Colors.white,
-                          size: 28,
-                        ),
-                      ),
-
-                      const SizedBox(height: 22),
-
-                      const Text(
-                        "Batasari",
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w800,
-                          color: Colors.white,
-                          letterSpacing: -0.6,
-                        ),
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      Text(
-                        "Plan the trip, split the cost,\nand never travel alone.",
-                        style: TextStyle(
-                          fontSize: 15,
-                          height: 1.5,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white.withValues(alpha: 0.72),
-                        ),
-                      ),
-                    ],
+      // On a wide browser window the brand panel and the form sit side
+      // by side, as a website's sign-in does; on a phone, stacked.
+      body: WebLayout.isWide(context)
+          ? Row(
+              children: [
+                Expanded(flex: 5, child: hero),
+                Expanded(
+                  flex: 6,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: sheet,
+                    ),
                   ),
                 ),
-              ),
+              ],
+            )
+          : Column(
+              children: [
+                Expanded(flex: 5, child: hero),
+                Expanded(flex: 6, child: sheet),
+              ],
             ),
-          ),
-
-          // ------------------------------------------------------
-          // SHEET
-          // ------------------------------------------------------
-          Expanded(
-            flex: 6,
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(24, 28, 24, 24 + bottomInset),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    "Sign in or sign up",
-                    style: TextStyle(
-                      fontSize: 23,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.ink,
-                      letterSpacing: -0.3,
-                    ),
-                  ),
-
-                  const SizedBox(height: 7),
-
-                  Text(
-                    useEmail
-                        ? "We will email you a sign-in code. No password "
-                              "to remember."
-                        : "We will text you a sign-in code. No password "
-                              "to remember.",
-                    style: const TextStyle(
-                      fontSize: 13.5,
-                      height: 1.5,
-                      color: AppTheme.muted,
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  // ----------------------------------------------
-                  // EMAIL / PHONE TOGGLE
-                  // ----------------------------------------------
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF3F4F6),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: _modeTab(
-                            "Email",
-                            Icons.alternate_email,
-                            selected: useEmail,
-                            onTap: () => _switchTo(true),
-                          ),
-                        ),
-                        Expanded(
-                          child: _modeTab(
-                            "Phone",
-                            Icons.sms_outlined,
-                            selected: !useEmail,
-                            onTap: () => _switchTo(false),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  if (useEmail)
-                    TextField(
-                      key: const ValueKey("email-field"),
-                      controller: emailController,
-                      focusNode: emailFocus,
-                      keyboardType: TextInputType.emailAddress,
-                      textInputAction: TextInputAction.done,
-                      autocorrect: false,
-                      enabled: !isLoading,
-                      onChanged: (_) {
-                        if (error != null) {
-                          setState(() => error = null);
-                        }
-                      },
-                      onSubmitted: (_) => _sendCode(),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.ink,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: "you@example.com",
-                        prefixIcon: const Icon(
-                          Icons.alternate_email,
-                          size: 20,
-                          color: Color(0xFF9CA3AF),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 17,
-                        ),
-                        errorText: error,
-                        errorMaxLines: 2,
-                      ),
-                    )
-                  else
-                    TextField(
-                      key: const ValueKey("phone-field"),
-                      controller: phoneController,
-                      focusNode: phoneFocus,
-                      keyboardType: TextInputType.phone,
-                      textInputAction: TextInputAction.done,
-                      enabled: !isLoading,
-                      maxLength: 10,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                      onChanged: (_) {
-                        if (error != null) {
-                          setState(() => error = null);
-                        }
-                      },
-                      onSubmitted: (_) => _sendCode(),
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                        color: AppTheme.ink,
-                      ),
-                      decoration: InputDecoration(
-                        counterText: "",
-                        hintText: "98765 43210",
-                        prefixIcon: const Padding(
-                          padding: EdgeInsets.symmetric(horizontal: 12),
-                          child: Align(
-                            widthFactor: 1,
-                            child: Text(
-                              "+91",
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700,
-                                color: AppTheme.ink,
-                              ),
-                            ),
-                          ),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(
-                          horizontal: 14,
-                          vertical: 17,
-                        ),
-                        errorText: error,
-                        errorMaxLines: 2,
-                      ),
-                    ),
-
-                  const SizedBox(height: 18),
-
-                  SizedBox(
-                    width: double.infinity,
-                    height: 54,
-                    child: ElevatedButton(
-                      onPressed: isLoading ? null : _sendCode,
-                      child: isLoading
-                          ? const SizedBox(
-                              height: 20,
-                              width: 20,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Text("Continue"),
-                    ),
-                  ),
-
-                  const SizedBox(height: 22),
-
-                  // ----------------------------------------------
-                  // WHAT THEY GET
-                  // ----------------------------------------------
-                  if (useEmail)
-                    Center(
-                      child: TextButton(
-                        onPressed: isLoading ? null : _passwordSignIn,
-                        child: const Text("Have a password? Sign in"),
-                      ),
-                    ),
-
-                  const SizedBox(height: 8),
-
-                  _point(
-                    Icons.shield_outlined,
-                    "Safety tools are free, always",
-                    "Emergency contacts, a one-tap call to 112 and the "
-                        "nearest hospitals - for everyone, paid or not.",
-                  ),
-
-                  const SizedBox(height: 14),
-
-                  _point(
-                    Icons.groups_outlined,
-                    "Find people going your way",
-                    "Share the cab, split the stay, halve the cost.",
-                  ),
-
-                  const SizedBox(height: 26),
-
-                  Center(
-                    child: Text(
-                      "By continuing you agree to our Terms and "
-                      "Privacy Policy.",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.5,
-                        color: Colors.grey.shade500,
-                      ),
-                    ),
-                  ),
-
-                  const SizedBox(height: 4),
-
-                  const PolicyLinks(),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

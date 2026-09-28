@@ -82,6 +82,7 @@ class WebPageTransitionsBuilder extends PageTransitionsBuilder {
 
     return name == AppRoutes.root ||
         name == AppRoutes.home ||
+        name == AppRoutes.login ||
         AppRoutes.tabPaths.contains(name);
   }
 
@@ -102,14 +103,42 @@ class WebPageTransitionsBuilder extends PageTransitionsBuilder {
 
     final name = route.settings.name ?? "";
     final form =
-        name == AppRoutes.login ||
-        name == AppRoutes.welcome ||
-        name.startsWith("${AppRoutes.login}/");
+        name == AppRoutes.welcome || name.startsWith("${AppRoutes.login}/");
+
+    // The sign-in code and account details: a centred card on the
+    // page, the way a website shows a short form. (Sign-in itself lays
+    // out its own side-by-side page - see LoginScreen.)
+    if (form) {
+      final size = MediaQuery.sizeOf(context);
+      final height = (size.height - 96).clamp(420.0, 760.0);
+
+      return ColoredBox(
+        color: AppTheme.primaryWash,
+        child: Center(
+          child: SizedBox(
+            width: WebLayout.formWidth,
+            height: height,
+            child: Material(
+              elevation: 8,
+              shadowColor: const Color(0x3302204D),
+              borderRadius: BorderRadius.circular(24),
+              clipBehavior: Clip.antiAlias,
+              child: MediaQuery(
+                data: MediaQuery.of(
+                  context,
+                ).copyWith(size: Size(WebLayout.formWidth, height)),
+                child: faded,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
 
     return ColoredBox(
       color: AppTheme.background,
       child: WebWidth(
-        maxWidth: form ? WebLayout.formWidth : WebLayout.pageWidth,
+        maxWidth: WebLayout.pageWidth,
         child: DecoratedBox(
           decoration: const BoxDecoration(
             border: Border.symmetric(
