@@ -6,6 +6,8 @@ import '../../services/payment_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/premium_renew_banner.dart' show premiumDate;
 import '../../widgets/policy_links.dart';
+import '../../services/premium_gate.dart';
+import '../../services/notification_service.dart';
 
 /// Buys Batasari Premium on its own - no trip attached. Reached from
 /// the post-login upsell dialog and from the "Batasari Premium" entry
@@ -53,6 +55,39 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
 
   Widget _statusBanner(PremiumStatus s) {
     final ended = s.inGrace;
+
+    // Most of the month: a plain "you're Premium" line. Only in the
+    // last 2 days, and the 2 after, does it turn into a reminder.
+    if (!s.needsRenewal) {
+      return Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: AppTheme.gold.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppTheme.gold.withValues(alpha: 0.4)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.workspace_premium, color: AppTheme.gold),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                "You're a Premium member until ${premiumDate(s.expiresAt!)}. "
+                "Buying again adds to that.",
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  color: AppTheme.ink,
+                  height: 1.4,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return Container(
       width: double.infinity,
@@ -153,6 +188,10 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
         if (!mounted) return;
 
         setState(() => isProcessing = false);
+
+        // Every cached "is this person Premium?" answer is now stale.
+        PremiumGate.refresh();
+        NotificationService.refreshTier();
 
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text("Welcome to Batasari Premium.")),
@@ -438,9 +477,8 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                 ),
               )
             else ...[
-              // Only near the end, never the whole month.
               if (status != null &&
-                  status!.needsRenewal &&
+                  status!.isPremium &&
                   status!.expiresAt != null)
                 _statusBanner(status!),
 
@@ -541,6 +579,8 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                     : Text(
                         price == null
                             ? "Get Premium"
+                            : status?.isPremium == true
+                            ? "Extend Premium · ${_formatMoney(price)}"
                             : "Pay ${_formatMoney(price)}",
                         style: const TextStyle(
                           fontSize: 16,

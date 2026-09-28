@@ -10,7 +10,12 @@ import '../splash/splash_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'help_support_screen.dart';
 import '../premium/premium_checkout_screen.dart';
+import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
+import '../../services/companion_trip_service.dart';
+import '../../services/membership_service.dart';
+import '../../services/premium_gate.dart';
+import '../../widgets/premium_renew_banner.dart' show premiumDate;
 import '../../services/photo_picker_service.dart';
 import '../../services/trip_store.dart';
 import '../../widgets/user_avatar.dart';
@@ -45,14 +50,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   bool safeMode = false;
 
-  /// Trips the user has actually taken, from the same store the My
-  /// Trips screen reads. Previously a hardcoded 24.
-  int get tripsCompleted => TripStore.past.length;
+  /// The member's Premium dates - null when they have never had it.
+  /// Shown as a badge under the name, so buying Premium visibly
+  /// changes the profile.
+  PremiumStatus? premium;
 
-  /// Previously "Connections Made: 58" - there is no connections
-  /// feature in the app, so nothing could ever make that number true.
-  /// Upcoming trips is a real number the user can act on.
-  int get upcomingTrips => TripStore.upcoming.length;
+  /// Real trips - the ones posted and asked to join, the same rows My
+  /// trips shows. These used to come from a local planner store that
+  /// nothing writes to any more, so they were always 0.
+  List<CompanionTrip> _trips = const [];
+
+  static bool _isPast(CompanionTrip t) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    return (t.returnDate ?? t.tripDate).isBefore(today);
+  }
+
+  int get tripsCompleted => _trips.where(_isPast).length;
+
+  int get upcomingTrips => _trips.where((t) => !_isPast(t)).length;
 
   /// Short, stable, and actually this user's - derived from the real
   /// Supabase uid instead of the invented "TC100001".
@@ -94,7 +111,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Future<void> _load() async {
     await TripStore.load();
 
-    final row = await AuthService.profile();
+    final results = await Future.wait([
+      AuthService.profile(),
+      MembershipService.myStatus(),
+      CompanionTripService.mine(),
+      CompanionTripService.joined(),
+    ]);
+
+    final row = results[0] as Map<String, dynamic>?;
+    final status = results[1] as PremiumStatus?;
+    final trips = [
+      ...results[2] as List<CompanionTrip>,
+      ...results[3] as List<CompanionTrip>,
+    ];
 
     if (!mounted) {
       return;
@@ -109,13 +138,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
       userName = value("full_name").isNotEmpty
           ? value("full_name")
           : AuthService.displayName;
-      email = value("email").isNotEmpty ? value("email") : (AuthService.email ?? "");
+      email = value("email").isNotEmpty
+          ? value("email")
+          : (AuthService.email ?? "");
       phone = value("phone");
       city = value("home_city");
       favouriteDestination = value("favourite_destination");
       languages = value("languages");
       travelInterests = value("travel_interests");
       isVerified = row?["is_verified"] == true;
+      premium = status;
+      _trips = trips;
       isLoading = false;
     });
 
@@ -362,6 +395,48 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                     ),
+
+                    if (premium?.isPremium == true &&
+                        premium?.expiresAt != null) ...[
+                      const SizedBox(height: 8),
+                      InkWell(
+                        onTap: _openPremium,
+                        borderRadius: BorderRadius.circular(20),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppTheme.gold.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                              color: AppTheme.gold.withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.workspace_premium,
+                                color: AppTheme.gold,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                premium!.inGrace
+                                    ? "Premium ended ${premiumDate(premium!.expiresAt!)} - renew"
+                                    : "Premium member · until ${premiumDate(premium!.expiresAt!)}",
+                                style: const TextStyle(
+                                  color: Color(0xFF8A5A0B),
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
 
                     const SizedBox(height: 15),
 
@@ -658,7 +733,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
               child: Column(
                 children: [
-                  menuTile(Icons.workspace_premium, "Batasari Premium"),
+                  menuTile(
+                    Icons.workspace_premium,
+                    "Batasari Premium",
+                    subtitle:
+                        premium?.isPremium == true && premium?.expiresAt != null
+                        ? "Active until ${premiumDate(premium!.expiresAt!)}"
+                        : "Message anyone, unlimited requests and more",
+                  ),
 
                   const Divider(height: 1),
 
@@ -731,7 +813,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // MENU TILE
   // =========================================================
 
-  Widget menuTile(IconData icon, String title, {Color color = Colors.black}) {
+  Future<void> _openPremium() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const PremiumCheckoutScreen()),
+    );
+
+    // A purchase on that screen should show here straight away.
+    final status = await MembershipService.myStatus();
+    await PremiumGate.refresh();
+
+    if (mounted) setState(() => premium = status);
+  }
+
+  Widget menuTile(
+    IconData icon,
+    String title, {
+    Color color = Colors.black,
+    String? subtitle,
+  }) {
     return ListTile(
       leading: CircleAvatar(
         backgroundColor: color == Colors.red
@@ -746,24 +846,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
         style: TextStyle(color: color, fontWeight: FontWeight.w500),
       ),
 
+      subtitle: subtitle == null
+          ? null
+          : Text(subtitle, style: const TextStyle(fontSize: 12.5)),
+
       trailing: const Icon(Icons.arrow_forward_ios, size: 18),
 
       onTap: () {
         switch (title) {
           case "Batasari Premium":
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const PremiumCheckoutScreen()),
-            );
+            _openPremium();
 
             break;
 
           case "Saved Travellers":
             Navigator.push(
               context,
-              MaterialPageRoute(
-                builder: (_) => const SavedTravellersScreen(),
-              ),
+              MaterialPageRoute(builder: (_) => const SavedTravellersScreen()),
             );
 
             break;
