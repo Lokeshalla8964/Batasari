@@ -86,6 +86,15 @@
   .code-input { text-align:center; letter-spacing:8px; font-size:20px; font-weight:800; }
   .linkish { border:none; background:none; color:var(--muted); }
   .rowline { display:flex; align-items:center; gap:10px; }
+  .vcode { margin-top:10px; font-size:13px; }
+  .vcode b { font-size:16px; letter-spacing:1px; }
+  .vphotos { display:flex; gap:12px; margin-top:10px; flex-wrap:wrap; }
+  .vphoto { margin:0; width:220px; max-width:100%; }
+  .vphoto img, .vnone { width:100%; aspect-ratio:3/4; object-fit:cover;
+    border-radius:12px; border:1px solid var(--line); display:block; }
+  .vnone { display:flex; align-items:center; justify-content:center;
+    color:var(--muted); font-size:12px; background:#F8FAFC; }
+  .vphoto figcaption { font-size:11.5px; color:var(--muted); margin-top:4px; }
 </style>
 </head>
 <body>
@@ -615,6 +624,7 @@ function drawTabs(){
     ["overdue", "Overdue"],
     ["team", "Team"],
     ["partners", "Partners"],
+    ["verify", "Verifications"],
   ];
   $("tabs").innerHTML = options.map(([k,l]) =>
     `<button class="tab ${k===filter?"on":""}" data-f="${k}">${l}</button>`).join("");
@@ -919,6 +929,151 @@ async function setPartnerStatus(id, status){
   loadPartners();
 }
 
+// ============================================================
+// VERIFICATIONS
+// ============================================================
+
+const VERIFY_STATUS = {
+  pending:  ["Waiting",  "#B45309", "#FEF3C7"],
+  approved: ["Verified", "#166534", "#ECFDF5"],
+  rejected: ["Rejected", "#B91C1C", "#FEE2E2"],
+};
+
+/// Get verified: a selfie holding the code the app showed them.
+///
+/// The check is two things side by side - is this the same face as the
+/// profile photo, and is the code on the paper the one we gave them
+/// (proof the photo was taken now, not found online). So both photos
+/// and the code are on the card, and nothing else is needed to decide.
+/// Approving sets the tick through the apply_verification_decision
+/// trigger; the table and the private bucket both check is_staff().
+async function loadVerifications(){
+  show("view-list");
+  $("list").innerHTML = '<div class="empty">Loading…</div>';
+
+  const { data: rows, error } = await db.from("verification_requests")
+    .select("*")
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (error) {
+    $("list").innerHTML =
+      `<div class="empty">Could not load requests: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  if (!rows || !rows.length) {
+    $("list").innerHTML = '<div class="empty">No verification requests yet.</div>';
+    return;
+  }
+
+  // Waiting first, oldest waiting at the top - they have waited longest.
+  rows.sort((a, b) =>
+    (a.status === "pending") !== (b.status === "pending")
+      ? (a.status === "pending" ? -1 : 1)
+      : a.status === "pending"
+        ? new Date(a.created_at) - new Date(b.created_at)
+        : new Date(b.created_at) - new Date(a.created_at));
+
+  const ids = [...new Set(rows.map(r => r.user_id))];
+
+  const { data: people, error: peopleErr } = await db.from("profiles")
+    .select("id, full_name, profile_image_url, is_verified")
+    .in("id", ids);
+
+  // Private bucket: links that work for an hour, for staff only.
+  const { data: signed, error: signErr } = await db.storage
+    .from("verifications")
+    .createSignedUrls(rows.map(r => r.selfie_path), 3600);
+
+  if (peopleErr || signErr) {
+    $("list").innerHTML =
+      '<div class="empty">Could not load photos: ' +
+      esc((peopleErr ?? signErr).message) + '</div>';
+    return;
+  }
+
+  const person = Object.fromEntries((people ?? []).map(p => [p.id, p]));
+  const selfie = Object.fromEntries((signed ?? []).map(s => [s.path, s.signedUrl]));
+
+  const photo = (url, label) => `<figure class="vphoto">
+      ${url
+        ? `<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="${label}"></a>`
+        : `<div class="vnone">No ${label.toLowerCase()}</div>`}
+      <figcaption>${label}</figcaption>
+    </figure>`;
+
+  $("list").innerHTML = rows.map(r => {
+    const p = person[r.user_id] ?? {};
+    const [label, fg, bg] = VERIFY_STATUS[r.status] ?? ["?", "#475569", "#F1F5F9"];
+
+    const actions = [];
+
+    if (r.status !== "approved") {
+      actions.push(`<button class="small" data-vact="approved" data-id="${r.id}">Approve</button>`);
+    }
+
+    if (r.status === "pending") {
+      actions.push(`<button class="small danger" data-vact="rejected" data-id="${r.id}">Reject</button>`);
+    }
+
+    return `<div class="card mb-8">
+      <div class="rowline">
+        <div class="grow-1">
+          <div class="subject">${esc(p.full_name || "Unnamed traveller")}</div>
+          <div class="meta">sent ${when(r.created_at)}${
+            r.reviewed_at ? " · decided " + when(r.reviewed_at) : ""}</div>
+          ${r.note ? `<div class="meta">Note: ${esc(r.note)}</div>` : ""}
+        </div>
+        <div class="right">
+          <span class="pill" style="color:${fg};background:${bg}">${label}</span>
+        </div>
+      </div>
+      <div class="vcode">Code on the paper should read <b>${esc(r.code)}</b></div>
+      <div class="vphotos">
+        ${photo(p.profile_image_url, "Profile photo")}
+        ${photo(selfie[r.selfie_path], "Selfie")}
+      </div>
+      ${!p.profile_image_url && r.status === "pending"
+        ? '<div class="meta danger">No profile photo to compare with - reject and ask them to add one.</div>'
+        : ""}
+      <div class="pills" style="margin-top:10px">${actions.join("")}</div>
+    </div>`;
+  }).join("");
+
+  [...$("list").querySelectorAll("button[data-vact]")].forEach(b => {
+    b.onclick = () => setVerification(b.dataset.id, b.dataset.vact);
+  });
+}
+
+async function setVerification(id, status){
+  let note = null;
+
+  if (status === "rejected") {
+    // Shown to the traveller in the app, so they know what to fix.
+    note = prompt(
+      "Why? The traveller sees this - e.g. \"The code isn't readable\" " +
+      "or \"Your profile photo doesn't show your face\".");
+    if (note === null) return;
+  }
+
+  if (status === "approved" &&
+      !confirm("Approve? Their Verified tick appears for everyone.")) {
+    return;
+  }
+
+  const { error } = await db.from("verification_requests")
+    .update({ status, note })
+    .eq("id", id);
+
+  if (error) {
+    alert("Could not update: " + error.message);
+    return;
+  }
+
+  loadVerifications();
+}
+
 async function load(){
   if (filter === "team") {
     return loadTeam();
@@ -926,6 +1081,10 @@ async function load(){
 
   if (filter === "partners") {
     return loadPartners();
+  }
+
+  if (filter === "verify") {
+    return loadVerifications();
   }
 
   show("view-list");

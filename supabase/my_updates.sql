@@ -1,4 +1,5 @@
--- Applied as migrations my_updates and my_updates_wording.
+-- Applied as migrations my_updates, my_updates_wording and
+-- my_updates_verification.
 --
 -- What's new for the signed-in user since a moment in time - the
 -- phone's notifications are built from this (no Firebase: the app asks
@@ -61,6 +62,14 @@ as $function$
       and m.kind = 'text'
       and m.user_id not in (select uid from hidden)
     group by g.id, g.name, g.kind
+  ),
+  verification as (
+    select v.id, v.status, v.note, v.reviewed_at
+    from public.verification_requests v
+    join me on v.user_id = me.id
+    where v.reviewed_at is not null
+      and v.reviewed_at > p_since
+      and v.status in ('approved', 'rejected')
   )
   select json_build_object(
     'now', now(),
@@ -91,6 +100,16 @@ as $function$
                   case when kind = 'direct' then '' else last_who || ': ' end ||
                   left(coalesce(last_body, ''), 120)
         ) from messages
+        union all
+        select json_build_object(
+          'kind', 'verification', 'id', 'ver-' || id, 'at', reviewed_at,
+          'title', case when status = 'approved' then 'You''re verified'
+                        else 'Verification photo not approved' end,
+          'body', case when status = 'approved'
+                       then 'The Verified tick now shows next to your name.'
+                       else coalesce(nullif(rtrim(btrim(note), '.'), '') || '. ', '') ||
+                            'Open Profile to try again.' end
+        ) from verification
       ) x
     ), '[]'::json)
   );
