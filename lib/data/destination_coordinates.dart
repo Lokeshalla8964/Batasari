@@ -17,7 +17,6 @@ const Map<String, ({double lat, double lng})> destinationCoordinates = {
   "Gandikota": (lat: 14.8156, lng: 78.2859),
   "Bhadrachalam": (lat: 17.6688, lng: 80.8936),
   "Bhongir": (lat: 17.5105, lng: 78.8889),
-  "Medak": (lat: 18.0453, lng: 78.2629),
   "Kuntala": (lat: 19.3707, lng: 78.4228),
   "Gulbarga": (lat: 17.3297, lng: 76.8343),
   "Hyderabad Old City": (lat: 17.3616, lng: 78.4747),

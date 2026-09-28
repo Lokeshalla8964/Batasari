@@ -9,7 +9,6 @@ import '../../models/meme_model.dart';
 import '../../models/squad_model.dart';
 import '../../services/squad_service.dart';
 import '../groups/squad_chat_screen.dart';
-import '../../models/trip_plan_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/trip_store.dart';
@@ -22,12 +21,10 @@ import '../explore/companion_trip_detail_screen.dart';
 import '../explore/destination_details_screen.dart';
 import '../memes/meme_feed_screen.dart';
 import '../notifications/notifications_screen.dart';
-import '../planner/budget_summary_screen.dart';
 import '../nearby/live_nearby_screen.dart';
 import '../profile/my_trip_screen.dart';
 import '../safety/safety_screen.dart';
 import '../profile/profile_screen.dart';
-import '../planner/trip_compare_screen.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/premium_renew_banner.dart';
 
@@ -496,7 +493,6 @@ class _HomePageState extends State<HomePage> {
       _yourSquads(),
       _companions(),
       _quickActions(),
-      _yourTrips(),
       _memeCard(),
       _popular(),
       // The "Going alone?" section used to list three invented
@@ -914,199 +910,6 @@ class _HomePageState extends State<HomePage> {
   // YOUR TRIPS
   // ============================================================
 
-  Widget _yourTrips() {
-    final trips = TripStore.upcoming;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            "Your trips",
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: _ink,
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          if (trips.isEmpty) _noTrips() else _tripCard(trips.first),
-        ],
-      ),
-    );
-  }
-
-  Widget _noTrips() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(22, 26, 22, 24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        children: [
-          Container(
-            width: 62,
-            height: 62,
-            decoration: const BoxDecoration(
-              color: Color(0xFFEFF6FF),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(Icons.place_outlined, size: 30, color: _primary),
-          ),
-
-          const SizedBox(height: 11),
-
-          const Text(
-            "No trips yet",
-            style: TextStyle(
-              fontSize: 16.5,
-              fontWeight: FontWeight.w800,
-              color: _ink,
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          const Text(
-            "Tell us where you are going and we will sort the "
-            "transport, stay and things to do.",
-            textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.5, height: 1.5, color: _muted),
-          ),
-
-          const SizedBox(height: 16),
-
-          SizedBox(
-            height: 48,
-            child: ElevatedButton(
-              onPressed: () => _openAndRefresh(const TripCompareScreen()),
-              style: ElevatedButton.styleFrom(
-                elevation: 0,
-                backgroundColor: _primary,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 26),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
-              child: const Text(
-                "Plan your first trip",
-                style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _tripCard(TripPlan trip) {
-    final match = _destinationFor(trip.destination);
-
-    final days = trip.tripDays;
-
-    return InkWell(
-      onTap: () => _openAndRefresh(BudgetSummaryScreen(trip: trip)),
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            NetworkPhoto(
-              url: match?.image,
-              height: 130,
-              width: double.infinity,
-              radius: 0,
-              fallbackIcon: Icons.place_outlined,
-            ),
-
-            Padding(
-              padding: const EdgeInsets.fromLTRB(13, 12, 13, 13),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    trip.destination,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: _ink,
-                    ),
-                  ),
-
-                  const SizedBox(height: 6),
-
-                  Text(
-                    "${_shortDate(trip.departureDate)} · "
-                    "$days ${days == 1 ? "day" : "days"} · "
-                    "${trip.travelers} "
-                    "${trip.travelers == 1 ? "traveller" : "travellers"}",
-                    style: const TextStyle(fontSize: 11.5, color: _muted),
-                  ),
-
-                  if (trip.estimatedTotal > 0) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      "₹${trip.estimatedTotal.round()}",
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF166534),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Destination? _destinationFor(String name) {
-    final target = name.trim().toLowerCase();
-
-    for (final d in destinations) {
-      if (d.name.toLowerCase() == target) {
-        return d;
-      }
-    }
-
-    return null;
-  }
-
-  String _shortDate(DateTime d) {
-    const months = [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ];
-
-    return "${d.day} ${months[d.month - 1]}";
-  }
-
   // ============================================================
   // MEME — floats in the feed, never a menu item
   // ============================================================
@@ -1212,8 +1015,10 @@ class _HomePageState extends State<HomePage> {
   // ============================================================
 
   Widget _popular() {
+    // Nearest first. This used to sort by a star rating that was an
+    // editorial number shown as though travellers had given it.
     final popular = [...destinations]
-      ..sort((a, b) => b.rating.compareTo(a.rating));
+      ..sort((a, b) => (a.distanceKm ?? 9999).compareTo(b.distanceKm ?? 9999));
 
     return Padding(
       padding: const EdgeInsets.only(top: 22),
@@ -1226,7 +1031,7 @@ class _HomePageState extends State<HomePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "Popular destinations",
+                  "Places to go",
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -1235,7 +1040,7 @@ class _HomePageState extends State<HomePage> {
                 ),
                 SizedBox(height: 3),
                 Text(
-                  "Highest rated, from Hyderabad.",
+                  "Nearest first, from Hyderabad.",
                   style: TextStyle(fontSize: 11.5, color: _muted),
                 ),
               ],

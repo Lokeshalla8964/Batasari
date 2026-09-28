@@ -98,39 +98,6 @@ class DestinationDetailsScreen extends StatelessWidget {
                           ),
                         ),
                       ),
-
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.amber.shade50,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.star,
-                              size: 16,
-                              color: Colors.orange,
-                            ),
-
-                            const SizedBox(width: 4),
-
-                            // The real rating - Tirupati is 4.9, not
-                            // the 4.8 this screen used to hardcode.
-                            Text(
-                              destination.rating.toString(),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 13.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
                     ],
                   ),
 

@@ -64,7 +64,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
     "Gandikota",
     "Bhadrachalam",
     "Bhongir",
-    "Medak",
     "Kuntala",
   ];
 
