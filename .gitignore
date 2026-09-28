@@ -84,3 +84,5 @@ android/build/
 # Flutter ephemeral build scaffolding (from origin/lokesh-dashboard)
 **/ephemeral/
 .flutter-plugins
+
+.vercel
