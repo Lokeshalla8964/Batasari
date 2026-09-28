@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const express = require("express");
 const cors = require("cors");
 const Razorpay = require ("razorpay")
@@ -690,6 +691,241 @@ app.get("/api/membership/plans", async (req, res) => {
   }
 });
 
+// ============================================================
+// FULFIL A PAYMENT
+// ============================================================
+//
+// Records a captured payment and grants what it bought (Premium, a
+// package). Everything is read from the Razorpay order - its amount and
+// the notes stamped at creation - never from the caller.
+//
+// Called from two places: /api/payment/verify, when the app reports a
+// payment, and /api/webhook/razorpay, when Razorpay reports it directly.
+// Whichever arrives first does the work; the other finds it done
+// (bookings.provider_payment_id and subscriptions.razorpay_subscription_id
+// both key on the payment id). Without the webhook, a customer whose
+// app closed after paying was charged and got nothing.
+async function fulfillPayment(razorpay_order_id, razorpay_payment_id) {
+  // ----------------------------------------------------------
+  // RECORD THE BOOKING
+  // ----------------------------------------------------------
+  //
+  // Everything here comes from the Razorpay order, not the request
+  // body: the amount Razorpay actually charged, and the notes
+  // stamped at creation. A client that could influence this could
+  // book itself a free ticket.
+  //
+  // Isolated like the membership grant below, and for the same
+  // reason: the payment is already real and verified by this point.
+  // A failure to file the paperwork must never be reported to the
+  // customer as a failed payment - that invites a second attempt and
+  // a second charge.
+  let bookingReference = null;
+
+  try {
+    const order = await razorpay.orders.fetch(razorpay_order_id);
+    const notes = order.notes || {};
+    const payerId = notes.userId;
+
+    // A signed-out payer has no user_id to attach a booking to. That
+    // is a real gap - see the note in the response below - but it is
+    // not a reason to fail a verified payment.
+    if (!payerId) {
+      console.warn(
+        "Verified payment with no userId in order notes - no booking row:",
+        razorpay_order_id
+      );
+    } else {
+      // Idempotent. Razorpay's client callback can fire more than
+      // once, and provider_payment_id is unique - so check first and
+      // reuse the existing reference rather than colliding.
+      const { data: existing } = await supabaseAdmin
+        .from("bookings")
+        .select("reference")
+        .eq("provider_payment_id", razorpay_payment_id)
+        .maybeSingle();
+
+      if (existing) {
+        bookingReference = existing.reference;
+      } else {
+        const { data: ref, error: refErr } = await supabaseAdmin
+          .rpc("generate_booking_reference");
+
+        if (refErr) throw refErr;
+
+        const travellers = Number(notes.travellers);
+
+        const { data: inserted, error: insertErr } = await supabaseAdmin
+          .from("bookings")
+          .insert({
+            reference: ref,
+            user_id: payerId,
+            provider: "razorpay",
+            provider_order_id: razorpay_order_id,
+            provider_payment_id: razorpay_payment_id,
+            // Razorpay works in paise; bookings.amount is rupees.
+            amount: (order.amount ?? 0) / 100,
+            currency: order.currency ?? "INR",
+            status: "paid",
+            from_city: notes.fromCity || null,
+            destination: notes.destination || null,
+            trip_date: notes.tripDate || null,
+            travellers: Number.isFinite(travellers) && travellers > 0
+              ? Math.floor(travellers)
+              : null,
+            items: {
+              addMembership: notes.addMembership === "true",
+              membershipPlanId: notes.membershipPlanId || null,
+              receipt: order.receipt ?? null,
+            },
+          })
+          .select("id, reference")
+          .single();
+
+        if (insertErr) throw insertErr;
+
+        bookingReference = inserted.reference;
+
+        console.log("BOOKING RECORDED", bookingReference, razorpay_payment_id);
+
+        // A package booking, if this order was one. Razorpay has
+        // already moved the operator's share by now - the transfer
+        // was declared when the order was created - so this only
+        // records what happened and unlocks the contact details the
+        // traveller paid for.
+        //
+        // Inside the same try/catch deliberately: the money has
+        // moved, and a failure to file must never be reported as a
+        // failed payment.
+        await recordPackageBooking({
+          db: supabaseAdmin,
+          order,
+          paymentId: razorpay_payment_id,
+          bookingRowId: inserted.id,
+        });
+      }
+    }
+  } catch (bookingErr) {
+    // Loud, because this is money taken with no record of what for.
+    console.error(
+      "BOOKING WRITE FAILED after a verified payment:",
+      bookingErr.message,
+      razorpay_order_id,
+      razorpay_payment_id
+    );
+  }
+
+  // Grant membership if this order was stamped for it at creation
+  // time (see create-order's notes) - never from anything the
+  // client asserts in this request, since that would let a real
+  // booking payment be relabeled as a membership purchase after
+  // the fact. A failure here must not undo a real, already-verified
+  // payment, so it's isolated in its own try/catch and never flips
+  // verified to false.
+  let membershipGranted = false;
+
+  try {
+    const order = await razorpay.orders.fetch(razorpay_order_id);
+    const notes = order.notes || {};
+    const userId = notes.userId;
+
+    // A test-mode payment moved no money, so it grants nothing -
+    // except to the reviewer account, so a reviewer sees the flow
+    // through to Premium turning on.
+    if (
+      PAYMENTS_IN_TEST_MODE &&
+      notes.addMembership === "true" &&
+      notes.reviewer !== "true"
+    ) {
+      console.warn(
+        "Test-mode payment - membership not granted:",
+        razorpay_payment_id
+      );
+    } else if (notes.addMembership === "true" && userId) {
+      const { data: existing } = await supabaseAdmin
+        .from("subscriptions")
+        .select("razorpay_subscription_id, started_at, expires_at")
+        .eq("user_id", userId)
+        .maybeSingle();
+
+      // Idempotent: a retried verify() call for the same
+      // already-granted payment must not push expires_at another
+      // month out.
+      if (existing?.razorpay_subscription_id === razorpay_payment_id) {
+        membershipGranted = true;
+      } else {
+        // Duration comes from the order's own notes (stamped at
+        // creation, unrewritable afterwards), so a 3-month purchase
+        // grants 3 months rather than always defaulting to one.
+        const months = Number(notes.membershipMonths);
+
+        const grantMonths =
+          Number.isFinite(months) && months > 0 ? Math.floor(months) : 1;
+
+        // A renewal continues from the current end date while the
+        // membership is still running or inside its 2-day grace
+        // window (see user_tier), so renewing early loses no days
+        // and renewing in the grace window leaves no gap. After
+        // that, a new period starts today.
+        const now = new Date();
+        const currentEnd = existing?.expires_at
+          ? new Date(existing.expires_at)
+          : null;
+        const renewing =
+          currentEnd !== null &&
+          currentEnd.getTime() + PREMIUM_GRACE_MS > now.getTime();
+
+        const startedAt =
+          renewing && existing.started_at
+            ? new Date(existing.started_at)
+            : now;
+        // From the day it was bought (or the current end date, when
+        // renewing) - never lined up to the 1st of a month.
+        const expiresAt = addMonthsClamped(
+          renewing ? currentEnd : now,
+          grantMonths
+        );
+
+        const { error: upsertErr } = await supabaseAdmin
+          .from("subscriptions")
+          .upsert(
+            {
+              user_id: userId,
+              tier: "premium",
+              status: "active",
+              started_at: startedAt.toISOString(),
+              expires_at: expiresAt.toISOString(),
+              // A one-time Orders-API payment, not Razorpay's real
+              // recurring Subscriptions API (unused here). Kept
+              // populated with the payment id, not left null,
+              // purely for support/audit traceability of which
+              // charge granted this period.
+              razorpay_subscription_id: razorpay_payment_id,
+            },
+            { onConflict: "user_id" }
+          );
+
+        if (upsertErr) {
+          console.error(
+            "Membership grant failed after a verified payment:",
+            upsertErr.message,
+            razorpay_order_id
+          );
+        } else {
+          membershipGranted = true;
+        }
+      }
+    }
+  } catch (notesErr) {
+    console.error(
+      "Could not fetch order notes / grant membership:",
+      notesErr.message
+    );
+  }
+
+  return { bookingReference, membershipGranted };
+}
+
 // ------------------------------------------------------------
 // VERIFY RAZORPAY PAYMENT
 // ------------------------------------------------------------
@@ -748,222 +984,13 @@ app.post("/api/payment/verify", async (req, res) => {
     console.log("Payment ID:", razorpay_payment_id);
     console.log("==============================================");
 
-    // ----------------------------------------------------------
-    // RECORD THE BOOKING
-    // ----------------------------------------------------------
-    //
-    // Everything here comes from the Razorpay order, not the request
-    // body: the amount Razorpay actually charged, and the notes
-    // stamped at creation. A client that could influence this could
-    // book itself a free ticket.
-    //
-    // Isolated like the membership grant below, and for the same
-    // reason: the payment is already real and verified by this point.
-    // A failure to file the paperwork must never be reported to the
-    // customer as a failed payment - that invites a second attempt and
-    // a second charge.
-    let bookingReference = null;
-
-    try {
-      const order = await razorpay.orders.fetch(razorpay_order_id);
-      const notes = order.notes || {};
-      const payerId = notes.userId;
-
-      // A signed-out payer has no user_id to attach a booking to. That
-      // is a real gap - see the note in the response below - but it is
-      // not a reason to fail a verified payment.
-      if (!payerId) {
-        console.warn(
-          "Verified payment with no userId in order notes - no booking row:",
-          razorpay_order_id
-        );
-      } else {
-        // Idempotent. Razorpay's client callback can fire more than
-        // once, and provider_payment_id is unique - so check first and
-        // reuse the existing reference rather than colliding.
-        const { data: existing } = await supabaseAdmin
-          .from("bookings")
-          .select("reference")
-          .eq("provider_payment_id", razorpay_payment_id)
-          .maybeSingle();
-
-        if (existing) {
-          bookingReference = existing.reference;
-        } else {
-          const { data: ref, error: refErr } = await supabaseAdmin
-            .rpc("generate_booking_reference");
-
-          if (refErr) throw refErr;
-
-          const travellers = Number(notes.travellers);
-
-          const { data: inserted, error: insertErr } = await supabaseAdmin
-            .from("bookings")
-            .insert({
-              reference: ref,
-              user_id: payerId,
-              provider: "razorpay",
-              provider_order_id: razorpay_order_id,
-              provider_payment_id: razorpay_payment_id,
-              // Razorpay works in paise; bookings.amount is rupees.
-              amount: (order.amount ?? 0) / 100,
-              currency: order.currency ?? "INR",
-              status: "paid",
-              from_city: notes.fromCity || null,
-              destination: notes.destination || null,
-              trip_date: notes.tripDate || null,
-              travellers: Number.isFinite(travellers) && travellers > 0
-                ? Math.floor(travellers)
-                : null,
-              items: {
-                addMembership: notes.addMembership === "true",
-                membershipPlanId: notes.membershipPlanId || null,
-                receipt: order.receipt ?? null,
-              },
-            })
-            .select("id, reference")
-            .single();
-
-          if (insertErr) throw insertErr;
-
-          bookingReference = inserted.reference;
-
-          console.log("BOOKING RECORDED", bookingReference, razorpay_payment_id);
-
-          // A package booking, if this order was one. Razorpay has
-          // already moved the operator's share by now - the transfer
-          // was declared when the order was created - so this only
-          // records what happened and unlocks the contact details the
-          // traveller paid for.
-          //
-          // Inside the same try/catch deliberately: the money has
-          // moved, and a failure to file must never be reported as a
-          // failed payment.
-          await recordPackageBooking({
-            db: supabaseAdmin,
-            order,
-            paymentId: razorpay_payment_id,
-            bookingRowId: inserted.id,
-          });
-        }
-      }
-    } catch (bookingErr) {
-      // Loud, because this is money taken with no record of what for.
-      console.error(
-        "BOOKING WRITE FAILED after a verified payment:",
-        bookingErr.message,
-        razorpay_order_id,
-        razorpay_payment_id
-      );
-    }
-
-    // Grant membership if this order was stamped for it at creation
-    // time (see create-order's notes) - never from anything the
-    // client asserts in this request, since that would let a real
-    // booking payment be relabeled as a membership purchase after
-    // the fact. A failure here must not undo a real, already-verified
-    // payment, so it's isolated in its own try/catch and never flips
-    // verified to false.
-    let membershipGranted = false;
-
-    try {
-      const order = await razorpay.orders.fetch(razorpay_order_id);
-      const notes = order.notes || {};
-      const userId = notes.userId;
-
-      // A test-mode payment moved no money, so it grants nothing -
-      // except to the reviewer account, so a reviewer sees the flow
-      // through to Premium turning on.
-      if (
-        PAYMENTS_IN_TEST_MODE &&
-        notes.addMembership === "true" &&
-        notes.reviewer !== "true"
-      ) {
-        console.warn(
-          "Test-mode payment - membership not granted:",
-          razorpay_payment_id
-        );
-      } else if (notes.addMembership === "true" && userId) {
-        const { data: existing } = await supabaseAdmin
-          .from("subscriptions")
-          .select("razorpay_subscription_id, started_at, expires_at")
-          .eq("user_id", userId)
-          .maybeSingle();
-
-        // Idempotent: a retried verify() call for the same
-        // already-granted payment must not push expires_at another
-        // month out.
-        if (existing?.razorpay_subscription_id === razorpay_payment_id) {
-          membershipGranted = true;
-        } else {
-          // Duration comes from the order's own notes (stamped at
-          // creation, unrewritable afterwards), so a 3-month purchase
-          // grants 3 months rather than always defaulting to one.
-          const months = Number(notes.membershipMonths);
-
-          const grantMonths =
-            Number.isFinite(months) && months > 0 ? Math.floor(months) : 1;
-
-          // A renewal continues from the current end date while the
-          // membership is still running or inside its 2-day grace
-          // window (see user_tier), so renewing early loses no days
-          // and renewing in the grace window leaves no gap. After
-          // that, a new period starts today.
-          const now = new Date();
-          const currentEnd = existing?.expires_at
-            ? new Date(existing.expires_at)
-            : null;
-          const renewing =
-            currentEnd !== null &&
-            currentEnd.getTime() + PREMIUM_GRACE_MS > now.getTime();
-
-          const startedAt =
-            renewing && existing.started_at
-              ? new Date(existing.started_at)
-              : now;
-          // From the day it was bought (or the current end date, when
-          // renewing) - never lined up to the 1st of a month.
-          const expiresAt = addMonthsClamped(
-            renewing ? currentEnd : now,
-            grantMonths
-          );
-
-          const { error: upsertErr } = await supabaseAdmin
-            .from("subscriptions")
-            .upsert(
-              {
-                user_id: userId,
-                tier: "premium",
-                status: "active",
-                started_at: startedAt.toISOString(),
-                expires_at: expiresAt.toISOString(),
-                // A one-time Orders-API payment, not Razorpay's real
-                // recurring Subscriptions API (unused here). Kept
-                // populated with the payment id, not left null,
-                // purely for support/audit traceability of which
-                // charge granted this period.
-                razorpay_subscription_id: razorpay_payment_id,
-              },
-              { onConflict: "user_id" }
-            );
-
-          if (upsertErr) {
-            console.error(
-              "Membership grant failed after a verified payment:",
-              upsertErr.message,
-              razorpay_order_id
-            );
-          } else {
-            membershipGranted = true;
-          }
-        }
-      }
-    } catch (notesErr) {
-      console.error(
-        "Could not fetch order notes / grant membership:",
-        notesErr.message
-      );
-    }
+    // Record the payment and grant anything it bought. Shared with the
+    // Razorpay webhook, which calls the same function when the app
+    // never confirms (closed, lost signal) - both are idempotent.
+    const { bookingReference, membershipGranted } = await fulfillPayment(
+      razorpay_order_id,
+      razorpay_payment_id
+    );
 
     return res.json({
       success: true,
@@ -987,6 +1014,79 @@ app.post("/api/payment/verify", async (req, res) => {
       message: "Could not verify the payment.",
     });
   }
+});
+
+// ============================================================
+// RAZORPAY WEBHOOK
+// ============================================================
+//
+// Razorpay calls this when a payment is captured, so a payment is
+// fulfilled even if the app never reported it (closed, killed, lost
+// signal between paying and confirming). Set up in the Razorpay
+// dashboard -> Settings -> Webhooks, for payment.captured and
+// order.paid, with RAZORPAY_WEBHOOK_SECRET as its secret.
+//
+// The body arrives raw (see the express.raw mount above) because the
+// signature is over the exact bytes Razorpay sent.
+app.post("/api/webhook/razorpay", async (req, res) => {
+  const secret = String(process.env.RAZORPAY_WEBHOOK_SECRET || "").replace(
+    /\s+/g,
+    ""
+  );
+
+  if (!secret) {
+    console.error("RAZORPAY_WEBHOOK_SECRET is not set - webhook ignored");
+    return res.status(503).json({ ok: false });
+  }
+
+  const raw = Buffer.isBuffer(req.body) ? req.body : Buffer.from("");
+  const given = String(req.headers["x-razorpay-signature"] || "");
+  const expected = crypto
+    .createHmac("sha256", secret)
+    .update(raw)
+    .digest("hex");
+
+  const valid =
+    given.length === expected.length &&
+    crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
+
+  if (!valid) {
+    console.error("WEBHOOK SIGNATURE REJECTED");
+    return res.status(400).json({ ok: false });
+  }
+
+  let event;
+
+  try {
+    event = JSON.parse(raw.toString("utf8"));
+  } catch (_) {
+    return res.status(400).json({ ok: false });
+  }
+
+  const payment = event?.payload?.payment?.entity;
+
+  if (
+    (event.event === "payment.captured" || event.event === "order.paid") &&
+    payment?.id &&
+    payment?.order_id
+  ) {
+    try {
+      const result = await fulfillPayment(payment.order_id, payment.id);
+
+      console.log(
+        "WEBHOOK FULFILLED",
+        event.event,
+        payment.id,
+        JSON.stringify(result)
+      );
+    } catch (err) {
+      // 500 makes Razorpay retry later, which is what we want.
+      console.error("WEBHOOK FULFIL FAILED", payment.id, err.message);
+      return res.status(500).json({ ok: false });
+    }
+  }
+
+  return res.json({ ok: true });
 });
 
 // ============================================================
