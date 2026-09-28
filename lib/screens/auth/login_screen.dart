@@ -7,6 +7,7 @@ import '../home/home_screen.dart';
 import 'otp_screen.dart';
 import 'user_details_screen.dart';
 import '../../widgets/policy_links.dart';
+import '../../routing/app_routes.dart';
 
 /// Sign in.
 ///
@@ -115,7 +116,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
         await Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => OtpScreen.email(email: email)),
+          MaterialPageRoute(
+            settings: const RouteSettings(name: AppRoutes.loginCode),
+            builder: (_) => OtpScreen.email(email: email),
+          ),
         );
       } catch (e) {
         if (!mounted) return;
@@ -159,7 +163,10 @@ class _LoginScreenState extends State<LoginScreen> {
 
       await Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => OtpScreen.phone(phone: phone)),
+        MaterialPageRoute(
+          settings: const RouteSettings(name: AppRoutes.loginCode),
+          builder: (_) => OtpScreen.phone(phone: phone),
+        ),
       );
     } catch (e) {
       if (!mounted) {
@@ -248,6 +255,9 @@ class _LoginScreenState extends State<LoginScreen> {
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
+          settings: RouteSettings(
+            name: needsDetails ? AppRoutes.loginDetails : AppRoutes.home,
+          ),
           builder: (_) => needsDetails
               ? const UserDetailsScreen()
               : const HomeScreen(justLoggedIn: true),

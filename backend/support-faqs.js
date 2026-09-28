@@ -440,7 +440,8 @@ const FAQS = [
     id: "destinations",
     question: "Which places does Batasari cover?",
     answer:
-      "You can post a trip to anywhere. Explore has guides for places " +
+      "Anywhere in India - you can post a trip to any place. Explore " +
+      "starts with guides for places " +
       "across Telangana and Andhra Pradesh - Ananthagiri Hills, Araku, " +
       "Tirupati, Srisailam, Warangal, Gandikota, Bhadrachalam and more " +
       "- each with who's going, what's nearby and what it costs.",

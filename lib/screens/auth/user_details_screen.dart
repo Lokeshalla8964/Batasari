@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
+import '../../routing/app_routes.dart';
 
 /// Asks a brand-new account for the details the rest of the app needs.
 ///
@@ -77,6 +78,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(
+        settings: const RouteSettings(name: AppRoutes.home),
         builder: (_) => const HomeScreen(justLoggedIn: true),
       ),
       (route) => false,

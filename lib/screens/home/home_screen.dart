@@ -10,6 +10,7 @@ import '../profile/profile_screen.dart';
 import '../../services/auth_service.dart';
 import '../../services/premium_upsell_service.dart';
 import '../../widgets/user_avatar.dart';
+import '../../widgets/web_layout.dart';
 import '../../theme/app_theme.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -23,11 +24,7 @@ class HomeScreen extends StatefulWidget {
   /// app was opened at a tab's own URL - see AppRoutes.
   final int initialTab;
 
-  const HomeScreen({
-    super.key,
-    this.justLoggedIn = false,
-    this.initialTab = 0,
-  });
+  const HomeScreen({super.key, this.justLoggedIn = false, this.initialTab = 0});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -109,6 +106,122 @@ class _HomeScreenState extends State<HomeScreen> {
     const ChatScreen(),
   ];
 
+  /// How wide each tab's content runs on a wide browser window: the
+  /// browsing tabs wide, the list and form tabs at a reading width.
+  static const List<double> _webWidths = [
+    WebLayout.wideWidth,
+    WebLayout.wideWidth,
+    WebLayout.pageWidth,
+    820,
+    WebLayout.pageWidth,
+  ];
+
+  static const List<({String label, IconData icon})> _tabs = [
+    (label: "Home", icon: Icons.home_outlined),
+    (label: "Explore", icon: Icons.explore_outlined),
+    (label: "Connect", icon: Icons.people_outline),
+    (label: "Create", icon: Icons.add_circle_outline),
+    (label: "Chat", icon: Icons.chat_bubble_outline),
+  ];
+
+  void _select(int index) {
+    setState(() => _selectedIndex = index);
+
+    // Keeps the address bar honest about which tab is open, so a
+    // copied URL opens where the person was.
+    AppRoutes.syncBrowserUrl(AppRoutes.tabPaths[index]);
+  }
+
+  void _openProfile() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const ProfileScreen()),
+    );
+  }
+
+  /// The website header on a wide browser window: the brand, the tabs
+  /// across the top where a website keeps its navigation, and the
+  /// account on the right. Replaces the phone's bottom bar there.
+  PreferredSizeWidget _webHeader() {
+    return PreferredSize(
+      preferredSize: const Size.fromHeight(68),
+      child: Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          border: Border(bottom: BorderSide(color: AppTheme.line)),
+        ),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: WebLayout.wideWidth),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Row(
+                children: [
+                  InkWell(
+                    onTap: () => _select(0),
+                    borderRadius: BorderRadius.circular(10),
+                    child: Padding(
+                      padding: const EdgeInsets.all(6),
+                      child: Row(
+                        children: [
+                          Image.asset(
+                            "assets/brand/logo_trimmed.png",
+                            height: 30,
+                            filterQuality: FilterQuality.high,
+                          ),
+                          const SizedBox(width: 10),
+                          const Text(
+                            "Batasari",
+                            style: TextStyle(
+                              fontSize: 21,
+                              fontWeight: FontWeight.w800,
+                              color: AppTheme.primary,
+                              letterSpacing: -0.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  for (var i = 0; i < _tabs.length; i++)
+                    WebNavItem(
+                      label: _tabs[i].label,
+                      icon: _tabs[i].icon,
+                      selected: i == _selectedIndex,
+                      onTap: () => _select(i),
+                    ),
+                  const SizedBox(width: 16),
+                  if (AuthService.isSignedIn)
+                    Tooltip(
+                      message: "Your profile",
+                      child: InkWell(
+                        onTap: _openProfile,
+                        customBorder: const CircleBorder(),
+                        child: const UserAvatar(radius: 18),
+                      ),
+                    )
+                  else
+                    ElevatedButton(
+                      onPressed: () =>
+                          Navigator.pushNamed(context, AppRoutes.login),
+                      style: ElevatedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 14,
+                        ),
+                      ),
+                      child: const Text("Sign in"),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   // ============================================================
   // BACK BUTTON HANDLING
   // ============================================================
@@ -131,6 +244,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final wide = WebLayout.isWide(context);
+
     return PopScope(
       canPop: _selectedIndex == 0,
       onPopInvokedWithResult: (didPop, result) {
@@ -144,102 +259,101 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Scaffold(
         backgroundColor: const Color(0xFFF5F7FA),
 
-        appBar: _selectedIndex == 0 ? null : AppBar(
-          elevation: 0,
-          backgroundColor: Colors.white,
-          foregroundColor: Colors.black,
-          centerTitle: true,
+        appBar: wide
+            ? _webHeader()
+            : _selectedIndex == 0
+            ? null
+            : AppBar(
+                elevation: 0,
+                backgroundColor: Colors.white,
+                foregroundColor: Colors.black,
+                centerTitle: true,
 
-          title: const Text(
-            "Batasari",
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: AppTheme.primary,
-            ),
-          ),
+                title: const Text(
+                  "Batasari",
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: AppTheme.primary,
+                  ),
+                ),
 
-          actions: [
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
+                actions: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 12),
 
-              child: GestureDetector(
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const ProfileScreen()),
-                  );
-                },
+                    child: GestureDetector(
+                      onTap: _openProfile,
 
-                // Was a generic person icon, so the same user looked
-                // different here than on the Home tab. Now both show
-                // the real photo (or their initials).
-                child: const UserAvatar(radius: 18),
+                      // Was a generic person icon, so the same user looked
+                      // different here than on the Home tab. Now both show
+                      // the real photo (or their initials).
+                      child: const UserAvatar(radius: 18),
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
 
         // ======================================================
         // CURRENT PAGE
         // ======================================================
         body: AnimatedSwitcher(
           duration: const Duration(milliseconds: 300),
-          child: _pages[_selectedIndex],
+          child: wide
+              ? WebWidth(
+                  key: ValueKey(_selectedIndex),
+                  maxWidth: _webWidths[_selectedIndex],
+                  child: _pages[_selectedIndex],
+                )
+              : _pages[_selectedIndex],
         ),
 
         // ======================================================
         // BOTTOM NAVIGATION
         // ======================================================
-        bottomNavigationBar: NavigationBar(
-          height: 70,
-          selectedIndex: _selectedIndex,
+        bottomNavigationBar: wide
+            ? null
+            : NavigationBar(
+                height: 70,
+                selectedIndex: _selectedIndex,
 
-          backgroundColor: Colors.white,
-          indicatorColor: AppTheme.primaryTint,
+                backgroundColor: Colors.white,
+                indicatorColor: AppTheme.primaryTint,
 
-          onDestinationSelected: (index) {
-            setState(() {
-              _selectedIndex = index;
-            });
+                onDestinationSelected: _select,
 
-            // Keeps the address bar honest about which tab is open,
-            // so a copied URL opens where the person was.
-            AppRoutes.syncBrowserUrl(AppRoutes.tabPaths[index]);
-          },
+                destinations: const [
+                  NavigationDestination(
+                    icon: Icon(Icons.home_outlined),
+                    selectedIcon: Icon(Icons.home),
+                    label: "Home",
+                  ),
 
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home),
-              label: "Home",
-            ),
+                  NavigationDestination(
+                    icon: Icon(Icons.explore_outlined),
+                    selectedIcon: Icon(Icons.explore),
+                    label: "Explore",
+                  ),
 
-            NavigationDestination(
-              icon: Icon(Icons.explore_outlined),
-              selectedIcon: Icon(Icons.explore),
-              label: "Explore",
-            ),
+                  NavigationDestination(
+                    icon: Icon(Icons.people_outline),
+                    selectedIcon: Icon(Icons.people),
+                    label: "Connect",
+                  ),
 
-            NavigationDestination(
-              icon: Icon(Icons.people_outline),
-              selectedIcon: Icon(Icons.people),
-              label: "Connect",
-            ),
+                  NavigationDestination(
+                    icon: Icon(Icons.add_circle_outline),
+                    selectedIcon: Icon(Icons.add_circle),
+                    label: "Create",
+                  ),
 
-            NavigationDestination(
-              icon: Icon(Icons.add_circle_outline),
-              selectedIcon: Icon(Icons.add_circle),
-              label: "Create",
-            ),
-
-            NavigationDestination(
-              icon: Icon(Icons.chat_bubble_outline),
-              selectedIcon: Icon(Icons.chat),
-              label: "Chat",
-            ),
-          ],
-        ),
+                  NavigationDestination(
+                    icon: Icon(Icons.chat_bubble_outline),
+                    selectedIcon: Icon(Icons.chat),
+                    label: "Chat",
+                  ),
+                ],
+              ),
       ),
     );
   }

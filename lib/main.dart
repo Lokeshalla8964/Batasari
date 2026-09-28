@@ -8,7 +8,7 @@ import 'routing/url_strategy.dart';
 import 'services/supabase_config.dart';
 import 'theme/app_theme.dart';
 import 'widgets/support_chat_bubble.dart';
-import 'widgets/web_app_shell.dart';
+import 'widgets/web_layout.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -40,7 +40,11 @@ class Batasari extends StatelessWidget {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Batasari',
-      theme: AppTheme.light,
+      // On a wide browser window every page except the main tabs is
+      // centred at a reading width - see web_layout.dart.
+      theme: AppTheme.light.copyWith(
+        pageTransitionsTheme: webAwarePageTransitions(),
+      ),
       navigatorKey: appNavigatorKey,
       navigatorObservers: [PaymentRouteObserver()],
 
@@ -58,17 +62,11 @@ class Batasari extends StatelessWidget {
       // web, and "/" on Android and iOS.
       onGenerateRoute: AppRoutes.onGenerateRoute,
       builder: (context, child) {
-        // The shell wraps the bubble as well as the screens: on a wide
-        // browser window the app is a centred column, and a support
-        // bubble pinned to the far corner of the window would float in
-        // the backdrop, unattached to the app it belongs to.
-        return WebAppShell(
-          child: Stack(
-            children: [
-              child ?? const SizedBox.shrink(),
-              const SupportChatBubble(),
-            ],
-          ),
+        return Stack(
+          children: [
+            child ?? const SizedBox.shrink(),
+            const SupportChatBubble(),
+          ],
         );
       },
     );

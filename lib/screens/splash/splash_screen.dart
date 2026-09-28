@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'dart:async';
+import '../../routing/app_routes.dart';
 import '../../services/auth_service.dart';
 import '../home/home_screen.dart';
 import '../onboarding/onboarding_screen.dart';
@@ -16,7 +18,8 @@ class _SplashScreenState extends State<SplashScreen> {
   void initState() {
     super.initState();
 
-    Timer(const Duration(seconds: 2), () {
+    // A website doesn't hold visitors on a splash screen.
+    Timer(Duration(milliseconds: kIsWeb ? 150 : 2000), () {
       if (!mounted) {
         return;
       }
@@ -25,11 +28,18 @@ class _SplashScreenState extends State<SplashScreen> {
       // now this is the real answer.
       final signedIn = AuthService.isSignedIn;
 
+      // On the web there are no intro slides: a visitor lands on Home
+      // like on any website, and signs in when they want to do
+      // something. The Android and iOS apps keep the introduction.
+      final home = signedIn || kIsWeb;
+
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (_) =>
-              signedIn ? const HomeScreen() : const OnboardingScreen(),
+          settings: RouteSettings(
+            name: home ? AppRoutes.home : AppRoutes.welcome,
+          ),
+          builder: (_) => home ? const HomeScreen() : const OnboardingScreen(),
         ),
       );
     });

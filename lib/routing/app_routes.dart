@@ -43,6 +43,12 @@ class AppRoutes {
   static const String login = "/login";
   static const String welcome = "/welcome";
 
+  /// The sign-in code and the new-account details screens. Pushed, not
+  /// generated from a URL - named so the web layout keeps them at the
+  /// same narrow width as sign-in (see web_layout.dart).
+  static const String loginCode = "/login/code";
+  static const String loginDetails = "/login/details";
+
   /// In the order HomeScreen's bottom navigation shows them, because
   /// the index into this list *is* the tab index.
   static const List<String> tabPaths = <String>[

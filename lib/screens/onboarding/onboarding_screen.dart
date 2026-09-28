@@ -5,6 +5,7 @@ import '../home/home_screen.dart';
 import 'page_one.dart';
 import 'page_two.dart';
 import 'page_three.dart';
+import '../../routing/app_routes.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -71,17 +72,20 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           // account from the first tap. The gate stays there.
           if (kIsWeb)
             Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: TextButton(
-              onPressed: () {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(builder: (_) => const HomeScreen()),
-                );
-              },
-              child: const Text("Look around first"),
+              padding: const EdgeInsets.only(bottom: 12),
+              child: TextButton(
+                onPressed: () {
+                  Navigator.pushReplacement(
+                    context,
+                    MaterialPageRoute(
+                      settings: const RouteSettings(name: AppRoutes.home),
+                      builder: (_) => const HomeScreen(),
+                    ),
+                  );
+                },
+                child: const Text("Look around first"),
+              ),
             ),
-          ),
         ],
       ),
     );

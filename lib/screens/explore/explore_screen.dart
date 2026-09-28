@@ -40,7 +40,9 @@ class _Vibe {
 }
 
 int _budgetRupees(Destination d) {
-  final digits = RegExp(r"\d+").firstMatch(d.budget.replaceAll(",", ""))?.group(0);
+  final digits = RegExp(
+    r"\d+",
+  ).firstMatch(d.budget.replaceAll(",", ""))?.group(0);
 
   return int.tryParse(digits ?? "") ?? 1 << 30;
 }
@@ -50,10 +52,22 @@ final List<_Vibe> _vibes = [
   _Vibe("Go today", Icons.bolt, (d) => (d.distanceKm ?? 9999) <= 120),
   _Vibe("Under ₹1.5k", Icons.savings_outlined, (d) => _budgetRupees(d) <= 1500),
   _Vibe("Ride-worthy", Icons.two_wheeler, (d) => (d.distanceKm ?? 9999) <= 250),
-  _Vibe("Temples", Icons.temple_hindu_outlined, (d) => d.isInCategory("Spiritual Trips")),
-  _Vibe("Heritage", Icons.account_balance_outlined, (d) => d.isInCategory("Heritage")),
+  _Vibe(
+    "Temples",
+    Icons.temple_hindu_outlined,
+    (d) => d.isInCategory("Spiritual Trips"),
+  ),
+  _Vibe(
+    "Heritage",
+    Icons.account_balance_outlined,
+    (d) => d.isInCategory("Heritage"),
+  ),
   _Vibe("Outdoors", Icons.hiking, (d) => d.isInCategory("Adventure Trips")),
-  _Vibe("Hidden gems", Icons.diamond_outlined, (d) => d.isInCategory("Hidden Gems")),
+  _Vibe(
+    "Hidden gems",
+    Icons.diamond_outlined,
+    (d) => d.isInCategory("Hidden Gems"),
+  ),
 ];
 
 class _ExploreCategory {
@@ -116,7 +130,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return (upcomingTrips ?? const <CompanionTrip>[]).where((t) {
       final where = (t.destination ?? "").toLowerCase();
 
-      return where.isNotEmpty && (where.contains(name) || where.contains(short));
+      return where.isNotEmpty &&
+          (where.contains(name) || where.contains(short));
     }).length;
   }
 
@@ -175,9 +190,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       return int.tryParse(digits ?? "") ?? 1 << 30;
     }
 
-    return matches
-        .reduce((a, b) => rupees(b) < rupees(a) ? b : a)
-        .budget;
+    return matches.reduce((a, b) => rupees(b) < rupees(a) ? b : a).budget;
   }
 
   /// The destination whose photo represents a category tile.
@@ -197,7 +210,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     return hero;
   }
-
 
   void openDestination(Destination destination) {
     Navigator.push(
@@ -296,11 +308,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         child: Center(
           child: Column(
             children: [
-              Icon(
-                Icons.search_off,
-                size: 55,
-                color: Colors.grey.shade400,
-              ),
+              Icon(Icons.search_off, size: 55, color: Colors.grey.shade400),
 
               const SizedBox(height: 14),
 
@@ -341,10 +349,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         const SizedBox(height: 14),
 
         ...found.map(
-          (d) => DestinationCard(
-            destination: d,
-            onTap: () => openDestination(d),
-          ),
+          (d) =>
+              DestinationCard(destination: d, onTap: () => openDestination(d)),
         ),
       ],
     );
@@ -386,8 +392,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               scrollDirection: Axis.horizontal,
               itemCount: upcomingTrips!.length.clamp(0, 10),
               separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, index) =>
-                  _tripChip(upcomingTrips![index]),
+              itemBuilder: (context, index) => _tripChip(upcomingTrips![index]),
             ),
           ),
           const SizedBox(height: 26),
@@ -625,8 +630,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _tripChip(CompanionTrip trip) {
     const months = [
-      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
     ];
 
     final where = (trip.destination == null || trip.destination!.trim().isEmpty)
@@ -715,12 +730,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
       );
     }
 
+    // Two columns on a phone; three or four on a tablet or a wide
+    // browser window, where two would make each photo enormous.
+    final width = MediaQuery.sizeOf(context).width;
+    final columns = width >= 1000 ? 4 : (width >= 680 ? 3 : 2);
+
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: picks.length,
-      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-        crossAxisCount: 2,
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: columns,
         mainAxisSpacing: 12,
         crossAxisSpacing: 12,
         childAspectRatio: 0.78,
@@ -756,7 +776,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 top: 10,
                 left: 10,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(20),
@@ -764,7 +787,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.people, size: 13, color: AppTheme.primary),
+                      const Icon(
+                        Icons.people,
+                        size: 13,
+                        color: AppTheme.primary,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         "$going going",
@@ -799,7 +826,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   const SizedBox(height: 3),
                   Text(
                     "${d.distance} · ${d.budget}",
-                    style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                    style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 11.5,
+                    ),
                   ),
                 ],
               ),

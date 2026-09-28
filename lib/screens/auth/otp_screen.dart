@@ -7,6 +7,7 @@ import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
 import 'user_details_screen.dart';
+import '../../routing/app_routes.dart';
 
 /// Verifies a code sent by email or SMS.
 ///
@@ -117,8 +118,7 @@ class _OtpScreenState extends State<OtpScreen> {
       // skip straight through.
       final row = await AuthService.profile();
       final storedName = row?["full_name"];
-      final needsDetails =
-          storedName is! String || storedName.trim().isEmpty;
+      final needsDetails = storedName is! String || storedName.trim().isEmpty;
 
       if (!mounted) {
         return;
@@ -129,6 +129,9 @@ class _OtpScreenState extends State<OtpScreen> {
       Navigator.pushAndRemoveUntil(
         context,
         MaterialPageRoute(
+          settings: RouteSettings(
+            name: needsDetails ? AppRoutes.loginDetails : AppRoutes.home,
+          ),
           builder: (_) => needsDetails
               ? const UserDetailsScreen()
               : const HomeScreen(justLoggedIn: true),
@@ -175,9 +178,9 @@ class _OtpScreenState extends State<OtpScreen> {
 
       _startCooldown();
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("New code sent")),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text("New code sent")));
     } catch (e) {
       if (!mounted) {
         return;
