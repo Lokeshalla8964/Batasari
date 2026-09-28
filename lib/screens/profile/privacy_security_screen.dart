@@ -28,8 +28,8 @@ class PrivacySecurityScreen extends StatelessWidget {
         content: const Text(
           "We'll delete your account and your data - your profile, "
           "trips, squads and messages. This can't be undone.\n\n"
-          "Our team handles the request and confirms in My Support "
-          "Tickets. Active Premium time isn't refunded.",
+          "Our team deletes it within 7 days and lets you know when "
+          "it's done. Active Premium time isn't refunded.",
         ),
         actions: [
           TextButton(
@@ -61,7 +61,7 @@ class PrivacySecurityScreen extends StatelessWidget {
       SnackBar(
         content: Text(
           ticket != null
-              ? "Request sent. Our team will confirm in My Support Tickets."
+              ? "Request sent. We'll delete your account within 7 days."
               : "Couldn't send the request. Check your connection and try again.",
         ),
       ),

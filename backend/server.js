@@ -298,6 +298,10 @@ registerNearby(app);
 const { registerContact } = require("./contact.js");
 registerContact(app);
 
+// Staff carry out account deletion requests (admin + two-step only).
+const { registerAccountDeletion } = require("./account-deletion.js");
+registerAccountDeletion(app);
+
 // ============================================================
 // SEAT MAP
 // ============================================================

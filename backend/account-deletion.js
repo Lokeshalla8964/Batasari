@@ -1,0 +1,189 @@
+// ============================================================
+// ACCOUNT DELETION (staff)
+// ============================================================
+//
+// Travellers ask for deletion from the app (a support ticket) or the
+// website's delete-account page (a contact message); an admin carries
+// it out from the staff site with this endpoint.
+//
+// Deleting the auth user cascades through every table that holds the
+// traveller's data (profile, trips, requests, posts, squads, messages,
+// expenses, bookings, verification requests...). Uploaded files don't
+// cascade - storage rows have no foreign key - so each bucket's folder
+// for the user, which is named by their id, is emptied first.
+//
+// Admin only, and only in a session that passed two-step sign-in: a
+// stolen staff password alone must not be able to delete accounts.
+
+const { createClient } = require("@supabase/supabase-js");
+
+const BUCKETS = ["avatars", "travel-posts", "verifications"];
+
+function sessionAal(accessToken) {
+  try {
+    const payload = accessToken.split(".")[1];
+    const json = Buffer.from(payload, "base64url").toString("utf8");
+    return JSON.parse(json).aal ?? null;
+  } catch {
+    return null;
+  }
+}
+
+async function emptyFolder(db, bucket, userId) {
+  let removed = 0;
+
+  // A page at a time until the folder is empty.
+  for (let round = 0; round < 50; round++) {
+    const { data: files, error } = await db.storage
+      .from(bucket)
+      .list(userId, { limit: 1000 });
+
+    if (error) throw new Error(`${bucket}: ${error.message}`);
+    if (!files || !files.length) break;
+
+    const paths = files.map((f) => `${userId}/${f.name}`);
+    const { error: rmErr } = await db.storage.from(bucket).remove(paths);
+    if (rmErr) throw new Error(`${bucket}: ${rmErr.message}`);
+
+    removed += paths.length;
+  }
+
+  return removed;
+}
+
+function registerAccountDeletion(app) {
+  app.post("/api/staff/delete-account", async (req, res) => {
+    const { accessToken, userId, email, dryRun } = req.body ?? {};
+
+    if (!accessToken || (!userId && !email)) {
+      return res.status(400).json({
+        success: false,
+        message: "accessToken and a userId or email are required.",
+      });
+    }
+
+    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      return res.status(500).json({
+        success: false,
+        message: "Server is not configured for this.",
+      });
+    }
+
+    const db = createClient(
+      process.env.SUPABASE_URL,
+      process.env.SUPABASE_SERVICE_ROLE_KEY
+    );
+
+    // Who is asking - verified with Supabase, never taken from the body.
+    const { data: caller, error: callerErr } = await db.auth.getUser(accessToken);
+
+    if (callerErr || !caller?.user?.id) {
+      return res.status(401).json({ success: false, message: "Not signed in." });
+    }
+
+    const { data: role } = await db
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", caller.user.id)
+      .maybeSingle();
+
+    if (role?.role !== "admin") {
+      return res.status(403).json({
+        success: false,
+        message: "Only an admin can delete accounts.",
+      });
+    }
+
+    if (sessionAal(accessToken) !== "aal2") {
+      return res.status(403).json({
+        success: false,
+        message: "Sign in again with your authenticator code first.",
+      });
+    }
+
+    // Whose account.
+    let query = db.from("profiles").select("id, full_name, email, phone, created_at");
+    query = userId
+      ? query.eq("id", userId)
+      : // Case-insensitive but exact: _ and % are wildcards to ilike.
+        query.ilike("email", String(email).trim().replace(/[\\%_]/g, "\\$&"));
+
+    const { data: matches, error: findErr } = await query.limit(2);
+
+    if (findErr) {
+      return res.status(500).json({ success: false, message: findErr.message });
+    }
+
+    if (!matches || !matches.length) {
+      return res.status(404).json({
+        success: false,
+        message: userId
+          ? "No account with that id - it may already be deleted."
+          : "No account uses that email. Ask them which email or number they sign in with.",
+      });
+    }
+
+    if (matches.length > 1) {
+      return res.status(409).json({
+        success: false,
+        message: "More than one account matches. Delete it from their support ticket instead.",
+      });
+    }
+
+    const target = matches[0];
+
+    // Staff accounts are removed from the team first, deliberately.
+    const { data: targetRole } = await db
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", target.id)
+      .maybeSingle();
+
+    if (targetRole || target.id === caller.user.id) {
+      return res.status(403).json({
+        success: false,
+        message: "That is a staff account. Remove it from the team first.",
+      });
+    }
+
+    const who = {
+      name: target.full_name || "No name set",
+      email: target.email || null,
+      phone: target.phone ? "…" + String(target.phone).slice(-4) : null,
+      joined: target.created_at,
+    };
+
+    if (dryRun) {
+      return res.json({ success: true, dryRun: true, who });
+    }
+
+    try {
+      let files = 0;
+      for (const bucket of BUCKETS) {
+        files += await emptyFolder(db, bucket, target.id);
+      }
+
+      const { error: delErr } = await db.auth.admin.deleteUser(target.id);
+
+      if (delErr) {
+        console.error("delete-account: deleteUser failed:", delErr.message);
+        return res.status(500).json({
+          success: false,
+          message: `Photos removed (${files}), but the account could not be deleted: ${delErr.message}`,
+        });
+      }
+
+      console.log(`delete-account: ${target.id} deleted by ${caller.user.id}, ${files} files`);
+
+      return res.json({ success: true, who, filesRemoved: files });
+    } catch (e) {
+      console.error("delete-account failed:", e.message);
+      return res.status(500).json({
+        success: false,
+        message: "Could not remove their photos: " + e.message,
+      });
+    }
+  });
+}
+
+module.exports = { registerAccountDeletion };
