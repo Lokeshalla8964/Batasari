@@ -6,6 +6,8 @@ import '../../services/premium_gate.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../explore/companion_trip_detail_screen.dart';
 import '../../widgets/scam_alert.dart';
+import '../../theme/app_theme.dart';
+import '../explore/create_companion_trip_screen.dart';
 
 /// Every open companion trip, across all four categories.
 ///
@@ -74,6 +76,87 @@ class _ConnectScreenState extends State<ConnectScreen> {
   /// because it did exactly that over unverified profile data; the
   /// note at the top of this file has the reasoning.
   String? whoCanJoin;
+
+  /// What kind of plan to show: everything, trips leaving this
+  /// weekend, day plans in the city, or trips somewhere else.
+  String _kind = "all";
+
+  static const List<({String value, String label, IconData icon})> _kinds = [
+    (value: "all", label: "All", icon: Icons.apps),
+    (value: "weekend", label: "This weekend", icon: Icons.weekend_outlined),
+    (value: "day", label: "Day plans", icon: Icons.location_city_outlined),
+    (value: "trips", label: "Trips", icon: Icons.luggage_outlined),
+  ];
+
+  /// Friday to Sunday, within the next two weeks.
+  static bool _isWeekend(CompanionTrip t) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final days = t.tripDate.difference(today).inDays;
+
+    return days >= 0 && days <= 14 && t.tripDate.weekday >= DateTime.friday;
+  }
+
+  List<CompanionTrip> get _shown {
+    final all = trips ?? const <CompanionTrip>[];
+
+    switch (_kind) {
+      case "weekend":
+        return all.where(_isWeekend).toList();
+      case "day":
+        return all.where((t) => t.isCityPlan || t.isHiddenGems).toList();
+      case "trips":
+        return all.where((t) => !t.isCityPlan && !t.isHiddenGems).toList();
+      default:
+        return all;
+    }
+  }
+
+  Widget _kindFilter() {
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          for (final k in _kinds)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: ChoiceChip(
+                avatar: Icon(
+                  k.icon,
+                  size: 17,
+                  color: _kind == k.value ? Colors.white : AppTheme.primary,
+                ),
+                label: Text(k.label),
+                selected: _kind == k.value,
+                showCheckmark: false,
+                selectedColor: AppTheme.primary,
+                labelStyle: TextStyle(
+                  color: _kind == k.value ? Colors.white : AppTheme.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+                backgroundColor: Colors.white,
+                side: BorderSide(color: Colors.grey.shade300),
+                onSelected: (_) => setState(() => _kind = k.value),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _postDayPlan() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const CreateCompanionTripScreen(
+          category: CompanionTrip.cityPlansCategory,
+        ),
+      ),
+    );
+
+    if (mounted) _load();
+  }
 
   static const List<({String value, String label})> _openToOptions = [
     (value: "anyone", label: "Open to all"),
@@ -157,6 +240,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
             const SizedBox(height: 18),
 
+            _kindFilter(),
+
+            const SizedBox(height: 12),
+
             _filters(),
 
             const SizedBox(height: 10),
@@ -170,12 +257,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 padding: EdgeInsets.only(top: 40),
                 child: Center(child: CircularProgressIndicator()),
               )
-            else if (trips!.isEmpty)
+            else if (_shown.isEmpty)
               _empty()
             else ...[
               Text(
-                "${trips!.length} open "
-                "${trips!.length == 1 ? "trip" : "trips"}",
+                "${_shown.length} open "
+                "${_kind == "day" ? (_shown.length == 1 ? "plan" : "plans") : (_shown.length == 1 ? "trip" : "trips")}",
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
@@ -184,7 +271,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
               const SizedBox(height: 12),
 
-              ...trips!.map(
+              ..._shown.map(
                 (trip) =>
                     CompanionTripCard(trip: trip, onTap: () => _openTrip(trip)),
               ),
@@ -265,8 +352,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
           const SizedBox(height: 10),
 
           Text(
-            "Travelling the same route as someone else? Share the "
-            "journey and split the cost.",
+            "Going somewhere, or spending a day out in your city? Find "
+            "people to do it with and split the cost.",
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.72),
               fontSize: 13,
@@ -405,7 +492,13 @@ class _ConnectScreenState extends State<ConnectScreen> {
           const SizedBox(height: 14),
 
           Text(
-            filtered ? "No trips on this route yet" : "No open trips yet",
+            _kind == "day"
+                ? "No day plans yet"
+                : _kind == "weekend"
+                ? "Nothing this weekend yet"
+                : filtered
+                ? "No trips on this route yet"
+                : "No open trips yet",
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
           ),
 
@@ -424,6 +517,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
               height: 1.5,
               color: Colors.grey.shade600,
             ),
+          ),
+          const SizedBox(height: 16),
+          ElevatedButton.icon(
+            onPressed: _postDayPlan,
+            icon: const Icon(Icons.location_city_outlined, size: 18),
+            label: const Text("Plan a day out"),
           ),
         ],
       ),

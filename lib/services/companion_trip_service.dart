@@ -70,6 +70,8 @@ class CompanionTripService {
     required double hotelCost,
     required int spotsTotal,
     String whoCanJoin = "anyone",
+    String? activity,
+    String? startTime,
   }) async {
     final uid = AuthService.user?.id;
 
@@ -92,6 +94,8 @@ class CompanionTripService {
             "transport_cost": transportCost,
             "hotel_cost": hotelCost,
             "spots_total": spotsTotal,
+            "activity": activity,
+            "start_time": startTime,
           })
           .select("id")
           .single();
@@ -126,6 +130,8 @@ class CompanionTripService {
     required double hotelCost,
     required int spotsTotal,
     String? whoCanJoin,
+    String? activity,
+    String? startTime,
   }) async {
     final uid = AuthService.user?.id;
 
@@ -148,6 +154,8 @@ class CompanionTripService {
             "transport_cost": transportCost,
             "hotel_cost": hotelCost,
             "spots_total": spotsTotal,
+            "activity": activity,
+            "start_time": startTime,
           })
           .eq("id", tripId)
           .eq("creator_id", uid);

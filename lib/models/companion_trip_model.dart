@@ -22,6 +22,13 @@ class CompanionTrip {
 
   final String? notes;
 
+  /// For a day plan: what they're doing - "Movie", "Shopping", "Roam
+  /// the city"... (see [CompanionTrip.activities]). Null for trips.
+  final String? activity;
+
+  /// For a day plan: when to meet, e.g. "4:30 PM". Null if not set.
+  final String? startTime;
+
   /// Display figures the poster entered. No payment is ever computed
   /// or moved from these - see [costPerPerson].
   final double transportCost;
@@ -58,6 +65,8 @@ class CompanionTrip {
     required this.tripDate,
     this.returnDate,
     this.notes,
+    this.activity,
+    this.startTime,
     required this.transportCost,
     required this.hotelCost,
     this.whoCanJoin = "anyone",
@@ -71,6 +80,46 @@ class CompanionTrip {
   });
 
   bool get isHiddenGems => category == "Hidden Gems";
+
+  /// A day out in the poster's own city with new people - roaming,
+  /// shopping, a movie - rather than a trip somewhere.
+  bool get isCityPlan => category == cityPlansCategory;
+
+  static const String cityPlansCategory = "City Plans";
+
+  /// What a day plan can be. Must match the activity check on
+  /// companion_trips (migration companion_city_plans).
+  static const List<String> activities = [
+    "Roam the city",
+    "Shopping",
+    "Movie",
+    "Food walk",
+    "Cafe hopping",
+    "Sports",
+    "Event or concert",
+    "Something else",
+  ];
+
+  /// The one-line title for a trip or plan, used on cards and the
+  /// detail screen alike.
+  String get headline {
+    if (isCityPlan) {
+      final what = (activity == null || activity == "Something else")
+          ? "Day out"
+          : activity!;
+      return "$what in $city";
+    }
+
+    if (isHiddenGems) {
+      return notes?.trim().isNotEmpty == true
+          ? notes!.trim()
+          : "Outing in $city";
+    }
+
+    return destination?.trim().isNotEmpty == true
+        ? "$city → $destination"
+        : city;
+  }
 
   bool get isFull => spotsFilled >= spotsTotal || status == "full";
 
@@ -111,6 +160,8 @@ class CompanionTrip {
       tripDate: asDate(json["trip_date"]) ?? DateTime.now(),
       returnDate: asDate(json["return_date"]),
       notes: json["notes"]?.toString(),
+      activity: json["activity"]?.toString(),
+      startTime: json["start_time"]?.toString(),
       transportCost: asDouble(json["transport_cost"]),
       hotelCost: asDouble(json["hotel_cost"]),
       whoCanJoin: (json["who_can_join"] as String?) ?? "anyone",
@@ -138,8 +189,11 @@ class CompanionTrip {
       tripDate: tripDate,
       returnDate: returnDate,
       notes: notes,
+      activity: activity,
+      startTime: startTime,
       transportCost: transportCost,
       hotelCost: hotelCost,
+      whoCanJoin: whoCanJoin,
       spotsTotal: spotsTotal,
       spotsFilled: spotsFilled,
       status: status,

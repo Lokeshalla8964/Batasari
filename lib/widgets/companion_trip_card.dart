@@ -53,8 +53,18 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
 
   String _formatDate(DateTime date) {
     const months = [
-      "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-      "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+      "Jan",
+      "Feb",
+      "Mar",
+      "Apr",
+      "May",
+      "Jun",
+      "Jul",
+      "Aug",
+      "Sep",
+      "Oct",
+      "Nov",
+      "Dec",
     ];
 
     return "${date.day} ${months[date.month - 1]}";
@@ -67,6 +77,14 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
       return "Today · ${_formatDate(trip.tripDate)}";
     }
 
+    if (trip.isCityPlan) {
+      final time = trip.startTime == null ? "" : " · ${trip.startTime}";
+      final where = trip.destination?.trim().isNotEmpty == true
+          ? " · meet at ${trip.destination}"
+          : "";
+      return "${_formatDate(trip.tripDate)}$time$where";
+    }
+
     if (trip.returnDate == null) {
       return _formatDate(trip.tripDate);
     }
@@ -74,19 +92,7 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
     return "${_formatDate(trip.tripDate)} → ${_formatDate(trip.returnDate!)}";
   }
 
-  String get _placeLine {
-    final trip = widget.trip;
-
-    if (trip.isHiddenGems) {
-      return trip.notes?.trim().isNotEmpty == true
-          ? trip.notes!.trim()
-          : "Outing in ${trip.city}";
-    }
-
-    return trip.destination?.trim().isNotEmpty == true
-        ? "${trip.city} → ${trip.destination}"
-        : trip.city;
-  }
+  String get _placeLine => widget.trip.headline;
 
   @override
   Widget build(BuildContext context) {
@@ -113,13 +119,16 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
                 CircleAvatar(
                   radius: 18,
                   backgroundColor: AppTheme.primaryWash,
-                  backgroundImage:
-                      (trip.creatorAvatarUrl?.isNotEmpty ?? false)
+                  backgroundImage: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
                       ? NetworkImage(trip.creatorAvatarUrl!)
                       : null,
                   child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
                       ? null
-                      : const Icon(Icons.person, color: AppTheme.primary, size: 18),
+                      : const Icon(
+                          Icons.person,
+                          color: AppTheme.primary,
+                          size: 18,
+                        ),
                 ),
 
                 const SizedBox(width: 10),
@@ -157,14 +166,21 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
             // ------------------------------------------------------
             Text(
               _placeLine,
-              style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+              style: const TextStyle(
+                fontSize: 15.5,
+                fontWeight: FontWeight.w800,
+              ),
             ),
 
             const SizedBox(height: 4),
 
             Row(
               children: [
-                Icon(Icons.calendar_today, size: 13, color: Colors.grey.shade600),
+                Icon(
+                  Icons.calendar_today,
+                  size: 13,
+                  color: Colors.grey.shade600,
+                ),
                 const SizedBox(width: 5),
                 Text(
                   _dateLine,
@@ -180,7 +196,11 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
             // ------------------------------------------------------
             Row(
               children: [
-                Icon(Icons.people_outline, size: 16, color: Colors.grey.shade600),
+                Icon(
+                  Icons.people_outline,
+                  size: 16,
+                  color: Colors.grey.shade600,
+                ),
                 const SizedBox(width: 5),
                 Text(
                   "${trip.spotsFilled + 1}/${trip.spotsTotal + 1} going",

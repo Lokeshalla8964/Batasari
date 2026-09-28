@@ -53,6 +53,24 @@ const FAQS = [
     ],
   },
   {
+    id: "day-plans",
+    chip: true,
+    question: "Can I find people for a day out in my city?",
+    answer:
+      "Yes. Create -> Plan a day out: pick what you're doing - roam the " +
+      "city, shopping, a movie, a food walk and more - where to meet and " +
+      "when. People nearby can ask to join; once you accept them you're " +
+      "in a squad to chat and split what you spend. In Connect, tap Day " +
+      "plans to see what others have planned, or This weekend for trips " +
+      "leaving soon. Meet in a busy public place.",
+    keywords: [
+      "day out", "day plan", "day plans", "hangout", "hang out", "movie",
+      "movies", "shopping", "roam", "roaming", "food walk", "cafe",
+      "go out", "outing", "this weekend", "weekend plan", "weekend plans",
+      "strangers", ["city", "people"], ["city", "join"], ["city", "today"],
+    ],
+  },
+  {
     id: "join-trip",
     question: "How do I join someone's trip?",
     answer:

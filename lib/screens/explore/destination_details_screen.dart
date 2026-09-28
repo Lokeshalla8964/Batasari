@@ -47,8 +47,7 @@ class DestinationDetailsScreen extends StatelessWidget {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            TripCompareScreen(initialDestination: destination.name),
+        builder: (_) => TripCompareScreen(initialDestination: destination.name),
       ),
     );
   }
@@ -203,10 +202,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                   // ================================================
                   const Text(
                     "About",
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                   ),
 
                   const SizedBox(height: 8),
@@ -393,10 +389,7 @@ class DestinationDetailsScreen extends StatelessWidget {
           Text(
             value,
             textAlign: TextAlign.center,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w800,
-            ),
+            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
           ),
         ],
       ),

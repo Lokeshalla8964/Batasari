@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/squad_service.dart';
 import '../../theme/app_theme.dart';
@@ -78,6 +79,17 @@ class CreateHubScreen extends StatelessWidget {
               onTap: () => _push(
                 context,
                 const CreateCompanionTripScreen(category: "Weekend Trips"),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            _DayPlanCard(
+              onTap: () => _push(
+                context,
+                const CreateCompanionTripScreen(
+                  category: CompanionTrip.cityPlansCategory,
+                ),
               ),
             ),
 
@@ -234,6 +246,77 @@ class _HeroCard extends StatelessWidget {
                   Icon(Icons.arrow_forward, color: Colors.white, size: 18),
                 ],
               ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Plan a day out" - roam the city, shop, a movie - with people
+/// nearby. Second only to posting a trip, because it's the thing people
+/// can do this weekend without taking leave.
+class _DayPlanCard extends StatelessWidget {
+  const _DayPlanCard({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppTheme.gold.withValues(alpha: 0.10),
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: AppTheme.gold.withValues(alpha: 0.35)),
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppTheme.gold.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Icon(
+                  Icons.location_city_outlined,
+                  color: AppTheme.gold,
+                  size: 26,
+                ),
+              ),
+              const SizedBox(width: 14),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Plan a day out",
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.ink,
+                      ),
+                    ),
+                    SizedBox(height: 4),
+                    Text(
+                      "Roam the city, shop, catch a movie - with people "
+                      "nearby. Split what you spend.",
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppTheme.muted,
+                        height: 1.4,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const Icon(Icons.arrow_forward, color: AppTheme.ink),
             ],
           ),
         ),

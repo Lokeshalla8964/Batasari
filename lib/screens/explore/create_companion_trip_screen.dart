@@ -35,8 +35,7 @@ class CreateCompanionTripScreen extends StatefulWidget {
       _CreateCompanionTripScreenState();
 }
 
-class _CreateCompanionTripScreenState
-    extends State<CreateCompanionTripScreen> {
+class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
   final _formKey = GlobalKey<FormState>();
 
   final cityController = TextEditingController();
@@ -46,6 +45,13 @@ class _CreateCompanionTripScreenState
   final hotelCostController = TextEditingController(text: "0");
 
   bool get isHiddenGems => widget.category == "Hidden Gems";
+
+  /// A day out in the city - roam, shop, a movie - rather than a trip.
+  bool get isCityPlan => widget.category == CompanionTrip.cityPlansCategory;
+
+  /// For a day plan: what they're doing, and when to meet.
+  String? activity;
+  TimeOfDay? startTime;
 
   bool get isEditing => widget.existing != null;
 
@@ -84,13 +90,18 @@ class _CreateCompanionTripScreenState
       cityController.text = existing.city;
       destinationController.text = existing.destination ?? "";
       notesController.text = existing.notes ?? "";
-      transportCostController.text = existing.transportCost
-          .toStringAsFixed(0);
+      transportCostController.text = existing.transportCost.toStringAsFixed(0);
       hotelCostController.text = existing.hotelCost.toStringAsFixed(0);
       spotsTotal = existing.spotsTotal.toString();
       whoCanJoin = existing.whoCanJoin;
       tripDate = existing.tripDate;
       returnDate = existing.returnDate;
+      activity = existing.activity;
+      startTime = _parseTime(existing.startTime);
+    } else if (isCityPlan) {
+      // A day plan is usually today or this weekend; today is the
+      // sensible start.
+      tripDate = DateTime.now();
     } else if (isHiddenGems) {
       // Hidden Gems is always today - there is no date to pick.
       tripDate = DateTime.now();
@@ -142,6 +153,39 @@ class _CreateCompanionTripScreenState
     });
   }
 
+  static TimeOfDay? _parseTime(String? value) {
+    if (value == null) return null;
+
+    final m = RegExp(
+      r"^(\d{1,2}):(\d{2})\s*([AP]M)$",
+      caseSensitive: false,
+    ).firstMatch(value.trim());
+
+    if (m == null) return null;
+
+    var hour = int.parse(m.group(1)!) % 12;
+    if (m.group(3)!.toUpperCase() == "PM") hour += 12;
+
+    return TimeOfDay(hour: hour, minute: int.parse(m.group(2)!));
+  }
+
+  /// "4:30 PM" - the same in every language setting, so it reads the
+  /// same to everyone who sees the plan.
+  static String _formatTime(TimeOfDay t) {
+    final hour = t.hourOfPeriod == 0 ? 12 : t.hourOfPeriod;
+    final minute = t.minute.toString().padLeft(2, "0");
+    return "$hour:$minute ${t.period == DayPeriod.am ? "AM" : "PM"}";
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: startTime ?? const TimeOfDay(hour: 11, minute: 0),
+    );
+
+    if (picked != null) setState(() => startTime = picked);
+  }
+
   String _formatDate(DateTime? date) {
     if (date == null) return "Select date";
 
@@ -155,6 +199,11 @@ class _CreateCompanionTripScreenState
 
     if (tripDate == null) {
       setState(() => error = "Please select a trip date.");
+      return;
+    }
+
+    if (isCityPlan && activity == null) {
+      setState(() => error = "Pick what you're planning to do.");
       return;
     }
 
@@ -203,13 +252,19 @@ class _CreateCompanionTripScreenState
         city: cityController.text.trim(),
         destination: destinationValue,
         tripDate: tripDate!,
-        returnDate: isHiddenGems ? null : returnDate,
+        returnDate: (isHiddenGems || isCityPlan) ? null : returnDate,
         notes: notesController.text.trim(),
         transportCost:
             double.tryParse(transportCostController.text.trim()) ?? 0,
-        hotelCost: double.tryParse(hotelCostController.text.trim()) ?? 0,
+        hotelCost: isCityPlan
+            ? 0
+            : double.tryParse(hotelCostController.text.trim()) ?? 0,
         spotsTotal: wantedSpots,
         whoCanJoin: whoCanJoin,
+        activity: isCityPlan ? activity : null,
+        startTime: isCityPlan && startTime != null
+            ? _formatTime(startTime!)
+            : null,
       );
     } else {
       final id = await CompanionTripService.create(
@@ -217,13 +272,19 @@ class _CreateCompanionTripScreenState
         city: cityController.text.trim(),
         destination: destinationValue,
         tripDate: tripDate!,
-        returnDate: isHiddenGems ? null : returnDate,
+        returnDate: (isHiddenGems || isCityPlan) ? null : returnDate,
         notes: notesController.text.trim(),
         transportCost:
             double.tryParse(transportCostController.text.trim()) ?? 0,
-        hotelCost: double.tryParse(hotelCostController.text.trim()) ?? 0,
+        hotelCost: isCityPlan
+            ? 0
+            : double.tryParse(hotelCostController.text.trim()) ?? 0,
         spotsTotal: wantedSpots,
         whoCanJoin: whoCanJoin,
+        activity: isCityPlan ? activity : null,
+        startTime: isCityPlan && startTime != null
+            ? _formatTime(startTime!)
+            : null,
       );
 
       ok = id != null;
@@ -256,7 +317,9 @@ class _CreateCompanionTripScreenState
         elevation: 0,
         title: Text(
           isEditing
-              ? "Edit trip"
+              ? (isCityPlan ? "Edit plan" : "Edit trip")
+              : isCityPlan
+              ? "Plan a day out"
               : isHiddenGems
               ? "Plan a Hidden Gems outing"
               : "Find companions",
@@ -272,7 +335,7 @@ class _CreateCompanionTripScreenState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                widget.category,
+                isCityPlan ? "Day plan in your city" : widget.category,
                 style: const TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
@@ -283,7 +346,12 @@ class _CreateCompanionTripScreenState
               const SizedBox(height: 4),
 
               Text(
-                isHiddenGems
+                isCityPlan
+                    ? "Roam the city, shop, catch a movie - people nearby "
+                          "can find this and ask to join. Once you accept "
+                          "them you're in a squad to chat and split what "
+                          "you spend."
+                    : isHiddenGems
                     ? "Other travellers in your city today can find and "
                           "join this."
                     : "Other travellers looking at ${widget.category} will "
@@ -293,10 +361,33 @@ class _CreateCompanionTripScreenState
 
               const SizedBox(height: 20),
 
+              if (isCityPlan) ...[
+                const Text(
+                  "What's the plan?",
+                  style: TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final a in CompanionTrip.activities)
+                      ChoiceChip(
+                        label: Text(a),
+                        selected: activity == a,
+                        onSelected: (_) => setState(() => activity = a),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+              ],
+
               TextFormField(
                 controller: cityController,
                 decoration: InputDecoration(
-                  labelText: isHiddenGems ? "Which city?" : "Starting city",
+                  labelText: (isHiddenGems || isCityPlan)
+                      ? "Which city?"
+                      : "Starting city",
                   border: const OutlineInputBorder(),
                 ),
                 validator: (v) =>
@@ -308,9 +399,15 @@ class _CreateCompanionTripScreenState
               if (!isHiddenGems) ...[
                 TextFormField(
                   controller: destinationController,
-                  decoration: const InputDecoration(
-                    labelText: "Destination",
-                    border: OutlineInputBorder(),
+                  decoration: InputDecoration(
+                    labelText: isCityPlan ? "Where to meet" : "Destination",
+                    hintText: isCityPlan
+                        ? "e.g. Charminar, Inorbit Mall, a metro station"
+                        : null,
+                    helperText: isCityPlan
+                        ? "Pick a busy public place to meet."
+                        : null,
+                    border: const OutlineInputBorder(),
                   ),
                   validator: (v) =>
                       (v == null || v.trim().isEmpty) ? "Required" : null,
@@ -324,12 +421,13 @@ class _CreateCompanionTripScreenState
                 decoration: InputDecoration(
                   labelText: isHiddenGems
                       ? "What are you doing? (e.g. brunch, trek, market)"
+                      : isCityPlan
+                      ? "The plan (optional) - e.g. lunch, then the 4 pm show"
                       : "Notes (optional)",
                   border: const OutlineInputBorder(),
                 ),
                 validator: isHiddenGems
-                    ? (v) =>
-                          (v == null || v.trim().isEmpty) ? "Required" : null
+                    ? (v) => (v == null || v.trim().isEmpty) ? "Required" : null
                     : null,
               ),
 
@@ -339,9 +437,9 @@ class _CreateCompanionTripScreenState
                 GestureDetector(
                   onTap: () => _pickDate(isReturn: false),
                   child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: "Trip date",
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: isCityPlan ? "Date" : "Trip date",
+                      border: const OutlineInputBorder(),
                     ),
                     child: Text(_formatDate(tripDate)),
                   ),
@@ -349,47 +447,76 @@ class _CreateCompanionTripScreenState
 
                 const SizedBox(height: 16),
 
-                GestureDetector(
-                  onTap: () => _pickDate(isReturn: true),
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: "Return date (optional)",
-                      border: OutlineInputBorder(),
+                if (isCityPlan)
+                  GestureDetector(
+                    onTap: _pickTime,
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: "Meeting time (optional)",
+                        border: OutlineInputBorder(),
+                      ),
+                      child: Text(
+                        startTime == null
+                            ? "Select time"
+                            : _formatTime(startTime!),
+                      ),
                     ),
-                    child: Text(_formatDate(returnDate)),
+                  )
+                else
+                  GestureDetector(
+                    onTap: () => _pickDate(isReturn: true),
+                    child: InputDecorator(
+                      decoration: const InputDecoration(
+                        labelText: "Return date (optional)",
+                        border: OutlineInputBorder(),
+                      ),
+                      child: Text(_formatDate(returnDate)),
+                    ),
                   ),
-                ),
 
                 const SizedBox(height: 20),
               ],
 
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: transportCostController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: "Transport cost (₹)",
-                        border: OutlineInputBorder(),
+              if (isCityPlan)
+                TextFormField(
+                  controller: transportCostController,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: "Rough cost per person (₹)",
+                    helperText:
+                        "Tickets, food, travel - so people know "
+                        "what to expect.",
+                    border: OutlineInputBorder(),
+                  ),
+                )
+              else
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextFormField(
+                        controller: transportCostController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: "Transport cost (₹)",
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                     ),
-                  ),
 
-                  const SizedBox(width: 12),
+                    const SizedBox(width: 12),
 
-                  Expanded(
-                    child: TextFormField(
-                      controller: hotelCostController,
-                      keyboardType: TextInputType.number,
-                      decoration: const InputDecoration(
-                        labelText: "Hotel cost (₹)",
-                        border: OutlineInputBorder(),
+                    Expanded(
+                      child: TextFormField(
+                        controller: hotelCostController,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(
+                          labelText: "Hotel cost (₹)",
+                          border: OutlineInputBorder(),
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
 
               const SizedBox(height: 4),
 
@@ -479,25 +606,26 @@ class _CreateCompanionTripScreenState
 
               Wrap(
                 spacing: 8,
-                children: const [
-                  (value: "anyone", label: "Anyone"),
-                  (value: "women_only", label: "Women only"),
-                  (value: "men_only", label: "Men only"),
-                ]
-                    .map(
-                      (option) => ChoiceChip(
-                        label: Text(
-                          option.label,
-                          style: const TextStyle(fontSize: 12.5),
-                        ),
-                        selected: whoCanJoin == option.value,
-                        onSelected: (_) =>
-                            setState(() => whoCanJoin = option.value),
-                        backgroundColor: Colors.white,
-                        showCheckmark: false,
-                      ),
-                    )
-                    .toList(),
+                children:
+                    const [
+                          (value: "anyone", label: "Anyone"),
+                          (value: "women_only", label: "Women only"),
+                          (value: "men_only", label: "Men only"),
+                        ]
+                        .map(
+                          (option) => ChoiceChip(
+                            label: Text(
+                              option.label,
+                              style: const TextStyle(fontSize: 12.5),
+                            ),
+                            selected: whoCanJoin == option.value,
+                            onSelected: (_) =>
+                                setState(() => whoCanJoin = option.value),
+                            backgroundColor: Colors.white,
+                            showCheckmark: false,
+                          ),
+                        )
+                        .toList(),
               ),
 
               const SizedBox(height: 6),

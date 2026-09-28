@@ -114,7 +114,8 @@ class _DestinationsTab extends StatelessWidget {
           onTap: () => Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => DestinationDetailsScreen(destination: destination),
+              builder: (_) =>
+                  DestinationDetailsScreen(destination: destination),
             ),
           ),
         );

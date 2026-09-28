@@ -552,7 +552,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            trip.category,
+            trip.isCityPlan ? "Day plan in the city" : trip.category,
             style: const TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
@@ -561,13 +561,20 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
           ),
           const SizedBox(height: 6),
           Text(
-            trip.isHiddenGems
-                ? "Outing in ${trip.city}"
-                : (trip.destination?.trim().isNotEmpty == true
-                      ? "${trip.city} → ${trip.destination}"
-                      : trip.city),
+            trip.headline,
             style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
           ),
+          if (trip.isCityPlan) ...[
+            const SizedBox(height: 6),
+            Text(
+              [
+                if (trip.destination?.trim().isNotEmpty == true)
+                  "Meet at ${trip.destination!.trim()}",
+                if (trip.startTime != null) trip.startTime!,
+              ].join(" · "),
+              style: TextStyle(fontSize: 13.5, color: Colors.grey.shade700),
+            ),
+          ],
           if (trip.notes?.trim().isNotEmpty == true) ...[
             const SizedBox(height: 8),
             Text(trip.notes!.trim()),
