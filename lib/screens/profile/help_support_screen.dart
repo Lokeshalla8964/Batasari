@@ -384,7 +384,6 @@ class HelpSupportScreen extends StatelessWidget {
               },
             ),
           ),
-
         ],
       ),
     );

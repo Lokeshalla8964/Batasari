@@ -49,7 +49,7 @@ class TermsConditionsScreen extends StatelessWidget {
 
             buildSection(
               "Travel Connections",
-              "Batasari helps travelers connect with each other. Users are responsible for their own decisions when meeting or traveling with others.",
+              "Batasari helps travellers connect with each other. Users are responsible for their own decisions when meeting or travelling with others.",
             ),
 
             buildSection(
@@ -57,9 +57,21 @@ class TermsConditionsScreen extends StatelessWidget {
               "Bookings made through Batasari or partner services are subject to the respective provider's terms. Batasari may receive a commission from partner bookings at no extra cost to the user.",
             ),
 
+            // Kept word for word with batasariapp.com/terms.html, which
+            // the payment provider reviews. Prices: backend/pricing.js.
+            buildSection(
+              "Batasari Premium",
+              "Premium is an optional paid membership, bought in the app for 1 month (₹29, or a founding price of ₹9 for early members while it lasts) or 3 months (₹78 - ₹87 less 10%). The price is shown before you pay and is charged once through Razorpay; it does not renew automatically. Premium starts when the payment is confirmed and lasts until the same date one or three months later, with 2 further days to renew before the account returns to the free plan.",
+            ),
+
+            buildSection(
+              "Refunds & Cancellation",
+              "If you buy Premium and haven't used any Premium benefit, you can ask for a full refund within 24 hours of paying. After that, or once a benefit has been used, the fee for that period is non-refundable. Tickets and stays booked through links in the app are made with that operator or website, and their own cancellation and refund terms apply. Full policy: batasariapp.com/refund.html",
+            ),
+
             buildSection(
               "Safety",
-              "Users should exercise caution when interacting with other travelers. Batasari provides safety features but cannot guarantee the actions of third parties.",
+              "Users should exercise caution when interacting with other travellers. Batasari provides safety features but cannot guarantee the actions of third parties.",
             ),
 
             buildSection(
@@ -90,7 +102,7 @@ class TermsConditionsScreen extends StatelessWidget {
             const SizedBox(height: 20),
 
             const Text(
-              "Last Updated: July 2026",
+              "Last Updated: September 2026",
               style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w500),
             ),
 

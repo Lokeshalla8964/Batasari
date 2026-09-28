@@ -46,12 +46,12 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             buildSection(
               "Location Information",
-              "With your permission, Batasari may access your location to help you discover nearby travelers, improve trip planning, and enable safety features such as live location sharing.",
+              "With your permission, Batasari uses your location to show places near you, and shares it with a squad only when you choose to share it in that squad's chat.",
             ),
 
             buildSection(
               "How We Use Your Information",
-              "Your information is used to provide our services, personalize your travel experience, improve app performance, enhance security, and connect you with compatible travelers.",
+              "Your information is used to provide our services, personalize your travel experience, improve app performance, enhance security, and connect you with compatible travellers.",
             ),
 
             buildSection(
@@ -82,7 +82,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
             const SizedBox(height: 20),
 
             const Text(
-              "Last Updated: July 2026",
+              "Last Updated: September 2026",
               style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w500),
             ),
 

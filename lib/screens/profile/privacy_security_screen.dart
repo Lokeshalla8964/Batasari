@@ -1,29 +1,130 @@
 import 'package:flutter/material.dart';
-import 'change_password_screen.dart';
-import 'blockerd_users_screen.dart';
+
+import '../../services/launch_service.dart';
+import '../../services/support_service.dart';
+import '../../theme/app_theme.dart';
 import 'privacy_policy_screen.dart';
 import 'terms_conditions_screen.dart';
 
-class PrivacySecurityScreen extends StatefulWidget {
+/// Privacy & Security: how a member's details are actually protected,
+/// the policies, and a way to have the account deleted.
+///
+/// This screen used to be controls that did nothing - Change Password
+/// (Batasari has no passwords; sign-in is a one-time code), a
+/// Two-Factor switch, Profile Visibility, Hide Phone, Hide Email and
+/// two location switches, all forgotten the moment the screen closed,
+/// and a Blocked Users list of two invented people shown to everyone.
+/// A privacy control that silently does nothing is worse than none, so
+/// what's left is only what is true.
+class PrivacySecurityScreen extends StatelessWidget {
   const PrivacySecurityScreen({super.key});
 
-  @override
-  State<PrivacySecurityScreen> createState() => _PrivacySecurityScreenState();
-}
+  Future<void> _requestDeletion(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text("Delete your account?"),
+        content: const Text(
+          "We'll delete your account and your data - your profile, "
+          "trips, squads and messages. This can't be undone.\n\n"
+          "Our team handles the request and confirms in My Support "
+          "Tickets. Active Premium time isn't refunded.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text("Cancel"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            style: TextButton.styleFrom(foregroundColor: AppTheme.danger),
+            child: const Text("Request deletion"),
+          ),
+        ],
+      ),
+    );
 
-class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
-  bool hidePhone = false;
-  bool hideEmail = false;
-  bool shareLiveLocation = true;
-  bool shareOnlyWithConnections = true;
-  bool twoFactorAuthentication = false;
+    if (ok != true || !context.mounted) return;
 
-  String profileVisibility = "Friends Only";
+    final ticket = await SupportService.raise(
+      subject: "Delete my account",
+      body:
+          "Please delete my Batasari account and all my data. "
+          "(Requested from Privacy & Security.)",
+      category: "Account Issue",
+    );
 
-  void changeVisibility(String value) {
-    setState(() {
-      profileVisibility = value;
-    });
+    if (!context.mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          ticket != null
+              ? "Request sent. Our team will confirm in My Support Tickets."
+              : "Couldn't send the request. Check your connection and try again.",
+        ),
+      ),
+    );
+  }
+
+  Widget _fact(IconData icon, String title, String body) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: AppTheme.primary, size: 22),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.ink,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  body,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: AppTheme.muted,
+                    height: 1.4,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(String heading, List<Widget> children) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 20),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+            child: Text(
+              heading,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: AppTheme.ink,
+              ),
+            ),
+          ),
+          ...children,
+        ],
+      ),
+    );
   }
 
   @override
@@ -37,227 +138,77 @@ class _PrivacySecurityScreenState extends State<PrivacySecurityScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+          _card("How your details are protected", [
+            _fact(
+              Icons.lock_outline,
+              "No password to steal",
+              "You sign in with a one-time code sent to your email or "
+                  "phone. Batasari never asks for your OTP, UPI PIN or "
+                  "bank details.",
             ),
-            child: Column(
-              children: [
-                const ListTile(
-                  leading: Icon(Icons.lock_outline),
-                  title: Text(
-                    "Account Security",
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const Divider(height: 0),
-                ListTile(
-                  leading: const Icon(Icons.password),
-                  title: const Text("Change Password"),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const ChangePasswordScreen(),
-                      ),
-                    );
-                  },
-                ),
-                SwitchListTile(
-                  secondary: const Icon(Icons.security),
-                  title: const Text("Two-Factor Authentication"),
-                  subtitle: const Text("Extra protection for your account"),
-                  value: twoFactorAuthentication,
-                  onChanged: (value) {
-                    setState(() {
-                      twoFactorAuthentication = value;
-                    });
-                  },
-                ),
-              ],
+            _fact(
+              Icons.phone_locked_outlined,
+              "Your number stays private",
+              "Other travellers see your phone number only after a "
+                  "request to join a trip has been accepted - never "
+                  "while just browsing.",
             ),
-          ),
-
-          const SizedBox(height: 20),
-
-          Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+            _fact(
+              Icons.alternate_email,
+              "Your email is never shown",
+              "Other travellers see your name, photo and whether you're "
+                  "verified - not your email.",
             ),
-            child: Column(
-              children: [
-                const ListTile(
-                  leading: Icon(Icons.visibility),
-                  title: Text(
-                    "Privacy",
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  title: const Text("Profile Visibility"),
-                  trailing: DropdownButton<String>(
-                    value: profileVisibility,
-                    underline: const SizedBox(),
-                    items: const [
-                      DropdownMenuItem(value: "Public", child: Text("Public")),
-                      DropdownMenuItem(
-                        value: "Friends Only",
-                        child: Text("Friends Only"),
-                      ),
-                      DropdownMenuItem(
-                        value: "Private",
-                        child: Text("Private"),
-                      ),
-                    ],
-                    onChanged: (value) {
-                      if (value != null) {
-                        changeVisibility(value);
-                      }
-                    },
-                  ),
-                ),
-                SwitchListTile(
-                  title: const Text("Hide Phone Number"),
-                  value: hidePhone,
-                  onChanged: (value) {
-                    setState(() {
-                      hidePhone = value;
-                    });
-                  },
-                ),
-                SwitchListTile(
-                  title: const Text("Hide Email Address"),
-                  value: hideEmail,
-                  onChanged: (value) {
-                    setState(() {
-                      hideEmail = value;
-                    });
-                  },
-                ),
-              ],
+            _fact(
+              Icons.location_on_outlined,
+              "Location only when you share it",
+              "Nearby uses your location to find places around you. It "
+                  "goes to a squad only when you tap Share location in "
+                  "that squad's chat.",
             ),
-          ),
+            const SizedBox(height: 8),
+          ]),
 
-          const SizedBox(height: 20),
-
-          Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+          _card("Your data", [
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: AppTheme.danger),
+              title: const Text("Delete my account"),
+              subtitle: const Text("Removes your account and your data"),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+              onTap: () => _requestDeletion(context),
             ),
-            child: Column(
-              children: [
-                const ListTile(
-                  leading: Icon(Icons.location_on),
-                  title: Text(
-                    "Location Sharing",
-                    style: TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  title: const Text("Share Live Location"),
-                  value: shareLiveLocation,
-                  onChanged: (value) {
-                    setState(() {
-                      shareLiveLocation = value;
-                    });
-                  },
-                ),
-                SwitchListTile(
-                  title: const Text("Share Only With Connections"),
-                  value: shareOnlyWithConnections,
-                  onChanged: (value) {
-                    setState(() {
-                      shareOnlyWithConnections = value;
-                    });
-                  },
-                ),
-              ],
+          ]),
+
+          _card("Policies", [
+            ListTile(
+              leading: const Icon(Icons.description_outlined),
+              title: const Text("Privacy Policy"),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+              ),
             ),
-          ),
-
-          const SizedBox(height: 20),
-
-          Card(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(18),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.gavel_outlined),
+              title: const Text("Terms & Conditions"),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const TermsConditionsScreen(),
+                ),
+              ),
             ),
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.block),
-                  title: const Text("Blocked Users"),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const BlockedUsersScreen(),
-                      ),
-                    );
-                  },
-                ),
-                const Divider(height: 0),
-
-                ListTile(
-                  leading: const Icon(Icons.description),
-                  title: const Text("Privacy Policy"),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const PrivacyPolicyScreen(),
-                      ),
-                    );
-                  },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.gavel),
-                  title: const Text("Terms & Conditions"),
-                  trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const TermsConditionsScreen(),
-                      ),
-                    );
-                  },
-                ),
-              ],
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.receipt_long_outlined),
+              title: const Text("Refund & Cancellation"),
+              trailing: const Icon(Icons.open_in_new, size: 18),
+              onTap: () => LaunchService.policy("refund"),
             ),
-          ),
-
-          const SizedBox(height: 30),
-
-          ElevatedButton.icon(
-            onPressed: () {
-              // Nothing here is persisted - hidePhone, hideEmail,
-              // shareLiveLocation, twoFactorAuthentication and
-              // profileVisibility are all local setState. Telling a
-              // user their 2FA and location-sharing choices were
-              // saved, when they vanish on close, is a security lie.
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text(
-                    "Privacy settings are not saved yet. This will "
-                    "work once accounts are enabled.",
-                  ),
-                  behavior: SnackBarBehavior.floating,
-                  duration: Duration(seconds: 4),
-                ),
-              );
-            },
-            icon: const Icon(Icons.save),
-            label: const Text("Save Settings"),
-            style: ElevatedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-            ),
-          ),
+          ]),
         ],
       ),
     );

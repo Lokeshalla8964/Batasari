@@ -46,10 +46,8 @@ class _SavedTravellersScreenState extends State<SavedTravellersScreen> {
     await Navigator.push<Passenger>(
       context,
       MaterialPageRoute(
-        builder: (_) => AddPassengerScreen(
-          mode: traveller.mode,
-          passenger: traveller,
-        ),
+        builder: (_) =>
+            AddPassengerScreen(mode: traveller.mode, passenger: traveller),
       ),
     );
 
@@ -226,11 +224,7 @@ class _SavedTravellersScreenState extends State<SavedTravellersScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.bookmark_border,
-              size: 54,
-              color: Colors.grey.shade400,
-            ),
+            Icon(Icons.bookmark_border, size: 54, color: Colors.grey.shade400),
 
             const SizedBox(height: 14),
 
