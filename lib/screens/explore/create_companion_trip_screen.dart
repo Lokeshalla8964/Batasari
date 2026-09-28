@@ -5,6 +5,7 @@ import '../../services/auth_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../premium/premium_upsell_dialog.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/place_search_field.dart';
 
 /// Posting a "join me" trip, or editing one you already posted.
 ///
@@ -382,7 +383,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                 const SizedBox(height: 20),
               ],
 
-              TextFormField(
+              PlaceSearchField(
                 controller: cityController,
                 decoration: InputDecoration(
                   labelText: (isHiddenGems || isCityPlan)
@@ -397,7 +398,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
               const SizedBox(height: 16),
 
               if (!isHiddenGems) ...[
-                TextFormField(
+                PlaceSearchField(
                   controller: destinationController,
                   decoration: InputDecoration(
                     labelText: isCityPlan ? "Where to meet" : "Destination",

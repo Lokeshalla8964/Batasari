@@ -8,6 +8,7 @@ import '../explore/companion_trip_detail_screen.dart';
 import '../../widgets/scam_alert.dart';
 import '../../theme/app_theme.dart';
 import '../explore/create_companion_trip_screen.dart';
+import '../../widgets/place_search_field.dart';
 
 /// Every open companion trip, across all four categories.
 ///
@@ -43,29 +44,17 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   static const String _anywhere = "Anywhere";
 
-  final List<String> cities = const [
-    _anywhere,
-    "Hyderabad",
-    "Bangalore",
-    "Chennai",
-    "Mumbai",
-    "Delhi",
-    "Khammam",
-  ];
+  /// Search boxes for From and Going to - any place in India, with
+  /// suggestions. They replaced two dropdowns of a dozen fixed places.
+  final _fromText = TextEditingController();
+  final _toText = TextEditingController();
 
-  final List<String> destinations = const [
-    _anywhere,
-    "Ananthagiri Hills",
-    "Araku Valley",
-    "Tirupati",
-    "Warangal",
-    "Srisailam",
-    "Nagarjuna Sagar",
-    "Gandikota",
-    "Bhadrachalam",
-    "Bhongir",
-    "Kuntala",
-  ];
+  @override
+  void dispose() {
+    _fromText.dispose();
+    _toText.dispose();
+    super.dispose();
+  }
 
   /// Which "open to" group is being shown. Null means all of them.
   ///
@@ -365,16 +354,40 @@ class _ConnectScreenState extends State<ConnectScreen> {
   }
 
   Widget _filters() {
+    InputDecoration box(String label, IconData icon) => InputDecoration(
+      labelText: label,
+      hintText: "Anywhere",
+      prefixIcon: Icon(icon, size: 19),
+      filled: true,
+      fillColor: Colors.white,
+      isDense: true,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(13),
+        borderSide: BorderSide(color: Colors.grey.shade300),
+      ),
+    );
+
     return Row(
       children: [
         Expanded(
-          child: _dropdown(
-            label: "From",
-            value: fromCity ?? _anywhere,
-            items: cities,
-            onChanged: (value) {
+          child: PlaceSearchField(
+            controller: _fromText,
+            decoration: box("From", Icons.trip_origin),
+            onSelected: (value) {
               setState(() => fromCity = value);
               _load();
+            },
+            onChanged: (value) {
+              // Clearing the box goes back to anywhere.
+              if (value.trim().isEmpty && fromCity != null) {
+                setState(() => fromCity = null);
+                _load();
+              }
             },
           ),
         ),
@@ -382,13 +395,18 @@ class _ConnectScreenState extends State<ConnectScreen> {
         const SizedBox(width: 10),
 
         Expanded(
-          child: _dropdown(
-            label: "Going to",
-            value: destination ?? _anywhere,
-            items: destinations,
-            onChanged: (value) {
+          child: PlaceSearchField(
+            controller: _toText,
+            decoration: box("Going to", Icons.place_outlined),
+            onSelected: (value) {
               setState(() => destination = value);
               _load();
+            },
+            onChanged: (value) {
+              if (value.trim().isEmpty && destination != null) {
+                setState(() => destination = null);
+                _load();
+              }
             },
           ),
         ),
@@ -436,44 +454,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
         side: BorderSide(color: Colors.grey.shade300),
         showCheckmark: false,
       ),
-    );
-  }
-
-  Widget _dropdown({
-    required String label,
-    required String value,
-    required List<String> items,
-    required ValueChanged<String> onChanged,
-  }) {
-    return DropdownButtonFormField<String>(
-      initialValue: value,
-      isExpanded: true,
-      decoration: InputDecoration(
-        labelText: label,
-        filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(13),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-      ),
-      items: items
-          .map(
-            (item) => DropdownMenuItem<String>(
-              value: item,
-              child: Text(item, style: const TextStyle(fontSize: 13)),
-            ),
-          )
-          .toList(),
-      onChanged: (value) {
-        if (value == null) return;
-        onChanged(value);
-      },
     );
   }
 

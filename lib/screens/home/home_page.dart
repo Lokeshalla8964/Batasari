@@ -27,6 +27,8 @@ import '../safety/safety_screen.dart';
 import '../profile/profile_screen.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/premium_renew_banner.dart';
+import '../../data/india_places.dart';
+import '../../widgets/place_discovery.dart';
 
 const Color _bg = Color(0xFFF7F8FC);
 const Color _ink = Color(0xFF172033);
@@ -425,8 +427,9 @@ class _HomePageState extends State<HomePage> {
     // matchesQuery already searches name, description, budget,
     // categories and nearby place names - so "caves" finds Araku.
     final results = destinations.where((d) => d.matchesQuery(query)).toList();
+    final places = searchIndiaPlaces(query);
 
-    if (results.isEmpty) {
+    if (results.isEmpty && places.isEmpty) {
       return [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 60, 16, 0),
@@ -455,17 +458,18 @@ class _HomePageState extends State<HomePage> {
     }
 
     return [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
-        child: Text(
-          results.length == 1 ? "1 place" : "${results.length} places",
-          style: const TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: _muted,
+      if (results.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+          child: Text(
+            results.length == 1 ? "1 guide" : "${results.length} guides",
+            style: const TextStyle(
+              fontSize: 12.5,
+              fontWeight: FontWeight.w700,
+              color: _muted,
+            ),
           ),
         ),
-      ),
 
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
@@ -475,6 +479,12 @@ class _HomePageState extends State<HomePage> {
               DestinationCard(destination: d, onTap: () => _openDestination(d)),
           ],
         ),
+      ),
+
+      // Any city or place in India - not only the ones with a guide.
+      PlaceSuggestionList(
+        query: query,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
       ),
     ];
   }
@@ -492,6 +502,7 @@ class _HomePageState extends State<HomePage> {
       const PremiumRenewBanner(),
       _yourSquads(),
       _companions(),
+      const TrendingPlacesRow(padding: EdgeInsets.fromLTRB(16, 22, 16, 0)),
       _quickActions(),
       _memeCard(),
       _popular(),

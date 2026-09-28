@@ -9,6 +9,7 @@ import '../../widgets/book_bus_sheet.dart';
 import '../explore/create_companion_trip_screen.dart';
 import '../groups/create_group_screen.dart';
 import '../transport/transport_selection_screen.dart';
+import '../../widgets/place_search_field.dart';
 
 /// Every way to do a trip, side by side, per person.
 ///
@@ -315,10 +316,6 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
     );
   }
 
-  /// The Autocomplete's own field controller, listened to once - its
-  /// fieldViewBuilder runs on every rebuild.
-  TextEditingController? _toField;
-
   Widget _inputs() {
     String d(DateTime x) => "${x.day}/${x.month}";
 
@@ -332,9 +329,10 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
+          PlaceSearchField(
             controller: _from,
             onChanged: (_) => setState(() => _compared = false),
+            onSelected: (_) => setState(() => _compared = false),
             decoration: const InputDecoration(
               labelText: "From",
               prefixIcon: Icon(Icons.trip_origin, size: 20),
@@ -343,39 +341,19 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
 
           const SizedBox(height: 16),
 
-          Autocomplete<String>(
-            initialValue: TextEditingValue(text: _to.text),
-            optionsBuilder: (value) {
-              final q = value.text.trim().toLowerCase();
-
-              return destinations
-                  .map((d) => d.name)
-                  .where((n) => q.isEmpty || n.toLowerCase().contains(q));
+          // Any place in India. Road estimates need a trip from
+          // Hyderabad to a place with a guide; train and flight fares
+          // are looked up for anywhere.
+          PlaceSearchField(
+            controller: _to,
+            onChanged: (_) {
+              if (_compared) setState(() => _compared = false);
             },
-            onSelected: (v) => setState(() {
-              _to.text = v;
-              _compared = false;
-            }),
-            fieldViewBuilder: (context, controller, focus, onSubmit) {
-              if (!identical(_toField, controller)) {
-                _toField = controller;
-                controller.addListener(() {
-                  if (_to.text != controller.text) {
-                    _to.text = controller.text;
-                    if (_compared) setState(() => _compared = false);
-                  }
-                });
-              }
-
-              return TextField(
-                controller: controller,
-                focusNode: focus,
-                decoration: const InputDecoration(
-                  labelText: "To",
-                  prefixIcon: Icon(Icons.place_outlined, size: 20),
-                ),
-              );
-            },
+            onSelected: (_) => setState(() => _compared = false),
+            decoration: const InputDecoration(
+              labelText: "To",
+              prefixIcon: Icon(Icons.place_outlined, size: 20),
+            ),
           ),
 
           const SizedBox(height: 16),

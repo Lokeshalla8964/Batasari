@@ -12,6 +12,8 @@ import 'category_screen.dart';
 import 'companion_trip_detail_screen.dart';
 import 'destination_details_screen.dart';
 import '../../theme/app_theme.dart';
+import '../../data/india_places.dart';
+import '../../widgets/place_discovery.dart';
 
 /// Categories a user can browse.
 ///
@@ -301,8 +303,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _searchResults() {
     final found = results;
+    final places = searchIndiaPlaces(query);
 
-    if (found.isEmpty) {
+    if (found.isEmpty && places.isEmpty) {
       return Padding(
         padding: const EdgeInsets.only(top: 50),
         child: Center(
@@ -341,17 +344,26 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          "${found.length} ${found.length == 1 ? "result" : "results"}",
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-        ),
+        if (found.isNotEmpty) ...[
+          Text(
+            "${found.length} ${found.length == 1 ? "guide" : "guides"}",
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          ),
 
-        const SizedBox(height: 14),
+          const SizedBox(height: 14),
 
-        ...found.map(
-          (d) =>
-              DestinationCard(destination: d, onTap: () => openDestination(d)),
-        ),
+          ...found.map(
+            (d) => DestinationCard(
+              destination: d,
+              onTap: () => openDestination(d),
+            ),
+          ),
+
+          const SizedBox(height: 10),
+        ],
+
+        // Any city or place in India - not only the ones with a guide.
+        PlaceSuggestionList(query: query),
       ],
     );
   }
@@ -375,6 +387,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         // numbers - the data file says as much - shown as though
         // travellers had given them. Real people posting real trips
         // is the one thing on this screen nobody else can show.
+        const TrendingPlacesRow(padding: EdgeInsets.only(bottom: 26)),
+
         if (upcomingTrips != null && upcomingTrips!.isNotEmpty) ...[
           const Text(
             "Leaving soon",
