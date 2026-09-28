@@ -8,6 +8,8 @@ import '../../services/auth_service.dart';
 import '../../services/squad_service.dart';
 import '../premium/premium_upsell_dialog.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/sign_in_required.dart';
+import '../../widgets/count_picker.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   const CreateGroupScreen({super.key});
@@ -22,7 +24,6 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   final TextEditingController groupNameController = TextEditingController();
   final TextEditingController destinationController = TextEditingController();
   final TextEditingController descriptionController = TextEditingController();
-  final TextEditingController customMembersController = TextEditingController();
   final TextEditingController fromCityController = TextEditingController(
     text: "Hyderabad",
   );
@@ -39,7 +40,6 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
 
   String maxMembers = "15";
 
-  bool useCustomMembers = false;
   bool acceptedRules = false;
 
   /// Free groups top out at 15. A larger cap is what Batasari Premium
@@ -47,6 +47,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   /// same upsell dialog the rest of the app uses rather than a silent
   /// block.
   static const int freeMemberCap = 15;
+  static const int premiumMemberCap = 100;
 
   bool isPremium = false;
 
@@ -54,6 +55,24 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   void initState() {
     super.initState();
     _loadPremium();
+  }
+
+  /// Past [freeMemberCap] needs Premium: offer it, and if they don't
+  /// take it, stop at the free limit.
+  Future<void> _setMaxMembers(int n) async {
+    if (n > freeMemberCap && !isPremium) {
+      setState(() => maxMembers = "$freeMemberCap");
+
+      await PremiumUpsellDialog.show(context);
+      if (!mounted) return;
+
+      final premiumNow = await AuthService.isPremium();
+      if (!mounted || !premiumNow) return;
+
+      setState(() => isPremium = true);
+    }
+
+    setState(() => maxMembers = "$n");
   }
 
   Future<void> _loadPremium() async {
@@ -69,7 +88,6 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
     groupNameController.dispose();
     destinationController.dispose();
     descriptionController.dispose();
-    customMembersController.dispose();
     fromCityController.dispose();
 
     super.dispose();
@@ -77,6 +95,13 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!AuthService.isSignedIn) {
+      return const SignInRequired(
+        title: "Start a squad",
+        reason: "Sign in to start a squad",
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text(
@@ -288,65 +313,16 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               // ============================================================
               // MAXIMUM MEMBERS
               // ============================================================
-              DropdownButtonFormField<String>(
-                initialValue: maxMembers,
-                decoration: InputDecoration(
-                  labelText: 'Maximum Members',
-                  border: const OutlineInputBorder(),
-                  helperText: isPremium
-                      ? null
-                      : 'Free groups top out at $freeMemberCap. '
-                            'Premium unlocks more.',
-                ),
-                items: const [
-                  DropdownMenuItem<String>(value: '10', child: Text('10')),
-                  DropdownMenuItem<String>(value: '15', child: Text('15')),
-                  DropdownMenuItem<String>(
-                    value: '20',
-                    child: _MemberOptionLabel('20'),
-                  ),
-                  DropdownMenuItem<String>(
-                    value: '50',
-                    child: _MemberOptionLabel('50'),
-                  ),
-                  DropdownMenuItem<String>(
-                    value: '100',
-                    child: _MemberOptionLabel('100'),
-                  ),
-                ],
-                onChanged: (value) async {
-                  if (value == null) {
-                    return;
-                  }
-
-                  final wantsMore = (int.tryParse(value) ?? 0) > freeMemberCap;
-
-                  if (wantsMore && !isPremium) {
-                    await PremiumUpsellDialog.show(context);
-
-                    // The dropdown's own state does not change - it
-                    // still shows the old value, since the group was
-                    // never actually upgraded. Re-check in case they
-                    // bought it from the dialog just now.
-                    if (!mounted) return;
-
-                    final premiumNow = await AuthService.isPremium();
-
-                    if (!mounted) return;
-
-                    if (!premiumNow) return;
-
-                    setState(() => isPremium = true);
-                  }
-
-                  setState(() {
-                    maxMembers = value;
-                  });
-
-                  debugPrint(
-                    'CreateGroupScreen: Maximum members changed to $value',
-                  );
-                },
+              CountPicker(
+                label: "Maximum members (including you)",
+                value: int.tryParse(maxMembers) ?? freeMemberCap,
+                min: 2,
+                max: premiumMemberCap,
+                helperText: isPremium
+                    ? "Up to $premiumMemberCap with Premium."
+                    : "Up to $freeMemberCap on a free account. "
+                          "Premium allows up to $premiumMemberCap.",
+                onChanged: _setMaxMembers,
               ),
 
               const SizedBox(height: 20),
@@ -490,26 +466,5 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
         ),
       );
     }
-  }
-}
-
-/// A dropdown option above the free cap, marked so it reads as a
-/// premium tier while still being visible - showing what premium
-/// unlocks converts better than hiding it entirely.
-class _MemberOptionLabel extends StatelessWidget {
-  final String value;
-
-  const _MemberOptionLabel(this.value);
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(value),
-        const SizedBox(width: 6),
-        Icon(Icons.workspace_premium, size: 15, color: Colors.amber.shade700),
-      ],
-    );
   }
 }

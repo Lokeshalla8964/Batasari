@@ -6,6 +6,8 @@ import '../../services/companion_trip_service.dart';
 import '../premium/premium_upsell_dialog.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/place_search_field.dart';
+import '../../widgets/sign_in_required.dart';
+import '../../widgets/count_picker.dart';
 
 /// Posting a "join me" trip, or editing one you already posted.
 ///
@@ -60,8 +62,11 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
   DateTime? returnDate;
 
   /// Free trips top out at 15 companions - same cap and same pattern
-  /// as create_group_screen.dart's Maximum Members dropdown.
+  /// as create_group_screen.dart's Maximum members picker.
   static const int freeSpotCap = 15;
+
+  /// With you, a Premium trip's squad is at most 100 people.
+  static const int premiumSpotCap = 99;
 
   String spotsTotal = "5";
 
@@ -117,6 +122,24 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
     if (!mounted) return;
 
     setState(() => isPremium = premium);
+  }
+
+  /// More than [freeSpotCap] needs Premium: offer it, and if they
+  /// don't take it, stop at the free limit.
+  Future<void> _setSpots(int n) async {
+    if (n > freeSpotCap && !isPremium) {
+      setState(() => spotsTotal = "$freeSpotCap");
+
+      await PremiumUpsellDialog.show(context);
+      if (!mounted) return;
+
+      final premiumNow = await AuthService.isPremium();
+      if (!mounted || !premiumNow) return;
+
+      setState(() => isPremium = true);
+    }
+
+    setState(() => spotsTotal = "$n");
   }
 
   @override
@@ -309,6 +332,16 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Posting needs an account; say so before the form, not after it.
+    if (!AuthService.isSignedIn) {
+      return SignInRequired(
+        title: isCityPlan ? "Plan a day out" : "Post a trip",
+        reason: isCityPlan
+            ? "Sign in to post your day plan"
+            : "Sign in to post your trip",
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
 
@@ -533,57 +566,16 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
               // ----------------------------------------------------
               // SPOTS - same premium-cap pattern as group size
               // ----------------------------------------------------
-              DropdownButtonFormField<String>(
-                initialValue: spotsTotal,
-                decoration: InputDecoration(
-                  labelText: "How many can join?",
-                  border: const OutlineInputBorder(),
-                  helperText: isPremium
-                      ? null
-                      : "Free trips top out at $freeSpotCap companions. "
-                            "Premium unlocks more.",
-                ),
-                items: [
-                  for (final n in [3, 5, 10, freeSpotCap])
-                    DropdownMenuItem(value: "$n", child: Text("$n")),
-                  for (final n in [20, 50])
-                    DropdownMenuItem(
-                      value: "$n",
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text("$n"),
-                          const SizedBox(width: 6),
-                          Icon(
-                            Icons.workspace_premium,
-                            size: 15,
-                            color: Colors.amber.shade700,
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-                onChanged: (value) async {
-                  if (value == null) return;
-
-                  final wantsMore = (int.tryParse(value) ?? 0) > freeSpotCap;
-
-                  if (wantsMore && !isPremium) {
-                    await PremiumUpsellDialog.show(context);
-
-                    if (!mounted) return;
-
-                    final premiumNow = await AuthService.isPremium();
-
-                    if (!mounted) return;
-
-                    if (!premiumNow) return;
-
-                    setState(() => isPremium = true);
-                  }
-
-                  setState(() => spotsTotal = value);
-                },
+              CountPicker(
+                label: "How many can join?",
+                value: int.tryParse(spotsTotal) ?? 5,
+                min: 1,
+                max: premiumSpotCap,
+                helperText: isPremium
+                    ? "Up to $premiumSpotCap with Premium."
+                    : "Up to $freeSpotCap on a free account. "
+                          "Premium allows up to $premiumSpotCap.",
+                onChanged: _setSpots,
               ),
 
               const SizedBox(height: 18),

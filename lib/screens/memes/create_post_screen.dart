@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../services/photo_picker_service.dart';
 import '../../services/post_service.dart';
+import '../../widgets/sign_in_required.dart';
+import '../../services/auth_service.dart';
 
 /// Photo + caption, nothing else - matches the "freeform, not tied to
 /// a trip" scope this feature was asked for. Pops `true` on a
@@ -81,6 +83,13 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!AuthService.isSignedIn) {
+      return const SignInRequired(
+        title: "Share a moment",
+        reason: "Sign in to share a post",
+      );
+    }
+
     final canSubmit =
         _pickedBytes != null && _captionController.text.trim().isNotEmpty;
 
