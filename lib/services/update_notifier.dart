@@ -1,0 +1,187 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:workmanager/workmanager.dart';
+
+import 'supabase_config.dart';
+
+const String _taskName = "batasari-updates";
+
+/// Runs in the background, roughly every 15 minutes, on a fresh isolate
+/// with nothing initialised - so it starts Supabase itself (the saved
+/// session is restored from storage) and asks what's new.
+@pragma('vm:entry-point')
+void updatesCallbackDispatcher() {
+  Workmanager().executeTask((task, input) async {
+    try {
+      await Supabase.initialize(
+        url: SupabaseConfig.url,
+        publishableKey: SupabaseConfig.publishableKey,
+      );
+    } catch (_) {
+      // Already initialised - the task ran in the app's own process.
+    }
+
+    await UpdateNotifier.checkNow();
+    return true;
+  });
+}
+
+/// Phone notifications for what matters, without Firebase: someone asked
+/// to join your trip, your request was accepted or declined, new squad
+/// messages.
+///
+/// The app asks the server "what's new since I last looked?"
+/// (my_updates()) when it opens, every minute while it is open, and
+/// about every 15 minutes in the background - the shortest interval
+/// Android allows for this. Instant delivery while the app is closed
+/// would need Firebase Cloud Messaging; this needs no account or setup.
+///
+/// Each update is shown once. The first check after installing only
+/// sets the starting point, so nobody is flooded with old news.
+class UpdateNotifier {
+  const UpdateNotifier._();
+
+  static final FlutterLocalNotificationsPlugin _plugin =
+      FlutterLocalNotificationsPlugin();
+
+  static bool _ready = false;
+  static Timer? _timer;
+
+  static const String _sinceKey = "batasari.updates.since";
+  static const String _seenKey = "batasari.updates.seen";
+
+  static const AndroidNotificationDetails _android = AndroidNotificationDetails(
+    "trip_updates",
+    "Trip updates",
+    channelDescription: "Join requests, accepted trips and new squad messages",
+    importance: Importance.high,
+    priority: Priority.high,
+  );
+
+  static Future<void> _init() async {
+    if (_ready) return;
+
+    await _plugin.initialize(
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings("@mipmap/ic_launcher"),
+      ),
+    );
+
+    _ready = true;
+  }
+
+  /// Call once the person is signed in (HomeScreen does). Asks for
+  /// notification permission on Android 13+, schedules the background
+  /// check and starts the in-app one.
+  static Future<void> start() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+    try {
+      await _init();
+
+      await _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.requestNotificationsPermission();
+
+      await Workmanager().initialize(updatesCallbackDispatcher);
+      await Workmanager().registerPeriodicTask(
+        _taskName,
+        _taskName,
+        frequency: const Duration(minutes: 15),
+        constraints: Constraints(networkType: NetworkType.connected),
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+      );
+
+      _timer?.cancel();
+      _timer = Timer.periodic(const Duration(minutes: 1), (_) => checkNow());
+
+      await checkNow();
+    } catch (e) {
+      debugPrint("UpdateNotifier.start: $e");
+    }
+  }
+
+  /// On sign-out: stop checking, and forget where we were.
+  static Future<void> stop() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+    _timer?.cancel();
+    _timer = null;
+
+    try {
+      await Workmanager().cancelByUniqueName(_taskName);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_sinceKey);
+      await prefs.remove(_seenKey);
+    } catch (e) {
+      debugPrint("UpdateNotifier.stop: $e");
+    }
+  }
+
+  static bool _checking = false;
+
+  /// Asks what's new and shows a notification for each new update.
+  static Future<void> checkNow() async {
+    if (_checking) return;
+    _checking = true;
+
+    try {
+      final client = Supabase.instance.client;
+
+      if (client.auth.currentUser == null) return;
+
+      await _init();
+
+      final prefs = await SharedPreferences.getInstance();
+      final since = prefs.getString(_sinceKey);
+
+      final data = await client.rpc(
+        "my_updates",
+        params: {
+          // First run: ask for nothing, just learn the server's clock.
+          "p_since": since ?? DateTime.now().toUtc().toIso8601String(),
+        },
+      );
+
+      if (data is! Map) return;
+
+      final serverNow = data["now"]?.toString();
+      final events = (data["events"] as List? ?? const []).whereType<Map>();
+      final seen = prefs.getStringList(_seenKey) ?? <String>[];
+
+      if (since != null) {
+        for (final e in events) {
+          final id = e["id"]?.toString() ?? "";
+          if (id.isEmpty || seen.contains(id)) continue;
+
+          await _plugin.show(
+            id: id.hashCode & 0x7fffffff,
+            title: e["title"]?.toString() ?? "Batasari",
+            body: e["body"]?.toString(),
+            notificationDetails: const NotificationDetails(android: _android),
+          );
+
+          seen.add(id);
+        }
+      }
+
+      if (serverNow != null) await prefs.setString(_sinceKey, serverNow);
+
+      // Keep the memory of what was shown small.
+      final trimmed = seen.length > 200
+          ? seen.sublist(seen.length - 200)
+          : seen;
+      await prefs.setStringList(_seenKey, trimmed);
+    } catch (e) {
+      debugPrint("UpdateNotifier.checkNow: $e");
+    } finally {
+      _checking = false;
+    }
+  }
+}

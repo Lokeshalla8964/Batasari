@@ -12,6 +12,7 @@ import '../../services/premium_upsell_service.dart';
 import '../../widgets/user_avatar.dart';
 import '../../widgets/web_layout.dart';
 import '../../theme/app_theme.dart';
+import '../../services/update_notifier.dart';
 
 class HomeScreen extends StatefulWidget {
   /// True only when this screen was just reached via a fresh
@@ -46,6 +47,10 @@ class _HomeScreenState extends State<HomeScreen> {
     // the app's entry point, so every avatar in the app has it without
     // each screen fetching the profile row itself.
     AuthService.refreshAvatar();
+
+    // Trip notifications - join requests, accepted trips, new squad
+    // messages. Android only; see UpdateNotifier.
+    if (AuthService.isSignedIn) UpdateNotifier.start();
 
     if (widget.justLoggedIn) {
       WidgetsBinding.instance.addPostFrameCallback(

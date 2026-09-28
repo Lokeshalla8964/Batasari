@@ -9,6 +9,8 @@
          failed silently. That would have broken a Play Store release
          exactly the same way. -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- Trip update notifications (Android 13+ asks the user). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
     <application
         android:label="Batasari"
