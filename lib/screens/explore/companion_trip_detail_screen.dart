@@ -12,6 +12,7 @@ import '../groups/squad_chat_screen.dart';
 import '../../widgets/verified_badge_chip.dart';
 import 'create_companion_trip_screen.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/traveller_about.dart';
 
 /// Full view of one posted trip: request-to-join for anyone else,
 /// a pending-requests inbox for the creator, and the accepted view -
@@ -27,8 +28,7 @@ class CompanionTripDetailScreen extends StatefulWidget {
       _CompanionTripDetailScreenState();
 }
 
-class _CompanionTripDetailScreenState
-    extends State<CompanionTripDetailScreen> {
+class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   CompanionTrip? trip;
   CompanionTripRequest? myRequest;
   List<CompanionTripRequest> incomingRequests = const [];
@@ -287,10 +287,8 @@ class _CompanionTripDetailScreenState
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) => CreateCompanionTripScreen(
-          category: trip.category,
-          existing: trip,
-        ),
+        builder: (_) =>
+            CreateCompanionTripScreen(category: trip.category, existing: trip),
       ),
     );
 
@@ -435,8 +433,7 @@ class _CompanionTripDetailScreenState
 
           if (!isMine) _joinAreaCard(trip),
 
-          if (myRequest?.isAccepted == true)
-            _acceptedCard(myRequest!, trip),
+          if (myRequest?.isAccepted == true) _acceptedCard(myRequest!, trip),
 
           if (squad != null) _squadCard(),
         ],
@@ -471,10 +468,7 @@ class _CompanionTripDetailScreenState
                 ],
               ),
             ),
-            ElevatedButton(
-              onPressed: _openSquad,
-              child: const Text("Open"),
-            ),
+            ElevatedButton(onPressed: _openSquad, child: const Text("Open")),
           ],
         ),
       ),
@@ -496,43 +490,57 @@ class _CompanionTripDetailScreenState
 
   Widget _posterCard(CompanionTrip trip) {
     return _card(
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: AppTheme.primaryWash,
-            backgroundImage: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
-                ? NetworkImage(trip.creatorAvatarUrl!)
-                : null,
-            child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
-                ? null
-                : const Icon(Icons.person, color: AppTheme.primary),
-          ),
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: AppTheme.primaryWash,
+                backgroundImage: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
+                    ? NetworkImage(trip.creatorAvatarUrl!)
+                    : null,
+                child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
+                    ? null
+                    : const Icon(Icons.person, color: AppTheme.primary),
+              ),
 
-          const SizedBox(width: 12),
+              const SizedBox(width: 12),
 
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  trip.creatorName?.trim().isNotEmpty == true
-                      ? trip.creatorName!
-                      : "A traveller",
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      trip.creatorName?.trim().isNotEmpty == true
+                          ? trip.creatorName!
+                          : "A traveller",
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    VerifiedBadgeChip(verified: trip.creatorVerified),
+                  ],
                 ),
-                const SizedBox(height: 4),
-                VerifiedBadgeChip(verified: trip.creatorVerified),
-              ],
-            ),
+              ),
+
+              if (!isMine)
+                OutlinedButton.icon(
+                  onPressed: acting ? null : () => _message(trip),
+                  icon: const Icon(Icons.chat_bubble_outline, size: 16),
+                  label: const Text("Message"),
+                ),
+            ],
           ),
 
-          if (!isMine)
-            OutlinedButton.icon(
-              onPressed: acting ? null : () => _message(trip),
-              icon: const Icon(Icons.chat_bubble_outline, size: 16),
-              label: const Text("Message"),
-            ),
+          // Who they are - so people can decide whether to join.
+          TravellerAboutView(
+            userId: trip.creatorId,
+            emptyNote: isMine
+                ? "Add an About me in Profile → Edit Profile so people "
+                      "know who they'd travel with."
+                : null,
+          ),
         ],
       ),
     );
@@ -664,7 +672,11 @@ class _CompanionTripDetailScreenState
                       : null,
                   child: (request.requesterAvatarUrl?.isNotEmpty ?? false)
                       ? null
-                      : const Icon(Icons.person, size: 16, color: AppTheme.primary),
+                      : const Icon(
+                          Icons.person,
+                          size: 16,
+                          color: AppTheme.primary,
+                        ),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -697,6 +709,16 @@ class _CompanionTripDetailScreenState
                   tooltip: "Decline",
                 ),
               ],
+            ),
+
+            // Who is asking - before deciding.
+            Padding(
+              padding: const EdgeInsets.only(left: 42),
+              child: TravellerAboutView(
+                userId: request.requesterId,
+                compact: true,
+                emptyNote: "Hasn't added an About me yet.",
+              ),
             ),
           ],
         ],
@@ -781,9 +803,7 @@ class _RevealContactState extends State<_RevealContact> {
       failed = false;
     });
 
-    final result = await CompanionTripService.revealedContact(
-      widget.requestId,
-    );
+    final result = await CompanionTripService.revealedContact(widget.requestId);
 
     if (!mounted) return;
 

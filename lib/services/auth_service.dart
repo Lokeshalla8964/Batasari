@@ -260,6 +260,32 @@ class AuthService {
     }
   }
 
+  /// Saves the rest of the profile - the "About me" details and the
+  /// travel preferences. Keys are profiles columns; a blank string
+  /// clears the field. Only the columns members may edit are accepted
+  /// by the database (see migration profile_about_me).
+  static Future<bool> saveProfileDetails(Map<String, Object?> fields) async {
+    final id = user?.id;
+
+    if (id == null) return false;
+
+    final changes = <String, Object?>{
+      "updated_at": DateTime.now().toIso8601String(),
+      for (final e in fields.entries)
+        e.key: (e.value is String && (e.value as String).trim().isEmpty)
+            ? null
+            : (e.value is String ? (e.value as String).trim() : e.value),
+    };
+
+    try {
+      await _client.from("profiles").update(changes).eq("id", id);
+      return true;
+    } catch (e) {
+      debugPrint("saveProfileDetails: $e");
+      return false;
+    }
+  }
+
   // ============================================================
   // PROFILE PHOTO
   // ============================================================

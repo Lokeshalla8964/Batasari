@@ -156,8 +156,9 @@ class PrivacySecurityScreen extends StatelessWidget {
             _fact(
               Icons.alternate_email,
               "Your email is never shown",
-              "Other travellers see your name, photo and whether you're "
-                  "verified - not your email.",
+              "Other travellers see your name, photo, verified tick and "
+                  "the About me details you choose to add. Never your email, "
+                  "and never your date of birth - only your age.",
             ),
             _fact(
               Icons.location_on_outlined,

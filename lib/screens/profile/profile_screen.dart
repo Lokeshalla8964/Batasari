@@ -12,6 +12,7 @@ import 'help_support_screen.dart';
 import '../premium/premium_checkout_screen.dart';
 import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
+import '../../services/share_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../../services/membership_service.dart';
 import '../../services/premium_gate.dart';
@@ -194,59 +195,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  /// Edit Profile loads and saves everything itself; reload here once
+  /// it has saved.
   Future<void> openEditProfile() async {
-    final result = await Navigator.push(
+    final saved = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
-        builder: (_) => EditProfileScreen(
-          userName: userName,
-          email: email,
-          phone: phone,
-          city: city,
-          favouriteDestination: favouriteDestination,
-          languages: languages,
-          travelInterests: travelInterests,
-        ),
-      ),
+      MaterialPageRoute(builder: (_) => const EditProfileScreen()),
     );
 
-    if (result == null || !mounted) {
-      return;
-    }
+    if (saved == true && mounted) _load();
+  }
 
-    setState(() {
-      userName = result["userName"] ?? userName;
-      email = result["email"] ?? email;
-      phone = result["phone"] ?? phone;
-      city = result["city"] ?? city;
-      favouriteDestination =
-          result["favouriteDestination"] ?? favouriteDestination;
-      languages = result["languages"] ?? languages;
-      travelInterests = result["travelInterests"] ?? travelInterests;
-    });
-
-    // Previously the edit only lived in this widget's State, so every
-    // change was silently lost the next time the screen was opened
-    // (home_page pushes a fresh const ProfileScreen each time). Persist
-    // it for real.
-    final saved = await AuthService.updateProfile(
-      displayName: userName,
-      homeCity: city,
-      phone: phone,
+  /// Share Batasari with friends - WhatsApp or anything else on the
+  /// phone. Replaced "Invite & Earn", which only said it would open
+  /// "once real accounts are in".
+  Future<void> _inviteFriends() async {
+    await ShareService.shareText(
+      "I'm using Batasari to find people to travel with, plan trips "
+      "together and split the cost by UPI. Come along: "
+      "https://batasariapp.com",
     );
-
-    if (!mounted) {
-      return;
-    }
-
-    if (!saved) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text("Could not save your profile. Please try again."),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-    }
   }
 
   void showVerifiedDialog() {
@@ -756,7 +724,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   const Divider(height: 1),
 
-                  menuTile(Icons.card_giftcard, "Invite & Earn"),
+                  menuTile(Icons.person_add_alt_1_outlined, "Invite friends"),
 
                   const Divider(height: 1),
 
@@ -888,15 +856,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           // Referrals live here rather than on Home: a referral code
           // needs a real account, and accounts are Stage 2. On Home it
           // would be a dead button.
-          case "Invite & Earn":
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text(
-                  "Invite & Earn opens once real accounts are in - "
-                  "a referral code needs an account behind it.",
-                ),
-              ),
-            );
+          case "Invite friends":
+            _inviteFriends();
 
             break;
 
