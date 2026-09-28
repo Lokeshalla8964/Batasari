@@ -1,53 +1,33 @@
 # batasariapp.com
 
-The marketing site. This folder is now the real source - deploying it
-is a git push, not a file upload.
+The Batasari website - what the app is, its features, pricing, FAQ,
+contact form and the legal pages. The app itself lives at
+app.batasariapp.com (the `batasari-app` Vercel project, built from
+the Flutter code).
 
-## How it got here
+## Editing
 
-The site was originally deployed straight to Vercel through the Files
-API, and its source existed nowhere on disk or in this repo. That is a
-fragile arrangement, and on 2026-09-11 it broke:
+Pages are generated. Don't edit the `.html` files in this folder:
 
-The `batasari-site` Vercel project is git-linked to this repository.
-For months nothing pushed to `main` touched it, so the Files-API
-deployment kept serving. Then a push to `main` triggered the project's
-first git build - which found no marketing site in the repo, deployed
-nothing, and replaced the live homepage with a Vercel 404. The site was
-down for roughly six hours before anyone looked at the root domain.
+1. Edit `website/pages/<page>.html` (content) or `website/build.py`
+   (shared head, header, footer, icons).
+2. Run `python website/build.py` from the repo root.
+3. Commit both. Pushing to `main` deploys this folder - the
+   `batasari-site` Vercel project serves it as-is.
 
-Everything here except `index.html` was recovered from the last
-surviving Files-API deployment, `batasari-site-il4ad7wxz`, which was
-still serving intact.
+`assets/site.css` and `assets/site.js` are edited directly.
 
-## The homepage copy
+## Screenshots
 
-`index.html` is a rewrite that predates the outage and had never been
-deployed. The live page it replaces advertised train, flight and hotel
-booking, "live fares," and 4 destinations. None of that was true: the
-app is bus-only, fares are demo data pending a supplier API, and there
-are 13 destinations. It also contradicted the redBus partnership email
-of 5 Sep 2026, which states plainly "bus-only, no flights, no hotels."
+`assets/screens/*.webp` are real screenshots of the app, taken in
+Chrome at phone size (390 x 844). Retake them when the screens change.
 
-What changed from the old page:
+## Things a payment provider checks
 
-- Title and hero: bus travel and companions, not four transport modes
-- Services: bus booking, compare buses, find travellers going your way,
-  Premium, trip planning - train/flight/hotel sections removed
-- Fares described as operator-set, not "live"
-- All 13 current destinations listed
-- Booking described as completing "through Batasari or its booking
-  partner" - true today via the AbhiBus affiliate link
+Razorpay reviewed this domain. Keep `/privacy.html`, `/terms.html`,
+`/refund.html` and `/contact.html` at these exact paths, and keep the
+Premium prices on the home page and in the terms in step with
+`backend/pricing.js`.
 
-It reuses the recovered stylesheet without changes; every class it uses
-was already defined there.
-
-## Deploying
-
-A push to `main` deploys it, provided the Vercel project's **Root
-Directory** is set to `marketing-site`. If that setting is ever cleared,
-the build produces nothing and the site 404s again - which is exactly
-the failure above.
-
-Do not deploy this folder through the Files API. A file upload wins
-until the next git push, and then silently loses.
+The contact form posts to `POST /api/contact` on the backend
+(`backend/contact.js`), which stores messages in `contact_messages`.

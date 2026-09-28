@@ -294,6 +294,9 @@ registerAffiliate(app);
 const { registerNearby } = require("./nearby.js");
 registerNearby(app);
 
+const { registerContact } = require("./contact.js");
+registerContact(app);
+
 // ============================================================
 // SEAT MAP
 // ============================================================

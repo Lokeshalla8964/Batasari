@@ -133,7 +133,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _share() async {
     await Share.share(
       "I'm planning trips on Batasari - find people heading the same way, "
-      "make a squad, and split the cost.\n\nhttps://batasariapp.com",
+      "make a squad, and split the cost.\n\nhttps://app.batasariapp.com",
     );
   }
 
