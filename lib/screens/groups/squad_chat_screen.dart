@@ -1,7 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/squad_model.dart';
@@ -49,6 +51,12 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
   List<SquadMember> _members = const [];
   bool _sending = false;
   bool _locating = false;
+  bool _sendingPhoto = false;
+
+  /// Signed links for chat photos, by storage path. The bucket is
+  /// private, so each photo needs one; fetched once per path.
+  final Map<String, String> _photoLinks = {};
+  final Set<String> _linksAsked = {};
   int _lastCount = 0;
 
   String? get _me => SquadService.myUserId;
@@ -218,6 +226,174 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     }
   }
 
+  /// Take a photo or pick one, preview it with an optional caption,
+  /// then send it to the chat.
+  Future<void> _sendPhoto() async {
+    if (_sendingPhoto) return;
+
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(
+                Icons.photo_camera_outlined,
+                color: AppTheme.primary,
+              ),
+              title: const Text("Take a photo"),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.photo_library_outlined,
+                color: AppTheme.primary,
+              ),
+              title: const Text("Choose from gallery"),
+              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
+            ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+
+    if (source == null || !mounted) return;
+
+    Uint8List bytes;
+
+    try {
+      final file = await ImagePicker().pickImage(
+        source: source,
+        imageQuality: 75,
+        maxWidth: 1600,
+        maxHeight: 1600,
+      );
+
+      if (file == null) return;
+
+      bytes = await file.readAsBytes();
+    } catch (_) {
+      _snack(
+        source == ImageSource.camera
+            ? "Couldn't open the camera. Check Batasari's camera permission."
+            : "Couldn't open your photos.",
+      );
+      return;
+    }
+
+    if (!mounted) return;
+
+    final caption = TextEditingController();
+
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        contentPadding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 360),
+                  child: Image.memory(bytes, fit: BoxFit.contain),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: caption,
+                maxLength: 500,
+                minLines: 1,
+                maxLines: 3,
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  hintText: "Add a caption (optional)",
+                  isDense: true,
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text("Cancel"),
+          ),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            icon: const Icon(Icons.send, size: 18),
+            label: const Text("Send"),
+          ),
+        ],
+      ),
+    );
+
+    final text = caption.text;
+    caption.dispose();
+
+    if (send != true || !mounted) return;
+
+    setState(() => _sendingPhoto = true);
+
+    final problem = await SquadService.sendPhoto(
+      squad.id,
+      bytes,
+      caption: text,
+    );
+
+    if (!mounted) return;
+
+    setState(() => _sendingPhoto = false);
+
+    if (problem != null) _snack(problem);
+  }
+
+  /// Fetches links for any photos on screen that don't have one yet.
+  Future<void> _loadPhotoLinks(List<SquadMessage> messages) async {
+    final wanted = [
+      for (final m in messages)
+        if (m.kind == "photo" &&
+            m.photoPath != null &&
+            !_linksAsked.contains(m.photoPath))
+          m.photoPath!,
+    ];
+
+    if (wanted.isEmpty) return;
+
+    _linksAsked.addAll(wanted);
+
+    final links = await SquadService.photoLinks(wanted);
+
+    if (mounted && links.isNotEmpty) {
+      setState(() => _photoLinks.addAll(links));
+    }
+  }
+
+  void _openPhoto(String link) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            foregroundColor: Colors.white,
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              maxScale: 5,
+              child: Image.network(link, fit: BoxFit.contain),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _openMap(double lat, double lng) async {
     final uri = Uri.parse(
       "https://www.google.com/maps/search/?api=1&query=$lat,$lng",
@@ -339,6 +515,8 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                   _openInfo();
                 case "location":
                   _shareLocation();
+                case "photo":
+                  _sendPhoto();
                 case "recap":
                   _openRecap();
               }
@@ -354,6 +532,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                 value: "location",
                 child: Text("Share my location"),
               ),
+              const PopupMenuItem(value: "photo", child: Text("Send a photo")),
               if (!squad.isDirect)
                 const PopupMenuItem(value: "recap", child: Text("Trip recap")),
             ],
@@ -378,6 +557,8 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                 }
 
                 final messages = snapshot.data!;
+
+                _loadPhotoLinks(messages);
 
                 if (messages.length != _lastCount) {
                   _lastCount = messages.length;
@@ -487,6 +668,72 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
           ],
         ),
       );
+    } else if (message.kind == "photo") {
+      final link = _photoLinks[message.photoPath];
+
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GestureDetector(
+            onTap: link == null ? null : () => _openPhoto(link),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: 230,
+                height: 260,
+                child: link == null
+                    ? Container(
+                        color: mine ? Colors.white24 : AppTheme.background,
+                        child: Icon(
+                          Icons.photo_outlined,
+                          size: 40,
+                          color: mine ? Colors.white70 : AppTheme.muted,
+                        ),
+                      )
+                    : Image.network(
+                        link,
+                        fit: BoxFit.cover,
+                        loadingBuilder: (context, child, progress) =>
+                            progress == null
+                            ? child
+                            : Container(
+                                color: mine
+                                    ? Colors.white24
+                                    : AppTheme.background,
+                                alignment: Alignment.center,
+                                child: const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                ),
+                              ),
+                        errorBuilder: (context, error, stack) => Container(
+                          color: mine ? Colors.white24 : AppTheme.background,
+                          alignment: Alignment.center,
+                          child: Text(
+                            "Photo unavailable",
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: mine ? Colors.white70 : AppTheme.muted,
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+          if (message.caption.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              message.caption,
+              style: TextStyle(color: textColour, fontSize: 15, height: 1.35),
+            ),
+          ],
+        ],
+      );
     } else {
       content = Text(
         message.body,
@@ -581,6 +828,20 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.my_location, color: AppTheme.primary),
+            ),
+            IconButton(
+              tooltip: "Send a photo",
+              onPressed: _sendingPhoto ? null : _sendPhoto,
+              icon: _sendingPhoto
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const Icon(
+                      Icons.photo_camera_outlined,
+                      color: AppTheme.primary,
+                    ),
             ),
             Expanded(
               child: TextField(

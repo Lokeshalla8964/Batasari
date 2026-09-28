@@ -144,7 +144,7 @@ class SquadMessage {
   final String groupId;
   final String userId;
 
-  /// 'text', 'location' or 'system'.
+  /// 'text', 'location', 'photo' or 'system'.
   final String kind;
   final String body;
   final Map<String, dynamic> meta;
@@ -162,6 +162,17 @@ class SquadMessage {
 
   double? get lat => (meta["lat"] as num?)?.toDouble();
   double? get lng => (meta["lng"] as num?)?.toDouble();
+
+  /// Where a photo message's image is, in the private 'chat-photos'
+  /// bucket. Shown through a signed link (SquadService.photoLinks).
+  String? get photoPath => meta["path"] as String?;
+
+  /// A photo's caption - empty when it was sent without one.
+  String get caption => body == SquadMessage.photoPlaceholder ? "" : body;
+
+  /// The body stored for a photo sent without a caption (the column
+  /// can't be empty). Also what notifications show.
+  static const String photoPlaceholder = "Sent a photo";
 
   factory SquadMessage.fromJson(Map<String, dynamic> json) {
     return SquadMessage(

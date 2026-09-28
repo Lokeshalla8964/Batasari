@@ -17,7 +17,7 @@
 
 const { createClient } = require("@supabase/supabase-js");
 
-const BUCKETS = ["avatars", "travel-posts", "verifications"];
+const BUCKETS = ["avatars", "travel-posts", "verifications", "chat-photos"];
 
 function sessionAal(accessToken) {
   try {
@@ -29,19 +29,33 @@ function sessionAal(accessToken) {
   }
 }
 
-async function emptyFolder(db, bucket, userId) {
+/// Removes every file under `folder`, including subfolders (chat photos
+/// sit at <user>/<chat>/<file>). Storage lists a subfolder as an entry
+/// with no id.
+async function emptyFolder(db, bucket, folder, depth = 0) {
   let removed = 0;
 
   // A page at a time until the folder is empty.
   for (let round = 0; round < 50; round++) {
-    const { data: files, error } = await db.storage
+    const { data: entries, error } = await db.storage
       .from(bucket)
-      .list(userId, { limit: 1000 });
+      .list(folder, { limit: 1000 });
 
     if (error) throw new Error(`${bucket}: ${error.message}`);
-    if (!files || !files.length) break;
+    if (!entries || !entries.length) break;
 
-    const paths = files.map((f) => `${userId}/${f.name}`);
+    const files = entries.filter((e) => e.id);
+    const subfolders = entries.filter((e) => !e.id);
+
+    if (depth < 3) {
+      for (const sub of subfolders) {
+        removed += await emptyFolder(db, bucket, `${folder}/${sub.name}`, depth + 1);
+      }
+    }
+
+    if (!files.length) break;
+
+    const paths = files.map((f) => `${folder}/${f.name}`);
     const { error: rmErr } = await db.storage.from(bucket).remove(paths);
     if (rmErr) throw new Error(`${bucket}: ${rmErr.message}`);
 

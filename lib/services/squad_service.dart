@@ -283,6 +283,71 @@ class SquadService {
     });
   }
 
+  /// Sends a photo to the chat, with an optional caption. The image
+  /// goes to the private 'chat-photos' bucket under
+  /// `sender/chat/`, which only this chat's members can read.
+  /// Returns null on success, or what went wrong.
+  static Future<String?> sendPhoto(
+    String squadId,
+    Uint8List bytes, {
+    String caption = "",
+  }) async {
+    final uid = myUserId;
+
+    if (uid == null) return "Sign in first.";
+
+    final path = "$uid/$squadId/${DateTime.now().millisecondsSinceEpoch}.jpg";
+
+    try {
+      await _client.storage
+          .from("chat-photos")
+          .uploadBinary(
+            path,
+            bytes,
+            fileOptions: const FileOptions(contentType: "image/jpeg"),
+          );
+
+      final text = caption.trim();
+
+      await _client.from("trip_group_messages").insert({
+        "group_id": squadId,
+        "user_id": uid,
+        "kind": "photo",
+        "body": text.isEmpty
+            ? SquadMessage.photoPlaceholder
+            : (text.length > 2000 ? text.substring(0, 2000) : text),
+        "meta": {"path": path},
+      });
+
+      return null;
+    } on StorageException catch (e) {
+      return e.statusCode == "413"
+          ? "That photo is too big. Try a smaller one."
+          : "Could not upload the photo. Check your connection.";
+    } catch (_) {
+      return "Could not send the photo. Check your connection.";
+    }
+  }
+
+  /// Short-lived links for chat photos, keyed by path. Photos the
+  /// caller isn't allowed to see simply come back without a link.
+  static Future<Map<String, String>> photoLinks(List<String> paths) async {
+    if (paths.isEmpty) return const {};
+
+    try {
+      final signed = await _client.storage
+          .from("chat-photos")
+          .createSignedUrlsResult(paths, 60 * 60);
+
+      return {
+        for (final s in signed)
+          if (s is SignedUrlSuccess) s.path: s.signedUrl,
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
   // ============================================================
   // EXPENSES
   // ============================================================
