@@ -21,6 +21,27 @@ const zuelpay = require("./providers/bus/zuelpay");
 // RAZORPAY
 // ============================================================
 
+// Keys pasted into a dashboard or piped into a CLI can pick up a stray
+// newline or space - invisible, and enough for Razorpay to answer
+// every request with "Authentication failed". Key ids and secrets
+// never contain whitespace, so it is stripped once, here.
+for (const name of ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"]) {
+  if (process.env[name]) {
+    process.env[name] = process.env[name].replace(/\s+/g, "");
+  }
+}
+
+// Which mode, and the key lengths - never the keys - so a wrong or
+// mangled value shows up in the logs.
+console.log(
+  "Razorpay:",
+  String(process.env.RAZORPAY_KEY_ID || "").slice(0, 9),
+  "id length",
+  String(process.env.RAZORPAY_KEY_ID || "").length,
+  "secret length",
+  String(process.env.RAZORPAY_KEY_SECRET || "").length
+);
+
 // Fail fast with a clear message. Without this, the Razorpay
 // constructor throws "`key_id` or `oauthToken` is mandatory",
 // which never mentions the missing .env file.
