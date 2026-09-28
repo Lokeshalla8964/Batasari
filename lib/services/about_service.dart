@@ -22,6 +22,9 @@ class TravellerAbout {
   /// "planner" or "spontaneous".
   final String? travelPace;
 
+  /// How many people who travelled with them said they'd do it again.
+  final int wouldTravelAgain;
+
   const TravellerAbout({
     this.bio,
     this.occupation,
@@ -31,6 +34,7 @@ class TravellerAbout {
     this.travelInterests,
     this.travelBudget,
     this.travelPace,
+    this.wouldTravelAgain = 0,
   });
 
   bool get isEmpty =>
@@ -41,7 +45,8 @@ class TravellerAbout {
       languages == null &&
       travelInterests == null &&
       travelBudget == null &&
-      travelPace == null;
+      travelPace == null &&
+      wouldTravelAgain == 0;
 
   factory TravellerAbout.fromJson(Map<String, dynamic> json) {
     String? text(String key) {
@@ -58,6 +63,7 @@ class TravellerAbout {
       travelInterests: text("travel_interests"),
       travelBudget: text("travel_budget"),
       travelPace: text("travel_pace"),
+      wouldTravelAgain: (json["would_travel_again"] as num?)?.toInt() ?? 0,
     );
   }
 }

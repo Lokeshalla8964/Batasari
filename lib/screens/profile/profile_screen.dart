@@ -21,6 +21,7 @@ import '../../services/photo_picker_service.dart';
 import '../../services/trip_store.dart';
 import '../../widgets/user_avatar.dart';
 import '../../theme/app_theme.dart';
+import 'get_verified_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -217,6 +218,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
   }
 
+  /// Not verified yet: how to get the tick. Verified: what it means.
+  Future<void> _openVerification() async {
+    if (isVerified) {
+      showVerifiedDialog();
+      return;
+    }
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => GetVerifiedScreen(alreadyVerified: isVerified),
+      ),
+    );
+
+    if (mounted) _load();
+  }
+
   void showVerifiedDialog() {
     showDialog(
       context: context,
@@ -322,7 +340,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     const SizedBox(height: 8),
 
                     InkWell(
-                      onTap: showVerifiedDialog,
+                      onTap: _openVerification,
                       borderRadius: BorderRadius.circular(20),
 
                       child: Container(

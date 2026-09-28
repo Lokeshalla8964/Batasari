@@ -99,6 +99,11 @@ class _TravellerAboutViewState extends State<TravellerAboutView> {
     }
 
     final facts = <Widget>[
+      if (a.wouldTravelAgain > 0)
+        _fact(
+          Icons.thumb_up_alt_outlined,
+          "${a.wouldTravelAgain} would travel with them again",
+        ),
       if (a.age != null) _fact(Icons.cake_outlined, "${a.age}"),
       if (a.occupation != null) _fact(Icons.work_outline, a.occupation!),
       if (a.homeCity != null) _fact(Icons.home_outlined, a.homeCity!),

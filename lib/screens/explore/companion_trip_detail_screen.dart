@@ -14,6 +14,7 @@ import 'create_companion_trip_screen.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/traveller_about.dart';
 import '../../widgets/block_person.dart';
+import '../../services/trust_service.dart';
 
 /// Full view of one posted trip: request-to-join for anyone else,
 /// a pending-requests inbox for the creator, and the accepted view -
@@ -37,6 +38,19 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   /// The squad this trip became, once someone was accepted. Null for
   /// anyone not in it - the database will not show it to them.
   Squad? squad;
+
+  /// Once the trip is over: the people you went with, and what you've
+  /// said about each (would travel again, or not).
+  List<SquadMember> _coTravellers = const [];
+  Map<String, bool> _feedback = const {};
+
+  bool get _tripOver {
+    final t = trip;
+    if (t == null) return false;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    return (t.returnDate ?? t.tripDate).isBefore(today);
+  }
 
   bool loading = true;
   bool acting = false;
@@ -85,6 +99,99 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       squad = results[2] as Squad?;
       loading = false;
     });
+
+    _loadFeedback();
+  }
+
+  Future<void> _loadFeedback() async {
+    final s = squad;
+    if (s == null || !_tripOver) return;
+
+    final me = AuthService.user?.id;
+    final results = await Future.wait([
+      SquadService.members(s.id),
+      TrustService.myFeedback(widget.tripId),
+    ]);
+
+    if (!mounted) return;
+
+    setState(() {
+      _coTravellers = (results[0] as List<SquadMember>)
+          .where((m) => m.userId != me)
+          .toList();
+      _feedback = results[1] as Map<String, bool>;
+    });
+  }
+
+  Future<void> _give(SquadMember m, bool wouldAgain) async {
+    final ok = await TrustService.giveFeedback(
+      tripId: widget.tripId,
+      toUser: m.userId,
+      wouldAgain: wouldAgain,
+    );
+
+    if (!mounted) return;
+
+    if (ok) {
+      setState(() => _feedback = {..._feedback, m.userId: wouldAgain});
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't save that. Try again.")),
+      );
+    }
+  }
+
+  /// "How was the trip?" - would you travel with each of them again?
+  /// Only the yeses are shown to anyone, as a count on About me.
+  Widget _feedbackCard() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            "How was the trip?",
+            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            "Would you travel with them again? Only the yeses are shown - "
+            "as a count on their profile.",
+            style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+          ),
+          for (final m in _coTravellers) ...[
+            const Divider(height: 22),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    m.displayName,
+                    style: const TextStyle(fontWeight: FontWeight.w600),
+                  ),
+                ),
+                ChoiceChip(
+                  label: const Text("👍 Yes"),
+                  selected: _feedback[m.userId] == true,
+                  onSelected: (_) => _give(m, true),
+                ),
+                const SizedBox(width: 6),
+                ChoiceChip(
+                  label: const Text("Rather not"),
+                  selected: _feedback[m.userId] == false,
+                  onSelected: (_) => _give(m, false),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
   }
 
   /// A private conversation with the organiser, before or after
@@ -437,6 +544,8 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
           if (myRequest?.isAccepted == true) _acceptedCard(myRequest!, trip),
 
           if (squad != null) _squadCard(),
+
+          if (_tripOver && _coTravellers.isNotEmpty) _feedbackCard(),
         ],
       ),
     );

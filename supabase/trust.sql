@@ -1,0 +1,10 @@
+-- Applied as migrations verification_requests and trip_feedback.
+--
+-- verification_requests: selfie-with-code requests for the Verified tick;
+-- staff set status to approved/rejected in Supabase, and approving sets
+-- profiles.is_verified (trigger apply_verification_decision). Selfies live
+-- in the private 'verifications' bucket, one folder per user.
+--
+-- trip_feedback: after a trip, would you travel with each person again.
+-- Only squad members of a finished trip (trigger check_trip_feedback).
+-- public_about() gains would_travel_again (count of yeses).
