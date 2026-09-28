@@ -454,7 +454,7 @@ const FAQS = [
     id: "website",
     question: "Can I use Batasari on the web?",
     answer:
-      "Yes - app.batasariapp.com works in any browser, including on " +
+      "Yes - batasariapp.com works in any browser, including on " +
       "iPhone. You can look around without signing in; sign in to " +
       "post, join or chat.",
     keywords: [

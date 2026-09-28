@@ -5,6 +5,7 @@ import '../../services/membership_service.dart';
 import '../../services/payment_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/premium_renew_banner.dart' show premiumDate;
+import '../../widgets/policy_links.dart';
 
 /// Buys Batasari Premium on its own - no trip attached. Reached from
 /// the post-login upsell dialog and from the "Batasari Premium" entry
@@ -507,6 +508,10 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                 ),
               ),
             ),
+
+            const SizedBox(height: 10),
+
+            const Center(child: PolicyLinks(pages: ["terms", "refund"])),
 
             const SizedBox(height: 26),
 

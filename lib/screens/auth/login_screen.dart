@@ -6,6 +6,7 @@ import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
 import 'otp_screen.dart';
 import 'user_details_screen.dart';
+import '../../widgets/policy_links.dart';
 
 /// Sign in.
 ///
@@ -557,6 +558,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
+
+                  const SizedBox(height: 4),
+
+                  const PolicyLinks(),
                 ],
               ),
             ),

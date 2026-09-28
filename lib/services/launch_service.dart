@@ -32,10 +32,7 @@ class LaunchService {
   /// For live places, which carry real coordinates from OpenStreetMap.
   /// A text search for "Hospital, Medak" can land on the wrong one of
   /// twenty; a coordinate cannot.
-  static Future<bool> directionsTo({
-    required double lat,
-    required double lng,
-  }) {
+  static Future<bool> directionsTo({required double lat, required double lng}) {
     return _open(
       "https://www.google.com/maps/dir/?api=1&destination=$lat,$lng",
     );
@@ -88,6 +85,11 @@ class LaunchService {
 
     return cleaned.isEmpty ? null : cleaned;
   }
+
+  /// One of the policy pages served next to the web app - "terms",
+  /// "privacy", "refund" or "contact".
+  static Future<bool> policy(String page) =>
+      _open("https://batasariapp.com/$page.html");
 
   /// Returns false instead of throwing so callers can show a message
   /// rather than failing silently. On web this opens a new tab, which

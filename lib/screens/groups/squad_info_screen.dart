@@ -101,7 +101,7 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
       "Join my Batasari squad \"${_squad.name}\"$where.\n\n"
       "Open Batasari → Chats → Join with code, and enter: "
       "${_squad.inviteCode}\n\n"
-      "https://app.batasariapp.com",
+      "https://batasariapp.com",
     );
   }
 
