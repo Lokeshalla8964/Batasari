@@ -1,0 +1,77 @@
+<!--META {
+  "title": "Delete your account – Batasari",
+  "description": "How to delete your Batasari account and data: from the app, or by sending a request here. What is deleted and how long it takes.",
+  "path": "/delete-account.html"
+} -->
+
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">Your data</span>
+    <h1>Delete your Batasari account</h1>
+    <p class="lead">You can have your account and your data deleted at any time, from the app or from this page. It can't be undone.</p>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container contact-layout">
+    <div class="card">
+      <h2 style="margin-top:0">Ask for your account to be deleted</h2>
+      <p>Use the email address or mobile number you sign in with, so we can find the right account. We reply by email to confirm.</p>
+      <form class="form" id="contact-form" novalidate>
+        <input type="hidden" name="topic" value="account">
+        <div class="row-2">
+          <div class="field">
+            <label for="name">Your name</label>
+            <input id="name" name="name" type="text" autocomplete="name" maxlength="80" required>
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="email" maxlength="200" required>
+          </div>
+        </div>
+        <div class="field">
+          <label for="message">Message</label>
+          <textarea id="message" name="message" minlength="10" maxlength="2000" required>Please delete my Batasari account and all my data. I sign in with: </textarea>
+          <p class="hint">Add the email or mobile number you sign in with, if it's different from the one above.</p>
+        </div>
+        <div class="hp" aria-hidden="true">
+          <label for="website">Leave this empty</label>
+          <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+        <div id="form-status" class="form-status" role="status" tabindex="-1"></div>
+        <div><button class="btn btn-primary" type="submit">Send deletion request</button></div>
+      </form>
+    </div>
+
+    <aside class="contact-aside">
+      <div class="card contact-item">
+        <span class="icon-box">{{icon:phone}}</span>
+        <div>
+          <h3>From the app</h3>
+          <p>Open Profile → Privacy &amp; Security → Delete my account, and confirm. The request goes straight to our team.</p>
+        </div>
+      </div>
+      <div class="card contact-item">
+        <span class="icon-box red">{{icon:alert}}</span>
+        <div>
+          <h3>What is deleted</h3>
+          <p>Your account, profile and photos, the trips and plans you posted, your join requests, posts, squad memberships and messages, expenses you added, your verification selfie, and your Premium and payment history in Batasari.</p>
+        </div>
+      </div>
+      <div class="card contact-item">
+        <span class="icon-box">{{icon:clock}}</span>
+        <div>
+          <h3>How long it takes</h3>
+          <p>Within 7 days of your request. Nothing is kept afterwards, except that Razorpay keeps its own record of any payment, as the law requires of payment companies.</p>
+        </div>
+      </div>
+      <div class="card contact-item">
+        <span class="icon-box">{{icon:mail}}</span>
+        <div>
+          <h3>Or email us</h3>
+          <p><a href="mailto:support@batasariapp.com">support@batasariapp.com</a> with the subject “Delete my account”.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>

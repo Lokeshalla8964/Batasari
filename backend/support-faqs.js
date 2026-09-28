@@ -460,9 +460,10 @@ const FAQS = [
     question: "How do I delete my account?",
     ticket: "Account Issue",
     answer:
-      "Our team deletes your account and your data on request, through " +
-      "a support ticket. You'll get a reply in My Support Tickets when " +
-      "it's done.",
+      "Open Profile → Privacy & Security → Delete my account, or use " +
+      "batasariapp.com/delete-account.html. Your profile, photos, trips, " +
+      "posts, squads and messages are deleted within 7 days, and we " +
+      "confirm when it's done. This can't be undone.",
     keywords: [
       "delete account", "delete my account", "remove account",
       "remove my account", "close account", "close my account",
