@@ -428,6 +428,34 @@ const FAQS = [
     ],
   },
   {
+    id: "get-verified",
+    question: "How do I get the Verified tick?",
+    answer:
+      "Profile -> tap \"Not verified yet\" -> Get verified. Write the code " +
+      "shown on a piece of paper and take a selfie holding it. Our team " +
+      "checks it matches your profile photo - usually within 1-2 days - " +
+      "and the tick appears on its own. No ID documents are needed, and " +
+      "the selfie is only seen by the Batasari team.",
+    keywords: [
+      "verified", "verify", "verification", "blue tick", "tick", "badge",
+      "get verified", "trusted", ["verified", "how"],
+    ],
+  },
+  {
+    id: "travel-again",
+    question: "What does \"would travel with them again\" mean?",
+    answer:
+      "After a trip, people who went together can say whether they'd " +
+      "travel with each other again. Only the yeses are shown - as a count " +
+      "on someone's About me - so it's a sign of a good travel companion, " +
+      "never a public complaint. Open a finished trip to answer for the " +
+      "people you went with.",
+    keywords: [
+      "travel again", "would travel", "feedback", "review", "reviews",
+      "rating", "ratings", "rate", "after trip",
+    ],
+  },
+  {
     id: "delete-account",
     question: "How do I delete my account?",
     ticket: "Account Issue",
