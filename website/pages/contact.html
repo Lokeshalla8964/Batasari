@@ -1,0 +1,93 @@
+<!--META {
+  "title": "Contact & Support – Batasari",
+  "description": "Get help with Batasari: ask Dari in the app, raise a support ticket, send us a message or email support@batasariapp.com.",
+  "path": "/contact.html",
+  "nav": "contact"
+} -->
+
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">Contact &amp; support</span>
+    <h1>We're here to help</h1>
+    <p class="lead">Questions about a trip, Premium, a payment or your account – send us a message and we'll reply by email within 1–2 business days.</p>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container contact-layout">
+    <div class="card">
+      <form class="form" id="contact-form" novalidate>
+        <div class="row-2">
+          <div class="field">
+            <label for="name">Your name</label>
+            <input id="name" name="name" type="text" autocomplete="name" maxlength="80" required>
+          </div>
+          <div class="field">
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" autocomplete="email" maxlength="200" required>
+          </div>
+        </div>
+        <div class="field">
+          <label for="topic">What's it about?</label>
+          <select id="topic" name="topic">
+            <option value="general">A question about Batasari</option>
+            <option value="premium">Premium</option>
+            <option value="payment">A payment or refund</option>
+            <option value="account">My account</option>
+            <option value="safety">Safety or reporting someone</option>
+            <option value="partnership">Partnership or business</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="message">Message</label>
+          <textarea id="message" name="message" minlength="10" maxlength="2000" required></textarea>
+          <p class="hint">For a payment, include the date and amount. Please don't share card details, OTPs or your UPI PIN – we will never ask for them.</p>
+        </div>
+        <div class="hp" aria-hidden="true">
+          <label for="website">Leave this empty</label>
+          <input id="website" name="website" type="text" tabindex="-1" autocomplete="off">
+        </div>
+        <div id="form-status" class="form-status" role="status" tabindex="-1"></div>
+        <div><button class="btn btn-primary" type="submit">Send message</button></div>
+      </form>
+    </div>
+
+    <aside class="contact-aside">
+      <div class="card contact-item">
+        <span class="icon-box"><img src="/assets/dari.png" alt="" width="28" height="28" style="border-radius:8px"></span>
+        <div>
+          <h3>Fastest: ask Dari</h3>
+          <p>In the app, Profile → Help &amp; Support → Ask Dari. Instant answers, any time – and a support ticket for anything it can't solve.</p>
+        </div>
+      </div>
+      <div class="card contact-item">
+        <span class="icon-box">{{icon:mail}}</span>
+        <div>
+          <h3>Email</h3>
+          <p><a href="mailto:support@batasariapp.com">support@batasariapp.com</a></p>
+        </div>
+      </div>
+      <div class="card contact-item">
+        <span class="icon-box">{{icon:clock}}</span>
+        <div>
+          <h3>Response times</h3>
+          <p>Messages and email: 1–2 business days. Support tickets in the app: within 24 hours, or 4 hours with Premium.</p>
+        </div>
+      </div>
+      <div class="card contact-item">
+        <span class="icon-box red">{{icon:alert}}</span>
+        <div>
+          <h3>In an emergency</h3>
+          <p>Call <a href="tel:112">112</a> first. The app's Safety screen has it one tap away.</p>
+        </div>
+      </div>
+      <div class="card contact-item">
+        <span class="icon-box">{{icon:building}}</span>
+        <div>
+          <h3>Business address</h3>
+          <p>Batasari<br>Plot-175/A, Addagutta Society<br>Kukatpally<br>Hyderabad, Telangana 500085<br>India</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+</section>
