@@ -1475,6 +1475,19 @@ async function deleteAccount(target){
     const w = look.who;
     const nl = String.fromCharCode(10);
 
+    // A website request can name anyone's email - the form can't prove
+    // who sent it. Only the owner of that inbox can confirm it.
+    if (target.email && !confirm([
+      "Anyone can type any email into the website form.",
+      "",
+      "Have you emailed " + target.email + " and had a reply FROM that",
+      "address confirming they want their account deleted?",
+      "",
+      "OK = yes, they confirmed.  Cancel = not yet (use Reply by email first).",
+    ].join(nl))) {
+      return false;
+    }
+
     const sure = confirm([
       "Delete this account for good?",
       "",
