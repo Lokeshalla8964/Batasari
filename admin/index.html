@@ -95,6 +95,11 @@
   .vnone { display:flex; align-items:center; justify-content:center;
     color:var(--muted); font-size:12px; background:#F8FAFC; }
   .vphoto figcaption { font-size:11.5px; color:var(--muted); margin-top:4px; }
+  dialog { border:none; border-radius:18px; padding:20px; width:min(520px, calc(100vw - 32px));
+    box-shadow:0 20px 60px rgba(0,0,0,.25); }
+  dialog::backdrop { background:rgba(15,23,42,.45); }
+  dialog h2 { margin:0 0 4px; font-size:18px; }
+  .pre { white-space:pre-wrap; font-size:13px; margin-top:8px; color:var(--ink); }
 </style>
 </head>
 <body>
@@ -192,6 +197,7 @@
     <div class="tabs" id="tabs"></div>
     <div class="row mb-10">
       <button id="auto-resolve">Auto-answer simple tickets</button>
+      <button id="report-problem" title="Something broken in the app, website or payments? Tell the admin.">Report a problem</button>
       <div class="small" id="auto-msg"></div>
     </div>
     <div class="row mb-12">
@@ -203,7 +209,11 @@
   </div>
 
   <div id="view-ticket" class="hide">
-    <button id="back-to-list" class="mb-14">← All tickets</button>
+    <div class="row mb-14">
+      <button id="back-to-list">← All tickets</button>
+      <div class="grow"></div>
+      <button id="report-from-ticket" title="This ticket shows a bug or outage - tell the admin">Report as a problem</button>
+    </div>
 
     <div class="card mb-14">
       <div id="t-subject" class="h-sub"></div>
@@ -260,6 +270,41 @@
   <div id="boot" class="empty">Loading…</div>
 </div>
 
+<!-- Report a problem: reaches the admin by email and in the Problems tab. -->
+<dialog id="problem-dialog">
+  <h2>Report a problem</h2>
+  <p class="small muted">Something broken in the app, the website, payments or this portal? The admin gets it by email straight away.</p>
+  <div class="field-gap"><input id="p-summary" maxlength="200" placeholder="What's wrong, in a few words"></div>
+  <div class="field-gap"><textarea id="p-detail" placeholder="What happened, where, and how to see it. Include the traveller's email if it's about them."></textarea></div>
+  <div class="fields">
+    <div>
+      <div class="lab">Where</div>
+      <select id="p-area">
+        <option value="app">The app</option>
+        <option value="website">The website</option>
+        <option value="payments">Payments / Premium</option>
+        <option value="portal">This staff portal</option>
+        <option value="backend">Server / everything slow or down</option>
+        <option value="other">Something else</option>
+      </select>
+    </div>
+    <div>
+      <div class="lab">How bad</div>
+      <select id="p-severity">
+        <option value="normal">Normal</option>
+        <option value="high">High - many people affected</option>
+        <option value="critical">Critical - payments or the whole app down</option>
+        <option value="low">Low - small or cosmetic</option>
+      </select>
+    </div>
+  </div>
+  <div class="err" id="p-err"></div>
+  <div class="row mt-11">
+    <button id="p-send" class="primary">Send to admin</button>
+    <button id="p-cancel">Cancel</button>
+  </div>
+</dialog>
+
 <script type="module">
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -275,7 +320,7 @@ function show(id){ views.forEach(v => $(v).classList.toggle("hide", v !== id)); 
 
 let email = "", filter = "mine", tickets = [], current = null;
 let pageSize = 50, watchTimer = null, lastSeenCount = null;
-let me = null, staff = [];
+let me = null, staff = [], myRole = null;
 
 const STATUSES = {
   open:        ["Open",        "#DC2626", "#FEE2E2"],
@@ -414,6 +459,8 @@ async function start(){
   if (!(await passedTwoFactor())) {
     return;
   }
+
+  myRole = role.role;
 
   $("avail-wrap").classList.remove("hide");
   $("avail").checked = role.available;
@@ -601,10 +648,10 @@ $("mfa-out").onclick = async () => {
 };
 
 $("avail").onchange = async (e) => {
-  const { error } = await db.from("user_roles")
-    .update({ available: e.target.checked }).eq("user_id", me.id);
-  if (error) {
-    alert("Could not change availability: " + error.message);
+  const { data: saved, error } = await db.from("user_roles")
+    .update({ available: e.target.checked }).eq("user_id", me.id).select("user_id");
+  if (error || !saved?.length) {
+    alert("Could not change availability: " + (error?.message ?? "not saved"));
     e.target.checked = !e.target.checked;
   }
 };
@@ -626,6 +673,7 @@ function drawTabs(){
     ["partners", "Partners"],
     ["verify", "Verifications"],
     ["website", "Website messages"],
+    ...(myRole === "admin" ? [["problems", "Problems"]] : []),
   ];
   $("tabs").innerHTML = options.map(([k,l]) =>
     `<button class="tab ${k===filter?"on":""}" data-f="${k}">${l}</button>`).join("");
@@ -683,9 +731,46 @@ async function loadTeam(){
 
   const unassigned = (live ?? []).filter(t => !t.assigned_to).length;
 
+  const isAdmin = myRole === "admin";
+
+  // Invites not yet taken up - admins only.
+  let invites = [];
+  if (isAdmin) {
+    const { data } = await db.from("staff_allowlist")
+      .select("email, role, added_at").is("claimed_at", null)
+      .order("added_at", { ascending: false });
+    invites = data ?? [];
+  }
+
+  const addForm = isAdmin ? `<div class="card mb-12">
+      <div class="bold">Add a staff member</div>
+      <div class="small muted mb-10">They sign in here with the same email they use in the Batasari app.</div>
+      <div class="row">
+        <input id="add-email" type="email" placeholder="their@email.com" class="grow-1" style="width:auto;min-width:200px">
+        <select id="add-role" style="width:auto">
+          <option value="support">Support</option>
+          <option value="admin">Admin</option>
+        </select>
+        <button id="add-staff" class="primary">Add</button>
+      </div>
+      <div class="small" id="add-msg" style="margin-top:8px"></div>
+    </div>` : "";
+
+  const inviteList = invites.length ? `<div class="bold mb-8">Waiting to sign up</div>` +
+    invites.map(i => `<div class="card mb-8">
+      <div class="rowline">
+        <div class="grow-1">
+          <div><b>${esc(i.email)}</b></div>
+          <div class="small">${esc(i.role)} · invited ${when(i.added_at)} · gets access when they sign up in the Batasari app with this email</div>
+        </div>
+        <button class="small" data-cancel="${esc(i.email)}">Cancel invite</button>
+      </div>
+    </div>`).join("") + `<div class="bold mb-8" style="margin-top:14px">Team</div>` : "";
+
   $("list").innerHTML =
+    addForm + inviteList +
     (unassigned > 0
-      ? `<button class="card mb-10">
+      ? `<div class="card mb-10">
            <b>${unassigned}</b> ticket${unassigned === 1 ? "" : "s"}
            waiting with nobody assigned.
          </div>`
@@ -693,28 +778,82 @@ async function loadTeam(){
     staff.map(s => {
       const open = loadBy[s.user_id] ?? 0;
       const late = overdueBy[s.user_id] ?? 0;
+      const mine = s.user_id === me.id;
 
-      return `<button class="card mb-8">
+      return `<div class="card mb-8">
         <div class="rowline">
           <div class="grow-1">
             <div><b>${esc(s.email ?? "")}</b>${
-              s.user_id === me.id ? ' <span class="small">(you)</span>' : ""}</div>
+              mine ? ' <span class="small">(you)</span>' : ""}</div>
             <div class="small">${esc(s.role ?? "")} ·
               ${s.available ? "on shift" : "off shift"}</div>
           </div>
           <div class="right">
             <div><b>${open}</b> <span class="small">live</span></div>
             ${late > 0
-              ? `<button class="small danger">${late} overdue</div>`
+              ? `<div class="small danger">${late} overdue</div>`
               : ""}
           </div>
+          ${isAdmin && !mine
+            ? `<button class="small danger" data-remove="${s.user_id}" data-email="${esc(s.email ?? "")}">Remove</button>`
+            : ""}
         </div>
       </div>`;
     }).join("");
 
   if (!staff.length) {
-    $("list").innerHTML = '<div class="empty">No staff found.</div>';
+    $("list").innerHTML += '<div class="empty">No staff found.</div>';
   }
+
+  if (!isAdmin) return;
+
+  $("add-staff").onclick = async () => {
+    const emailValue = $("add-email").value.trim();
+    const roleValue = $("add-role").value;
+
+    if (!emailValue) { $("add-msg").textContent = "Enter their email."; return; }
+
+    if (roleValue === "admin" &&
+        !confirm("Make " + emailValue + " an admin? Admins can delete accounts and manage the team.")) {
+      return;
+    }
+
+    $("add-staff").disabled = true;
+    const { data: outcome, error: addErr } = await db.rpc("admin_add_staff",
+      { p_email: emailValue, p_role: roleValue });
+    $("add-staff").disabled = false;
+
+    if (addErr) {
+      $("add-msg").className = "small danger";
+      $("add-msg").textContent = addErr.message;
+      return;
+    }
+
+    alert(outcome === "added"
+      ? emailValue + " is on the team. They can sign in now at staff.batasariapp.com with that email, and will set up an authenticator app the first time."
+      : "Invite saved. " + emailValue + " doesn't have a Batasari account yet - they sign up in the Batasari app (or app.batasariapp.com) with this email, then sign in here.");
+
+    loadTeam();
+  };
+
+  [...$("list").querySelectorAll("button[data-remove]")].forEach(b => {
+    b.onclick = async () => {
+      if (!confirm("Remove " + b.dataset.email + " from the team? They lose access to this portal at once, and their open tickets go to whoever is on shift.")) return;
+      const { error: rmErr } = await db.rpc("admin_remove_staff", { p_user_id: b.dataset.remove });
+      if (rmErr) { alert("Could not remove: " + rmErr.message); return; }
+      const { data: team } = await db.from("staff_directory").select("*");
+      staff = team ?? [];
+      loadTeam();
+    };
+  });
+
+  [...$("list").querySelectorAll("button[data-cancel]")].forEach(b => {
+    b.onclick = async () => {
+      const { error: cErr } = await db.rpc("admin_cancel_invite", { p_email: b.dataset.cancel });
+      if (cErr) { alert("Could not cancel: " + cErr.message); return; }
+      loadTeam();
+    };
+  });
 }
 
 // ============================================================
@@ -1166,6 +1305,142 @@ async function loadWebsiteMessages(){
 }
 
 // ============================================================
+// PROBLEMS (admin only)
+// ============================================================
+
+const PROBLEM_SEVERITY = {
+  critical: ["Critical", "#B91C1C", "#FEE2E2"],
+  high:     ["High",     "#B45309", "#FEF3C7"],
+  normal:   ["Normal",   "#1D4ED8", "#DBEAFE"],
+  low:      ["Low",      "#475569", "#F1F5F9"],
+};
+
+const PROBLEM_STATUS = [
+  ["new", "New"],
+  ["investigating", "Looking into it"],
+  ["fixed", "Fixed"],
+  ["wontfix", "Won't fix"],
+];
+
+/// Everything that went wrong, in one list: problems staff reported,
+/// failures the server noticed itself (payments, crashes, the contact
+/// form), and bugs Dari spotted. Each one was also emailed to the
+/// admins when it arrived. bug_reports is admin-only in the database.
+async function loadProblems(){
+  show("view-list");
+  $("list").innerHTML = '<div class="empty">Loading…</div>';
+
+  const { data: rows, error } = await db.from("bug_reports")
+    .select("*").order("created_at", { ascending: false }).limit(200);
+
+  if (error) {
+    $("list").innerHTML = `<div class="empty">Could not load problems: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  if (!rows || !rows.length) {
+    $("list").innerHTML = '<div class="empty">No problems reported. When staff report one, or the server notices a failure (payments, crashes, the contact form), it appears here and you get an email.</div>';
+    return;
+  }
+
+  const rank = { new:0, investigating:1, fixed:2, wontfix:3 };
+  rows.sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9));
+
+  const from = { staff: "Reported by staff", backend: "Noticed by the server", dari: "Noticed by Dari" };
+
+  $("list").innerHTML = rows.map(r => {
+    const [label, fg, bg] = PROBLEM_SEVERITY[r.severity] ?? PROBLEM_SEVERITY.normal;
+    return `<div class="card mb-8" style="${r.status === "fixed" || r.status === "wontfix" ? "opacity:.6" : ""}">
+      <div class="rowline">
+        <div class="grow-1">
+          <div class="subject">${esc(r.summary)}</div>
+          <div class="meta">${esc(from[r.source] ?? r.source ?? "")} · ${esc(r.area ?? "")} · ${when(r.created_at)}${r.ticket_id ? " · linked to a ticket" : ""}</div>
+        </div>
+        <div class="right">
+          <span class="pill" style="color:${fg};background:${bg}">${label}</span>
+        </div>
+      </div>
+      ${r.detail ? `<div class="pre">${esc(r.detail)}</div>` : ""}
+      <div class="row" style="margin-top:10px">
+        <select data-problem="${r.id}" style="width:auto">
+          ${PROBLEM_STATUS.map(([v, l]) => `<option value="${v}" ${v === r.status ? "selected" : ""}>${l}</option>`).join("")}
+        </select>
+      </div>
+    </div>`;
+  }).join("");
+
+  [...$("list").querySelectorAll("select[data-problem]")].forEach(sel => {
+    sel.onchange = async () => {
+      const { error: upErr } = await db.from("bug_reports")
+        .update({ status: sel.value, triaged_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq("id", sel.dataset.problem);
+      if (upErr) { alert("Could not update: " + upErr.message); return; }
+      loadProblems();
+    };
+  });
+}
+
+let problemTicketId = null;
+
+function openProblemDialog(prefill = "", ticketId = null){
+  problemTicketId = ticketId;
+  $("p-summary").value = prefill;
+  $("p-detail").value = "";
+  $("p-area").value = "app";
+  $("p-severity").value = "normal";
+  $("p-err").textContent = "";
+  $("problem-dialog").showModal();
+}
+
+$("report-problem").onclick = () => openProblemDialog();
+$("report-from-ticket").onclick = () =>
+  openProblemDialog(current?.subject ?? "", current?.id ?? null);
+$("p-cancel").onclick = () => $("problem-dialog").close();
+
+$("p-send").onclick = async () => {
+  const summary = $("p-summary").value.trim();
+
+  if (summary.length < 4) {
+    $("p-err").textContent = "Describe the problem in a few words.";
+    return;
+  }
+
+  const { data: { session } } = await db.auth.getSession();
+
+  if (!session) { $("p-err").textContent = "Session expired. Sign in again."; return; }
+
+  $("p-send").disabled = true;
+
+  try {
+    const r = await fetch(API_BASE + "/api/staff/report-problem", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        accessToken: session.access_token,
+        summary,
+        detail: $("p-detail").value.trim(),
+        area: $("p-area").value,
+        severity: $("p-severity").value,
+        ticketId: problemTicketId,
+      }),
+    });
+    const j = await r.json();
+
+    if (!r.ok || !j.success) {
+      $("p-err").textContent = j.message ?? "Could not send.";
+      return;
+    }
+
+    $("problem-dialog").close();
+    alert("Sent. The admin has been told.");
+  } catch (e) {
+    $("p-err").textContent = "Server unreachable. Try again, or message the admin directly.";
+  } finally {
+    $("p-send").disabled = false;
+  }
+};
+
+// ============================================================
 // ACCOUNT DELETION
 // ============================================================
 
@@ -1244,6 +1519,10 @@ async function load(){
 
   if (filter === "website") {
     return loadWebsiteMessages();
+  }
+
+  if (filter === "problems") {
+    return loadProblems();
   }
 
   show("view-list");

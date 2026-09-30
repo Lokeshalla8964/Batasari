@@ -16,6 +16,7 @@
 // stolen staff password alone must not be able to delete accounts.
 
 const { createClient } = require("@supabase/supabase-js");
+const { alertOwner } = require("./alerts.js");
 
 const BUCKETS = ["avatars", "travel-posts", "verifications", "chat-photos"];
 
@@ -181,6 +182,13 @@ function registerAccountDeletion(app) {
 
       if (delErr) {
         console.error("delete-account: deleteUser failed:", delErr.message);
+
+        await alertOwner({
+          summary: "An account deletion failed",
+          detail: `User: ${target.id}\nError: ${delErr.message}`,
+          area: "accounts",
+          severity: "high",
+        });
         return res.status(500).json({
           success: false,
           message: `Photos removed (${files}), but the account could not be deleted: ${delErr.message}`,
@@ -192,6 +200,13 @@ function registerAccountDeletion(app) {
       return res.json({ success: true, who, filesRemoved: files });
     } catch (e) {
       console.error("delete-account failed:", e.message);
+
+      await alertOwner({
+        summary: "An account deletion failed while removing photos",
+        detail: `User: ${target.id}\nError: ${e.message}`,
+        area: "accounts",
+        severity: "high",
+      });
       return res.status(500).json({
         success: false,
         message: "Could not remove their photos: " + e.message,
