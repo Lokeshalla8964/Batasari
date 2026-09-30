@@ -2229,6 +2229,17 @@ app.use((req, res) => {
 // ============================================================
 
 app.use(async (err, req, res, next) => {
+  // A bad request (malformed JSON, a body too large) is the caller's
+  // mistake, not a failure worth waking the owner for.
+  const status = Number(err?.status || err?.statusCode) || 500;
+
+  if (status < 500) {
+    return res.status(status).json({
+      success: false,
+      message: "Bad request.",
+    });
+  }
+
   console.error("Backend error:", err);
 
   await alertOwner({
