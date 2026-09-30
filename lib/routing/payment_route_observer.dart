@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 
-import 'route_names.dart';
+import 'app_routes.dart';
 
 /// Tracks which named routes are on the stack so the global support-chat
-/// bubble (`SupportChatBubble`) knows to hide itself over payment screens
-/// and its own chat screen.
+/// bubble (`SupportChatBubble`) shows only on the main tabs.
 ///
 /// Watches `didReplace` as well as push/pop: both `PaymentScreen`s reach
 /// their next screen via `Navigator.pushReplacement`, and so does
@@ -18,10 +17,12 @@ class PaymentRouteObserver extends NavigatorObserver {
   void _recompute() {
     final top = _stack.isEmpty ? null : _stack.last;
 
-    hideBubble.value =
-        top == kPaymentRouteName ||
-        top == kSupportChatRouteName ||
-        top == kSquadChatRouteName;
+    // Dari floats only over the five main tabs. Anything opened on top
+    // of them - terms, forms, trip details, chats, payment, pop-ups -
+    // is a screen with its own job, where a floating button only gets
+    // in the way (and on legal pages, looks like part of the text).
+    // Help & Support still has its own "Ask Dari" button.
+    hideBubble.value = !AppRoutes.tabPaths.contains(top);
   }
 
   @override

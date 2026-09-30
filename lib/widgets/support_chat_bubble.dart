@@ -8,9 +8,8 @@ import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 
 /// Mounted once in `main.dart`'s `MaterialApp.builder`, above the
-/// Navigator - visible on every screen the app reaches through it,
-/// except payment screens, its own chat screen (see
-/// `PaymentRouteObserver`), and anywhere before sign-in (splash,
+/// Navigator - visible only on the five main tabs (see
+/// `PaymentRouteObserver`), and never before sign-in (splash,
 /// onboarding, login/OTP) - there is no account yet to escalate a
 /// ticket under.
 ///
