@@ -14,6 +14,7 @@
 // per-address limit of a few messages every ten minutes.
 
 const { createClient } = require("@supabase/supabase-js");
+const { alertOwner } = require("./alerts.js");
 
 const TOPICS = new Set([
   "general",
@@ -94,6 +95,13 @@ function registerContact(app) {
 
     if (error) {
       console.error("contact_messages insert failed:", error.message);
+
+      await alertOwner({
+        summary: "Website contact form is failing",
+        detail: `Messages from batasariapp.com can't be saved.\nError: ${error.message}`,
+        area: "website",
+        severity: "high",
+      });
       return res.status(500).json({
         success: false,
         message:

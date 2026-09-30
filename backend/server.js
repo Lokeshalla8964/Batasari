@@ -298,6 +298,11 @@ registerNearby(app);
 const { registerContact } = require("./contact.js");
 registerContact(app);
 
+// Problems reach the owner: saved for the staff portal's Problems tab
+// and emailed to the admins (see alerts.js).
+const { alertOwner, registerProblemReports } = require("./alerts.js");
+registerProblemReports(app);
+
 // Staff carry out account deletion requests (admin + two-step only).
 const { registerAccountDeletion } = require("./account-deletion.js");
 registerAccountDeletion(app);
@@ -604,6 +609,16 @@ app.post("/api/payment/create-order", async (req, res) => {
     console.error("Full Error:", error);
     console.error("==============================================");
 
+    await alertOwner({
+      summary:
+        error.statusCode === 401
+          ? "Payments are down: Razorpay rejected the API keys"
+          : "Payments: Razorpay could not create an order",
+      detail: `Reason: ${reason}\nCode: ${apiError.code || "-"}\nHTTP status: ${error.statusCode || "-"}`,
+      area: "payments",
+      severity: error.statusCode === 401 ? "critical" : "high",
+    });
+
     return res.status(500).json({
       success: false,
       message: "Failed to create Razorpay order.",
@@ -817,6 +832,13 @@ async function fulfillPayment(razorpay_order_id, razorpay_payment_id) {
       razorpay_order_id,
       razorpay_payment_id
     );
+
+    await alertOwner({
+      summary: "Payment received but its record could not be saved",
+      detail: `Order: ${razorpay_order_id}\nPayment: ${razorpay_payment_id}\nError: ${bookingErr.message}`,
+      area: "payments",
+      severity: "critical",
+    });
   }
 
   // Grant membership if this order was stamped for it at creation
@@ -915,6 +937,13 @@ async function fulfillPayment(razorpay_order_id, razorpay_payment_id) {
             upsertErr.message,
             razorpay_order_id
           );
+
+          await alertOwner({
+            summary: "Paid for Premium but Premium was not turned on",
+            detail: `Order: ${razorpay_order_id}\nPayment: ${razorpay_payment_id}\nError: ${upsertErr.message}\n\nTurn on their Premium by hand, or refund in Razorpay.`,
+            area: "payments",
+            severity: "critical",
+          });
         } else {
           membershipGranted = true;
         }
@@ -925,6 +954,13 @@ async function fulfillPayment(razorpay_order_id, razorpay_payment_id) {
       "Could not fetch order notes / grant membership:",
       notesErr.message
     );
+
+    await alertOwner({
+      summary: "Payment received but Premium could not be checked or granted",
+      detail: `Order: ${razorpay_order_id}\nPayment: ${razorpay_payment_id}\nError: ${notesErr.message}`,
+      area: "payments",
+      severity: "critical",
+    });
   }
 
   return { bookingReference, membershipGranted };
@@ -1012,6 +1048,13 @@ app.post("/api/payment/verify", async (req, res) => {
   } catch (error) {
     console.error("Payment verification error:", error);
 
+    await alertOwner({
+      summary: "Payment verification failed with an error",
+      detail: String(error?.stack || error),
+      area: "payments",
+      severity: "high",
+    });
+
     return res.status(500).json({
       success: false,
       verified: false,
@@ -1040,6 +1083,13 @@ app.post("/api/webhook/razorpay", async (req, res) => {
 
   if (!secret) {
     console.error("RAZORPAY_WEBHOOK_SECRET is not set - webhook ignored");
+
+    await alertOwner({
+      summary: "Razorpay webhook secret is missing on the server",
+      detail: "Set RAZORPAY_WEBHOOK_SECRET in Vercel (backend project). Until then, payments rely on the app's own confirmation only.",
+      area: "payments",
+      severity: "high",
+    });
     return res.status(503).json({ ok: false });
   }
 
@@ -1086,6 +1136,13 @@ app.post("/api/webhook/razorpay", async (req, res) => {
     } catch (err) {
       // 500 makes Razorpay retry later, which is what we want.
       console.error("WEBHOOK FULFIL FAILED", payment.id, err.message);
+
+      await alertOwner({
+        summary: "Razorpay webhook: a paid payment could not be processed",
+        detail: `Payment: ${payment.id}\nError: ${err.message}\n\nRazorpay will retry automatically.`,
+        area: "payments",
+        severity: "critical",
+      });
       return res.status(500).json({ ok: false });
     }
   }
@@ -2171,8 +2228,15 @@ app.use((req, res) => {
 // ERROR HANDLER
 // ============================================================
 
-app.use((err, req, res, next) => {
+app.use(async (err, req, res, next) => {
   console.error("Backend error:", err);
+
+  await alertOwner({
+    summary: `Server error on ${req.method} ${req.path}`,
+    detail: String(err?.stack || err).slice(0, 3000),
+    area: "backend",
+    severity: "high",
+  });
 
   res.status(500).json({
     success: false,
