@@ -471,6 +471,16 @@ class AuthService {
         return "Phone sign-in is not set up yet. Please use email.";
       }
 
+      // The SMS service refused (a number it can't text yet, a carrier
+      // block...). Its own wording is technical - Twilio error codes and
+      // links - and says nothing a traveller can act on.
+      if (message.contains("error sending") ||
+          message.contains("sms_send_failed") ||
+          message.contains("unverified")) {
+        return "We couldn't text a code to this number right now. "
+            "Please sign in with email instead.";
+      }
+
       return error.message;
     }
 

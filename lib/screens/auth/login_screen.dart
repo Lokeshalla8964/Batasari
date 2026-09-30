@@ -39,9 +39,9 @@ class _LoginScreenState extends State<LoginScreen> {
   /// in case that is not set up yet.
   bool useEmail = true;
 
-  /// Phone sign-in needs a paid SMS provider in Supabase Auth. Turn this
-  /// on once one is set up.
-  static const bool _phoneSignInEnabled = false;
+  /// Phone sign-in texts the code through Twilio (Supabase Auth ->
+  /// Phone). Each text costs money; email codes are free.
+  static const bool _phoneSignInEnabled = true;
 
   bool isLoading = false;
 
