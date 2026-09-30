@@ -49,7 +49,7 @@ class SignInRequired extends StatelessWidget {
                 ),
                 const SizedBox(height: 8),
                 const Text(
-                  "It takes a minute - we email you a code, no password. "
+                  "It takes a minute - we send you a code by email or text, no password. "
                   "Your trips, squads and chats stay with your account.",
                   textAlign: TextAlign.center,
                   style: TextStyle(color: AppTheme.muted, height: 1.45),
