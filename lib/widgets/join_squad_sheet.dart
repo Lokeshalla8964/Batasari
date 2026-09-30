@@ -43,7 +43,7 @@ class _JoinSquadSheetState extends State<JoinSquadSheet> {
     final code = _code.text.trim().toUpperCase();
 
     if (code.length < 6) {
-      setState(() => _error = "Invite codes are 6 characters");
+      setState(() => _error = "Invite codes are 6 or 8 characters");
       return;
     }
 
@@ -100,7 +100,7 @@ class _JoinSquadSheetState extends State<JoinSquadSheet> {
             autofocus: true,
             textAlign: TextAlign.center,
             textCapitalization: TextCapitalization.characters,
-            maxLength: 6,
+            maxLength: 8,
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r"[A-Za-z0-9]")),
             ],

@@ -116,14 +116,31 @@ function registerAccountDeletion(app) {
       });
     }
 
-    // Whose account.
-    let query = db.from("profiles").select("id, full_name, email, phone, created_at");
-    query = userId
-      ? query.eq("id", userId)
-      : // Case-insensitive but exact: _ and % are wildcards to ilike.
-        query.ilike("email", String(email).trim().replace(/[\\%_]/g, "\\$&"));
+    // Whose account. By email, it's the sign-in email - which only its
+    // owner can use - never the profile's email field, which anyone can
+    // set to someone else's address.
+    let targetId = userId;
 
-    const { data: matches, error: findErr } = await query.limit(2);
+    if (!targetId) {
+      const { data: found, error: lookupErr } = await db.rpc(
+        "auth_user_id_by_email",
+        { p_email: String(email) }
+      );
+
+      if (lookupErr) {
+        return res.status(500).json({ success: false, message: lookupErr.message });
+      }
+
+      targetId = found;
+    }
+
+    const { data: matches, error: findErr } = targetId
+      ? await db
+          .from("profiles")
+          .select("id, full_name, email, phone, created_at")
+          .eq("id", targetId)
+          .limit(2)
+      : { data: [], error: null };
 
     if (findErr) {
       return res.status(500).json({ success: false, message: findErr.message });

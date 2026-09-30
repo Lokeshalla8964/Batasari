@@ -155,6 +155,14 @@ class SquadService {
       params: {"p_code": code.trim()},
     );
 
+    // A wrong code comes back empty rather than as an error, so the
+    // database can count wrong guesses (10 an hour, then a pause).
+    if (id == null) {
+      throw const PostgrestException(
+        message: "That invite code does not match a group.",
+      );
+    }
+
     return id as String;
   }
 
