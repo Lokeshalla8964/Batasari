@@ -253,7 +253,9 @@ async function priceOrder(
 // MIDDLEWARE
 // ============================================================
 
-app.use(cors());
+// X-Fare-Status tells the app whether train/flight fares are live, came
+// from a recent saved lookup, are genuinely none, or couldn't be checked.
+app.use(cors({ exposedHeaders: ["X-Fare-Status"] }));
 
 // IMPORTANT: any webhook route must be mounted with
 // express.raw() BEFORE the global JSON parser below. HMAC
@@ -303,6 +305,10 @@ registerContact(app);
 // and emailed to the admins (see alerts.js).
 const { alertOwner, registerProblemReports } = require("./alerts.js");
 registerProblemReports(app);
+
+// Staff remove reported posts (moderation.js).
+const { registerModeration } = require("./moderation.js");
+registerModeration(app);
 
 // Staff carry out account deletion requests (admin + two-step only).
 const { registerAccountDeletion } = require("./account-deletion.js");
@@ -1181,6 +1187,37 @@ const LIVE_PROVIDERS = {
   flight: flightProvider,
 };
 
+// Saved train/flight answers (table fare_cache, server-only).
+const FARE_CACHE_FRESH_MS = 6 * 60 * 60 * 1000;
+const FARE_CACHE_STALE_MS = 24 * 60 * 60 * 1000;
+
+async function readFareCache(key, maxAgeMs) {
+  try {
+    const { data } = await supabaseAdmin
+      .from("fare_cache")
+      .select("payload, fetched_at")
+      .eq("key", key)
+      .maybeSingle();
+
+    if (!data) return null;
+    if (Date.now() - new Date(data.fetched_at).getTime() > maxAgeMs) return null;
+
+    return Array.isArray(data.payload) ? data.payload : null;
+  } catch {
+    return null;
+  }
+}
+
+async function writeFareCache(key, payload) {
+  try {
+    await supabaseAdmin
+      .from("fare_cache")
+      .upsert({ key, payload, fetched_at: new Date().toISOString() });
+  } catch {
+    // A failed save only costs a fresh lookup next time.
+  }
+}
+
 app.get("/api/transport", async (req, res) => {
   const {
     fromCity,
@@ -1273,7 +1310,7 @@ app.get("/api/transport", async (req, res) => {
 
   const provider = LIVE_PROVIDERS[type];
 
-  if (provider && provider.isEnabled && departureDate) {
+  if (provider && departureDate) {
     const origin = resolveLocation(from);
     const dest = resolveLocation(to);
 
@@ -1282,7 +1319,26 @@ app.get("/api/transport", async (req, res) => {
     const destCode =
       type === "train" ? dest?.stationCode : dest?.airportCode;
 
-    if (originCode && destCode) {
+    // Both ends share one station/airport (Hyderabad -> Ananthagiri
+    // Hills by air, say): there is genuinely nothing to look up.
+    if (originCode && destCode && originCode === destCode) {
+      res.set("X-Fare-Status", "none");
+      return res.json([]);
+    }
+
+    if (originCode && destCode && provider.isEnabled) {
+      const cacheKey = `${type}:${originCode}:${destCode}:${departureDate}`;
+
+      // A recent answer for the same route and day is reused: the
+      // providers' free allowances are tiny (RailRadar refuses after a
+      // couple of lookups in quick succession), and fares don't change
+      // much within a few hours.
+      const fresh = await readFareCache(cacheKey, FARE_CACHE_FRESH_MS);
+      if (fresh) {
+        res.set("X-Fare-Status", fresh.length ? "cached" : "none");
+        return res.json(fresh);
+      }
+
       try {
         const searchFn =
           type === "train" ? provider.searchTrains : provider.searchFlights;
@@ -1299,14 +1355,26 @@ app.get("/api/transport", async (req, res) => {
           12000
         );
 
+        await writeFareCache(cacheKey, liveOptions);
+
+        res.set("X-Fare-Status", liveOptions.length ? "live" : "none");
         return res.json(liveOptions);
       } catch (err) {
-        console.warn(
-          `[${type}] live lookup failed, falling back to demo:`,
-          err.message
-        );
+        console.warn(`[${type}] live lookup failed:`, err.message);
+
+        // Better a few hours old than nothing.
+        const stale = await readFareCache(cacheKey, FARE_CACHE_STALE_MS);
+        if (stale && stale.length) {
+          res.set("X-Fare-Status", "cached");
+          return res.json(stale);
+        }
       }
     }
+
+    // No code for one end, the provider is off, or the lookup failed:
+    // we couldn't check - which is not the same as "no trains".
+    res.set("X-Fare-Status", "unavailable");
+    return res.json([]);
   }
 
   // Buses return nothing rather than invented fares.

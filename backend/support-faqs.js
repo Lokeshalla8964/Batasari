@@ -337,13 +337,15 @@ const FAQS = [
     id: "safety",
     chip: true,
     question: "What safety features are there?",
+    ticket: "Safety",
     answer:
       "Home -> Safety has your emergency contacts, a one-tap call to " +
       "112, and Safe mode. Nearby -> Emergency lists the closest " +
-      "hospitals and police. You can block anyone - from their trip, " +
-      "their join request or a squad's member list - and report a squad " +
-      "or a one-to-one conversation from its info screen. All of it is " +
-      "free. In an emergency, call 112 first.",
+      "hospitals and police. You can report or block anyone - from " +
+      "the ⋮ menu on their trip, their join request, a squad's member " +
+      "list or their post. Reports go to our team as urgent and are " +
+      "looked at within 30 minutes. All of it is free. In an " +
+      "emergency, call 112 first.",
     keywords: [
       "safety", "safe", "emergency", "sos", "112", "police", "danger",
       "unsafe", "harass", "harassment", "harassing", "report", "block",
@@ -354,6 +356,7 @@ const FAQS = [
     id: "scams",
     chip: true,
     question: "How do I stay safe from scams?",
+    ticket: "Safety",
     answer:
       "Never pay a stranger in advance to \"book\" a trip, a seat or a " +
       "hotel for you, and never share an OTP, your UPI PIN or bank " +
@@ -361,8 +364,9 @@ const FAQS = [
       "only after you've met, and only through Split costs in your " +
       "squad. Meet first in a public place, and tell someone at home " +
       "your plan. If anyone asks for money or pushes you to move to " +
-      "another app, report the squad or conversation from its info " +
-      "screen.",
+      "another app, report them from the ⋮ menu on their trip, request, " +
+      "post or in the squad's member list - our team treats it as " +
+      "urgent.",
     keywords: [
       "scam", "scams", "scammer", "fraud", "fake", "cheat", "cheated",
       "cheating", "suspicious", "trust", "advance", "advance payment",

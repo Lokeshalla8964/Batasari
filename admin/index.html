@@ -219,6 +219,7 @@
       <div id="t-subject" class="h-sub"></div>
       <div class="meta" id="t-meta"></div>
       <div class="meta field-gap-lg" id="t-customer"></div>
+      <div class="pills mb-10" id="t-actions"></div>
 
       <div class="fields">
         <div>
@@ -941,6 +942,13 @@ async function autoResolve(){
 }
 
 $("auto-resolve").onclick = autoResolve;
+
+// Switch on once the AI assistant is funded (see staff-assist.js).
+const AI_HELPERS_ON = false;
+if (!AI_HELPERS_ON) {
+  $("auto-resolve").classList.add("hide");
+  $("suggest-reply").classList.add("hide");
+}
 
 /// The category-specific answers, which are what the reviewer is
 /// actually deciding on - how many buses, how many rooms, what permit.
@@ -1758,6 +1766,41 @@ async function loadCustomer(userId, forTicket){
   }
 }
 
+/// Buttons for what this ticket is about. A post report carries the
+/// post's id (see PostService.report in the app): offer to remove it.
+function drawTicketActions(ticket){
+  const box = $("t-actions");
+  box.innerHTML = "";
+
+  const postId = /Post id: ([0-9a-f-]{36})/i.exec(ticket.body ?? "")?.[1];
+
+  if (postId) {
+    const b = document.createElement("button");
+    b.className = "small danger";
+    b.textContent = "Remove reported post";
+    b.onclick = async () => {
+      if (!confirm("Remove this post and its photo for everyone? This can't be undone.")) return;
+      const { data: { session } } = await db.auth.getSession();
+      if (!session) { alert("Session expired. Sign in again."); return; }
+      b.disabled = true;
+      try {
+        const r = await fetch(API_BASE + "/api/staff/remove-post", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ accessToken: session.access_token, postId }),
+        });
+        const j = await r.json();
+        if (!r.ok || !j.success) { alert(j.message ?? "Could not remove it."); b.disabled = false; return; }
+        b.textContent = j.alreadyGone ? "Post already removed" : "Post removed";
+      } catch (e) {
+        alert("Server unreachable. Try again.");
+        b.disabled = false;
+      }
+    };
+    box.appendChild(b);
+  }
+}
+
 async function openTicket(id){
   current = tickets.find(t => t.id === id);
   if (!current) return;
@@ -1778,6 +1821,7 @@ async function openTicket(id){
   $("t-meta").style.color = overdue ? "var(--danger)" : "";
 
   loadCustomer(current.user_id, id);
+  drawTicketActions(current);
 
   $("t-status").value = current.status;
   $("t-priority").value = current.priority ?? "normal";
