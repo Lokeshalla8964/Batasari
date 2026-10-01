@@ -492,7 +492,7 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
             ? null
             : "${_money(_busPP!.$1)} – ${_money(_busPP!.$2)}",
         note: _busPP == null
-            ? "Estimate needs a trip starting in Hyderabad"
+            ? "No estimate for this route yet · tap to compare bus sites"
             : "Express to AC sleeper · tap to compare sites",
         live: false,
         onTap: () => BookBusSheet.show(
@@ -507,7 +507,7 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
         name: "Self-drive car",
         value: _carPP == null ? null : _money(_carPP!),
         note: _carPP == null
-            ? "Estimate needs a trip starting in Hyderabad"
+            ? "No estimate for this route yet"
             : "Fuel and tolls, split ${_travellers < _carSeats ? _travellers : _carSeats} to a car",
         live: false,
       ),
@@ -793,26 +793,31 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
                               color: AppTheme.ink,
                             ),
                           ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: live
-                                  ? const Color(0xFFE6F6EE)
-                                  : const Color(0xFFF1F2F5),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              live ? "LIVE" : "ESTIMATE",
-                              style: TextStyle(
-                                fontSize: 9.5,
-                                fontWeight: FontWeight.w800,
-                                color: live ? AppTheme.success : AppTheme.muted,
+                          // No badge on an empty row: there's no fare to
+                          // call live or an estimate.
+                          if (value != null)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: live
+                                    ? const Color(0xFFE6F6EE)
+                                    : const Color(0xFFF1F2F5),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                live ? "LIVE" : "ESTIMATE",
+                                style: TextStyle(
+                                  fontSize: 9.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: live
+                                      ? AppTheme.success
+                                      : AppTheme.muted,
+                                ),
                               ),
                             ),
-                          ),
                         ],
                       ),
                       const SizedBox(height: 6),
