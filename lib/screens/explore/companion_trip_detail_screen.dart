@@ -15,6 +15,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/traveller_about.dart';
 import '../../widgets/block_person.dart';
 import '../../services/trust_service.dart';
+import '../../widgets/sign_in_required.dart';
 
 /// Full view of one posted trip: request-to-join for anyone else,
 /// a pending-requests inbox for the creator, and the accepted view -
@@ -318,6 +319,13 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!AuthService.isSignedIn) {
+      return const SignInRequired(
+        title: "Trip details",
+        reason: "Sign in to see this trip and ask to join",
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
 
@@ -642,17 +650,31 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                 ),
                 PopupMenuButton<String>(
                   tooltip: "More",
-                  onSelected: (_) async {
+                  onSelected: (value) async {
+                    final name = trip.creatorName?.trim().isNotEmpty == true
+                        ? trip.creatorName!.trim()
+                        : "this traveller";
+
+                    if (value == "report") {
+                      await reportPerson(
+                        context,
+                        userId: trip.creatorId,
+                        name: name,
+                        where:
+                            "organiser of trip ${trip.headline} (${trip.id})",
+                      );
+                      return;
+                    }
+
                     final blocked = await confirmAndBlock(
                       context,
                       userId: trip.creatorId,
-                      name: trip.creatorName?.trim().isNotEmpty == true
-                          ? trip.creatorName!.trim()
-                          : "this traveller",
+                      name: name,
                     );
                     if (blocked && mounted) Navigator.pop(context);
                   },
                   itemBuilder: (_) => const [
+                    PopupMenuItem(value: "report", child: Text("Report")),
                     PopupMenuItem(value: "block", child: Text("Block")),
                   ],
                 ),
@@ -702,19 +724,117 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
               style: TextStyle(fontSize: 13.5, color: Colors.grey.shade700),
             ),
           ],
-          if (trip.notes?.trim().isNotEmpty == true) ...[
-            const SizedBox(height: 8),
-            Text(trip.notes!.trim()),
-          ],
           const SizedBox(height: 12),
-          Text(
+
+          // When, who for and roughly what it costs - the things people
+          // decide on. The page used to show only the route.
+          _fact(Icons.event_outlined, _dateLine(trip)),
+          _fact(
+            Icons.groups_outlined,
             "${trip.spotsFilled + 1}/${trip.spotsTotal + 1} going"
             "${trip.isFull ? " · Full" : ""}",
-            style: TextStyle(fontSize: 13, color: Colors.grey.shade600),
+          ),
+          _fact(Icons.how_to_reg_outlined, _whoLine(trip.whoCanJoin)),
+          if (trip.transportCost + trip.hotelCost > 0)
+            _fact(
+              Icons.payments_outlined,
+              "Rough cost ${_rupees(trip.transportCost + trip.hotelCost)}"
+              "${trip.transportCost > 0 && trip.hotelCost > 0 ? " (${_rupees(trip.transportCost)} travel + ${_rupees(trip.hotelCost)} stay)" : ""}"
+              " · split between everyone who goes",
+            ),
+
+          if (trip.notes?.trim().isNotEmpty == true) ...[
+            const SizedBox(height: 10),
+            Text(trip.notes!.trim(), style: const TextStyle(height: 1.45)),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _fact(IconData icon, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: AppTheme.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 13.5, color: Colors.grey.shade800),
+            ),
           ),
         ],
       ),
     );
+  }
+
+  static const List<String> _months = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+
+  static const List<String> _weekdays = [
+    "Mon",
+    "Tue",
+    "Wed",
+    "Thu",
+    "Fri",
+    "Sat",
+    "Sun",
+  ];
+
+  String _day(DateTime d) =>
+      "${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}";
+
+  String _dateLine(CompanionTrip trip) {
+    final start = trip.tripDate;
+    final end = trip.returnDate;
+
+    if (end == null || !end.isAfter(start)) {
+      return _day(start);
+    }
+
+    final days = end.difference(start).inDays + 1;
+
+    return "${_day(start)} → ${_day(end)} · $days days";
+  }
+
+  String _whoLine(String who) {
+    switch (who) {
+      case "women_only":
+        return "Women only - the organiser still decides on every request";
+      case "men_only":
+        return "Men only - the organiser still decides on every request";
+      default:
+        return "Open to anyone - the organiser decides who joins";
+    }
+  }
+
+  String _rupees(double amount) {
+    final s = amount.round().toString();
+    if (s.length <= 3) return "₹$s";
+    final last3 = s.substring(s.length - 3);
+    var rest = s.substring(0, s.length - 3);
+    final groups = <String>[];
+    while (rest.length > 2) {
+      groups.insert(0, rest.substring(rest.length - 2));
+      rest = rest.substring(0, rest.length - 2);
+    }
+    if (rest.isNotEmpty) groups.insert(0, rest);
+    return "₹${groups.join(",")},$last3";
   }
 
   Widget _joinAreaCard(CompanionTrip trip) {
@@ -844,18 +964,33 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                 ),
                 PopupMenuButton<String>(
                   tooltip: "More",
-                  onSelected: (_) async {
+                  onSelected: (value) async {
+                    final name =
+                        request.requesterName?.trim().isNotEmpty == true
+                        ? request.requesterName!.trim()
+                        : "this traveller";
+
+                    if (value == "report") {
+                      await reportPerson(
+                        context,
+                        userId: request.requesterId,
+                        name: name,
+                        where:
+                            "asked to join trip ${trip.headline} (${trip.id})",
+                      );
+                      return;
+                    }
+
                     final blocked = await confirmAndBlock(
                       context,
                       userId: request.requesterId,
-                      name: request.requesterName?.trim().isNotEmpty == true
-                          ? request.requesterName!.trim()
-                          : "this traveller",
+                      name: name,
                     );
                     // Blocking someone also turns their request down.
                     if (blocked && mounted) await _respond(request, false);
                   },
                   itemBuilder: (_) => const [
+                    PopupMenuItem(value: "report", child: Text("Report")),
                     PopupMenuItem(
                       value: "block",
                       child: Text("Decline and block"),

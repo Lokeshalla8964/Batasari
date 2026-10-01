@@ -1,5 +1,5 @@
 -- Applied as migrations my_updates, my_updates_wording and
--- my_updates_verification and my_updates_photos.
+-- my_updates_verification, my_updates_photos and v2_more (support replies).
 --
 -- What's new for the signed-in user since a moment in time - the
 -- phone's notifications are built from this (no Firebase: the app asks
@@ -70,6 +70,18 @@ as $function$
     where v.reviewed_at is not null
       and v.reviewed_at > p_since
       and v.status in ('approved', 'rejected')
+  ),
+  replies as (
+    select t.id as ticket_id, t.subject,
+           count(*) as n,
+           max(m.created_at) as last_at
+    from public.ticket_messages m
+    join public.support_tickets t on t.id = m.ticket_id
+    join me on t.user_id = me.id
+    where m.from_staff
+      and not m.internal
+      and m.created_at > p_since
+    group by t.id, t.subject
   )
   select json_build_object(
     'now', now(),
@@ -110,6 +122,14 @@ as $function$
                        else coalesce(nullif(rtrim(btrim(note), '.'), '') || '. ', '') ||
                             'Open Profile to try again.' end
         ) from verification
+        union all
+        select json_build_object(
+          'kind', 'support', 'id', 'sup-' || ticket_id || '-' || extract(epoch from last_at)::bigint,
+          'at', last_at,
+          'title', 'Support replied',
+          'body', 'About "' || left(coalesce(subject, 'your ticket'), 60) || '". '
+                  || 'Open Help & Support -> My Support Tickets to read it.'
+        ) from replies
       ) x
     ), '[]'::json)
   );

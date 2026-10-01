@@ -546,7 +546,7 @@ class SquadService {
   }
 
   static final RegExp upiPattern = RegExp(
-    r"^[A-Za-z0-9._-]{2,256}@[A-Za-z]{2,64}$",
+    r"^[A-Za-z0-9._-]{2,64}@[A-Za-z]{2,64}$",
   );
 
   static Future<void> setMyUpiId(String? upiId) async {

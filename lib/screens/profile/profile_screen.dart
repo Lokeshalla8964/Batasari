@@ -22,6 +22,7 @@ import '../../services/trip_store.dart';
 import '../../widgets/user_avatar.dart';
 import '../../theme/app_theme.dart';
 import 'get_verified_screen.dart';
+import '../../widgets/sign_in_required.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -259,6 +260,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (!AuthService.isSignedIn) {
+      return const SignInRequired(
+        title: "My Profile",
+        reason: "Sign in to see your profile",
+      );
+    }
+
     return Scaffold(
       backgroundColor: const Color(0xffF7F9FC),
 
@@ -349,9 +357,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           vertical: 6,
                         ),
 
+                        // Green only means verified. It used to be green
+                        // for "Not verified yet" too, which read as a
+                        // success - now it's an invitation instead.
                         decoration: BoxDecoration(
-                          color: Colors.green.shade100,
+                          color: isVerified
+                              ? Colors.green.shade100
+                              : AppTheme.gold.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(20),
+                          border: isVerified
+                              ? null
+                              : Border.all(
+                                  color: AppTheme.gold.withValues(alpha: 0.5),
+                                ),
                         ),
 
                         child: Row(
@@ -362,7 +380,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               isVerified
                                   ? Icons.verified
                                   : Icons.verified_outlined,
-                              color: Colors.green,
+                              color: isVerified
+                                  ? Colors.green
+                                  : const Color(0xFF8A5A0B),
                               size: 18,
                             ),
 
@@ -370,13 +390,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                             Text(
                               isVerified
-                                  ? "Verified Traveler"
-                                  : "Not verified yet",
-                              style: const TextStyle(
-                                color: Colors.green,
+                                  ? "Verified traveller"
+                                  : "Get the Verified tick",
+                              style: TextStyle(
+                                color: isVerified
+                                    ? Colors.green
+                                    : const Color(0xFF8A5A0B),
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
+
+                            if (!isVerified) ...[
+                              const SizedBox(width: 4),
+                              const Icon(
+                                Icons.chevron_right,
+                                color: Color(0xFF8A5A0B),
+                                size: 18,
+                              ),
+                            ],
                           ],
                         ),
                       ),
@@ -423,87 +454,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         ),
                       ),
                     ],
-
-                    const SizedBox(height: 15),
-
-                    Row(
-                      children: [
-                        // Was a hardcoded 4.9 "Rating" - the app has no
-                        // way for anyone to rate a traveller, so that
-                        // number could never become true. Upcoming
-                        // trips is real and actionable.
-                        Expanded(
-                          child: Column(
-                            children: [
-                              const Icon(
-                                Icons.event_available,
-                                color: Colors.orange,
-                              ),
-
-                              const SizedBox(height: 4),
-
-                              Text(
-                                "$upcomingTrips",
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-
-                              const Text(
-                                "Upcoming",
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        Expanded(
-                          child: Column(
-                            children: [
-                              const Icon(Icons.badge),
-
-                              const SizedBox(height: 4),
-
-                              Text(
-                                userId,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-
-                              const Text(
-                                "User ID",
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
-                        ),
-
-                        Expanded(
-                          child: Column(
-                            children: [
-                              Icon(Icons.workspace_premium, color: levelColor),
-
-                              const SizedBox(height: 4),
-
-                              Text(
-                                travelLevel,
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-
-                              const Text(
-                                "Travel Level",
-                                textAlign: TextAlign.center,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
 
                     const SizedBox(height: 20),
 
@@ -662,7 +612,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   buildTile(
                     Icons.support_agent,
                     "Help & Support",
-                    "Complaints, enquiries and booking issues",
+                    "Ask Dari, raise a ticket, safety and payments",
 
                     onTap: () {
                       Navigator.push(
@@ -785,13 +735,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
 
-      subtitle: Text(subtitle),
+      subtitle: subtitle.trim().isEmpty
+          ? Text(
+              "Not added - tap to add",
+              style: TextStyle(color: Colors.grey.shade500),
+            )
+          : Text(subtitle),
 
       trailing: onTap != null
           ? const Icon(Icons.arrow_forward_ios, size: 16)
           : null,
 
-      onTap: onTap,
+      onTap: onTap ?? (subtitle.trim().isEmpty ? openEditProfile : null),
     );
   }
 

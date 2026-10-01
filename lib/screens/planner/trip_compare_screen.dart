@@ -10,6 +10,7 @@ import '../explore/create_companion_trip_screen.dart';
 import '../groups/create_group_screen.dart';
 import '../transport/transport_selection_screen.dart';
 import '../../widgets/place_search_field.dart';
+import '../../services/launch_service.dart';
 
 /// Every way to do a trip, side by side, per person.
 ///
@@ -73,6 +74,11 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
 
   List<TransportModel> _trains = const [];
   List<TransportModel> _flights = const [];
+
+  /// Whether the fare service answered (even if with nothing), as
+  /// opposed to being unreachable or not knowing the route.
+  bool _trainChecked = true;
+  bool _flightChecked = true;
 
   /// Whether a hotel booking partner is live, so "Find stays" is worth
   /// drawing. False until a programme approves Batasari - then the
@@ -166,32 +172,34 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
 
     final service = TransportService();
 
-    final results = await Future.wait([
-      service
-          .getTransportOptions(
-            fromCity: _from.text.trim(),
-            destination: _to.text.trim(),
-            departureDate: _dates.start,
-            transportType: "Train",
-          )
-          .catchError((_) => <TransportModel>[]),
-      service
-          .getTransportOptions(
-            fromCity: _from.text.trim(),
-            destination: _to.text.trim(),
-            departureDate: _dates.start,
-            transportType: "Flight",
-          )
-          .catchError((_) => <TransportModel>[]),
-    ]);
+    Future<({List<TransportModel> options, String? status})> fares(
+      String type,
+    ) => service
+        .getFares(
+          fromCity: _from.text.trim(),
+          destination: _to.text.trim(),
+          departureDate: _dates.start,
+          transportType: type,
+        )
+        .catchError(
+          (_) => (options: <TransportModel>[], status: "unavailable"),
+        );
+
+    final results = await Future.wait([fares("Train"), fares("Flight")]);
 
     if (!mounted) return;
 
     setState(() {
       // Live fares only. A demo fare in a comparison would be worse
       // than none - it would be the one number presented as real.
-      _trains = results[0].where((t) => t.isLive && t.price > 0).toList();
-      _flights = results[1].where((t) => t.isLive && t.price > 0).toList();
+      _trains = results[0].options
+          .where((t) => t.isLive && t.price > 0)
+          .toList();
+      _flights = results[1].options
+          .where((t) => t.isLive && t.price > 0)
+          .toList();
+      _trainChecked = results[0].status != "unavailable";
+      _flightChecked = results[1].status != "unavailable";
       _comparing = false;
       _compared = true;
     });
@@ -462,11 +470,20 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
         icon: Icons.train_outlined,
         name: "Train",
         value: _trainPP == null ? null : _money(_trainPP!),
-        note: _trains.isEmpty
-            ? "No direct trains found for this date"
-            : "Cheapest of ${_trains.length} · ${_cheapestDuration(_trains)}",
-        live: true,
-        onTap: _trains.isEmpty ? null : () => _openLive("Train"),
+        // "None" only when the fare service actually answered. When it
+        // couldn't be reached, saying "no trains" would be a guess
+        // presented as a fact.
+        note: _trains.isNotEmpty
+            ? "Cheapest of ${_trains.length} · ${_cheapestDuration(_trains)}"
+            : _trainChecked
+            ? "No direct trains on this date · tap to search IRCTC"
+            : "Couldn't check live train fares right now · tap to search IRCTC",
+        live: _trains.isNotEmpty,
+        onTap: _trains.isEmpty
+            ? () => LaunchService.openBooking(
+                "https://www.irctc.co.in/nget/train-search",
+              )
+            : () => _openLive("Train"),
       ),
       _travelRow(
         icon: Icons.directions_bus_outlined,
@@ -498,11 +515,18 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
         icon: Icons.flight_outlined,
         name: "Flight",
         value: _flightPP == null ? null : _money(_flightPP!),
-        note: _flights.isEmpty
-            ? "No flights found for this route"
-            : "Cheapest of ${_flights.length} · ${_cheapestDuration(_flights)}",
-        live: true,
-        onTap: _flights.isEmpty ? null : () => _openLive("Flight"),
+        note: _flights.isNotEmpty
+            ? "Cheapest of ${_flights.length} · ${_cheapestDuration(_flights)}"
+            : _flightChecked
+            ? "No flights on this route · tap to search Google Flights"
+            : "Couldn't check live flight fares right now · tap to search Google Flights",
+        live: _flights.isNotEmpty,
+        onTap: _flights.isEmpty
+            ? () => LaunchService.openBooking(
+                "https://www.google.com/travel/flights?q="
+                "${Uri.encodeComponent("Flights from ${_from.text.trim()} to ${_to.text.trim()} on ${_dates.start.toIso8601String().split("T").first}")}",
+              )
+            : () => _openLive("Flight"),
       ),
 
       const SizedBox(height: 32),

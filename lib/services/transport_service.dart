@@ -24,6 +24,26 @@ class TransportService {
     required DateTime departureDate,
     required String transportType,
   }) async {
+    final result = await getFares(
+      fromCity: fromCity,
+      destination: destination,
+      departureDate: departureDate,
+      transportType: transportType,
+    );
+
+    return result.options;
+  }
+
+  /// The options plus what the server said about train and flight
+  /// fares: "live", "cached" (a lookup from the last few hours),
+  /// "none" (checked - there genuinely are none), "unavailable"
+  /// (couldn't check right now), or null (no live data for this type).
+  Future<({List<TransportModel> options, String? status})> getFares({
+    required String fromCity,
+    required String destination,
+    required DateTime departureDate,
+    required String transportType,
+  }) async {
     try {
       // --------------------------------------------------------
       // BUILD API URL
@@ -68,9 +88,14 @@ class TransportService {
           throw Exception('Invalid transport API response.');
         }
 
-        return decodedData
-            .map((json) => _transportFromJson(Map<String, dynamic>.from(json)))
-            .toList();
+        return (
+          options: decodedData
+              .map(
+                (json) => _transportFromJson(Map<String, dynamic>.from(json)),
+              )
+              .toList(),
+          status: response.headers['x-fare-status'],
+        );
       }
 
       // --------------------------------------------------------

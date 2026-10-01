@@ -13,6 +13,7 @@ import '../../widgets/user_avatar.dart';
 import '../../widgets/web_layout.dart';
 import '../../theme/app_theme.dart';
 import '../../services/update_notifier.dart';
+import '../auth/user_details_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   /// True only when this screen was just reached via a fresh
@@ -56,7 +57,30 @@ class _HomeScreenState extends State<HomeScreen> {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _maybeShowPremiumUpsell(),
       );
+    } else if (AuthService.isSignedIn) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _ensureName());
     }
+  }
+
+  /// Someone who closed the app at the "your name" step was never asked
+  /// again, and showed up to everyone as "Traveller". Ask once more.
+  /// (Straight after sign-in, the sign-in flow has already asked.)
+  Future<void> _ensureName() async {
+    final row = await AuthService.profile();
+
+    if (!mounted || row == null) return;
+
+    final name = row["full_name"];
+
+    if (name is String && name.trim().isNotEmpty) return;
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        settings: const RouteSettings(name: AppRoutes.loginDetails),
+        builder: (_) => const UserDetailsScreen(),
+      ),
+    );
   }
 
   /// How long after landing on Home the upsell waits before appearing.

@@ -15,7 +15,7 @@ class HelpSupportScreen extends StatelessWidget {
 
     final TextEditingController descriptionController = TextEditingController();
 
-    String selectedIssue = 'Booking Issue';
+    String selectedIssue = 'Trips & squads';
 
     bool sending = false;
 
@@ -43,30 +43,29 @@ class HelpSupportScreen extends StatelessWidget {
                           borderRadius: BorderRadius.circular(12),
                         ),
                       ),
+                      // 'Safety' tickets are urgent - answered within 30
+                      // minutes (see set_ticket_sla in the database).
+                      isExpanded: true,
                       items: const [
                         DropdownMenuItem(
-                          value: 'Booking Issue',
-                          child: Text('Booking Issue'),
+                          value: 'Safety',
+                          child: Text('Safety - report a person or a scam'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'Trips & squads',
+                          child: Text('Trips, squads or chats'),
                         ),
                         DropdownMenuItem(
                           value: 'Payment Issue',
-                          child: Text('Payment Issue'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'Hotel Issue',
-                          child: Text('Hotel Issue'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'Restaurant Issue',
-                          child: Text('Restaurant Issue'),
-                        ),
-                        DropdownMenuItem(
-                          value: 'Transport Issue',
-                          child: Text('Transport Issue'),
+                          child: Text('Payment or Premium'),
                         ),
                         DropdownMenuItem(
                           value: 'Account Issue',
-                          child: Text('Account Issue'),
+                          child: Text('My account or sign-in'),
+                        ),
+                        DropdownMenuItem(
+                          value: 'App problem',
+                          child: Text('Something isn\'t working'),
                         ),
                         DropdownMenuItem(value: 'Other', child: Text('Other')),
                       ],
@@ -290,7 +289,7 @@ class HelpSupportScreen extends StatelessWidget {
                   const SizedBox(height: 8),
 
                   Text(
-                    'We are here to help with bookings, payments, '
+                    'We are here to help with trips, squads, payments, '
                     'accounts and other travel-related issues.',
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 14, color: Colors.grey.shade700),
@@ -353,7 +352,9 @@ class HelpSupportScreen extends StatelessWidget {
                 'Raise a Support Ticket',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              subtitle: const Text('Report a booking, payment or other issue'),
+              subtitle: const Text(
+                'A safety concern, a payment, your account or anything else',
+              ),
               trailing: const Icon(Icons.arrow_forward_ios, size: 18),
               onTap: () {
                 _showTicketDialog(context);

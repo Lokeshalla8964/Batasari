@@ -15,6 +15,9 @@ class TravelMeme {
   /// post is only ever editable by the person who wrote it.
   final String? authorId;
 
+  /// When it was posted. Null for curated memes.
+  final DateTime? createdAt;
+
   const TravelMeme({
     required this.id,
     required this.caption,
@@ -22,6 +25,7 @@ class TravelMeme {
     required this.category,
     this.authorName,
     this.authorId,
+    this.createdAt,
   });
 
   Map<String, dynamic> toJson() {
@@ -51,6 +55,9 @@ class TravelMeme {
       category: row["category"]?.toString() ?? "From travellers",
       authorName: row["author_name"]?.toString(),
       authorId: row["author_id"]?.toString(),
+      createdAt: DateTime.tryParse(
+        row["created_at"]?.toString() ?? "",
+      )?.toLocal(),
     );
   }
 }

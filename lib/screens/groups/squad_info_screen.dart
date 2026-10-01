@@ -555,12 +555,24 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
                                         color: AppTheme.gold,
                                       )
                                     : const Icon(Icons.more_vert),
-                                onSelected: (_) => confirmAndBlock(
-                                  context,
-                                  userId: m.userId,
-                                  name: m.displayName,
-                                ),
+                                onSelected: (value) => value == "report"
+                                    ? reportPerson(
+                                        context,
+                                        userId: m.userId,
+                                        name: m.displayName,
+                                        where:
+                                            "${_squad.isDirect ? "conversation" : "squad ${_squad.name}"} (${_squad.id})",
+                                      )
+                                    : confirmAndBlock(
+                                        context,
+                                        userId: m.userId,
+                                        name: m.displayName,
+                                      ),
                                 itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                    value: "report",
+                                    child: Text("Report"),
+                                  ),
                                   PopupMenuItem(
                                     value: "block",
                                     child: Text("Block"),

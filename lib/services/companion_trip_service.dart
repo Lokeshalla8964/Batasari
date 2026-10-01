@@ -212,6 +212,49 @@ class CompanionTripService {
   /// loosely (contains, not equals), because these are free-typed by
   /// the poster - "hyderabad" and "Hyderabad " should not be two
   /// different places.
+  static Future<List<CompanionTrip>> _guestBrowse({
+    String? category,
+    String? city,
+    String? destination,
+    String? whoCanJoin,
+    int limit = 50,
+  }) async {
+    try {
+      final rows = await _client.rpc(
+        "guest_open_trips",
+        params: {"p_limit": limit},
+      );
+
+      bool has(String? value, String? wanted) =>
+          wanted == null ||
+          wanted.trim().isEmpty ||
+          (value ?? "").toLowerCase().contains(wanted.trim().toLowerCase());
+
+      return [
+        for (final r in (rows as List? ?? const []))
+          if (r is Map)
+            CompanionTrip.fromJson(
+              Map<String, dynamic>.from(r),
+            ).withCreatorProfile(
+              name: r["creator_name"]?.toString(),
+              avatarUrl: r["creator_avatar"]?.toString(),
+              verified: r["creator_verified"] == true,
+            ),
+      ].where((t) {
+        return (category == null ||
+                category.trim().isEmpty ||
+                t.category == category) &&
+            (whoCanJoin == null ||
+                whoCanJoin.trim().isEmpty ||
+                t.whoCanJoin == whoCanJoin) &&
+            has(t.city, city) &&
+            has(t.destination, destination);
+      }).toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   static Future<List<CompanionTrip>> browse({
     String? category,
     String? city,
@@ -224,6 +267,19 @@ class CompanionTripService {
     String? whoCanJoin,
     int limit = 50,
   }) async {
+    // Signed out: the trips table isn't readable, so guests get open
+    // trips through guest_open_trips - first name, photo and Verified
+    // only, no notes - with the same filters applied here.
+    if (!AuthService.isSignedIn) {
+      return _guestBrowse(
+        category: category,
+        city: city,
+        destination: destination,
+        whoCanJoin: whoCanJoin,
+        limit: limit,
+      );
+    }
+
     try {
       var query = _client.from(_tripsTable).select().eq("status", "open");
 

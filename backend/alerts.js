@@ -33,6 +33,33 @@ function sessionAal(accessToken) {
   }
 }
 
+/// The caller if they are staff - on the team, and (once an
+/// authenticator is enrolled) signed in with it - the same rule as the
+/// database's is_staff(). Null otherwise.
+async function verifyStaff(db, accessToken) {
+  if (!accessToken) return null;
+
+  const { data: caller, error } = await db.auth.getUser(accessToken);
+  if (error || !caller?.user?.id) return null;
+
+  const { data: role } = await db
+    .from("user_roles")
+    .select("role")
+    .eq("user_id", caller.user.id)
+    .maybeSingle();
+
+  if (!role) return null;
+
+  const { data: factors } = await db.auth.admin.mfa.listFactors({
+    userId: caller.user.id,
+  });
+
+  const enrolled = (factors?.factors ?? []).some((f) => f.status === "verified");
+  if (enrolled && sessionAal(accessToken) !== "aal2") return null;
+
+  return { id: caller.user.id, email: caller.user.email, role: role.role };
+}
+
 function serviceClient() {
   if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return null;
@@ -212,4 +239,4 @@ function registerProblemReports(app) {
   });
 }
 
-module.exports = { alertOwner, registerProblemReports };
+module.exports = { alertOwner, registerProblemReports, verifyStaff, serviceClient };

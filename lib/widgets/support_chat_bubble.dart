@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../routing/app_navigator.dart';
+import '../routing/app_routes.dart';
 import '../routing/payment_route_observer.dart';
 import '../routing/route_names.dart';
 import '../screens/support/support_chat_screen.dart';
@@ -75,10 +76,17 @@ class _SupportChatBubbleState extends State<SupportChatBubble> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: PaymentRouteObserver.hideBubble,
-      builder: (context, hide, _) {
-        if (hide || AuthService.user == null) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        PaymentRouteObserver.hideBubble,
+        AppRoutes.currentTabPath,
+      ]),
+      builder: (context, _) {
+        // Home tab only: on the other tabs it sat on top of cards, lists
+        // and the bottom bar itself. Help & Support has "Ask Dari" too.
+        if (PaymentRouteObserver.hideBubble.value ||
+            AppRoutes.currentTabPath.value != AppRoutes.home ||
+            AuthService.user == null) {
           return const SizedBox.shrink();
         }
 
@@ -86,11 +94,15 @@ class _SupportChatBubbleState extends State<SupportChatBubble> {
         final screen = media.size;
         final padding = media.padding;
 
-        // Default: bottom-left, where it used to be fixed - clear of a
-        // screen's own bottom-right FAB (e.g. Travel Humour's "+").
+        // Default: bottom-right, above the bottom navigation bar - it
+        // used to sit on top of the bar's Home button. Home has no
+        // floating button of its own there.
         final current =
             _position ??
-            Offset(_margin, screen.height - _size - padding.bottom - 24);
+            Offset(
+              screen.width - _size - _margin,
+              screen.height - _size - padding.bottom - 96,
+            );
 
         final clamped = _clamp(current, screen, padding);
 

@@ -191,7 +191,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           const SizedBox(height: 7),
 
           Text(
-            "Trip, booking and offer updates arrive together in your "
+            "Trip and squad updates arrive together in your "
             "${NotificationService.summaryTime} summary. "
             "Safety alerts always reach you instantly.",
             style: const TextStyle(fontSize: 12.5, height: 1.5, color: _muted),
@@ -406,7 +406,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             const SizedBox(height: 8),
 
             const Text(
-              "Trip reminders, booking updates and safety alerts "
+              "Join requests, squad messages, support replies and "
+              "safety alerts "
               "will show up here.",
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 12.5, height: 1.5, color: _muted),

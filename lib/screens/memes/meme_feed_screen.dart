@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../models/meme_model.dart';
@@ -6,11 +7,12 @@ import '../../services/post_service.dart';
 import '../../services/share_service.dart';
 import '../../widgets/network_photo.dart';
 import 'create_post_screen.dart';
+import '../../widgets/block_person.dart';
 
 /// A scrollable feed of travel humour.
 ///
 /// Real user posts only (from `travel_posts`, via PostService), newest
-/// first. Likes are still local to this screen - not persisted yet.
+/// first. Likes are saved (travel_post_likes) and counted.
 class MemeFeedScreen extends StatefulWidget {
   const MemeFeedScreen({super.key});
 
@@ -19,9 +21,10 @@ class MemeFeedScreen extends StatefulWidget {
 }
 
 class _MemeFeedScreenState extends State<MemeFeedScreen> {
-  /// Liked ids. Local to this screen - cleared when it closes,
-  /// because there is nowhere to persist them yet.
+  /// Posts I've liked, and how many likes each post has - both from the
+  /// server, so they're the same everywhere and the poster sees them.
   final Set<String> liked = {};
+  final Map<String, int> likeCounts = {};
 
   /// Hides the Instagram button when Instagram is not installed, so it
   /// is never a button that can only fail.
@@ -61,6 +64,19 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
     setState(() {
       userPosts = posts;
       loadingPosts = false;
+    });
+
+    final likes = await PostService.likes([for (final p in posts) p.id]);
+
+    if (!mounted) return;
+
+    setState(() {
+      liked
+        ..clear()
+        ..addAll(likes.mine);
+      likeCounts
+        ..clear()
+        ..addAll(likes.counts);
     });
   }
 
@@ -235,14 +251,155 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
     await _loadPosts();
   }
 
-  void toggleLike(TravelMeme meme) {
-    setState(() {
-      if (liked.contains(meme.id)) {
-        liked.remove(meme.id);
-      } else {
-        liked.add(meme.id);
-      }
-    });
+  Future<void> toggleLike(TravelMeme meme) async {
+    if (!AuthService.isSignedIn) {
+      _say("Sign in to like posts.");
+      return;
+    }
+
+    final nowLiked = !liked.contains(meme.id);
+
+    // Straight away on screen; put back if it couldn't be saved.
+    void apply(bool on) {
+      setState(() {
+        if (on) {
+          liked.add(meme.id);
+          likeCounts[meme.id] = (likeCounts[meme.id] ?? 0) + 1;
+        } else {
+          liked.remove(meme.id);
+          likeCounts[meme.id] = ((likeCounts[meme.id] ?? 1) - 1)
+              .clamp(0, 1 << 30)
+              .toInt();
+        }
+      });
+    }
+
+    apply(nowLiked);
+
+    final ok = await PostService.setLiked(meme.id, nowLiked);
+
+    if (!ok && mounted) {
+      apply(!nowLiked);
+      _say("Couldn't save that. Check your connection.");
+    }
+  }
+
+  // ============================================================
+  // SHARE, REPORT, BLOCK
+  // ============================================================
+
+  /// Share through the phone's share sheet - WhatsApp, Instagram,
+  /// anything. On the website the browser's own share sheet opens.
+  Future<void> _share(TravelMeme meme) async {
+    final text =
+        "${meme.caption.trim().isEmpty ? "A travel moment" : "\u201c${meme.caption.trim()}\u201d"}"
+        "${meme.authorName != null ? " - ${meme.authorName}" : ""}"
+        " on Batasari\nhttps://app.batasariapp.com";
+
+    if (kIsWeb) {
+      await ShareService.shareText(text);
+      return;
+    }
+
+    setState(() => sharingId = meme.id);
+
+    final ok = await ShareService.shareImage(
+      imageUrl: meme.imageUrl,
+      caption: text,
+    );
+
+    if (!mounted) return;
+
+    setState(() => sharingId = null);
+
+    if (!ok) await ShareService.shareText(text);
+  }
+
+  Future<void> _report(TravelMeme meme) async {
+    if (!AuthService.isSignedIn) {
+      _say("Sign in to report a post.");
+      return;
+    }
+
+    final reason = TextEditingController();
+
+    final send = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text("Report this post?"),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              "It goes to the Batasari team as an urgent safety report. "
+              "They'll check it and remove it if it breaks the rules.",
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: reason,
+              maxLength: 300,
+              minLines: 1,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                hintText: "What's wrong with it? (optional)",
+                isDense: true,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text("Cancel"),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text("Report"),
+          ),
+        ],
+      ),
+    );
+
+    final text = reason.text;
+    reason.dispose();
+
+    if (send != true || !mounted) return;
+
+    final ok = await PostService.report(meme, text);
+
+    _say(
+      ok
+          ? "Thanks - our team will look at it."
+          : "Couldn't send the report. Check your connection.",
+    );
+  }
+
+  Future<void> _block(TravelMeme meme) async {
+    final authorId = meme.authorId;
+    if (authorId == null) return;
+
+    final blocked = await confirmAndBlock(
+      context,
+      userId: authorId,
+      name: meme.authorName?.trim().isNotEmpty == true
+          ? meme.authorName!.trim()
+          : "this traveller",
+    );
+
+    if (blocked && mounted) {
+      setState(() => loadingPosts = true);
+      _loadPosts();
+    }
+  }
+
+  static String _ago(DateTime? at) {
+    if (at == null) return "";
+    final m = DateTime.now().difference(at).inMinutes;
+    if (m < 1) return "just now";
+    if (m < 60) return "${m}m ago";
+    if (m < 60 * 24) return "${m ~/ 60}h ago";
+    if (m < 60 * 24 * 7) return "${m ~/ (60 * 24)}d ago";
+    return "${at.day}/${at.month}/${at.year}";
   }
 
   @override
@@ -426,7 +583,8 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                   const SizedBox(height: 4),
 
                   Text(
-                    "Posted by ${meme.authorName}",
+                    "Posted by ${meme.authorName}"
+                    "${meme.createdAt != null ? " · ${_ago(meme.createdAt)}" : ""}",
                     style: TextStyle(
                       fontSize: 11.5,
                       color: Colors.grey.shade600,
@@ -451,7 +609,9 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                 ),
 
                 Text(
-                  isLiked ? "Liked" : "Like",
+                  (likeCounts[meme.id] ?? 0) > 0
+                      ? "${likeCounts[meme.id]}"
+                      : (isLiked ? "Liked" : "Like"),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -471,6 +631,16 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                     ),
                   )
                 else ...[
+                  IconButton(
+                    tooltip: "Share",
+                    onPressed: () => _share(meme),
+                    icon: Icon(
+                      Icons.share_outlined,
+                      color: Colors.grey.shade700,
+                      size: 21,
+                    ),
+                  ),
+
                   if (hasInstagram)
                     IconButton(
                       tooltip: "Share to Instagram story",
@@ -507,6 +677,39 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                             ),
                             title: Text(
                               "Delete post",
+                              style: TextStyle(color: Colors.red),
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else if (meme.authorId != null)
+                    // Someone else's post: report it, or block them.
+                    PopupMenuButton<String>(
+                      tooltip: "More",
+                      icon: Icon(Icons.more_horiz, color: Colors.grey.shade700),
+                      onSelected: (value) {
+                        if (value == "report") _report(meme);
+                        if (value == "block") _block(meme);
+                      },
+                      itemBuilder: (_) => const [
+                        PopupMenuItem(
+                          value: "report",
+                          child: ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.flag_outlined),
+                            title: Text("Report post"),
+                          ),
+                        ),
+                        PopupMenuItem(
+                          value: "block",
+                          child: ListTile(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            leading: Icon(Icons.block, color: Colors.red),
+                            title: Text(
+                              "Block this person",
                               style: TextStyle(color: Colors.red),
                             ),
                           ),

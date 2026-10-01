@@ -356,7 +356,9 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
               ? "Plan a day out"
               : isHiddenGems
               ? "Plan a Hidden Gems outing"
-              : "Find companions",
+              : widget.category == "Bike Rides"
+              ? "Post a ride"
+              : "Post a trip",
           style: const TextStyle(fontWeight: FontWeight.w800),
         ),
       ),
