@@ -1333,9 +1333,14 @@ app.get("/api/transport", async (req, res) => {
       // providers' free allowances are tiny (RailRadar refuses after a
       // couple of lookups in quick succession), and fares don't change
       // much within a few hours.
+      // RailRadar's timetable is incomplete - it lists no trains on
+      // routes that have several a day (Hyderabad -> Chennai) - so an
+      // empty train answer means "couldn't find", never "there are none".
+      const emptyStatus = type === "train" ? "unavailable" : "none";
+
       const fresh = await readFareCache(cacheKey, FARE_CACHE_FRESH_MS);
       if (fresh) {
-        res.set("X-Fare-Status", fresh.length ? "cached" : "none");
+        res.set("X-Fare-Status", fresh.length ? "cached" : emptyStatus);
         return res.json(fresh);
       }
 
@@ -1357,7 +1362,7 @@ app.get("/api/transport", async (req, res) => {
 
         await writeFareCache(cacheKey, liveOptions);
 
-        res.set("X-Fare-Status", liveOptions.length ? "live" : "none");
+        res.set("X-Fare-Status", liveOptions.length ? "live" : emptyStatus);
         return res.json(liveOptions);
       } catch (err) {
         console.warn(`[${type}] live lookup failed:`, err.message);
