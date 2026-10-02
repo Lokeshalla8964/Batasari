@@ -164,6 +164,23 @@ class _BookBusSheetState extends State<BookBusSheet> {
               style: const TextStyle(fontSize: 13, color: AppTheme.muted),
             ),
 
+            const SizedBox(height: 10),
+
+            // Trains and flights get a list of real departures in the
+            // app; buses can't yet, because no bus company or aggregator
+            // gives us their timetable. Saying so up front explains why
+            // this goes straight to other sites.
+            const Text(
+              "Live bus times and fares aren't in Batasari yet - bus "
+              "companies don't share them with us. These sites show "
+              "them for your route.",
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.4,
+                color: AppTheme.ink,
+              ),
+            ),
+
             const SizedBox(height: 14),
 
             if (_loading)

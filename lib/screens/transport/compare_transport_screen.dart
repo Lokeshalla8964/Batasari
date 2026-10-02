@@ -13,9 +13,11 @@ import '../../theme/app_theme.dart';
 /// Laid out row-for-row against the owner's own written spec: "Bus 1 /
 /// Bus 2" column headers, then Provider, Departure, Arrival, Duration,
 /// Seat type, Rating, Price, Cancellation, and a "Book this bus" action
-/// under each column.
+/// under each column. Trains and flights use the same table with their
+/// own word ("Train 1", "Book this flight") and without the Rating and
+/// Cancellation rows, which only a bus operator's feed would fill.
 ///
-/// A picker, not a second booking path: "Book this bus" pops back with
+/// A picker, not a second booking path: the Book button pops back with
 /// the chosen option's original index in TransportSelectionScreen's own
 /// list, and that screen carries it through the exact same
 /// selectTransport -> addToTrip flow a normal card tap would - boarding
@@ -57,6 +59,56 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
   static const Color _stripe = Color(0xFFF7F8FC);
 
   List<CompanionTrip>? companions;
+
+  /// "Train", "Flight" or "Bus" when every option is the same kind -
+  /// the normal case, since Choose Transport lists one kind at a time -
+  /// and "Option" for a mix. It used to say "Bus" for everything,
+  /// flights and trains included.
+  String get _kind {
+    final kinds = widget.options
+        .map((o) => o.transportType.toLowerCase())
+        .toSet();
+
+    if (kinds.length != 1) return "Option";
+
+    return switch (kinds.first) {
+      "train" => "Train",
+      "flight" => "Flight",
+      "bus" => "Bus",
+      _ => "Option",
+    };
+  }
+
+  bool get _isBus => _kind == "Bus";
+
+  /// IRCTC's class codes, as most people know them.
+  static const Map<String, String> _trainClasses = {
+    "1A": "AC First Class",
+    "2A": "AC 2 Tier",
+    "3A": "AC 3 Tier",
+    "3E": "AC 3 Economy",
+    "CC": "AC Chair Car",
+    "EC": "Executive Chair Car",
+    "SL": "Sleeper",
+    "2S": "Second Sitting",
+    "FC": "First Class",
+  };
+
+  String _seatText(TransportModel option) {
+    final raw = option.vehicleType.trim();
+    final train = _trainClasses[raw.toUpperCase()];
+
+    if (option.transportType.toLowerCase() == "train" && train != null) {
+      return "$train ($raw)";
+    }
+
+    // Flight feeds shout ("ECONOMY CLASS").
+    if (raw.length > 3 && raw == raw.toUpperCase()) {
+      return raw[0] + raw.substring(1).toLowerCase();
+    }
+
+    return raw;
+  }
 
   @override
   void initState() {
@@ -135,9 +187,11 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
 
           const SizedBox(height: 12),
 
-          _footnote(),
-
-          const SizedBox(height: 16),
+          if (_isBus) ...[
+            _footnote(),
+            const SizedBox(height: 16),
+          ] else
+            const SizedBox(height: 4),
 
           DemoDataNotice(options: widget.options),
 
@@ -169,9 +223,9 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
     if (gap == 0) {
       message = "Same fare either way - compare on timing and seat type.";
     } else if (widget.options.length == 2) {
-      message = "Bus $cheapest is ₹$gap cheaper.";
+      message = "$_kind $cheapest is ₹$gap cheaper.";
     } else {
-      message = "Bus $cheapest is the cheapest, by ₹$gap.";
+      message = "$_kind $cheapest is the cheapest, by ₹$gap.";
     }
 
     return Container(
@@ -272,7 +326,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
 
           _dataRow(
             "Seat type",
-            options.map((o) => _value(o.vehicleType)).toList(),
+            options.map((o) => _value(_seatText(o))).toList(),
             striped: true,
           ),
 
@@ -280,14 +334,16 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
           // their place in the layout, but no field on TransportModel
           // carries either - both arrive with a real operator feed. A
           // blank beats a plausible-looking number nobody measured.
-          _dataRow("Rating", options.map((_) => _pending()).toList()),
+          if (_isBus)
+            _dataRow("Rating", options.map((_) => _pending()).toList()),
 
           _dataRow("Price", [
             for (var i = 0; i < options.length; i++)
               _priceCell(options[i], best: i == flagCheapest),
-          ], striped: true),
+          ], striped: _isBus),
 
-          _dataRow("Cancellation", options.map((_) => _pending()).toList()),
+          if (_isBus)
+            _dataRow("Cancellation", options.map((_) => _pending()).toList()),
 
           _bookRow(),
         ],
@@ -311,7 +367,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
                 borderRadius: BorderRadius.circular(9),
               ),
               child: Text(
-                "Bus ${i + 1}",
+                "$_kind ${i + 1}",
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
@@ -478,19 +534,24 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
           ),
         ),
 
-        child: const FittedBox(
+        child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                "Book this bus",
-                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                _kind == "Option"
+                    ? "Choose this"
+                    : "Book this ${_kind.toLowerCase()}",
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
 
-              SizedBox(width: 4),
+              const SizedBox(width: 4),
 
-              Icon(Icons.arrow_forward_rounded, size: 14),
+              const Icon(Icons.arrow_forward_rounded, size: 14),
             ],
           ),
         ),

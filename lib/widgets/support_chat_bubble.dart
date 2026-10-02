@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../routing/app_navigator.dart';
@@ -47,22 +48,45 @@ class _SupportChatBubbleState extends State<SupportChatBubble> {
   /// corner without needing the screen size at construction time.
   Offset? _position;
 
-  /// Signing in changes neither the route nor the tab, so without this
-  /// the bubble stayed hidden until the next tab switch or reload.
+  /// Signing in changes neither the route nor the tab, so it needs its
+  /// own nudge.
   late final StreamSubscription<AuthState> _authChanges;
 
   @override
   void initState() {
     super.initState();
-    _authChanges = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
-      if (mounted) setState(() {});
-    });
+    PaymentRouteObserver.hideBubble.addListener(_changed);
+    AppRoutes.currentTabPath.addListener(_changed);
+    _authChanges = Supabase.instance.client.auth.onAuthStateChange.listen(
+      (_) => _changed(),
+    );
   }
 
   @override
   void dispose() {
+    PaymentRouteObserver.hideBubble.removeListener(_changed);
+    AppRoutes.currentTabPath.removeListener(_changed);
     _authChanges.cancel();
     super.dispose();
+  }
+
+  /// Both notifiers can change in the middle of a frame - a new Home
+  /// screen sets the tab in its initState, the Navigator reports a
+  /// route while it builds. A setState then was lost, and after
+  /// signing in the bubble stayed hidden until the page was reloaded
+  /// (it had been built for the Create tab and never heard about
+  /// Home). Rebuilding once the frame is done always lands.
+  void _changed() {
+    if (!mounted) return;
+
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
   }
 
   /// Keeps the bubble on screen after a rotation or a window resize
@@ -97,12 +121,8 @@ class _SupportChatBubbleState extends State<SupportChatBubble> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([
-        PaymentRouteObserver.hideBubble,
-        AppRoutes.currentTabPath,
-      ]),
-      builder: (context, _) {
+    return Builder(
+      builder: (context) {
         // Home tab only: on the other tabs it sat on top of cards, lists
         // and the bottom bar itself. Help & Support has "Ask Dari" too.
         if (PaymentRouteObserver.hideBubble.value ||

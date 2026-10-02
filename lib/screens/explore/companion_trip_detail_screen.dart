@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
+import '../../services/launch_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../../models/squad_model.dart';
 import '../../services/premium_gate.dart';
@@ -1043,7 +1044,10 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
               style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 16),
-            _RevealContact(requestId: request.id),
+            _RevealContact(
+              requestId: request.id,
+              organiserName: trip.creatorName,
+            ),
           ],
         ),
       ),
@@ -1069,13 +1073,16 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   }
 }
 
-/// Fetches both phone numbers only when tapped - not stored beyond
-/// this widget's own state, and only reachable at all once the
-/// request this screen is showing is genuinely accepted.
+/// The organiser's phone number, fetched only when tapped - not stored
+/// beyond this widget's own state, and only reachable at all once the
+/// request this screen is showing is genuinely accepted. Shown on the
+/// accepted traveller's side, so it is the organiser's number they
+/// want, not their own.
 class _RevealContact extends StatefulWidget {
   final String requestId;
+  final String? organiserName;
 
-  const _RevealContact({required this.requestId});
+  const _RevealContact({required this.requestId, this.organiserName});
 
   @override
   State<_RevealContact> createState() => _RevealContactState();
@@ -1103,32 +1110,33 @@ class _RevealContactState extends State<_RevealContact> {
     });
   }
 
+  String get _name {
+    final first = widget.organiserName?.trim().split(" ").first ?? "";
+    return first.isEmpty ? "the organiser" : first;
+  }
+
   @override
   Widget build(BuildContext context) {
     if (contact != null) {
-      final numbers = [
-        contact!.posterPhone,
-        contact!.companionPhone,
-      ].whereType<String>().where((p) => p.isNotEmpty).toSet();
+      final phone = contact!.posterPhone?.trim() ?? "";
 
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          for (final number in numbers)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Row(
-                children: [
-                  const Icon(Icons.call, size: 16, color: Colors.green),
-                  const SizedBox(width: 8),
-                  Text(
-                    number,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ],
-              ),
-            ),
-        ],
+      // Used to show nothing at all here: the button vanished and no
+      // number appeared, which looked broken.
+      if (phone.isEmpty) {
+        return Text(
+          "${_name[0].toUpperCase()}${_name.substring(1)} hasn't added a "
+          "phone number. Use Message to talk in the app.",
+          style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+        );
+      }
+
+      return SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          onPressed: () => LaunchService.call(phone),
+          icon: const Icon(Icons.call, color: Colors.green),
+          label: Text("Call $_name · $phone"),
+        ),
       );
     }
 
@@ -1144,7 +1152,7 @@ class _RevealContactState extends State<_RevealContact> {
               )
             : const Icon(Icons.phone),
         label: Text(
-          failed ? "Could not load - try again" : "Reveal contact number",
+          failed ? "Could not load - try again" : "Show $_name's phone number",
         ),
       ),
     );

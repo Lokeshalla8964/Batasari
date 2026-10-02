@@ -7,10 +7,11 @@ import '../models/transport_model.dart';
 /// show the identical warning rather than two disclaimers that could
 /// drift apart in wording.
 ///
-/// Train/flight results can be live now (when a provider key is
-/// configured and the lookup succeeds) while bus/cab always remain
-/// demonstration data - the wording softens rather than blanket-
-/// labelling everything shown as fake.
+/// Train and flight fares are live (or a recent copy of a live answer);
+/// buses have no data source, so nothing is listed for them. Says
+/// nothing when there is nothing listed - a warning about "these
+/// options" under an empty list was describing options that weren't
+/// there.
 class DemoDataNotice extends StatelessWidget {
   final List<TransportModel> options;
 
@@ -18,7 +19,9 @@ class DemoDataNotice extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool anyLive = options.any((t) => t.isLive);
+    if (options.isEmpty) return const SizedBox.shrink();
+
+    final bool allLive = options.every((t) => t.isLive);
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -36,15 +39,13 @@ class DemoDataNotice extends StatelessWidget {
 
           Expanded(
             child: Text(
-              anyLive
-                  ? "Fares marked “Live” are real, current prices. "
-                        "Bus and cab options remain demonstration data "
-                        "until a booking partner is connected."
-                  : "These are demonstration transport "
-                        "options for the current UI. Real-time "
-                        "availability, prices and boarding/"
-                        "dropping points will be connected "
-                        "through approved transport APIs later.",
+              allLive
+                  ? "These are real fares from the operator. They can "
+                        "change before you book - the booking site shows "
+                        "the final price."
+                  : "Fares without the “Live” tag are samples, not real "
+                        "prices. Check the booking site before you plan "
+                        "around them.",
               style: TextStyle(
                 fontSize: 11.5,
                 height: 1.4,
