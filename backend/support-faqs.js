@@ -564,6 +564,21 @@ const FAQS = [
     ],
   },
   {
+    id: "suspended",
+    question: "Why is my account suspended?",
+    answer:
+      "Our team suspends an account when it breaks the rules - for " +
+      "example asking travellers for money in advance, harassment or a " +
+      "fake profile. A suspension ends on its own at its end date. If " +
+      "you think it's a mistake, write to support@batasariapp.com from " +
+      "the email or phone on your account and we'll look at it again.",
+    keywords: [
+      "suspended", "suspension", "banned", "ban", "account blocked",
+      "blocked my account", ["account", "suspended"], ["account", "banned"],
+      ["account", "blocked"],
+    ],
+  },
+  {
     id: "delete-account",
     question: "How do I delete my account?",
     ticket: "Account Issue",

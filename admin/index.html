@@ -677,6 +677,7 @@ function drawTabs(){
     ["resolved", "Resolved"],
     ["all", "All"],
     ["overdue", "Overdue"],
+    ["users", "Users"],
     ["team", "Team"],
     ["partners", "Partners"],
     ["verify", "Verifications"],
@@ -1327,6 +1328,218 @@ async function loadWebsiteMessages(){
 }
 
 // ============================================================
+// USERS - search, one page per person, suspend
+// ============================================================
+
+let usersQuery = "";
+
+async function staffPost(path, body){
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) { alert("Session expired. Sign in again."); return null; }
+  try {
+    const r = await fetch(API_BASE + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessToken: session.access_token, ...body }),
+    });
+    return await r.json();
+  } catch (e) {
+    alert("Server unreachable. Try again.");
+    return null;
+  }
+}
+
+async function loadUsers(){
+  show("view-list");
+  $("list").innerHTML = `<div class="card mb-12">
+      <div class="row">
+        <input id="user-q" type="search" class="grow-1" style="width:auto;min-width:200px"
+               placeholder="Name, email, phone or user id" value="${esc(usersQuery)}">
+        <button id="user-go" class="primary">Search</button>
+      </div>
+      <div class="small muted mt-8">An empty search shows the newest accounts.</div>
+    </div>
+    <div id="user-results"><div class="empty">Loading…</div></div>`;
+
+  const go = () => { usersQuery = $("user-q").value.trim(); findUsers(); };
+  $("user-go").onclick = go;
+  $("user-q").onkeydown = (e) => { if (e.key === "Enter") go(); };
+  findUsers();
+}
+
+async function findUsers(){
+  const box = $("user-results");
+  box.innerHTML = '<div class="empty">Searching…</div>';
+
+  const { data, error } = await db.rpc("staff_find_users", { p_query: usersQuery || null });
+
+  if (error) {
+    box.innerHTML = `<div class="empty">Could not search: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  if (!data?.length) {
+    box.innerHTML = '<div class="empty">No one matches that.</div>';
+    return;
+  }
+
+  box.innerHTML = data.map(u => `<div class="card mb-8" style="cursor:pointer" data-user="${u.user_id}">
+      <div class="subject">${esc(u.full_name || "No name set")}
+        ${u.is_verified ? '<span class="pill" style="color:#166534;background:#ECFDF5">Verified</span>' : ""}
+        ${u.suspended ? '<span class="pill" style="color:#B91C1C;background:#FEE2E2">Suspended</span>' : ""}</div>
+      <div class="meta">${esc(u.email ?? "")}${u.phone ? " · " + esc(u.phone) : ""} · joined ${when(u.joined)}</div>
+    </div>`).join("");
+
+  [...box.querySelectorAll("[data-user]")].forEach(card => {
+    card.onclick = () => openUser(card.dataset.user);
+  });
+}
+
+/// One person's page - from search, or from a ticket that names them.
+/// Everything staff need to act on a report, and the suspend button.
+async function openUser(userId){
+  filter = "users";
+  drawTabs();
+  show("view-list");
+  $("list").innerHTML = '<div class="empty">Loading…</div>';
+
+  const { data: u, error } = await db.rpc("staff_user_detail", { p_user: userId });
+
+  if (error || !u) {
+    $("list").innerHTML =
+      `<div class="empty">Could not load this person${error ? ": " + esc(error.message) : " - the account may be deleted."}</div>`;
+    return;
+  }
+
+  const c = u.counts ?? {};
+  const isAdmin = myRole === "admin";
+  const now = new Date();
+  const active = (u.suspensions ?? []).find(x =>
+    !x.lifted_at && (!x.ends_at || new Date(x.ends_at) > now));
+  const day = (iso) => iso ? new Date(iso).toLocaleDateString() : "";
+  const pill = (text, fg, bg) => `<span class="pill" style="color:${fg};background:${bg}">${text}</span>`;
+  const count = (n, label, alarm) =>
+    `<span class="pill" style="${alarm && n > 0 ? "color:#B91C1C;background:#FEE2E2" : "color:#334155;background:#F1F5F9"}">${n} ${label}</span>`;
+
+  const facts = [
+    u.email ? esc(u.email) : null,
+    u.phone ? esc(u.phone) : null,
+    u.home_city ? esc(u.home_city) : null,
+    u.age != null ? "age " + u.age : "no date of birth",
+    "joined " + day(u.joined),
+    u.last_sign_in ? "last signed in " + when(u.last_sign_in) : null,
+    u.tier === "premium" ? "Premium until " + day(u.premium_until) : "Free",
+  ].filter(Boolean).join(" · ");
+
+  const status = active
+    ? `<div class="card mb-12" style="border-color:#FECACA;background:#FEF2F2">
+        <div class="bold" style="color:#B91C1C">Suspended ${active.ends_at ? "until " + new Date(active.ends_at).toLocaleString() : "until lifted"}</div>
+        <div class="small mt-6">${esc(active.reason)}</div>
+        <div class="small muted mt-6">By ${esc(active.created_by ?? "staff")} · ${when(active.created_at)}</div>
+        <button id="lift" class="mt-8">Lift suspension</button>
+      </div>`
+    : u.staff_role
+    ? `<div class="card mb-12"><div class="small muted">A staff account (${esc(u.staff_role)}). To suspend it, an admin removes them from the team first.</div></div>`
+    : `<div class="card mb-12">
+        <div class="bold">Suspend this account</div>
+        <div class="small muted mb-10">They can't sign in, post, message or join anything until it ends, and their open trips are cancelled. They aren't told who reported them.</div>
+        <textarea id="sus-reason" maxlength="500" placeholder="Why - e.g. asked travellers for money in advance"></textarea>
+        <div class="row mt-8">
+          <select id="sus-days" style="width:auto">
+            <option value="1">1 day</option>
+            <option value="3">3 days</option>
+            <option value="7" selected>7 days</option>
+            <option value="30">30 days</option>
+            <option value="0">Until lifted</option>
+          </select>
+          <button id="sus-go" class="danger">Suspend</button>
+        </div>
+      </div>`;
+
+  const trips = (u.trips ?? []).map(t =>
+    `<div class="small mt-6">${esc(t.city ?? "")}${t.destination ? " → " + esc(t.destination) : ""} · ${day(t.trip_date)} · ${esc(t.status)} · ${t.spots_filled}/${t.spots_total} going</div>`
+  ).join("") || '<div class="small muted mt-6">No trips posted.</div>';
+
+  const payments = (u.payments ?? []).map(b =>
+    `<div class="small mt-6">₹${Number(b.amount)} · ${esc(b.status)} · ${esc(b.reference ?? "")} · ${day(b.created_at)}</div>`
+  ).join("") || '<div class="small muted mt-6">No payments.</div>';
+
+  const history = (u.suspensions ?? []).map(x =>
+    `<div class="small mt-6">${day(x.created_at)} · ${x.ends_at ? "until " + day(x.ends_at) : "until lifted"} · ${esc(x.reason)} · by ${esc(x.created_by ?? "staff")}${x.lifted_at ? " · lifted " + day(x.lifted_at) + (x.lifted_by ? " by " + esc(x.lifted_by) : "") + (x.lift_note ? " (" + esc(x.lift_note) + ")" : "") : ""}</div>`
+  ).join("") || '<div class="small muted mt-6">Never suspended.</div>';
+
+  $("list").innerHTML = `
+    <div class="row mb-12"><button id="users-back">← Users</button></div>
+    <div class="card mb-12">
+      <div class="subject">${esc(u.full_name || "No name set")}
+        ${u.is_verified ? pill("Verified", "#166534", "#ECFDF5") : ""}
+        ${u.tier === "premium" ? pill("PREMIUM", "#B45309", "#FFF7ED") : ""}
+        ${active ? pill("Suspended", "#B91C1C", "#FEE2E2") : ""}</div>
+      <div class="meta mt-6">${facts}</div>
+      <div class="pills mt-8">
+        ${count(c.reports ?? 0, "safety reports", true)}
+        ${count(c.blocked_by ?? 0, "people blocked them", true)}
+        ${count(c.trips ?? 0, "trips")}
+        ${count(c.requests ?? 0, "join requests")}
+        ${count(c.squads ?? 0, "squads")}
+        ${count(c.posts ?? 0, "posts")}
+        ${count(c.messages ?? 0, "messages")}
+        ${count(c.tickets ?? 0, "tickets raised")}
+      </div>
+    </div>
+    ${status}
+    <div class="card mb-12"><div class="bold">Trips they posted</div>${trips}</div>
+    <div class="card mb-12"><div class="bold">Premium payments</div>${payments}</div>
+    <div class="card mb-12"><div class="bold">Suspensions</div>${history}</div>
+    ${isAdmin && !u.staff_role ? '<div class="row mb-12"><button id="user-delete" class="small danger">Delete this account</button></div>' : ""}
+    <div class="small muted">User id: ${esc(u.user_id)}</div>`;
+
+  $("users-back").onclick = () => { filter = "users"; drawTabs(); loadUsers(); };
+
+  $("sus-go")?.addEventListener("click", async () => {
+    const reason = $("sus-reason").value.trim();
+    const days = Number($("sus-days").value);
+
+    if (reason.length < 3) { alert("Say why, in a few words."); return; }
+
+    const length = days ? days + (days === 1 ? " day" : " days") : "until lifted";
+    if (!confirm("Suspend " + (u.full_name || "this person") + " - " + length + "?")) return;
+
+    $("sus-go").disabled = true;
+    const j = await staffPost("/api/staff/suspend", { userId: u.user_id, reason, days });
+
+    if (!j || !j.success) {
+      if (j) alert(j.message ?? "Could not suspend.");
+      $("sus-go").disabled = false;
+      return;
+    }
+
+    alert("Suspended." + (j.tripsCancelled ? " " + j.tripsCancelled + " open trip(s) cancelled." : ""));
+    openUser(u.user_id);
+  });
+
+  $("lift")?.addEventListener("click", async () => {
+    const note = prompt("Lift the suspension. A note for the record (optional):", "");
+    if (note === null) return;
+
+    $("lift").disabled = true;
+    const j = await staffPost("/api/staff/unsuspend", { userId: u.user_id, note });
+
+    if (!j || !j.success) {
+      if (j) alert(j.message ?? "Could not lift it.");
+      $("lift").disabled = false;
+      return;
+    }
+
+    openUser(u.user_id);
+  });
+
+  $("user-delete")?.addEventListener("click", async () => {
+    if (await deleteAccount({ userId: u.user_id })) loadUsers();
+  });
+}
+
+// ============================================================
 // FEEDBACK
 // ============================================================
 
@@ -1641,6 +1854,10 @@ async function load(){
     return loadFeedback();
   }
 
+  if (filter === "users") {
+    return loadUsers();
+  }
+
   if (filter === "problems") {
     return loadProblems();
   }
@@ -1872,6 +2089,25 @@ async function loadCustomer(userId, forTicket){
 function drawTicketActions(ticket){
   const box = $("t-actions");
   box.innerHTML = "";
+
+  const body = ticket.body ?? "";
+
+  // Who a report is about: "Reported person: Name (id)" from a person
+  // report, "Posted by: Name (id)" from a post report.
+  const reported = /Reported person: .*\(([0-9a-f-]{36})\)/i.exec(body)?.[1];
+  const author = /Posted by: .*\(([0-9a-f-]{36})\)/i.exec(body)?.[1];
+
+  const openButton = (label, userId) => {
+    const b = document.createElement("button");
+    b.className = "small";
+    b.textContent = label;
+    b.onclick = () => openUser(userId);
+    box.appendChild(b);
+  };
+
+  if (reported) openButton("Open reported person", reported);
+  if (author) openButton("Open the post's author", author);
+  if (ticket.user_id) openButton("Open sender's account", ticket.user_id);
 
   const postId = /Post id: ([0-9a-f-]{36})/i.exec(ticket.body ?? "")?.[1];
 
