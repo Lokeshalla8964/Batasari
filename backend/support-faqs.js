@@ -152,6 +152,23 @@ const FAQS = [
     ],
   },
   {
+    id: "pay-organiser",
+    question: "How do I pay the trip organiser?",
+    answer:
+      "Once your request is accepted, open the trip. If the organiser is " +
+      "verified and has added a UPI ID, Pay by UPI sends your share " +
+      "straight from your own UPI app. Batasari never holds the money, " +
+      "so only pay someone you trust and only what you agreed - money " +
+      "lost to a scam can't be recovered. For costs during the trip, " +
+      "use the squad's Split costs.",
+    keywords: [
+      "pay organiser", "pay organizer", "pay the organiser",
+      "pay the organizer", "pay host", ["pay", "organiser"],
+      ["pay", "organizer"], ["pay", "host"], ["pay", "share"],
+      ["pay", "trip"], ["send", "money", "organiser"],
+    ],
+  },
+  {
     id: "premium",
     chip: true,
     question: "What does Batasari Premium include?",
@@ -207,6 +224,25 @@ const FAQS = [
     ],
   },
   {
+    id: "refund",
+    question: "Can I get a refund?",
+    ticket: "Payment Issue",
+    answer:
+      "For Premium: if you haven't used any Premium benefit, ask within " +
+      "24 hours of paying for a full refund - after that, or once a " +
+      "benefit is used, that period isn't refundable. Raise a ticket in " +
+      "Help & Support with your payment reference; approved refunds " +
+      "reach your bank or UPI in 5-7 working days. If a payment failed " +
+      "but money was taken, the bank usually returns it within a week. " +
+      "Tickets booked on other sites are refunded by those sites.",
+    keywords: [
+      "refund", "refunds", "money back", "return money", "return my money",
+      "get a refund", "get refund",
+      ["refund", "premium"], ["refund", "membership"],
+      ["want", "money", "back"],
+    ],
+  },
+  {
     id: "payment-failed",
     question: "My payment failed but money was deducted",
     ticket: "Payment Issue",
@@ -219,7 +255,7 @@ const FAQS = [
       "payment failed", "payment fail", "payment not", "money deducted",
       "deducted", "amount deducted", "debited", "charged twice",
       "double charged", "payment issue", "payment problem",
-      "transaction failed", "refund", "refunds", "money back",
+      "transaction failed",
       "not activated", ["paid", "not"], ["payment", "pending"],
     ],
   },
@@ -318,7 +354,8 @@ const FAQS = [
     keywords: [
       "hotel", "hotels", "stay", "stays", "room", "rooms",
       "accommodation", "lodge", "resort", "hostel", "homestay",
-      "book hotel", "oyo",
+      "book hotel", "oyo", ["book", "hotel"], ["book", "room"],
+      ["book", "stay"],
     ],
   },
   {
@@ -336,22 +373,49 @@ const FAQS = [
     ],
   },
   {
+    id: "share-location",
+    question: "How do I share my location with my squad?",
+    answer:
+      "Open your squad's chat and tap Share location - it sends where you " +
+      "are to that squad only. Batasari never shares your location " +
+      "anywhere else; Nearby uses it only to find places around you.",
+    keywords: [
+      "share location", "share my location", "send location",
+      "live location", "send my location", ["share", "location"],
+      ["send", "location"],
+    ],
+  },
+  {
     id: "safety",
     chip: true,
     question: "What safety features are there?",
     ticket: "Safety",
     answer:
-      "Home -> Safety has your emergency contacts, a one-tap call to " +
-      "112, and Safe mode. Nearby -> Emergency lists the closest " +
-      "hospitals and police. You can report or block anyone - from " +
-      "the ⋮ menu on their trip, their join request, a squad's member " +
-      "list or their post. Reports go to our team as urgent and are " +
-      "looked at within 30 minutes. All of it is free. In an " +
-      "emergency, call 112 first.",
+      "If you're in danger right now, call 112. Home -> Safety has your " +
+      "emergency contacts, a one-tap call to 112, and Safe mode. Nearby " +
+      "-> Emergency lists the closest hospitals and police. You can " +
+      "report or block anyone from the ⋮ menu - reports go to our team " +
+      "as urgent and are looked at within 30 minutes. All of it is free.",
     keywords: [
       "safety", "safe", "emergency", "sos", "112", "police", "danger",
-      "unsafe", "harass", "harassment", "harassing", "report", "block",
-      "women", "girls",
+      "unsafe", "harass", "harassment", "harassing", "women", "girls",
+      "threat", "threatening", "stalking", "help me",
+    ],
+  },
+  {
+    id: "report-block",
+    question: "How do I report or block someone?",
+    ticket: "Safety",
+    answer:
+      "Tap the ⋮ menu on their trip, join request, post, or in a squad's " +
+      "member list, then Report or Block. Blocking hides them from you " +
+      "and stops them contacting you; a report goes to our team as " +
+      "urgent. Unblock anyone from Profile -> Privacy & Security -> " +
+      "Blocked people. If you feel unsafe, call 112.",
+    keywords: [
+      "report", "block", "unblock", "blocked", "spam", "fake profile",
+      "fake account", ["report", "post"], ["report", "person"],
+      ["report", "user"], ["block", "someone"], ["block", "person"],
     ],
   },
   {
@@ -427,10 +491,47 @@ const FAQS = [
       "changes your name, photo and details.",
     keywords: [
       "sign in", "signin", "login", "log in", "sign up", "signup",
-      "register", "otp", "code not", "verification code", "account",
-      ["otp", "not"], ["otp", "received"], ["otp", "late"], ["code", "not"],
+      "register", "account",
       "profile", "edit profile", "change name", "profile photo",
+      ["change", "name"], ["edit", "name"], ["change", "photo"],
+      "update profile",
       "profile picture", "password", "logout", "log out", "sign out",
+    ],
+  },
+  {
+    id: "login-code",
+    question: "I'm not getting the sign-in code",
+    ticket: "Account Issue",
+    answer:
+      "Codes can take a minute. For email, check Spam and Promotions and " +
+      "that the address is spelt right. For phone, check the 10-digit " +
+      "number and your signal - if texts still don't come, sign in with " +
+      "your email instead. Always use the newest code. Still stuck? " +
+      "Write to support@batasariapp.com or batasariapp.com/contact.html.",
+    keywords: [
+      "otp not", "code not", "no otp", "no code", "verification code",
+      "sign in code", "login code", ["otp", "not"], ["otp", "received"],
+      ["otp", "late"], ["otp", "didnt"], ["code", "not"],
+      ["code", "didnt"], ["not", "getting", "code"], ["cant", "login"],
+      ["cant", "sign"], ["unable", "login"], ["login", "not"],
+      ["phone", "login"],
+    ],
+  },
+  {
+    id: "age",
+    question: "Why do you ask for my date of birth?",
+    answer:
+      "Batasari is only for people 18 and older - you meet and travel " +
+      "with people you don't know yet, and India's data law needs a " +
+      "parent's consent for anyone younger. Your date of birth is only " +
+      "used to check that: other travellers see your age, never the " +
+      "date.",
+    keywords: [
+      "date of birth", "dob", "birthday", "birth", "age", "how old",
+      "under 18", "minor", "too young", "age limit", "year old",
+      "years old", ["my", "age"], ["below", "18"], ["am", "13"],
+      ["am", "14"], ["am", "15"], ["am", "16"], ["am", "17"],
+      ["am", "18"], "18 plus", "adults only", ["18", "only"],
     ],
   },
   {
@@ -457,8 +558,9 @@ const FAQS = [
       "never a public complaint. Open a finished trip to answer for the " +
       "people you went with.",
     keywords: [
-      "travel again", "would travel", "feedback", "review", "reviews",
-      "rating", "ratings", "rate", "after trip",
+      "travel again", "would travel", "after trip", "after the trip",
+      ["rate", "traveller"], ["rate", "people"], ["rate", "companion"],
+      ["review", "traveller"],
     ],
   },
   {
@@ -518,6 +620,21 @@ const FAQS = [
     ],
   },
   {
+    id: "feedback",
+    question: "How do I send feedback about the app?",
+    answer:
+      "Profile -> Send feedback. Give the app a star rating and tell us " +
+      "what to improve or add - the team reads every message. For " +
+      "something broken, or a question that needs a reply, raise a " +
+      "ticket in Help & Support instead.",
+    keywords: [
+      "feedback", "suggestion", "suggestions", "suggest", "idea",
+      "ideas", "feature request", "rate the app", "rate app",
+      "review the app", ["give", "feedback"], ["send", "feedback"],
+      ["new", "feature"], ["improve", "app"],
+    ],
+  },
+  {
     id: "bug",
     question: "Something isn't working in the app",
     ticket: "Other",
@@ -529,7 +646,8 @@ const FAQS = [
       "bug", "not working", "doesnt work", "does not work", "crash",
       "crashes", "crashed", "error", "stuck", "broken", "glitch",
       "not loading", "not opening", "wont open", "freeze", "slow",
-      "blank", "problem", "issue",
+      "blank", "problem", "issue", "crashing", "hangs", "hanging",
+      "keeps closing", "not responding", "lag", "lagging",
     ],
   },
   {
@@ -564,6 +682,71 @@ function normalise(text) {
     .replace(/[^a-z0-9₹\s]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+// Telugu and Hindi words people mix into English questions, mapped to
+// the English the keywords use: "trip ki entha avutundi" is a cost
+// question.
+const MIXED_WORDS = {
+  entha: "cost", enta: "cost", entho: "cost", kitna: "cost",
+  kitne: "cost", kitni: "cost", kharcha: "cost", kharchu: "cost",
+  karchu: "cost", dabbulu: "money", paisalu: "money", paise: "money",
+  paisa: "money", vapas: "back",
+};
+
+// Every word the keywords use, for fixing one-letter typos below.
+let vocabulary = null;
+
+function keywordWords() {
+  if (!vocabulary) {
+    vocabulary = new Set(
+      FAQS.flatMap((f) => f.keywords || [])
+        .flatMap((k) => (Array.isArray(k) ? k : [k]))
+        .flatMap((phrase) => phrase.split(" "))
+        .filter((w) => w.length >= 5),
+    );
+  }
+  return vocabulary;
+}
+
+/// One edit apart: a letter added, dropped, changed, or two swapped.
+function oneEditApart(a, b) {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+
+  if (a.length === b.length) {
+    const diff = [];
+    for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff.push(i);
+    if (diff.length === 1) return true;
+    return (
+      diff.length === 2 &&
+      diff[1] === diff[0] + 1 &&
+      a[diff[0]] === b[diff[1]] &&
+      a[diff[1]] === b[diff[0]]
+    );
+  }
+
+  const [short, long] = a.length < b.length ? [a, b] : [b, a];
+  for (let i = 0; i < long.length; i++) {
+    if (long.slice(0, i) + long.slice(i + 1) === short) return true;
+  }
+  return false;
+}
+
+/// "premuim cost" -> "premium cost", "kitna" -> "cost". Only words of
+/// five letters or more are fixed, so short words aren't bent into
+/// keywords they never meant.
+function understand(text) {
+  const words = keywordWords();
+
+  return text
+    .split(" ")
+    .map((w) => {
+      if (MIXED_WORDS[w]) return MIXED_WORDS[w];
+      if (w.length < 5 || words.has(w)) return w;
+      for (const v of words) if (oneEditApart(w, v)) return v;
+      return w;
+    })
+    .join(" ");
 }
 
 function hasPhrase(text, phrase) {
@@ -616,7 +799,8 @@ function suggestionsAfter(ranked, answeredId, n = 3) {
 /// ticket category when the answer's own advice is "send this to the
 /// team" - the app shows a button for it.
 function faqMatch(message) {
-  const text = normalise(message);
+  const typed = normalise(message);
+  const text = understand(typed);
 
   if (!text) return null;
 
@@ -642,7 +826,7 @@ function faqMatch(message) {
   }
 
   // A chip's exact wording always gets its own answer.
-  const exact = FAQS.find((f) => normalise(f.question) === text);
+  const exact = FAQS.find((f) => normalise(f.question) === typed);
 
   const ranked = FAQS.map((faq) => ({ faq, score: scoreOf(faq, text) }))
     .sort((a, b) => b.score - a.score);
