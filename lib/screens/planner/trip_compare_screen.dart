@@ -477,7 +477,7 @@ class _TripCompareScreenState extends State<TripCompareScreen> {
             ? "Cheapest of ${_trains.length} · ${_cheapestDuration(_trains)}"
             : _trainChecked
             ? "No direct trains on this date · tap to search IRCTC"
-            : "Couldn't check live train fares right now · tap to search IRCTC",
+            : "No live train fares found for this date · tap to check on IRCTC",
         live: _trains.isNotEmpty,
         onTap: _trains.isEmpty
             ? () => LaunchService.openBooking(
