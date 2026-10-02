@@ -262,8 +262,8 @@ const FAQS = [
     question: "Are the prices shown real?",
     answer:
       "Train and flight fares come live and are marked LIVE. Bus, " +
-      "driving, stay and food figures in Compare costs are typical " +
-      "estimates, marked ESTIMATE - good for comparing ideas, not a " +
+      "driving, stay, food and local travel figures in Plan a trip are " +
+      "typical estimates, marked ESTIMATE - good for planning, not a " +
       "quote. Batasari never shows made-up bus fares; it links you to " +
       "the sites that sell them.",
     keywords: [
@@ -278,10 +278,12 @@ const FAQS = [
     chip: true,
     question: "How do I work out what a trip will cost?",
     answer:
-      "Create -> Compare costs. Pick where from, where to, the dates " +
-      "and how many people, and it shows every way to go - train, bus, " +
-      "shared car, flight - plus stay and food, per person, with the " +
-      "cheapest and a comfortable option at the top.",
+      "Home or Create -> Plan a trip. Pick where from, where to, the " +
+      "dates and how many people, then choose how you'll travel (train, " +
+      "bus, car or flight), where you'll stay, food, local travel and " +
+      "entry tickets. The total counts only what you pick - per person " +
+      "and for the group - and you can post the plan or start a squad " +
+      "from it.",
     keywords: [
       "budget", "trip cost", "cost of trip", "cost of a trip",
       "how much will", "estimate cost", "compare", "compare costs",
@@ -309,7 +311,7 @@ const FAQS = [
     id: "stays",
     question: "Can I book hotels?",
     answer:
-      "Not inside Batasari yet. Compare costs gives typical stay " +
+      "Not inside Batasari yet. Plan a trip gives typical stay " +
       "prices per person, and Nearby -> Stays lists real hotels and " +
       "guest houses around a place, with their phone numbers where " +
       "known. Book with them directly or on your usual hotel site.",
@@ -480,7 +482,7 @@ const FAQS = [
     question: "Is Batasari free?",
     answer:
       "Yes. Finding and posting trips, squads, chat, splitting costs, " +
-      "Nearby, Compare costs and every safety feature are free. " +
+      "Nearby, Plan a trip and every safety feature are free. " +
       "Premium (Rs 9 a month for early members) only adds extras like one-to-one " +
       "messages and faster support.",
     keywords: [

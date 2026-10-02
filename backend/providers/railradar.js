@@ -125,12 +125,33 @@ async function fetchFare({ trainNumber, originCode, destCode, date, signal }) {
 
 // Excludes totalFare - it's already the headline price shown
 // separately, repeating it in the line-item breakdown is redundant.
+// RailRadar's own field names ("reservationCharge") read like code in
+// the app; these are what a ticket calls them.
+const FARE_PART_LABELS = {
+  baseFare: "base",
+  reservationCharge: "reservation",
+  superfastCharge: "superfast",
+  goodsServiceTax: "GST",
+  cateringCharge: "catering",
+  tatkalFare: "tatkal",
+  dynamicFare: "dynamic fare",
+  fuelAmount: "fuel",
+  otherCharge: "other",
+};
+
+function fareLabel(key) {
+  return (
+    FARE_PART_LABELS[key] ||
+    key.replace(/([a-z])([A-Z])/g, "$1 $2").toLowerCase()
+  );
+}
+
 function formatBreakdown(breakdown) {
   const parts = Object.entries(breakdown)
     .filter(([key, value]) => key !== "totalFare" && Number.isFinite(value) && value > 0)
-    .map(([key, value]) => `${key}: Rs.${value}`);
+    .map(([key, value]) => `${fareLabel(key)} \u20b9${value.toLocaleString("en-IN")}`);
 
-  return parts.join(", ");
+  return parts.join(" + ");
 }
 
 async function searchTrains({ originCode, destCode, date, signal }) {
@@ -188,9 +209,7 @@ async function searchTrains({ originCode, destCode, date, signal }) {
             ]
           : [],
         providerBookingUrl: null,
-        routeNote: breakdownText
-          ? `Live fare (${fare.classCode}): ${breakdownText}.`
-          : `Live fare (${fare.classCode}).`,
+        routeNote: breakdownText ? `Fare: ${breakdownText}.` : null,
       };
     })
   );
