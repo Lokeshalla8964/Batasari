@@ -222,8 +222,9 @@ function noAnswer() {
   return {
     success: true,
     reply:
-      "I don't have an answer for that one yet - our support team " +
-      "can help. Or try one of these:",
+      "I don't have an answer for that one yet - smarter AI answers " +
+      "are coming soon. Our support team can help now, or try one " +
+      "of these:",
     escalate: false,
     offerTicket: true,
     category: "Other",
