@@ -175,13 +175,13 @@ const FAQS = [
     id: "premium-price",
     question: "How much does Premium cost?",
     answer:
-      "1 month is Rs 9 right now - a founding price for early " +
-      "members - and Rs 29 after that. 3 months is Rs 78 (Rs 87 with " +
-      "10% off). Nothing in the app requires Premium to travel or to " +
-      "stay safe.",
+      "Right now, for early members: 1 month is Rs 9 and 3 months is " +
+      "Rs 24 (Rs 27 with 10% off). After the founding price ends: 1 " +
+      "month is Rs 29 and 3 months is Rs 78 (Rs 87 with 10% off). " +
+      "Nothing in the app requires Premium to travel or to stay safe.",
     keywords: [
       "premium price", "premium cost", "price of premium",
-      "cost of premium", "9 rupees", "rs 9", "29", "78",
+      "cost of premium", "9 rupees", "rs 9", "29", "24", "78",
       ["premium", "cost"], ["premium", "price"], ["premium", "how much"],
       ["premium", "rupees"], ["premium", "rs"], ["premium", "pay"],
       ["membership", "cost"], ["membership", "price"],

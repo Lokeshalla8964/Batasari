@@ -61,7 +61,7 @@ class TermsConditionsScreen extends StatelessWidget {
             // the payment provider reviews. Prices: backend/pricing.js.
             buildSection(
               "Batasari Premium",
-              "Premium is an optional paid membership, bought in the app for 1 month (₹29, or a founding price of ₹9 for early members while it lasts) or 3 months (₹78 - ₹87 less 10%). The price is shown before you pay and is charged once through Razorpay; it does not renew automatically. Premium starts when the payment is confirmed and lasts until the same date one or three months later, with 2 further days to renew before the account returns to the free plan.",
+              "Premium is an optional paid membership, bought in the app for 1 month (₹29, or a founding price of ₹9 for early members while it lasts) or 3 months (₹78 - ₹87 less 10% - or a founding price of ₹24 - ₹27 less 10% - while it lasts). The price is shown before you pay and is charged once through Razorpay; it does not renew automatically. Premium starts when the payment is confirmed and lasts until the same date one or three months later, with 2 further days to renew before the account returns to the free plan.",
             ),
 
             buildSection(
