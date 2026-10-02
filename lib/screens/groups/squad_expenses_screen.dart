@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../models/squad_model.dart';
 import '../../services/squad_service.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/upi_pay_warning.dart';
 
 /// Split the trip's cost and settle up.
 ///
@@ -206,6 +207,14 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
       );
       return;
     }
+
+    final go = await confirmUpiPayment(
+      context,
+      payeeName: payee.displayName,
+      amount: s.amount,
+    );
+
+    if (!go || !mounted) return;
 
     final opened = await SquadService.payByUpi(
       upiId: upi,

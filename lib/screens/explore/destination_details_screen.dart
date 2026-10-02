@@ -309,7 +309,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                       onPressed: () => _planTrip(context),
                       icon: const Icon(Icons.map),
                       label: const Text(
-                        "Compare trip costs",
+                        "Plan a trip here",
                         style: TextStyle(
                           fontSize: 15.5,
                           fontWeight: FontWeight.w800,

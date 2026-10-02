@@ -19,10 +19,8 @@ import '../../theme/app_theme.dart';
 ///
 /// A picker, not a second booking path: the Book button pops back with
 /// the chosen option's original index in TransportSelectionScreen's own
-/// list, and that screen carries it through the exact same
-/// selectTransport -> addToTrip flow a normal card tap would - boarding
-/// and dropping point selection included. Nothing here talks to a
-/// booking API directly.
+/// list, and that screen opens the same booking site the card's own
+/// Book button does. Nothing here talks to a booking API directly.
 class CompareTransportScreen extends StatefulWidget {
   /// The options being compared, 2-5 items.
   final List<TransportModel> options;
@@ -80,35 +78,6 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
   }
 
   bool get _isBus => _kind == "Bus";
-
-  /// IRCTC's class codes, as most people know them.
-  static const Map<String, String> _trainClasses = {
-    "1A": "AC First Class",
-    "2A": "AC 2 Tier",
-    "3A": "AC 3 Tier",
-    "3E": "AC 3 Economy",
-    "CC": "AC Chair Car",
-    "EC": "Executive Chair Car",
-    "SL": "Sleeper",
-    "2S": "Second Sitting",
-    "FC": "First Class",
-  };
-
-  String _seatText(TransportModel option) {
-    final raw = option.vehicleType.trim();
-    final train = _trainClasses[raw.toUpperCase()];
-
-    if (option.transportType.toLowerCase() == "train" && train != null) {
-      return "$train ($raw)";
-    }
-
-    // Flight feeds shout ("ECONOMY CLASS").
-    if (raw.length > 3 && raw == raw.toUpperCase()) {
-      return raw[0] + raw.substring(1).toLowerCase();
-    }
-
-    return raw;
-  }
 
   @override
   void initState() {
@@ -326,7 +295,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
 
           _dataRow(
             "Seat type",
-            options.map((o) => _value(_seatText(o))).toList(),
+            options.map((o) => _value(o.seatLabel)).toList(),
             striped: true,
           ),
 

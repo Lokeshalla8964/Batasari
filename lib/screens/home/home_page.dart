@@ -23,6 +23,7 @@ import '../memes/meme_feed_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../nearby/live_nearby_screen.dart';
 import '../profile/my_trip_screen.dart';
+import '../planner/trip_compare_screen.dart';
 import '../safety/safety_screen.dart';
 import '../profile/profile_screen.dart';
 import '../../theme/app_theme.dart';
@@ -504,6 +505,7 @@ class _HomePageState extends State<HomePage> {
       _companions(),
       const TrendingPlacesRow(padding: EdgeInsets.fromLTRB(16, 22, 16, 0)),
       _quickActions(),
+      _planTripCard(),
       _memeCard(),
       _popular(),
       // The "Going alone?" section used to list three invented
@@ -812,6 +814,69 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
           ],
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // PLAN A TRIP
+  // ============================================================
+
+  /// Its own card rather than a sixth quick action: the row is full,
+  /// and "what will this trip cost?" is the question people come with
+  /// before they go anywhere.
+  Widget _planTripCard() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      child: Material(
+        color: AppTheme.primaryWash,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: () => _openAndRefresh(const TripCompareScreen()),
+          borderRadius: BorderRadius.circular(18),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: const BoxDecoration(
+                    color: _primary,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.calculate_outlined,
+                    color: Colors.white,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Plan a trip",
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          color: _ink,
+                        ),
+                      ),
+                      SizedBox(height: 3),
+                      Text(
+                        "See what it will cost - travel, stay, food - per "
+                        "person",
+                        style: TextStyle(fontSize: 12.5, color: _muted),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right, color: _primary),
+              ],
+            ),
+          ),
         ),
       ),
     );

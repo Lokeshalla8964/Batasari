@@ -29,7 +29,7 @@ SQUADS: CHAT, PLAN AND SPLIT COSTS
 • Pay back by UPI with the amount filled in – Batasari never holds your money
 
 KNOW WHAT A TRIP WILL COST
-• Compare costs: every way to go – train, bus, shared car, flight – plus stay and food, per person
+• Plan a trip: pick train, bus, car or flight, a stay, food and local travel – see the total per person and for the group
 • Train and flight fares are live; everything else is clearly marked as an estimate
 
 EXPLORE PLACES ACROSS INDIA
@@ -101,12 +101,13 @@ Data collected (all "Collected", not "Shared"; processed, not ephemeral unless n
 | Email address | Required | Account management (sign-in), communications (support replies) |
 | Phone number | Optional | App functionality (shared with a trip partner only after both agree) |
 | User IDs | Required | App functionality, account management |
-| Other info (gender, date of birth, home city, languages, occupation, bio) | Optional | App functionality (your profile) |
+| Other info: date of birth | Required | App functionality (confirms users are 18+; only age is shown) |
+| Other info (gender, home city, languages, occupation, bio) | Optional | App functionality (your profile) |
 | Precise location | Optional | App functionality (Nearby places) |
 | Approximate location | Optional | App functionality (places near you) |
 | Photos | Optional | App functionality (profile photo, posts, verification selfie) |
 | In-app messages | Optional | App functionality (squad and one-to-one chat) |
-| Other user-generated content (trips, posts, support tickets) | Optional | App functionality, customer support |
+| Other user-generated content (trips, posts, support tickets, app feedback) | Optional | App functionality, customer support, analytics (feedback) |
 | Purchase history | Optional | App functionality (Premium), account management |
 | Other financial info (UPI ID for Split costs) | Optional | App functionality |
 

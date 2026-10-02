@@ -681,6 +681,7 @@ function drawTabs(){
     ["partners", "Partners"],
     ["verify", "Verifications"],
     ["website", "Website messages"],
+    ["feedback", "Feedback"],
     ...(myRole === "admin" ? [["problems", "Problems"]] : []),
   ];
   $("tabs").innerHTML = options.map(([k,l]) =>
@@ -1326,6 +1327,87 @@ async function loadWebsiteMessages(){
 }
 
 // ============================================================
+// FEEDBACK
+// ============================================================
+
+/// What travellers think of the app, from Profile -> Send feedback.
+/// Nobody is promised a reply, so there is no queue or deadline - just
+/// a read, an optional email back, and "Handled" so the team knows
+/// it has been seen.
+async function loadFeedback(){
+  show("view-list");
+  $("list").innerHTML = '<div class="empty">Loading…</div>';
+
+  const { data: rows, error } = await db.rpc("staff_feedback", { p_limit: 300 });
+
+  if (error) {
+    $("list").innerHTML =
+      `<div class="empty">Could not load feedback: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  if (!rows || !rows.length) {
+    $("list").innerHTML = '<div class="empty">No feedback yet.</div>';
+    return;
+  }
+
+  const rated = rows.filter(r => r.rating);
+  const average = rated.length
+    ? (rated.reduce((sum, r) => sum + r.rating, 0) / rated.length).toFixed(1)
+    : null;
+
+  rows.sort((a, b) => Number(a.handled) - Number(b.handled));
+
+  const stars = (n) => n
+    ? `<span style="color:#F5A524;letter-spacing:1px">${"★".repeat(n)}</span>` +
+      `<span style="color:#D1D5DB;letter-spacing:1px">${"★".repeat(5 - n)}</span>`
+    : '<span class="small muted">No rating</span>';
+
+  const summary = `<div class="card mb-12">
+      <div class="subject">${rows.length} ${rows.length === 1 ? "message" : "messages"}</div>
+      <div class="meta">${average ? `Average rating ${average} / 5 from ${rated.length}` : "No ratings yet"}</div>
+    </div>`;
+
+  $("list").innerHTML = summary + rows.map(f => {
+    const mailto = f.email
+      ? `mailto:${encodeURIComponent(f.email)}?subject=${encodeURIComponent("Thanks for your feedback on Batasari")}`
+      : null;
+
+    return `<div class="card mb-8" style="${f.handled ? "opacity:.6" : ""}">
+      <div class="rowline">
+        <div class="grow-1">
+          <div class="subject">${esc(f.full_name || "No name set")}${f.email ? ` · <span class="small">${esc(f.email)}</span>` : ""}</div>
+          <div class="meta">${stars(f.rating)} · ${esc(f.platform ?? "")} · ${when(f.created_at)}</div>
+        </div>
+        <div class="right">
+          ${f.handled
+            ? '<span class="pill" style="color:#166534;background:#ECFDF5">Handled</span>'
+            : '<span class="pill" style="color:#B45309;background:#FEF3C7">New</span>'}
+        </div>
+      </div>
+      <div style="margin-top:8px;white-space:pre-wrap">${esc(f.message)}</div>
+      <div class="pills" style="margin-top:10px">
+        ${mailto ? `<a class="small" href="${mailto}">Reply by email</a>` : ""}
+        <button class="small" data-fb="${f.id}" data-to="${f.handled ? "0" : "1"}">
+          ${f.handled ? "Mark not handled" : "Mark handled"}</button>
+      </div>
+    </div>`;
+  }).join("");
+
+  [...$("list").querySelectorAll("button[data-fb]")].forEach(b => {
+    b.onclick = async () => {
+      const { data, error } = await db.from("app_feedback")
+        .update({ handled: b.dataset.to === "1" }).eq("id", b.dataset.fb).select("id");
+      if (error || !data?.length) {
+        alert("Could not update: " + (error?.message ?? "not saved"));
+        return;
+      }
+      loadFeedback();
+    };
+  });
+}
+
+// ============================================================
 // PROBLEMS (admin only)
 // ============================================================
 
@@ -1553,6 +1635,10 @@ async function load(){
 
   if (filter === "website") {
     return loadWebsiteMessages();
+  }
+
+  if (filter === "feedback") {
+    return loadFeedback();
   }
 
   if (filter === "problems") {

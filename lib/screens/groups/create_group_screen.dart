@@ -12,7 +12,24 @@ import '../../widgets/sign_in_required.dart';
 import '../../widgets/count_picker.dart';
 
 class CreateGroupScreen extends StatefulWidget {
-  const CreateGroupScreen({super.key});
+  const CreateGroupScreen({
+    super.key,
+    this.initialName,
+    this.initialFromCity,
+    this.initialDestination,
+    this.initialDates,
+    this.initialDescription,
+    this.startPrivate = false,
+  });
+
+  /// Filled in from Plan a trip ("Create trip with friends"), which
+  /// also starts the squad private - it's for the people you invite.
+  final String? initialName;
+  final String? initialFromCity;
+  final String? initialDestination;
+  final DateTimeRange? initialDates;
+  final String? initialDescription;
+  final bool startPrivate;
 
   @override
   State<CreateGroupScreen> createState() => _CreateGroupScreenState();
@@ -54,6 +71,22 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   @override
   void initState() {
     super.initState();
+
+    if (widget.initialName != null) {
+      groupNameController.text = widget.initialName!;
+    }
+    if (widget.initialFromCity != null) {
+      fromCityController.text = widget.initialFromCity!;
+    }
+    if (widget.initialDestination != null) {
+      destinationController.text = widget.initialDestination!;
+    }
+    if (widget.initialDescription != null) {
+      descriptionController.text = widget.initialDescription!;
+    }
+    tripDates = widget.initialDates;
+    if (widget.startPrivate) isPublic = false;
+
     _loadPremium();
   }
 

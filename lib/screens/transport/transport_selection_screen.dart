@@ -1,9 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../models/passenger_model.dart';
-import '../../models/seat_model.dart';
 import '../../models/transport_model.dart';
-import 'seat_selection_screen.dart';
 import '../../services/bus_booking_service.dart';
 import '../../widgets/book_bus_sheet.dart';
 import '../../services/launch_service.dart';
@@ -32,11 +29,6 @@ class TransportSelectionScreen extends StatefulWidget {
 
   final int passengerCount;
 
-  /// Needed for seat selection: ladies-only seats can only be taken by
-  /// the women actually travelling, so the seat screen needs to know
-  /// who they are, not just how many.
-  final List<Passenger> passengers;
-
   // ============================================================
   // CONSTRUCTOR
   // ============================================================
@@ -49,7 +41,6 @@ class TransportSelectionScreen extends StatefulWidget {
     required this.returnDate,
     required this.transportType,
     required this.passengerCount,
-    this.passengers = const [],
   });
 
   @override
@@ -73,12 +64,6 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   bool isLoading = true;
 
   String? errorMessage;
-
-  int? selectedIndex;
-
-  BoardingPoint? selectedBoardingPoint;
-
-  DroppingPoint? selectedDroppingPoint;
 
   // ============================================================
   // COMPARE MODE
@@ -118,11 +103,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   /// Options matching the current filter, paired with their original
   /// position in [transportOptions].
   ///
-  /// The index has to travel with the option: selectedIndex and
-  /// compareSelection both index into the unfiltered list, and the
-  /// booking flow reads transportOptions[selectedIndex]. Renumbering
-  /// on filter would silently book a different bus than the one
-  /// tapped.
+  /// The index has to travel with the option: compareSelection indexes
+  /// into the unfiltered list, and the compare screen hands an index
+  /// back. Renumbering on filter would open the booking page for a
+  /// different option than the one tapped.
   List<MapEntry<int, TransportModel>> get _visibleOptions {
     final all = transportOptions.asMap().entries.toList();
 
@@ -204,14 +188,14 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
     }
 
     // "Book this" on the compare screen hands back the original index
-    // in transportOptions - fall into the exact same booking path a
-    // normal card tap would, boarding/dropping points included.
+    // in transportOptions - open the same booking site that card's own
+    // Book button does.
     setState(() {
       compareMode = false;
       compareSelection.clear();
     });
 
-    selectTransport(chosenIndex);
+    await _openProviderBooking(transportOptions[chosenIndex]);
   }
 
   // ============================================================
@@ -228,9 +212,6 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   // ============================================================
   // LOAD TRANSPORT
   // ============================================================
-
-  /// Seats picked on the seat map, buses only.
-  List<Seat> selectedSeats = [];
 
   Future<void> _loadTransportOptions() async {
     if (mounted) {
@@ -290,19 +271,6 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   }
 
   // ============================================================
-  // STOP POINTS
-  // ============================================================
-
-  // Driven by the data, not the transport type. Trains also return
-  // boarding and dropping points, and gating this on "is it a bus"
-  // meant those were fetched from the backend and then never shown.
-
-  bool hasStopPoints(TransportModel transport) {
-    return transport.boardingPoints.isNotEmpty ||
-        transport.droppingPoints.isNotEmpty;
-  }
-
-  // ============================================================
   // PRICE CALCULATION
   // ============================================================
 
@@ -315,410 +283,30 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   }
 
   // ============================================================
-  // SELECT TRANSPORT
-  // ============================================================
-
-  void selectTransport(int index) {
-    setState(() {
-      selectedIndex = index;
-
-      selectedBoardingPoint = null;
-
-      selectedDroppingPoint = null;
-    });
-  }
-
-  // ============================================================
-  // SELECT BOARDING + DROPPING
-  // ============================================================
-
-  Future<void> selectBoardingAndDropping() async {
-    if (selectedIndex == null) {
-      showMessage("Please select a transport option first.");
-      return;
-    }
-
-    final TransportModel selectedBus = transportOptions[selectedIndex!];
-
-    if (selectedBus.boardingPoints.isEmpty ||
-        selectedBus.droppingPoints.isEmpty) {
-      showMessage("Boarding or dropping points are not available.");
-
-      return;
-    }
-
-    // ----------------------------------------------------------
-    // SEATS - BUSES ONLY
-    // ----------------------------------------------------------
-    // Trains and flights allocate seats at booking, so a seat map
-    // would be pretending. Buses are the one mode where the traveller
-    // genuinely picks.
-
-    if (selectedBus.transportType.toLowerCase() == "bus") {
-      final picked = await Navigator.push<List<Seat>>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => SeatSelectionScreen(
-            busId: selectedBus.id,
-            operatorName: selectedBus.operatorName,
-            vehicleType: selectedBus.vehicleType,
-            basePrice: selectedBus.price,
-            passengers: widget.passengers,
-          ),
-        ),
-      );
-
-      if (!mounted) {
-        return;
-      }
-
-      // Backing out of the seat map means changing your mind about the
-      // bus, not confirming it.
-      if (picked == null || picked.isEmpty) {
-        return;
-      }
-
-      setState(() => selectedSeats = picked);
-    }
-
-    BoardingPoint? tempBoarding = selectedBoardingPoint;
-
-    DroppingPoint? tempDropping = selectedDroppingPoint;
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
-      ),
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (sheetContext, sheetSetState) {
-            return SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 15, 18, 20),
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // ==================================================
-                      // HANDLE
-                      // ==================================================
-                      Center(
-                        child: Container(
-                          width: 45,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade300,
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      // ==================================================
-                      // TITLE
-                      // ==================================================
-                      const Text(
-                        "Select Boarding & Dropping",
-                        style: TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-
-                      const SizedBox(height: 5),
-
-                      Text(
-                        selectedBus.operatorName,
-                        style: TextStyle(
-                          color: Colors.grey.shade600,
-                          fontSize: 13,
-                        ),
-                      ),
-
-                      const SizedBox(height: 25),
-
-                      // ==================================================
-                      // BOARDING
-                      // ==================================================
-                      const Text(
-                        "Boarding Point",
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      ...selectedBus.boardingPoints.map((point) {
-                        final bool selected = tempBoarding?.id == point.id;
-
-                        return GestureDetector(
-                          onTap: () {
-                            sheetSetState(() {
-                              tempBoarding = point;
-                            });
-                          },
-                          child: Container(
-                            width: double.infinity,
-                            margin: const EdgeInsets.only(bottom: 10),
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? AppTheme.primary.withValues(alpha: 0.06)
-                                  : Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: selected
-                                    ? AppTheme.primary
-                                    : Colors.grey.shade300,
-                                width: selected ? 1.5 : 1,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.location_on,
-                                  color: selected
-                                      ? AppTheme.primary
-                                      : Colors.grey,
-                                ),
-
-                                const SizedBox(width: 12),
-
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        point.name,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-
-                                      const SizedBox(height: 3),
-
-                                      Text(
-                                        "Boarding at ${point.time}",
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: Colors.grey.shade600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                                Icon(
-                                  selected
-                                      ? Icons.radio_button_checked
-                                      : Icons.radio_button_off,
-                                  color: selected
-                                      ? AppTheme.primary
-                                      : Colors.grey,
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }),
-
-                      const SizedBox(height: 15),
-
-                      // ==================================================
-                      // DROPPING
-                      // ==================================================
-                      const Text(
-                        "Dropping Point",
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-
-                      const SizedBox(height: 10),
-
-                      ...selectedBus.droppingPoints.map((point) {
-                        final bool selected = tempDropping?.id == point.id;
-
-                        return GestureDetector(
-                          onTap: () {
-                            sheetSetState(() {
-                              tempDropping = point;
-                            });
-                          },
-                          child: Container(
-                            width: double.infinity,
-                            margin: const EdgeInsets.only(bottom: 10),
-                            padding: const EdgeInsets.all(14),
-                            decoration: BoxDecoration(
-                              color: selected
-                                  ? Colors.green.withValues(alpha: 0.06)
-                                  : Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: selected
-                                    ? Colors.green
-                                    : Colors.grey.shade300,
-                                width: selected ? 1.5 : 1,
-                              ),
-                            ),
-                            child: Row(
-                              children: [
-                                Icon(
-                                  Icons.location_on,
-                                  color: selected ? Colors.green : Colors.grey,
-                                ),
-
-                                const SizedBox(width: 12),
-
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        point.name,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-
-                                      const SizedBox(height: 3),
-
-                                      Text(
-                                        "Arrival at ${point.time}",
-                                        style: TextStyle(
-                                          fontSize: 12,
-                                          color: Colors.grey.shade600,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                                Icon(
-                                  selected
-                                      ? Icons.radio_button_checked
-                                      : Icons.radio_button_off,
-                                  color: selected ? Colors.green : Colors.grey,
-                                ),
-                              ],
-                            ),
-                          ),
-                        );
-                      }),
-
-                      const SizedBox(height: 15),
-
-                      // ==================================================
-                      // CONFIRM
-                      // ==================================================
-                      SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: ElevatedButton(
-                          onPressed:
-                              tempBoarding != null && tempDropping != null
-                              ? () {
-                                  setState(() {
-                                    selectedBoardingPoint = tempBoarding;
-
-                                    selectedDroppingPoint = tempDropping;
-                                  });
-
-                                  Navigator.pop(sheetContext);
-                                }
-                              : null,
-                          child: const Text(
-                            "Confirm Points",
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  // ============================================================
-  // ADD TO TRIP
-  // ============================================================
-
-  void addToTrip() {
-    if (selectedIndex == null) {
-      showMessage("Please select a transport option.");
-
-      return;
-    }
-
-    final TransportModel selectedTransport = transportOptions[selectedIndex!];
-
-    // Only require a point when the option actually offers one, so
-    // a cab (which has no stops) is not blocked by a rule meant for
-    // buses and trains.
-    if (selectedTransport.boardingPoints.isNotEmpty &&
-        selectedBoardingPoint == null) {
-      showMessage("Please select a boarding point.");
-
-      return;
-    }
-
-    if (selectedTransport.droppingPoints.isNotEmpty &&
-        selectedDroppingPoint == null) {
-      showMessage("Please select a dropping point.");
-
-      return;
-    }
-
-    final Map<String, dynamic> result = {
-      "transport": selectedTransport,
-
-      "selectedBoardingPoint": selectedBoardingPoint,
-
-      "selectedDroppingPoint": selectedDroppingPoint,
-
-      "passengerCount": passengerCount,
-
-      "pricePerPassenger": selectedTransport.price,
-
-      "totalPrice": calculateTotal(selectedTransport.price),
-    };
-
-    Navigator.pop(context, result);
-  }
-
-  // ============================================================
   // PROVIDER BOOKING
   // ============================================================
 
   /// Real booking link for [transport], or null when there isn't one.
   ///
-  /// Interim until in-app booking exists (needs travel-business
-  /// registration with an Indian aggregator - TripJack/TBO). Flights
-  /// carry a real provider deep link straight from the backend when the
-  /// search was live. Bus has no such API, so the link is generated
-  /// here: a real AbhiBus search for the same route/date. Null (button
-  /// hidden) rather than guessing when a city has no verified id.
+  /// Batasari doesn't sell tickets, so this is the whole booking flow:
+  /// the Book button opens the official site. (There used to be an
+  /// in-app flow here - pick an option, choose boarding and dropping
+  /// points, "Add to Trip" - left over from when Batasari planned to
+  /// sell tickets. It led nowhere: Add to Trip returned to Compare and
+  /// nothing happened.) Flights carry a real deep link from the
+  /// backend. Trains open IRCTC's search, which takes no route in the
+  /// link - the card shows the train name and number to look for. Bus
+  /// has no such API, so the link is a real AbhiBus search for the same
+  /// route/date. Null (button hidden) rather than guessing when a city
+  /// has no verified id.
   String? _resolveBookingUrl(TransportModel transport) {
     if (transport.providerBookingUrl != null &&
         transport.providerBookingUrl!.trim().isNotEmpty) {
       return transport.providerBookingUrl;
+    }
+
+    if (widget.transportType == "Train") {
+      return _irctcUrl;
     }
 
     if (widget.transportType == "Bus") {
@@ -730,6 +318,31 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
     }
 
     return null;
+  }
+
+  static const String _irctcUrl = "https://www.irctc.co.in/nget/train-search";
+
+  String _bookLabel(TransportModel transport) {
+    final noDeepLink =
+        transport.providerBookingUrl == null ||
+        transport.providerBookingUrl!.trim().isEmpty;
+
+    if (noDeepLink && widget.transportType == "Bus") {
+      return "Book real tickets on AbhiBus";
+    }
+
+    if (noDeepLink && widget.transportType == "Train") {
+      return "Book on IRCTC";
+    }
+
+    // Flight links open the site that found the fare (Trip.com or
+    // Kiwi.com), not the airline - so name that site.
+    final host = Uri.tryParse(transport.providerBookingUrl ?? "")?.host ?? "";
+
+    if (host.endsWith("kiwi.com")) return "Book on Kiwi.com";
+    if (host.endsWith("trip.com")) return "Book on Trip.com";
+
+    return "Book on ${transport.provider}";
   }
 
   Future<void> _openProviderBooking(TransportModel transport) async {
@@ -790,7 +403,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
         elevation: 0,
         centerTitle: true,
         title: Text(
-          compareMode ? "Select to compare" : "Choose Transport",
+          compareMode ? "Select to compare" : "${widget.transportType} fares",
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         // Comparing a single option is not a comparison, so the toggle
@@ -814,70 +427,50 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             Expanded(child: _buildBody()),
 
             // ========================================================
-            // BOTTOM BAR - compare mode swaps the action, everything
-            // else about this screen (including the button below when
-            // compareMode is off) is exactly what it was before.
+            // BOTTOM BAR - compare mode only. Outside it, each card's
+            // own Book button is the action; the old "Add to Trip"
+            // here went nowhere.
             // ========================================================
-            Container(
-              padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    blurRadius: 12,
-                    offset: const Offset(0, -3),
-                    color: Colors.black.withValues(alpha: 0.06),
-                  ),
-                ],
-              ),
-              child: SizedBox(
-                width: double.infinity,
-                height: 55,
-                child: compareMode
-                    ? ElevatedButton.icon(
-                        onPressed: compareSelection.length >= 2
-                            ? _openCompare
-                            : null,
-                        icon: const Icon(Icons.compare_arrows),
-                        label: Text(
-                          "Compare (${compareSelection.length})",
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primary,
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor: Colors.grey.shade300,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                        ),
-                      )
-                    : ElevatedButton.icon(
-                        onPressed: isLoading ? null : addToTrip,
-                        icon: const Icon(Icons.add_circle_outline),
-                        label: const Text(
-                          "Add to Trip",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppTheme.primary,
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor: Colors.grey.shade300,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(15),
-                          ),
-                        ),
+            if (compareMode)
+              Container(
+                padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  boxShadow: [
+                    BoxShadow(
+                      blurRadius: 12,
+                      offset: const Offset(0, -3),
+                      color: Colors.black.withValues(alpha: 0.06),
+                    ),
+                  ],
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 55,
+                  child: ElevatedButton.icon(
+                    onPressed: compareSelection.length >= 2
+                        ? _openCompare
+                        : null,
+                    icon: const Icon(Icons.compare_arrows),
+                    label: Text(
+                      "Compare (${compareSelection.length})",
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w800,
                       ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.primary,
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: Colors.grey.shade300,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(15),
+                      ),
+                    ),
+                  ),
+                ),
               ),
-            ),
           ],
         ),
       ),
@@ -957,7 +550,12 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
           const SizedBox(height: 20),
 
           Text(
-            "Available ${widget.transportType}",
+            "Available ${switch (widget.transportType) {
+              "Train" => "trains",
+              "Flight" => "flights",
+              "Bus" => "buses",
+              _ => "options",
+            }}",
             style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
           ),
 
@@ -1034,15 +632,6 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
       onSelected: (_) {
         setState(() {
           operatorFilter = label;
-
-          // A hidden card must not stay selected: the booking flow
-          // reads selectedIndex regardless of what is on screen, and
-          // booking a bus the user can no longer see is worse than
-          // making them pick again.
-          if (selectedIndex != null &&
-              !_visibleOptions.any((e) => e.key == selectedIndex)) {
-            selectedIndex = null;
-          }
 
           compareSelection.removeWhere(
             (i) => !_visibleOptions.any((e) => e.key == i),
@@ -1230,7 +819,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
               const SizedBox(height: 3),
 
               Text(
-                "Available options for your journey",
+                "Book opens ${widget.transportType == "Train" ? "IRCTC" : "the booking site"} - Batasari doesn't sell tickets.",
                 style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
               ),
             ],
@@ -1272,16 +861,17 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  "Passengers",
+                  "Travellers",
                   style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
                 ),
 
                 const SizedBox(height: 3),
 
                 Text(
-                  "$passengerCount "
-                  "${passengerCount == 1 ? "passenger" : "passengers"} "
-                  "will be used",
+                  passengerCount == 1
+                      ? "Fares are per person"
+                      : "$passengerCount travellers - each card shows the "
+                            "total for everyone",
                   style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
                 ),
               ],
@@ -1302,13 +892,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
     required int index,
     required TransportModel transport,
   }) {
-    // In compare mode "selected" means "in the comparison set" rather
-    // than "the one being booked" - reusing the same flag lets the
-    // existing blue-highlight styling below serve both modes without
-    // being duplicated.
-    final bool selected = compareMode
-        ? compareSelection.contains(index)
-        : selectedIndex == index;
+    // Only compare mode selects cards ("in the comparison set").
+    // Outside it there is nothing to pick - each card's Book button is
+    // the action.
+    final bool selected = compareMode && compareSelection.contains(index);
 
     final double total = calculateTotal(transport.price);
 
@@ -1317,13 +904,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
         : "Private";
 
     return GestureDetector(
-      onTap: () {
-        if (compareMode) {
-          _toggleCompareSelection(index);
-        } else {
-          selectTransport(index);
-        }
-      },
+      onTap: compareMode ? () => _toggleCompareSelection(index) : null,
       child: Stack(
         children: [
           _transportCardBody(
@@ -1411,7 +992,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                     Row(
                       children: [
                         Text(
-                          transport.vehicleType,
+                          transport.seatLabel,
                           style: TextStyle(
                             fontSize: 12,
                             color: Colors.grey.shade600,
@@ -1470,17 +1051,6 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                   ],
                 ),
               ),
-
-              // Hidden in compare mode: the compare checkbox is drawn
-              // over the card's top-right corner, and showing both
-              // put two circles on every card.
-              if (!compareMode)
-                Icon(
-                  selected
-                      ? Icons.radio_button_checked
-                      : Icons.radio_button_off,
-                  color: selected ? AppTheme.primary : Colors.grey,
-                ),
             ],
           ),
 
@@ -1491,11 +1061,30 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
           // ==================================================
           Row(
             children: [
-              Expanded(child: _timeColumn("Departure", transport.departure)),
+              // Which station matters (Secunderabad or Kacheguda?), so
+              // it is shown here. It used to be a "choose your boarding
+              // point" step with exactly one choice.
+              Expanded(
+                child: _timeColumn(
+                  "Departure",
+                  transport.departure,
+                  place: transport.boardingPoints.length == 1
+                      ? transport.boardingPoints.first.name
+                      : null,
+                ),
+              ),
 
               const Icon(Icons.arrow_forward, size: 18, color: Colors.grey),
 
-              Expanded(child: _timeColumn("Arrival", transport.arrival)),
+              Expanded(
+                child: _timeColumn(
+                  "Arrival",
+                  transport.arrival,
+                  place: transport.droppingPoints.length == 1
+                      ? transport.droppingPoints.first.name
+                      : null,
+                ),
+              ),
             ],
           ),
 
@@ -1531,15 +1120,6 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
           ),
 
           // ==================================================
-          // BOARDING / DROPPING POINTS
-          // ==================================================
-          if (hasStopPoints(transport)) ...[
-            const SizedBox(height: 15),
-
-            _buildStopPointsSection(transport, index),
-          ],
-
-          // ==================================================
           // ROUTE NOTE
           // ==================================================
           if (transport.routeNote != null &&
@@ -1557,40 +1137,9 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
           ],
 
           // ==================================================
-          // BOOK EXTERNALLY
-          // ==================================================
-          if (_resolveBookingUrl(transport) != null) ...[
-            const SizedBox(height: 12),
-
-            SizedBox(
-              width: double.infinity,
-              height: 44,
-              child: OutlinedButton.icon(
-                onPressed: () => _openProviderBooking(transport),
-                icon: const Icon(Icons.open_in_new, size: 16),
-                label: Text(
-                  widget.transportType == "Bus" &&
-                          transport.providerBookingUrl == null
-                      ? "Book real tickets on AbhiBus"
-                      : "Book on ${transport.provider}",
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                style: OutlinedButton.styleFrom(
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ),
-          ],
-
-          // ==================================================
           // TOTAL
           // ==================================================
-          if (selected && passengerCount > 0 && transport.price > 0) ...[
+          if (passengerCount > 1 && transport.price > 0) ...[
             const SizedBox(height: 12),
 
             Container(
@@ -1602,10 +1151,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
               ),
               child: Row(
                 children: [
-                  const Expanded(
+                  Expanded(
                     child: Text(
-                      "Estimated for passengers",
-                      style: TextStyle(
+                      "For all $passengerCount travellers",
+                      style: const TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
@@ -1623,204 +1172,37 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
               ),
             ),
           ],
-        ],
-      ),
-    );
-  }
 
-  // ============================================================
-  // BOARDING / DROPPING POINTS
-  // ============================================================
+          // ==================================================
+          // BOOK - on the official site
+          // ==================================================
+          if (_resolveBookingUrl(transport) != null && !compareMode) ...[
+            const SizedBox(height: 12),
 
-  Widget _buildStopPointsSection(TransportModel transport, int index) {
-    final bool currentBusSelected = selectedIndex == index;
-
-    if (!currentBusSelected) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.all(11),
-        decoration: BoxDecoration(
-          color: Colors.grey.shade50,
-          borderRadius: BorderRadius.circular(11),
-        ),
-        child: Row(
-          children: [
-            const Icon(
-              Icons.location_on_outlined,
-              size: 18,
-              color: Colors.grey,
-            ),
-
-            const SizedBox(width: 8),
-
-            Expanded(
-              child: Text(
-                "Select this option to choose boarding and dropping points.",
-                style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
+            SizedBox(
+              width: double.infinity,
+              height: 46,
+              child: ElevatedButton.icon(
+                onPressed: () => _openProviderBooking(transport),
+                icon: const Icon(Icons.open_in_new, size: 16),
+                label: Text(
+                  _bookLabel(transport),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppTheme.primary,
+                  foregroundColor: Colors.white,
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
               ),
             ),
           ],
-        ),
-      );
-    }
-
-    return Column(
-      children: [
-        if (selectedBoardingPoint != null)
-          _selectedBoardingTile(selectedBoardingPoint!),
-
-        if (selectedDroppingPoint != null)
-          _selectedDroppingTile(selectedDroppingPoint!),
-
-        if (selectedBoardingPoint == null || selectedDroppingPoint == null)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.orange.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.orange.withValues(alpha: 0.18)),
-            ),
-            child: const Row(
-              children: [
-                Icon(Icons.info_outline, color: Colors.orange, size: 19),
-
-                SizedBox(width: 8),
-
-                Expanded(
-                  child: Text(
-                    "Choose your boarding and dropping points.",
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-        const SizedBox(height: 10),
-
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: selectBoardingAndDropping,
-            icon: const Icon(Icons.location_on_outlined),
-            label: Text(
-              selectedBoardingPoint != null && selectedDroppingPoint != null
-                  ? "Change Boarding / Dropping"
-                  : "Select Boarding / Dropping",
-            ),
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(11),
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
-  // ============================================================
-  // SELECTED BOARDING
-  // ============================================================
-
-  Widget _selectedBoardingTile(BoardingPoint point) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 7),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.login, size: 18, color: AppTheme.primary),
-
-          const SizedBox(width: 9),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Boarding",
-                  style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
-                ),
-
-                const SizedBox(height: 2),
-
-                Text(
-                  point.name,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          Text(
-            point.time,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ============================================================
-  // SELECTED DROPPING
-  // ============================================================
-
-  Widget _selectedDroppingTile(DroppingPoint point) {
-    return Container(
-      width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 7),
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.logout, size: 18, color: Colors.green),
-
-          const SizedBox(width: 9),
-
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Dropping",
-                  style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
-                ),
-
-                const SizedBox(height: 2),
-
-                Text(
-                  point.name,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          Text(
-            point.time,
-            style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
-          ),
         ],
       ),
     );
@@ -1830,7 +1212,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   // TIME COLUMN
   // ============================================================
 
-  Widget _timeColumn(String label, String value) {
+  Widget _timeColumn(String label, String value, {String? place}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -1845,6 +1227,17 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
           value,
           style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
         ),
+
+        if (place != null && place.trim().isNotEmpty) ...[
+          const SizedBox(height: 2),
+
+          Text(
+            place,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+          ),
+        ],
       ],
     );
   }

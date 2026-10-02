@@ -223,11 +223,37 @@ class AuthService {
     }
   }
 
+  /// Batasari is for adults: strangers meet to travel, and India's data
+  /// law (DPDP Act 2023) needs a parent's consent before an app handles
+  /// a child's data - consent this app has no way to collect. So the
+  /// Terms say 18+, and sign-up asks for a date of birth that says so.
+  static const int minimumAge = 18;
+
+  /// The latest date of birth that is [minimumAge] today.
+  static DateTime get latestAllowedBirthDate {
+    final now = DateTime.now();
+    return DateTime(now.year - minimumAge, now.month, now.day);
+  }
+
+  /// Whether a signed-in account still has to finish sign-up: a name,
+  /// and a date of birth. Checked after sign-in and on every Home
+  /// visit, so an account made before the age rule is asked once.
+  static bool needsDetails(Map<String, dynamic>? row) {
+    final name = row?["full_name"];
+    final born = row?["date_of_birth"];
+
+    return name is! String ||
+        name.trim().isEmpty ||
+        born == null ||
+        "$born".trim().isEmpty;
+  }
+
   static Future<bool> updateProfile({
     String? displayName,
     String? homeCity,
     String? phone,
     String? profileImageUrl,
+    DateTime? dateOfBirth,
   }) async {
     final id = user?.id;
 
@@ -241,6 +267,7 @@ class AuthService {
       "home_city": ?homeCity,
       "phone": ?phone,
       "profile_image_url": ?profileImageUrl,
+      "date_of_birth": ?dateOfBirth?.toIso8601String().substring(0, 10),
     };
 
     try {

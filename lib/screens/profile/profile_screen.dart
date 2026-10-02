@@ -9,6 +9,7 @@ import 'saved_travellers_screen.dart';
 import '../splash/splash_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'help_support_screen.dart';
+import 'feedback_screen.dart';
 import '../premium/premium_checkout_screen.dart';
 import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
@@ -696,6 +697,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   const Divider(height: 1),
 
+                  menuTile(
+                    Icons.rate_review_outlined,
+                    "Send feedback",
+                    subtitle: "Tell us what to improve or add",
+                  ),
+
+                  const Divider(height: 1),
+
                   menuTile(Icons.card_travel, "My Trips"),
 
                   const Divider(height: 1),
@@ -831,6 +840,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           // would be a dead button.
           case "Invite friends":
             _inviteFriends();
+
+            break;
+
+          case "Send feedback":
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const FeedbackScreen()),
+            );
 
             break;
 

@@ -1,0 +1,315 @@
+"""The Terms and the Privacy Policy, written once.
+
+    python website/legal.py && python website/build.py
+
+The app shows these on its own Terms and Privacy screens, and the
+website on terms.html and privacy.html. Razorpay and Google Play read
+the website; travellers read the app. Two hand-kept copies drifted
+(different dates, different contact lines), so both are generated from
+the text below. Edit here, never in the outputs.
+"""
+
+import html
+import io
+import os
+import re
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+REPO = os.path.dirname(ROOT)
+
+UPDATED = "October 2026"
+
+TERMS = [
+    ("About these terms",
+     "These terms are the agreement between you and Batasari for using the "
+     "Batasari app and website. By creating an account or using Batasari, you "
+     "agree to them. If you don't agree, please don't use Batasari."),
+
+    ("Who can use Batasari",
+     "You must be 18 or older. Give your real name and date of birth, keep "
+     "your login to yourself, and don't pretend to be anyone else. You are "
+     "responsible for what happens on your account."),
+
+    ("What Batasari is - and isn't",
+     "Batasari helps travellers find each other, plan trips, chat in squads, "
+     "split costs and stay safe. We don't organise trips, sell tickets or "
+     "stays, or act as a travel agent. Who you meet or travel with is your "
+     "own decision. We can't check everyone: the Verified tick means our team "
+     "checked an ID document - not that a person is safe or honest."),
+
+    ("Bookings on other sites",
+     "Book buttons open other websites and apps, such as IRCTC and bus, "
+     "flight and hotel sites. Your booking, payment, cancellation and refund "
+     "are with them, under their terms. Batasari may earn a commission from "
+     "some partners, at no extra cost to you. Fares shown in Batasari can "
+     "change - the booking site shows the final price."),
+
+    ("Payments between travellers",
+     "Batasari doesn't hold or move money between travellers. Split costs and "
+     "Pay by UPI only open your own UPI app with the other person's UPI ID, "
+     "so the payment is between you and them. Only pay people you trust, and "
+     "only what you agreed. Batasari isn't responsible for money paid to "
+     "another user and can't recover it, including money lost to fraud or a "
+     "scam. Report scams to us, and to the National Cyber Crime Helpline: "
+     "call 1930 or visit cybercrime.gov.in."),
+
+    ("Batasari Premium",
+     "Premium is optional. It costs ₹29 for 1 month or ₹78 for 3 months "
+     "(₹87 less 10%). While the founding price lasts, early members pay ₹9 "
+     "for 1 month or ₹24 for 3 months (₹27 less 10%). The price is shown "
+     "before you pay and is charged once through Razorpay - it never renews "
+     "automatically. Premium starts when the payment is confirmed and lasts "
+     "until the same date one or three months later, plus 2 days to renew "
+     "before the account returns to the free plan."),
+
+    ("Refunds",
+     "If you buy Premium and haven't used any Premium benefit, you can ask "
+     "for a full refund within 24 hours of paying. After that, or once a "
+     "benefit has been used, that period's fee isn't refundable. Full "
+     "policy: batasariapp.com/refund.html"),
+
+    ("Your posts and messages",
+     "You own what you post - trips, photos, posts and messages. You let "
+     "Batasari store it and show it to the people it's meant for, only to "
+     "run the app. Don't post anything illegal, hateful, sexual, violent or "
+     "misleading, or anyone's photo or personal details without their "
+     "permission. We can remove content that breaks these rules. You can "
+     "report or block anyone from the ⋮ menu."),
+
+    ("Not allowed",
+     "Fraud and scams, including asking for money up front for a trip that "
+     "isn't real; harassment, threats or hate; fake profiles or pretending "
+     "to be someone else; spam or advertising; anything illegal; and "
+     "misusing the app, such as trying to break into it or collecting other "
+     "users' data."),
+
+    ("Suspending and deleting accounts",
+     "We can suspend or close accounts that break these terms or the law, or "
+     "to keep others safe. You can delete your account at any time from "
+     "Profile → Privacy & Security, or at batasariapp.com/delete-account.html."),
+
+    ("Safety",
+     "Meet in a public place first, tell someone your plans, and use the "
+     "Safety tools in the app. In an emergency, call 112. Our safety "
+     "features help, but we can't guarantee what other people do."),
+
+    ("Limits of our responsibility",
+     "Batasari is provided as it is. As far as the law allows, we aren't "
+     "responsible for losses from trips, meetings, payments between users, "
+     "bookings on other sites, or the app being unavailable. Nothing here "
+     "takes away your rights under Indian consumer law."),
+
+    ("Changes to these terms",
+     "We may update these terms. If a change matters, we'll tell you in the "
+     "app before it applies. Using Batasari after that means you accept the "
+     "new terms."),
+
+    ("Law",
+     "These terms are governed by the laws of India."),
+
+    ("Contact and complaints",
+     "Questions or complaints: support@batasariapp.com, or Help & Support in "
+     "the app. Grievance Officer (under the IT Rules, 2021): Batasari "
+     "Grievance Officer, support@batasariapp.com. We acknowledge complaints "
+     "within 24 hours and resolve them within 15 days."),
+]
+
+PRIVACY = [
+    ("Introduction",
+     "This policy explains what Batasari collects about you, why, who can "
+     "see it, and how to have it deleted. It applies to the Batasari app "
+     "and website."),
+
+    ("What we collect",
+     "Your name, email address or phone number, and date of birth (to "
+     "confirm you're 18 or older); your profile photo and anything else you "
+     "add to your profile; the trips, posts, photos and messages you share; "
+     "your UPI ID if you add one for Split costs; an ID document if you ask "
+     "to be verified; your Premium payments (handled by Razorpay - we never "
+     "see your card or UPI PIN); and any feedback or support messages you "
+     "send."),
+
+    ("Location",
+     "With your permission, Batasari uses your location to show places near "
+     "you, and shares it with a squad only when you choose to share it in "
+     "that squad's chat."),
+
+    ("How we use it",
+     "To run Batasari: to show your profile and trips to other travellers, "
+     "connect you with people going your way, keep the community safe, "
+     "answer support requests, and improve the app. Only your age is shown "
+     "to others, never your date of birth. Verification documents are seen "
+     "only by our team."),
+
+    ("Who we share it with",
+     "Batasari does not sell your personal information. It is shared only "
+     "with services that run the app for us (such as hosting, email and "
+     "payments), when the law requires it, or when you choose to share it."),
+
+    ("Keeping it safe",
+     "We use industry-standard security to protect your information. No "
+     "online service can promise complete security."),
+
+    ("Batasari is for adults",
+     "Batasari is only for people 18 and older. We don't knowingly collect "
+     "information from anyone younger; if we learn that we have, we delete "
+     "it."),
+
+    ("Your rights",
+     "You can see and update your profile, change your privacy settings, "
+     "and delete your account at any time - in the app under Profile → "
+     "Privacy & Security, or at batasariapp.com/delete-account.html. "
+     "Deleting your account deletes your profile, posts, photos and "
+     "feedback."),
+
+    ("Changes to this policy",
+     "We may update this policy. Important changes will be shown in the app "
+     "first."),
+
+    ("Contact and complaints",
+     "Questions about your data: support@batasariapp.com, or Help & Support "
+     "in the app. Grievance Officer (under the IT Rules, 2021): Batasari "
+     "Grievance Officer, support@batasariapp.com. We acknowledge complaints "
+     "within 24 hours and resolve them within 15 days."),
+]
+
+LINKS = [
+    ("batasariapp.com/refund.html", '<a href="/refund.html">batasariapp.com/refund.html</a>'),
+    ("batasariapp.com/delete-account.html", '<a href="/delete-account.html">batasariapp.com/delete-account.html</a>'),
+    ("support@batasariapp.com", '<a href="mailto:support@batasariapp.com">support@batasariapp.com</a>'),
+    ("cybercrime.gov.in", '<a href="https://cybercrime.gov.in" rel="noopener">cybercrime.gov.in</a>'),
+]
+
+
+def to_html(text):
+    out = html.escape(text, quote=False)
+    for plain, linked in LINKS:
+        out = out.replace(plain, linked)
+    return out
+
+
+def page(meta_title, description, path, heading, sections):
+    cards = "\n\n".join(
+        f"""  <div class="legal-card">
+    <h2>{html.escape(t, quote=False)}</h2>
+    <p>{to_html(body)}</p>
+  </div>"""
+        for t, body in sections
+    )
+    return f"""<!--META {{
+  "title": "{meta_title}",
+  "description": "{description}",
+  "path": "{path}",
+  "nav": "legal"
+}} -->
+
+<!-- Generated by website/legal.py - edit the text there, not here. -->
+
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">Legal</span>
+    <h1>{heading}</h1>
+    <p class="updated" style="color:var(--muted);margin-top:10px">Last updated: {UPDATED}</p>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container prose">
+{cards}
+  </div>
+</section>
+"""
+
+
+def dart_string(text):
+    assert "$" not in text and '"' not in text, text
+    return '"' + text.replace("\\", "\\\\") + '"'
+
+
+def screen(class_name, title, sections):
+    calls = "\n\n".join(
+        f"""            buildSection(
+              {dart_string(t)},
+              {dart_string(body)},
+            ),"""
+        for t, body in sections
+    )
+    return f"""import 'package:flutter/material.dart';
+
+// Generated by website/legal.py, which also writes the website's copy -
+// edit the text there, not here, so the two can't drift apart.
+class {class_name} extends StatelessWidget {{
+  const {class_name}({{super.key}});
+
+  Widget buildSection(String title, String content) {{
+    return Card(
+      margin: const EdgeInsets.only(bottom: 16),
+      elevation: 2,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 10),
+            Text(content, style: const TextStyle(fontSize: 15, height: 1.5)),
+          ],
+        ),
+      ),
+    );
+  }}
+
+  @override
+  Widget build(BuildContext context) {{
+    return Scaffold(
+      backgroundColor: const Color(0xFFF7F9FC),
+      appBar: AppBar(title: const Text({dart_string(title)}), centerTitle: true),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+{calls}
+
+            const SizedBox(height: 20),
+
+            const Text(
+              "Last updated: {UPDATED}",
+              style: TextStyle(color: Colors.grey, fontWeight: FontWeight.w500),
+            ),
+
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }}
+}}
+"""
+
+
+def write(path, text):
+    with io.open(path, "w", encoding="utf-8", newline="\n") as f:
+        f.write(text)
+
+
+write(os.path.join(ROOT, "pages", "terms.html"), page(
+    "Terms of Service – Batasari",
+    "The terms for using Batasari: who can use it, Premium, payments between travellers, bookings on other sites and your content.",
+    "/terms.html", "Terms of Service", TERMS))
+
+write(os.path.join(ROOT, "pages", "privacy.html"), page(
+    "Privacy Policy – Batasari",
+    "What Batasari collects, why, who can see it, and how to have your data deleted.",
+    "/privacy.html", "Privacy Policy", PRIVACY))
+
+write(os.path.join(REPO, "lib", "screens", "profile", "terms_conditions_screen.dart"),
+      screen("TermsConditionsScreen", "Terms & Conditions", TERMS))
+
+write(os.path.join(REPO, "lib", "screens", "profile", "privacy_policy_screen.dart"),
+      screen("PrivacyPolicyScreen", "Privacy Policy", PRIVACY))
+
+print("legal pages written")

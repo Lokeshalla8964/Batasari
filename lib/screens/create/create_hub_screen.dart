@@ -134,8 +134,8 @@ class CreateHubScreen extends StatelessWidget {
                   Expanded(
                     child: _Tile(
                       icon: Icons.calculate_outlined,
-                      title: "Compare costs",
-                      body: "Every way to go, per person",
+                      title: "Plan a trip",
+                      body: "What it will cost, per person",
                       onTap: () => _push(context, const TripCompareScreen()),
                     ),
                   ),

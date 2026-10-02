@@ -2,6 +2,7 @@ import 'package:batasari/screens/create/create_hub_screen.dart';
 import 'package:batasari/screens/planner/trip_compare_screen.dart';
 import 'package:batasari/services/auth_service.dart';
 import 'package:batasari/widgets/scam_alert.dart';
+import 'package:batasari/widgets/upi_pay_warning.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -36,7 +37,7 @@ void main() {
     expect(find.text("Share a moment"), findsOneWidget);
   });
 
-  testWidgets("Compare costs fits at large text", (tester) async {
+  testWidgets("Plan a trip fits at large text", (tester) async {
     await _pumpOnPhone(
       tester,
       const TripCompareScreen(initialDestination: "Tirupati"),
@@ -44,12 +45,26 @@ void main() {
 
     expect(tester.takeException(), isNull);
 
-    await tester.tap(find.text("Compare"));
+    await tester.tap(find.text("Work out the cost"));
     await tester.runAsync(() => Future.delayed(const Duration(seconds: 3)));
     await tester.pump();
 
     expect(tester.takeException(), isNull);
     expect(find.text("Getting there"), findsOneWidget);
+
+    // The four-across stay and food choices, the tick rows, the
+    // receipt and the total bar are the tight spots at 125% text.
+    expect(find.text("No stay"), findsOneWidget);
+    expect(find.text("Local travel"), findsWidgets);
+    expect(find.text("Your trip budget"), findsOneWidget);
+    expect(find.text("TOTAL COST"), findsOneWidget);
+
+    // Leaving food out takes it off the receipt.
+    await tester.tap(find.text("Skip"));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining("Food ·"), findsNothing);
   });
 
   testWidgets("Scam warning fits at large text, and shows once", (
@@ -82,5 +97,47 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text("I understand"), findsNothing);
+  });
+
+  testWidgets("UPI warning fits at large text, and Cancel means no", (
+    tester,
+  ) async {
+    bool? answer;
+
+    await _pumpOnPhone(
+      tester,
+      Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () async {
+              answer = await confirmUpiPayment(
+                context,
+                payeeName: "Teja",
+                amount: 1750,
+              );
+            },
+            child: const Text("pay"),
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text("pay"));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text("Before you pay"), findsOneWidget);
+    expect(find.textContaining("Batasari can't get it back"), findsOneWidget);
+    expect(find.text("I trust them, pay ₹1750"), findsOneWidget);
+
+    await tester.tap(find.text("Cancel"));
+    await tester.pumpAndSettle();
+    expect(answer, isFalse);
+
+    await tester.tap(find.text("pay"));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text("I trust them, pay ₹1750"));
+    await tester.pumpAndSettle();
+    expect(answer, isTrue);
   });
 }

@@ -133,7 +133,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       context: context,
       initialDate: _dateOfBirth ?? DateTime(now.year - 25, now.month, now.day),
       firstDate: DateTime(now.year - 100),
-      lastDate: DateTime(now.year - 16, now.month, now.day),
+      lastDate: AuthService.latestAllowedBirthDate,
       helpText: "Date of birth - only your age is shown",
     );
 

@@ -63,22 +63,21 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   /// Someone who closed the app at the "your name" step was never asked
-  /// again, and showed up to everyone as "Traveller". Ask once more.
+  /// again, and showed up to everyone as "Traveller" - and accounts
+  /// made before the 18+ rule have no date of birth. Ask once more.
   /// (Straight after sign-in, the sign-in flow has already asked.)
   Future<void> _ensureName() async {
     final row = await AuthService.profile();
 
     if (!mounted || row == null) return;
 
-    final name = row["full_name"];
-
-    if (name is String && name.trim().isNotEmpty) return;
+    if (!AuthService.needsDetails(row)) return;
 
     Navigator.push(
       context,
       MaterialPageRoute(
         settings: const RouteSettings(name: AppRoutes.loginDetails),
-        builder: (_) => const UserDetailsScreen(),
+        builder: (_) => const UserDetailsScreen(fromHome: true),
       ),
     );
   }

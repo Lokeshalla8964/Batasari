@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
+import '../splash/splash_screen.dart';
 import '../../routing/app_routes.dart';
 
 /// Asks a brand-new account for the details the rest of the app needs.
@@ -13,11 +14,21 @@ import '../../routing/app_routes.dart';
 /// before the "@", which is why the app greeted people as
 /// "lokeshalla8964" and showed a one-letter avatar.
 ///
-/// Only the name is required; city and phone are genuinely optional and
-/// can be filled in later from Edit Profile. Phone is worth asking for
-/// here because the payment screen pre-fills Razorpay with it.
+/// The name and date of birth are required - the date because
+/// Batasari is 18+ (see [AuthService.minimumAge]). City and phone are
+/// genuinely optional and can be filled in later from Edit Profile.
+/// Phone is worth asking for here because the payment screen pre-fills
+/// Razorpay with it.
+///
+/// There is no "Skip for now" any more: it skipped the age check too.
+/// Someone who doesn't want to continue can sign out instead.
 class UserDetailsScreen extends StatefulWidget {
-  const UserDetailsScreen({super.key});
+  const UserDetailsScreen({super.key, this.fromHome = false});
+
+  /// Opened over Home for an account that is missing a detail (made
+  /// before the age rule): saving goes back to Home rather than
+  /// starting it again, and Back can't skip it.
+  final bool fromHome;
 
   @override
   State<UserDetailsScreen> createState() => _UserDetailsScreenState();
@@ -28,8 +39,59 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
   final TextEditingController cityController = TextEditingController();
   final TextEditingController phoneController = TextEditingController();
 
+  DateTime? dateOfBirth;
+
   bool isSaving = false;
   String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    _prefill();
+  }
+
+  /// An existing account already has some of this - don't make them
+  /// type it twice.
+  Future<void> _prefill() async {
+    final row = await AuthService.profile();
+
+    if (!mounted || row == null) return;
+
+    String text(String key) => (row[key] as String?)?.trim() ?? "";
+
+    setState(() {
+      if (nameController.text.isEmpty) nameController.text = text("full_name");
+      if (cityController.text.isEmpty) cityController.text = text("home_city");
+      if (phoneController.text.isEmpty) phoneController.text = text("phone");
+      dateOfBirth ??= DateTime.tryParse(text("date_of_birth"));
+    });
+  }
+
+  Future<void> _pickDateOfBirth() async {
+    final latest = AuthService.latestAllowedBirthDate;
+    final now = DateTime.now();
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: dateOfBirth ?? DateTime(now.year - 25, now.month, now.day),
+      firstDate: DateTime(now.year - 100),
+      lastDate: latest,
+      helpText: "Date of birth - you must be 18 or older",
+    );
+
+    if (picked != null) setState(() => dateOfBirth = picked);
+  }
+
+  Future<void> _signOut() async {
+    final navigator = Navigator.of(context);
+
+    await AuthService.signOut();
+
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const SplashScreen()),
+      (route) => false,
+    );
+  }
 
   @override
   void dispose() {
@@ -47,6 +109,24 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
       return;
     }
 
+    final born = dateOfBirth;
+
+    if (born == null) {
+      setState(
+        () => error =
+            "Please add your date of birth - Batasari is for people 18 "
+            "and older.",
+      );
+      return;
+    }
+
+    if (born.isAfter(AuthService.latestAllowedBirthDate)) {
+      setState(
+        () => error = "Sorry - you need to be 18 or older to use Batasari.",
+      );
+      return;
+    }
+
     setState(() {
       isSaving = true;
       error = null;
@@ -56,6 +136,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
       displayName: name,
       homeCity: cityController.text.trim(),
       phone: phoneController.text.trim(),
+      dateOfBirth: born,
     );
 
     if (!mounted) {
@@ -68,6 +149,11 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
         error = "Could not save your details. Please try again.";
       });
 
+      return;
+    }
+
+    if (widget.fromHome) {
+      Navigator.pop(context);
       return;
     }
 
@@ -87,6 +173,10 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return PopScope(canPop: !widget.fromHome, child: _page(context));
+  }
+
+  Widget _page(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
 
@@ -105,8 +195,9 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
               const SizedBox(height: 8),
 
               Text(
-                "Tell us what to call you. You can change any of this "
-                "later from your profile.",
+                "Tell us what to call you, and confirm you're 18 or "
+                "older. You can change your name and city later from "
+                "your profile.",
                 style: TextStyle(
                   fontSize: 13.5,
                   height: 1.5,
@@ -122,6 +213,40 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                 icon: Icons.person_outline,
                 textCapitalization: TextCapitalization.words,
                 autofocus: true,
+              ),
+
+              const SizedBox(height: 14),
+
+              InkWell(
+                onTap: _pickDateOfBirth,
+                borderRadius: BorderRadius.circular(14),
+                child: InputDecorator(
+                  decoration: InputDecoration(
+                    labelText: "Date of birth",
+                    helperText:
+                        "You must be 18 or older. Only your age is shown "
+                        "to others, never the date.",
+                    helperMaxLines: 2,
+                    prefixIcon: const Icon(Icons.cake_outlined),
+                    filled: true,
+                    fillColor: const Color(0xFFF7F8FC),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide(color: Colors.grey.shade300),
+                    ),
+                  ),
+                  child: Text(
+                    dateOfBirth == null
+                        ? "Tap to choose"
+                        : "${dateOfBirth!.day}/${dateOfBirth!.month}/${dateOfBirth!.year}",
+                    style: TextStyle(
+                      fontSize: 15,
+                      color: dateOfBirth == null
+                          ? Colors.grey.shade600
+                          : Colors.black87,
+                    ),
+                  ),
+                ),
               ),
 
               const SizedBox(height: 14),
@@ -189,8 +314,8 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
 
               Center(
                 child: TextButton(
-                  onPressed: isSaving ? null : _goHome,
-                  child: const Text("Skip for now"),
+                  onPressed: isSaving ? null : _signOut,
+                  child: const Text("Not now - sign out"),
                 ),
               ),
             ],

@@ -26,11 +26,27 @@ class CreateCompanionTripScreen extends StatefulWidget {
   /// where you're going.
   final String? initialDestination;
 
+  /// Filled in from Plan a trip, so posting the plan doesn't mean
+  /// typing it all again. Costs are for the whole group; [initialSpots]
+  /// is how many others can join.
+  final String? initialFromCity;
+  final DateTimeRange? initialDates;
+  final String? initialNotes;
+  final int? initialTransportCost;
+  final int? initialHotelCost;
+  final int? initialSpots;
+
   const CreateCompanionTripScreen({
     super.key,
     required this.category,
     this.existing,
     this.initialDestination,
+    this.initialFromCity,
+    this.initialDates,
+    this.initialNotes,
+    this.initialTransportCost,
+    this.initialHotelCost,
+    this.initialSpots,
   });
 
   @override
@@ -90,6 +106,28 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
 
     if (existing == null && widget.initialDestination != null) {
       destinationController.text = widget.initialDestination!;
+    }
+
+    if (existing == null) {
+      if (widget.initialFromCity != null) {
+        cityController.text = widget.initialFromCity!;
+      }
+      if (widget.initialNotes != null) {
+        notesController.text = widget.initialNotes!;
+      }
+      if (widget.initialTransportCost != null) {
+        transportCostController.text = "${widget.initialTransportCost}";
+      }
+      if (widget.initialHotelCost != null) {
+        hotelCostController.text = "${widget.initialHotelCost}";
+      }
+      if (widget.initialSpots != null) {
+        spotsTotal = "${widget.initialSpots!.clamp(1, freeSpotCap)}";
+      }
+      if (widget.initialDates != null) {
+        tripDate = widget.initialDates!.start;
+        returnDate = widget.initialDates!.end;
+      }
     }
 
     if (existing != null) {

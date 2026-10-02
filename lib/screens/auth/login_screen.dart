@@ -252,8 +252,7 @@ class _LoginScreenState extends State<LoginScreen> {
       );
 
       final row = await AuthService.profile();
-      final storedName = row?["full_name"];
-      final needsDetails = storedName is! String || storedName.trim().isEmpty;
+      final needsDetails = AuthService.needsDetails(row);
 
       if (!mounted) return;
 

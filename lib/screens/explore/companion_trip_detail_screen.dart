@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
@@ -17,6 +18,7 @@ import '../../widgets/traveller_about.dart';
 import '../../widgets/block_person.dart';
 import '../../services/trust_service.dart';
 import '../../widgets/sign_in_required.dart';
+import '../../widgets/upi_pay_warning.dart';
 
 /// Full view of one posted trip: request-to-join for anyone else,
 /// a pending-requests inbox for the creator, and the accepted view -
@@ -1044,6 +1046,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
               style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
             ),
             const SizedBox(height: 16),
+            _PayOrganiser(trip: trip),
             _RevealContact(
               requestId: request.id,
               organiserName: trip.creatorName,
@@ -1153,6 +1156,157 @@ class _RevealContactState extends State<_RevealContact> {
             : const Icon(Icons.phone),
         label: Text(
           failed ? "Could not load - try again" : "Show $_name's phone number",
+        ),
+      ),
+    );
+  }
+}
+
+/// "Pay them the total cost, direct via UPI" from the owner's sketch:
+/// the traveller's share, paid straight to the organiser from their
+/// own UPI app.
+///
+/// Only for a verified organiser - paying an unverified stranger's UPI
+/// ID up front is exactly how travel scams work - and always behind the
+/// payment warning. The money never passes through Batasari.
+class _PayOrganiser extends StatefulWidget {
+  final CompanionTrip trip;
+
+  const _PayOrganiser({required this.trip});
+
+  @override
+  State<_PayOrganiser> createState() => _PayOrganiserState();
+}
+
+class _PayOrganiserState extends State<_PayOrganiser> {
+  bool loading = true;
+  String? upiId;
+
+  @override
+  void initState() {
+    super.initState();
+
+    if (widget.trip.creatorVerified) {
+      _load();
+    } else {
+      loading = false;
+    }
+  }
+
+  /// Their UPI ID comes from the trip's squad - the place it is
+  /// already shared with the people on the trip for Split costs.
+  Future<void> _load() async {
+    String? found;
+
+    final squad = await SquadService.forCompanionTrip(widget.trip.id);
+
+    if (squad != null) {
+      final members = await SquadService.members(squad.id);
+
+      for (final m in members) {
+        if (m.userId == widget.trip.creatorId) found = m.upiId?.trim();
+      }
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      loading = false;
+      upiId = found;
+    });
+  }
+
+  String get _first {
+    final name = widget.trip.creatorName?.trim() ?? "";
+
+    return name.isEmpty ? "the organiser" : name.split(" ").first;
+  }
+
+  Future<void> _pay() async {
+    final upi = upiId;
+
+    if (upi == null) return;
+
+    final amount = widget.trip.costPerPerson.roundToDouble();
+    final payee = widget.trip.creatorName?.trim() ?? _first;
+
+    final go = await confirmUpiPayment(
+      context,
+      payeeName: payee,
+      amount: amount,
+    );
+
+    if (!go || !mounted) return;
+
+    final opened = await SquadService.payByUpi(
+      upiId: upi,
+      payeeName: payee,
+      amount: amount,
+      note: "Batasari: ${widget.trip.headline}",
+    );
+
+    // No UPI app - a desktop browser, or a phone without one. The UPI
+    // ID on the clipboard still lets them pay from their bank app.
+    if (!opened && mounted) {
+      await Clipboard.setData(ClipboardData(text: upi));
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            "No UPI app found. Copied $upi - pay ₹${amount.round()} "
+            "from your bank app.",
+          ),
+        ),
+      );
+    }
+  }
+
+  Widget _note(String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.info_outline, size: 16, color: Colors.grey.shade600),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final amount = widget.trip.costPerPerson;
+
+    if (amount <= 0 || loading) return const SizedBox.shrink();
+
+    if (!widget.trip.creatorVerified) {
+      return _note(
+        "Paying $_first by UPI from here is only for verified "
+        "organisers. Agree with them how to settle up.",
+      );
+    }
+
+    if (upiId == null || upiId!.isEmpty) {
+      return _note("$_first hasn't added a UPI ID yet.");
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: SizedBox(
+        width: double.infinity,
+        child: ElevatedButton.icon(
+          onPressed: _pay,
+          icon: const Icon(Icons.currency_rupee),
+          label: Text("Pay $_first ₹${amount.round()} by UPI"),
         ),
       ),
     );

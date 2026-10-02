@@ -45,6 +45,36 @@ class TransportModel {
     required this.boardingPoints,
     required this.droppingPoints,
   });
+
+  /// IRCTC's class codes, as most people know them.
+  static const Map<String, String> _trainClasses = {
+    "1A": "AC First Class",
+    "2A": "AC 2 Tier",
+    "3A": "AC 3 Tier",
+    "3E": "AC 3 Economy",
+    "CC": "AC Chair Car",
+    "EC": "Executive Chair Car",
+    "SL": "Sleeper",
+    "2S": "Second Sitting",
+    "FC": "First Class",
+  };
+
+  /// The seat or class as people say it: a train's "CC" is "AC Chair
+  /// Car (CC)", and a flight feed's "ECONOMY CLASS" is "Economy class".
+  String get seatLabel {
+    final raw = vehicleType.trim();
+    final train = _trainClasses[raw.toUpperCase()];
+
+    if (transportType.toLowerCase() == "train" && train != null) {
+      return "$train ($raw)";
+    }
+
+    if (raw.length > 3 && raw == raw.toUpperCase()) {
+      return raw[0] + raw.substring(1).toLowerCase();
+    }
+
+    return raw;
+  }
 }
 
 // ============================================================
