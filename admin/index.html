@@ -26,6 +26,9 @@
   button.primary { background:var(--primary); color:#fff; border-color:var(--primary); }
   button.primary:hover { background:#1D4ED8; }
   button:disabled { opacity:.55; cursor:default; }
+  .quick { font-size:12px; padding:6px 11px; border-radius:20px; }
+  .soon { font-size:10px; font-weight:800; letter-spacing:.3px; color:#7C3AED;
+    background:#F5F3FF; border-radius:20px; padding:2px 7px; margin-left:4px; }
   input, textarea, select { font-family:inherit; font-size:14px; color:var(--ink);
     width:100%; padding:11px 12px; border:1px solid var(--line);
     border-radius:12px; background:#fff; }
@@ -196,7 +199,7 @@
   <div id="view-list" class="hide">
     <div class="tabs" id="tabs"></div>
     <div class="row mb-10">
-      <button id="auto-resolve">Auto-answer simple tickets</button>
+      <button id="auto-resolve">AI: auto-answer simple tickets</button>
       <button id="report-problem" title="Something broken in the app, website or payments? Tell the admin.">Report a problem</button>
       <div class="small" id="auto-msg"></div>
     </div>
@@ -258,10 +261,13 @@
           <span>Internal note</span>
         </label>
       </div>
+      <div class="pills mb-10" id="quick-replies">
+        <span class="small muted">Quick replies:</span>
+      </div>
       <textarea id="reply" placeholder="Write your reply…"></textarea>
       <div class="row mt-11">
         <button id="send-reply" class="primary">Send</button>
-        <button id="suggest-reply" title="Draft a reply you can edit before sending">Suggest reply</button>
+        <button id="suggest-reply" title="Draft a reply you can edit before sending">AI: suggest reply</button>
         <div class="small muted" id="reply-hint">They see this in the app under Help &amp; Support.</div>
       </div>
       <div id="reply-err" class="err"></div>
@@ -431,6 +437,7 @@ async function start(){
 
   me = session.user;
   $("who").textContent = me.email ?? "";
+  loadMyName();
   $("signout").classList.remove("hide");
 
   // The error is read, not discarded. Swallowing it made a database
@@ -944,10 +951,16 @@ async function autoResolve(){
 $("auto-resolve").onclick = autoResolve;
 
 // Switch on once the AI assistant is funded (see staff-assist.js).
+// Until then the buttons stay visible but disabled with a "Coming
+// soon" tag, so staff know the help is on its way rather than broken.
 const AI_HELPERS_ON = false;
 if (!AI_HELPERS_ON) {
-  $("auto-resolve").classList.add("hide");
-  $("suggest-reply").classList.add("hide");
+  for (const id of ["auto-resolve", "suggest-reply"]) {
+    const b = $(id);
+    b.disabled = true;
+    b.title = "Coming soon - the AI assistant isn't switched on yet.";
+    b.insertAdjacentHTML("beforeend", ' <span class="soon">COMING SOON</span>');
+  }
 }
 
 /// The category-specific answers, which are what the reviewer is
@@ -1724,6 +1737,7 @@ async function loadCustomer(userId, forTicket){
   }
 
   el.textContent = "Loading customer…";
+  customerFirstName = "";
 
   const { data, error } = await db.from("ticket_customers")
     .select("*").eq("user_id", userId).maybeSingle();
@@ -1743,6 +1757,7 @@ async function loadCustomer(userId, forTicket){
   }
 
   const premium = data.tier === "premium";
+  customerFirstName = firstName(data.full_name);
 
   el.innerHTML =
     `<b>${esc(data.full_name || "No name set")}</b> · ` +
@@ -1907,6 +1922,70 @@ function updateReplyMode(){
   $("reply").placeholder = note
     ? "Note for your team — what you checked, what you found…"
     : "Write your reply…";
+  // Quick replies are written to the traveller, not for notes.
+  $("quick-replies").classList.toggle("hide", note);
+}
+
+// ============================================================
+// QUICK REPLIES
+// ============================================================
+
+// Ready-made replies for what staff write most. A click puts the text
+// in the box to edit - nothing is sent until Send. {name} becomes the
+// traveller's first name and {me} the staff member's.
+const QUICK_REPLIES = [
+  ["Hello", "Hi {name}, this is {me} from Batasari support. I'm here to help - can you tell me a little more about what happened?"],
+  ["Need details", "Thanks, {name}. So I can look into this, could you tell me what you were trying to do, what you saw (a screenshot helps) and roughly when it happened?"],
+  ["Checking", "Thanks for waiting, {name}. I'm looking into this now and will update you here as soon as I know more."],
+  ["Safety", "Thank you for telling us, {name} - your safety comes first. We're reviewing this now. You can also block this person from the ⋮ menu on their profile, trip or chat so they can't contact you. If you're in danger right now, call 112."],
+  ["Payment", "Sorry about the payment trouble, {name}. Could you send the payment ID or a screenshot of the payment? Please don't share card or bank details. If money left your account and Premium isn't on, we'll get it sorted."],
+  ["Fixed", "Good news, {name} - this is sorted now. Please check and let me know if anything still looks wrong."],
+  ["Closing", "I'll close this ticket for now, {name}. If you need anything else, raise a new one from Help & Support. Happy travels!"],
+];
+
+let customerFirstName = "";
+let myFirstName = "";
+
+function firstName(full){
+  return String(full ?? "").trim().split(/\s+/)[0] ?? "";
+}
+
+function fillQuickReply(text){
+  const filled = myFirstName
+    ? text.replaceAll("{me}", myFirstName)
+    : text.replaceAll("{me} from Batasari support", "the Batasari support team");
+
+  // No name on the account: "Thanks, {name}." becomes "Thanks.",
+  // not "Thanks, ."
+  return customerFirstName
+    ? filled.replaceAll("{name}", customerFirstName)
+    : filled.replace(/, \{name\}/g, "").replace(/ \{name\}/g, "");
+}
+
+for (const [label, text] of QUICK_REPLIES) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "quick";
+  b.textContent = label;
+  b.title = text;
+  b.onclick = () => {
+    const box = $("reply");
+    const filled = fillQuickReply(text);
+    const existing = box.value.trim();
+    box.value = existing ? existing + "\n\n" + filled : filled;
+    box.focus();
+  };
+  $("quick-replies").appendChild(b);
+}
+
+// Their own name for "this is {me}": the app profile's name if they
+// have one, otherwise the start of their email.
+async function loadMyName(){
+  const { data } = await db.from("profiles")
+    .select("full_name").eq("id", me.id).maybeSingle();
+  const fromEmail = (me.email ?? "").split("@")[0].replace(/[._-]+\d*$/, "");
+  const name = firstName(data?.full_name) || fromEmail;
+  myFirstName = name ? name[0].toUpperCase() + name.slice(1) : "";
 }
 
 $("internal").onchange = updateReplyMode;
