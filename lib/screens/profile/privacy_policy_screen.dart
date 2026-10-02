@@ -83,7 +83,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             buildSection(
               "Contact and complaints",
-              "Questions about your data: support@batasariapp.com, or Help & Support in the app. Grievance Officer (under the IT Rules, 2021): Batasari Grievance Officer, support@batasariapp.com. We acknowledge complaints within 24 hours and resolve them within 15 days.",
+              "Questions about your data: support@batasariapp.com, or Help & Support in the app. Grievance Officer (under the IT Rules, 2021): Lokesh Alla, Founder - support@batasariapp.com. We acknowledge complaints within 24 hours and resolve them within 15 days.",
             ),
 
             const SizedBox(height: 20),
