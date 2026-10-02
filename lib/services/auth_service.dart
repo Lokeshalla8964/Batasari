@@ -473,6 +473,14 @@ class AuthService {
     if (error is AuthException) {
       final message = error.message.toLowerCase();
 
+      // A suspended account is banned from signing in (see
+      // backend/moderation.js); the server's own words are just "User is
+      // banned".
+      if (message.contains("banned")) {
+        return "This account is suspended. If you think that's a mistake, "
+            "write to support@batasariapp.com.";
+      }
+
       if (message.contains("invalid") && message.contains("token")) {
         return "That code is not right. Check it and try again.";
       }
