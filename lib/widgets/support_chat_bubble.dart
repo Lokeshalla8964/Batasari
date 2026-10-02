@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../routing/app_navigator.dart';
 import '../routing/app_routes.dart';
@@ -43,6 +46,24 @@ class _SupportChatBubbleState extends State<SupportChatBubble> {
   /// Null until first laid out, so the bubble can start at its default
   /// corner without needing the screen size at construction time.
   Offset? _position;
+
+  /// Signing in changes neither the route nor the tab, so without this
+  /// the bubble stayed hidden until the next tab switch or reload.
+  late final StreamSubscription<AuthState> _authChanges;
+
+  @override
+  void initState() {
+    super.initState();
+    _authChanges = Supabase.instance.client.auth.onAuthStateChange.listen((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _authChanges.cancel();
+    super.dispose();
+  }
 
   /// Keeps the bubble on screen after a rotation or a window resize
   /// (Flutter web is resizable, so this is not hypothetical).
