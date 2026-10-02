@@ -24,7 +24,7 @@
 // urgency, which India's dark-pattern guidelines (2023) prohibit.
 //
 // Both rates are per MONTH. Multi-month plans multiply these, then
-// apply the plan's own discount (standard price only - see below).
+// apply the plan's own discount.
 const MEMBERSHIP_INTRO_PRICE = 9;
 const MEMBERSHIP_STANDARD_PRICE = 29;
 
@@ -44,13 +44,14 @@ const MEMBERSHIP_LABEL = "Batasari membership - 1 month";
 // is the "try it" plan; three months is the one worth recommending,
 // and its discount is the reason.
 //
-// `discountPercent` is the saving versus paying the standard monthly
+// `discountPercent` is the saving versus paying the current monthly
 // rate that many times, and is shown to the user as the reason to pick
-// it. `introPrice` marks the plan the founding price applies to - one
-// month only; three months is always the standard rate less 10%
-// (Rs 87 -> Rs 78).
+// it. The founding price applies to both plans: while it runs, three
+// months is Rs 27 less 10% = Rs 24; after it, Rs 87 less 10% = Rs 78.
+// (Three months used to stay at Rs 78 during the offer - nearly three
+// times the cost of three Rs 9 months, under a "SAVE 10%" label.)
 const MEMBERSHIP_PLANS = [
-  { id: "1m", months: 1, label: "1 month", discountPercent: 0, introPrice: true },
+  { id: "1m", months: 1, label: "1 month", discountPercent: 0 },
   { id: "3m", months: 3, label: "3 months", discountPercent: 10 },
 ];
 
@@ -70,13 +71,11 @@ function membershipPricing(memberCount) {
   const plans = MEMBERSHIP_PLANS
     .filter((plan) => isIntro || !plan.introOnly)
     .map((plan) => {
-      const intro = isIntro && plan.introPrice === true;
-
-      const rate = intro ? MEMBERSHIP_INTRO_PRICE : MEMBERSHIP_STANDARD_PRICE;
+      const rate = isIntro ? MEMBERSHIP_INTRO_PRICE : MEMBERSHIP_STANDARD_PRICE;
 
       const undiscounted = rate * plan.months;
 
-      const discountPercent = intro ? 0 : plan.discountPercent;
+      const discountPercent = plan.discountPercent;
 
       const price = Math.round(undiscounted * (1 - discountPercent / 100));
 
