@@ -1,14 +1,19 @@
 // ============================================================
-// FAMOUS PLACES NEAR YOU - ANYWHERE IN INDIA
+// FAMOUS PLACES - NEAR YOU, OR IN ANY PLACE YOU SEARCH
 // ============================================================
 //
 // GET /api/places/famous?lat=19.076&lng=72.8777
+//     The best-known sights within a day trip of the traveller:
+//     Gateway of India and Elephanta Caves in Mumbai, Marina Beach and
+//     the Shore Temple in Chennai, Charminar in Hyderabad.
 //
-// The best-known sights within a day trip of where the traveller is:
-// Gateway of India and Elephanta Caves in Mumbai, Marina Beach and the
-// Shore Temple in Chennai, Charminar in Hyderabad. Home showed the same
-// twelve Telangana and Andhra places to everyone, "nearest first, from
-// Hyderabad", whether they lived there or not.
+// GET /api/places/famous?q=Goa[&lat=..&lng=..]
+//     The best-known sights in a place the traveller searched for -
+//     a city, a state, a hill station, a landmark. With lat/lng, each
+//     place also says how far it is from the traveller.
+//
+// Home showed the same twelve Telangana and Andhra places to everyone,
+// "nearest first, from Hyderabad", whether they lived there or not.
 //
 // HOW A PLACE IS CHOSEN
 // ---------------------
@@ -17,18 +22,21 @@
 // count - its "sitelinks" - is a fair measure of how famous a place is:
 // the Taj Mahal has well over a hundred, a neighbourhood shrine none.
 //
-//   1. Everything within RADIUS_KM that has an English Wikipedia
-//      article and at least MIN_SITELINKS editions.
+//   1. Everything within the radius that has an English Wikipedia
+//      article and enough editions (MIN_SITELINKS).
 //   2. Of those, only sights: forts, temples, mosques, churches,
 //      beaches, waterfalls, museums, parks, lakes, hills, monuments, or
 //      a UNESCO World Heritage Site of any kind. Towns, rivers, schools,
 //      stations and offices are left out.
-//   3. Ranked by fame, less a little for every kilometre, so the city's
-//      own landmarks lead and a famous place 80 km out still makes the
-//      list.
+//   3. Ranked by fame, less a little for every kilometre from the
+//      centre, so the place's own landmarks lead and famous places
+//      further out still make the list.
 //
-// Distances are measured from the traveller's exact position on every
-// request; only the list of places is cached.
+// A search ("Ooty", "Rajasthan", "Charminar") is looked up on Wikidata
+// too, kept to places in India. Its size sets the radius: about 40 km
+// for a town or a landmark, up to 250 km for a state.
+//
+// Distances are measured on every request; only lists are cached.
 //
 // ATTRIBUTION
 // -----------
@@ -46,26 +54,35 @@ const {
 
 const SPARQL_URL = "https://query.wikidata.org/sparql";
 
-const RADIUS_KM = 120;
-const MIN_SITELINKS = 5;
+// Around the traveller: a day trip.
+const NEAR_RADIUS_KM = 120;
+
+// Around a searched place: its own size, within these bounds.
+const SEARCH_MIN_KM = 40;
+const SEARCH_MAX_KM = 250;
+
 const RESULTS = 20;
 
-// Stored per area this many places, so a traveller at the edge of an
-// area still gets a full, re-ranked list.
+// Stored per area this many places, so a traveller anywhere in the
+// area still gets a full list after re-ranking from where they are.
 const STORED_PLACES = 80;
 
-// Each kilometre costs this much of a place's fame score (log of its
-// Wikipedia editions). At 1/30, a place 30 km away needs about 2.7
-// times the editions of one next door to rank level with it - so from
-// Lonavala, Karla Caves (8 km) comes before Elephanta (55 km).
-const KM_PENALTY = 1 / 30;
+// Fame score lost per kilometre from the centre, as a share of the
+// radius. Near you (120 km) that is 1/30 per km: a place 30 km away
+// needs about 2.7 times the Wikipedia editions of one next door to rank
+// level with it - so from Lonavala, Karla Caves (8 km) comes before
+// Elephanta (55 km). A searched place is the destination itself, so
+// distance from its centre counts for less.
+const NEAR_PENALTY_SHARE = 4;
+const SEARCH_PENALTY_SHARE = 1.5;
 
 // A World Heritage Site is worth the trip.
 const HERITAGE_BONUS = 0.5;
 
-// Areas are about 11 km across; places do not move, so a list holds for
-// two weeks.
+// Lists hold two weeks (places do not move); a search's answer holds
+// two months.
 const STORE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
+const PLACE_TTL_MS = 60 * 24 * 60 * 60 * 1000;
 const MEMORY_TTL_MS = 6 * 60 * 60 * 1000;
 
 const LOOKUP_TIMEOUT_MS = 22000;
@@ -74,6 +91,7 @@ const LOOKUP_TIMEOUT_MS = 22000;
 // app, and the bound keeps the endpoint from being used to map the
 // world through Wikidata on our account.
 const INDIA = { minLat: 6, maxLat: 37.6, minLng: 68, maxLng: 97.5 };
+const INDIA_QID = "Q668";
 
 // What a place is, most specific first: the first class a place belongs
 // to names it ("Cave", not "Heritage site", for Elephanta). World
@@ -108,7 +126,11 @@ const KINDS = [
 
 const WORLD_HERITAGE = "Q9259";
 
-function sparqlFor(lat, lng) {
+/// Fewer, better-known places over a wide area, or a state-sized search
+/// would weigh thousands of minor entries.
+const minSitelinks = (radiusKm) => (radiusKm > 150 ? 10 : 5);
+
+function sparqlFor(lat, lng, radiusKm = NEAR_RADIUS_KM) {
   const classes = KINDS.map(([q]) => `wd:${q}`).join(", ");
 
   // The optimizer is switched off so the query runs in the order
@@ -120,10 +142,10 @@ SELECT ?item ?itemLabel ?desc ?coord ?links ?image ?article ?class WHERE {
   SERVICE wikibase:around {
     ?item wdt:P625 ?coord .
     bd:serviceParam wikibase:center "Point(${lng} ${lat})"^^geo:wktLiteral .
-    bd:serviceParam wikibase:radius "${RADIUS_KM}" .
+    bd:serviceParam wikibase:radius "${radiusKm}" .
   }
   ?item wikibase:sitelinks ?links .
-  FILTER(?links >= ${MIN_SITELINKS})
+  FILTER(?links >= ${minSitelinks(radiusKm)})
   ?article schema:about ?item ;
            schema:isPartOf <https://en.wikipedia.org/> .
   {
@@ -139,6 +161,43 @@ SELECT ?item ?itemLabel ?desc ?coord ?links ?image ?article ?class WHERE {
 }`;
 }
 
+/// What a traveller typed, made safe to place inside a query: letters
+/// (any script), digits, spaces and . , ' - only, at most 60 characters.
+/// Anything else is dropped, so a quote can never end the string early.
+function cleanSearch(q) {
+  return String(q || "")
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{M}\p{N} .,'-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 60)
+    .replace(/'/g, "\\'");
+}
+
+/// The first Wikidata match for [term] that is somewhere in India, with
+/// its area in square metres when known. Wikidata's own search, so
+/// "Vizag", "Ooty" and "Bombay" find Visakhapatnam, Udhagamandalam and
+/// Mumbai.
+function searchSparql(term) {
+  return `
+SELECT ?item ?itemLabel ?coord ?area ?ordinal WHERE {
+  SERVICE wikibase:mwapi {
+    bd:serviceParam wikibase:api "EntitySearch" ;
+                    wikibase:endpoint "www.wikidata.org" ;
+                    mwapi:search '${term}' ;
+                    mwapi:language "en" .
+    ?item wikibase:apiOutputItem mwapi:item .
+    ?ordinal wikibase:apiOrdinal true .
+  }
+  ?item wdt:P625 ?coord ;
+        wdt:P17 wd:${INDIA_QID} .
+  OPTIONAL { ?item p:P2046/psn:P2046/wikibase:quantityAmount ?area . }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . }
+}
+ORDER BY ?ordinal
+LIMIT 1`;
+}
+
 const lastSegment = (uri) => String(uri || "").split("/").pop();
 
 /// "Point(72.83 18.92)" -> { lat: 18.92, lng: 72.83 }
@@ -146,6 +205,39 @@ function parsePoint(wkt) {
   const m = /Point\(\s*(-?[\d.]+)\s+(-?[\d.]+)\s*\)/i.exec(String(wkt || ""));
 
   return m ? { lat: Number(m[2]), lng: Number(m[1]) } : null;
+}
+
+const inIndia = ({ lat, lng }) =>
+  lat >= INDIA.minLat && lat <= INDIA.maxLat && lng >= INDIA.minLng && lng <= INDIA.maxLng;
+
+/// How far around a searched place to look: the radius of a circle its
+/// size, with a fifth more for its edges, within the bounds above.
+function radiusForArea(areaM2) {
+  const area = Number(areaM2);
+
+  if (!Number.isFinite(area) || area <= 0) return SEARCH_MIN_KM;
+
+  const km = Math.sqrt(area / 1e6 / Math.PI) * 1.2;
+
+  return Math.min(SEARCH_MAX_KM, Math.max(SEARCH_MIN_KM, Math.round(km / 10) * 10));
+}
+
+function shapeSearch(bindings) {
+  const row = (bindings || [])[0];
+  const point = parsePoint(row?.coord?.value);
+
+  if (!row || !point || !inIndia(point)) return null;
+
+  const id = lastSegment(row.item?.value);
+  const name = row.itemLabel?.value || "";
+
+  return {
+    id,
+    name: name && name !== id ? name : null,
+    lat: point.lat,
+    lng: point.lng,
+    radiusKm: radiusForArea(row.area?.value),
+  };
 }
 
 /// A Commons file URL from Wikidata, as a 640-pixel-wide picture and the
@@ -213,7 +305,7 @@ function shapeRows(bindings) {
 
   for (const p of byFame) {
     // Two Wikidata entries with one name are nearly always the same
-    // place recorded twice; keep the better known.
+    // place recorded twice.
     const key = p.name.toLowerCase();
     if (seenNames.has(key)) continue;
 
@@ -235,26 +327,39 @@ function shapeRows(bindings) {
   return places;
 }
 
-/// Distances from [lat, lng], ranked by fame less distance.
-function rankFrom(places, lat, lng, limit = RESULTS) {
+const roundKm = (km) => (km < 10 ? Math.round(km * 10) / 10 : Math.round(km));
+
+/// Places ranked by fame less distance from [lat, lng], within
+/// [radiusKm]. With [you], each also says how far it is from there.
+function rankFrom(places, lat, lng, options = {}) {
+  const {
+    radiusKm = NEAR_RADIUS_KM,
+    penaltyShare = NEAR_PENALTY_SHARE,
+    limit = RESULTS,
+    you = null,
+  } = options;
+
+  const perKm = penaltyShare / radiusKm;
+
   return places
     .map((p) => {
       const km = metresBetween(lat, lng, p.lat, p.lng) / 1000;
       const score =
-        Math.log(1 + p.fame) - km * KM_PENALTY + (p.worldHeritage ? HERITAGE_BONUS : 0);
+        Math.log(1 + p.fame) - km * perKm + (p.worldHeritage ? HERITAGE_BONUS : 0);
 
       return {
         ...p,
-        distanceKm: km < 10 ? Math.round(km * 10) / 10 : Math.round(km),
+        distanceKm: roundKm(km),
+        ...(you ? { fromYouKm: roundKm(metresBetween(you.lat, you.lng, p.lat, p.lng) / 1000) } : {}),
         score: Math.round(score * 1000) / 1000,
       };
     })
-    .filter((p) => p.distanceKm <= RADIUS_KM)
+    .filter((p) => p.distanceKm <= radiusKm)
     .sort((a, b) => b.score - a.score)
     .slice(0, limit);
 }
 
-async function wikidata(lat, lng) {
+async function sparql(query) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), LOOKUP_TIMEOUT_MS);
 
@@ -266,7 +371,7 @@ async function wikidata(lat, lng) {
         Accept: "application/sparql-results+json",
         "Content-Type": "application/x-www-form-urlencoded",
       },
-      body: "query=" + encodeURIComponent(sparqlFor(lat, lng)),
+      body: "query=" + encodeURIComponent(query),
       signal: controller.signal,
     });
 
@@ -276,16 +381,20 @@ async function wikidata(lat, lng) {
 
     const json = await response.json();
 
-    return shapeRows(json.results?.bindings).slice(0, STORED_PLACES);
+    return json.results?.bindings || [];
   } finally {
     clearTimeout(timer);
   }
 }
 
-const areaKey = (lat, lng) => `famous:${lat.toFixed(1)}:${lng.toFixed(1)}`;
+const areaKey = (lat, lng, radiusKm = NEAR_RADIUS_KM) =>
+  `famous:${lat.toFixed(1)}:${lng.toFixed(1)}:${radiusKm}`;
 
-/// The closest stored area within [maxKm], for when Wikidata is down.
-async function nearestStoredArea(db, lat, lng, maxKm = 40) {
+const searchKey = (term) => `place:${term.toLowerCase()}`;
+
+/// The closest stored list for the same radius within [maxKm], for when
+/// Wikidata is down.
+async function nearestStoredArea(db, lat, lng, radiusKm, maxKm = 40) {
   if (!db) return null;
 
   try {
@@ -297,7 +406,9 @@ async function nearestStoredArea(db, lat, lng, maxKm = 40) {
     let best = null;
 
     for (const row of data || []) {
-      const [, la, ln] = row.key.split(":");
+      const [, la, ln, r] = row.key.split(":");
+      if (Number(r) !== radiusKm) continue;
+
       const km = metresBetween(lat, lng, Number(la), Number(ln)) / 1000;
 
       if (km <= maxKm && (!best || km < best.km)) best = { km, body: row.body };
@@ -309,7 +420,7 @@ async function nearestStoredArea(db, lat, lng, maxKm = 40) {
   }
 }
 
-// Fresh lookups per address per hour. Stored areas are free and never
+// Fresh lookups per address per hour. Stored answers are free and never
 // limited; this only stops one script walking the map through Wikidata.
 const LOOKUP_WINDOW_MS = 60 * 60 * 1000;
 const LOOKUPS_PER_WINDOW = 30;
@@ -331,85 +442,175 @@ function lookupLimited(ip) {
   return hits.length > LOOKUPS_PER_WINDOW;
 }
 
+class Unavailable extends Error {}
+class NotFound extends Error {}
+
 const memory = new Map();
 const MEMORY_MAX = 300;
+
+function remember(key, value) {
+  if (memory.size >= MEMORY_MAX) memory.delete(memory.keys().next().value);
+  memory.set(key, { at: Date.now(), value });
+}
+
+function recalled(key) {
+  const hit = memory.get(key);
+  return hit && Date.now() - hit.at < MEMORY_TTL_MS ? hit.value : null;
+}
 
 function registerFamousPlaces(app) {
   const db = makeStore();
 
-  app.get("/api/places/famous", async (req, res) => {
-    const lat = Number(req.query.lat);
-    const lng = Number(req.query.lng);
+  /// The answer kept for [key], or a fresh one from [lookup] - which is
+  /// stored unless empty. [canLookUp] is checked only when nothing is
+  /// kept, so stored answers never count against the limit.
+  async function kept(key, ttl, canLookUp, lookup, isEmpty) {
+    const fromMemory = recalled(key);
+    if (fromMemory) return { value: fromMemory, cached: true };
 
-    if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
-      return res.status(400).json({ success: false, message: "lat and lng are required." });
+    const stored = await readStore(db, key);
+
+    if (stored && Date.now() - stored.at < ttl) {
+      remember(key, stored.body);
+      return { value: stored.body, cached: true };
     }
 
-    if (lat < INDIA.minLat || lat > INDIA.maxLat || lng < INDIA.minLng || lng > INDIA.maxLng) {
+    const stale = stored ? { value: stored.body, cached: true, stale: true } : null;
+
+    if (!canLookUp()) {
+      if (stale) return stale;
+      throw new Unavailable("lookup limit");
+    }
+
+    try {
+      const value = await lookup();
+
+      remember(key, value);
+
+      // An empty answer is kept only in memory: it may be a hiccup, and
+      // storing it would hide the area for weeks.
+      if (!isEmpty(value)) writeStore(db, key, value);
+
+      return { value, cached: false };
+    } catch (error) {
+      if (error instanceof NotFound) throw error;
+
+      console.error("[famous] lookup failed:", error.message);
+      if (stale) return stale;
+      throw new Unavailable(error.message);
+    }
+  }
+
+  app.get("/api/places/famous", async (req, res) => {
+    const ip =
+      String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
+      req.socket?.remoteAddress ||
+      "unknown";
+
+    // One fresh lookup per request at most is limited; a search can
+    // need two (the place, then its sights), which counts as two.
+    const canLookUp = () => !lookupLimited(ip);
+
+    const hasPosition = req.query.lat !== undefined || req.query.lng !== undefined;
+    const you = hasPosition ? { lat: Number(req.query.lat), lng: Number(req.query.lng) } : null;
+
+    if (you && (!Number.isFinite(you.lat) || !Number.isFinite(you.lng))) {
+      return res.status(400).json({ success: false, message: "lat and lng must be numbers." });
+    }
+
+    if (you && !inIndia(you)) {
       return res.status(400).json({
         success: false,
         message: "Famous places are available for places in India.",
       });
     }
 
-    const reply = (places, extra = {}) =>
-      res.json({
+    const term = cleanSearch(req.query.q);
+
+    if (req.query.q !== undefined && term.replace(/\\'/g, "'").length < 2) {
+      return res.status(400).json({ success: false, message: "Type at least two letters to search." });
+    }
+
+    if (!term && !you) {
+      return res.status(400).json({ success: false, message: "lat and lng, or q, are required." });
+    }
+
+    try {
+      let centre;
+      let place = null;
+
+      if (term) {
+        const found = await kept(
+          searchKey(term),
+          PLACE_TTL_MS,
+          canLookUp,
+          async () => {
+            const match = shapeSearch(await sparql(searchSparql(term)));
+            if (!match) throw new NotFound();
+            return match;
+          },
+          () => false
+        );
+
+        place = found.value;
+        centre = { lat: place.lat, lng: place.lng, radiusKm: place.radiusKm, penaltyShare: SEARCH_PENALTY_SHARE };
+      } else {
+        centre = { ...you, radiusKm: NEAR_RADIUS_KM, penaltyShare: NEAR_PENALTY_SHARE };
+      }
+
+      const key = areaKey(centre.lat, centre.lng, centre.radiusKm);
+      let list;
+
+      try {
+        list = await kept(
+          key,
+          STORE_TTL_MS,
+          canLookUp,
+          async () => ({
+            places: shapeRows(await sparql(sparqlFor(centre.lat, centre.lng, centre.radiusKm)))
+              .slice(0, STORED_PLACES),
+          }),
+          (v) => !v.places.length
+        );
+      } catch (error) {
+        if (!(error instanceof Unavailable)) throw error;
+
+        const near = await nearestStoredArea(db, centre.lat, centre.lng, centre.radiusKm);
+        if (!near) throw error;
+
+        list = { value: near, cached: true, approximate: true };
+      }
+
+      return res.json({
         success: true,
-        places: rankFrom(places, lat, lng),
-        radiusKm: RADIUS_KM,
+        ...(place ? { place } : {}),
+        places: rankFrom(list.value.places || [], centre.lat, centre.lng, {
+          radiusKm: centre.radiusKm,
+          penaltyShare: centre.penaltyShare,
+          you: place ? you : null,
+        }),
+        radiusKm: centre.radiusKm,
+        cached: list.cached,
+        ...(list.stale ? { stale: true } : {}),
+        ...(list.approximate ? { approximate: true } : {}),
         attribution: "Places: Wikidata. Photos: Wikimedia Commons.",
-        ...extra,
       });
+    } catch (error) {
+      if (error instanceof NotFound) {
+        return res.status(404).json({
+          success: false,
+          message: "We couldn't find that place in India. Check the spelling, or try a nearby town.",
+        });
+      }
 
-    const key = areaKey(lat, lng);
-    const inMemory = memory.get(key);
-
-    if (inMemory && Date.now() - inMemory.at < MEMORY_TTL_MS) {
-      return reply(inMemory.places, { cached: true });
-    }
-
-    const stored = await readStore(db, key);
-
-    if (stored && Date.now() - stored.at < STORE_TTL_MS) {
-      memory.set(key, { at: Date.now(), places: stored.body.places || [] });
-      return reply(stored.body.places || [], { cached: true });
-    }
-
-    const ip =
-      String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
-      req.socket?.remoteAddress ||
-      "unknown";
-
-    const fallback = async () => {
-      if (stored) return reply(stored.body.places || [], { cached: true, stale: true });
-
-      const near = await nearestStoredArea(db, lat, lng);
-      if (near) return reply(near.places || [], { cached: true, approximate: true });
+      if (!(error instanceof Unavailable)) {
+        console.error("[famous] failed:", error);
+      }
 
       return res.status(502).json({
         success: false,
         message: "Famous places are unavailable right now. Try again shortly.",
       });
-    };
-
-    if (lookupLimited(ip)) {
-      return fallback();
-    }
-
-    try {
-      const places = await wikidata(lat, lng);
-
-      if (memory.size >= MEMORY_MAX) memory.delete(memory.keys().next().value);
-      memory.set(key, { at: Date.now(), places });
-
-      // An empty answer is kept only in memory: it may be a hiccup, and
-      // a stored empty list would hide the area for two weeks.
-      if (places.length) writeStore(db, key, { places });
-
-      return reply(places, { cached: false });
-    } catch (error) {
-      console.error("[famous] lookup failed:", error.message);
-      return fallback();
     }
   });
 }
@@ -417,8 +618,12 @@ function registerFamousPlaces(app) {
 module.exports = {
   registerFamousPlaces,
   _sparqlFor: sparqlFor,
+  _searchSparql: searchSparql,
+  _cleanSearch: cleanSearch,
   _shapeRows: shapeRows,
+  _shapeSearch: shapeSearch,
   _rankFrom: rankFrom,
+  _radiusForArea: radiusForArea,
   _parsePoint: parsePoint,
   _areaKey: areaKey,
 };

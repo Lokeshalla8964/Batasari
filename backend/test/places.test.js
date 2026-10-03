@@ -97,8 +97,48 @@ test("the query searches around the traveller, longitude first", () => {
 
   assert.match(q, /Point\(80\.2707 13\.0827\)/);
   assert.match(q, /wikibase:radius "120"/);
+  assert.match(q, /FILTER\(\?links >= 5\)/);
   assert.match(q, /hint:optimizer "None"/);
-  assert.equal(famous._areaKey(13.0827, 80.2707), "famous:13.1:80.3");
+  assert.equal(famous._areaKey(13.0827, 80.2707), "famous:13.1:80.3:120");
+
+  // A state-sized search keeps only better-known places.
+  assert.match(famous._sparqlFor(26.9, 73.8, 250), /FILTER\(\?links >= 10\)/);
+});
+
+test("search text can never break out of the query", () => {
+  assert.equal(famous._cleanSearch("  Goa  "), "Goa");
+  assert.equal(famous._cleanSearch("Ooty\" } DROP"), "Ooty DROP");
+  assert.equal(famous._cleanSearch("a'; } SELECT * {"), "a\\' SELECT");
+  assert.equal(famous._cleanSearch("\\'"), "\\'");
+  assert.equal(famous._cleanSearch("బాటసారి"), "బాటసారి");
+  assert.equal(famous._cleanSearch("x".repeat(100)).length, 60);
+
+  const q = famous._searchSparql(famous._cleanSearch("Coorg's hills"));
+  assert.match(q, /mwapi:search 'Coorg\\'s hills'/);
+  assert.match(q, /wdt:P17 wd:Q668/);
+});
+
+test("a searched place's size sets how far around it to look", () => {
+  assert.equal(famous._radiusForArea(undefined), 40); // a landmark
+  assert.equal(famous._radiusForArea(36.4e6), 40); // Ooty, 36 km2
+  assert.equal(famous._radiusForArea(3702e6), 40); // Goa state
+  assert.equal(famous._radiusForArea(10000e6), 70);
+  assert.equal(famous._radiusForArea(342239e6), 250); // Rajasthan, capped
+});
+
+test("a search match outside India, or without a position, is no match", () => {
+  const hit = (lng, lat) => [{
+    item: { value: W + "Q1171" },
+    itemLabel: { value: "Goa" },
+    coord: { value: `Point(${lng} ${lat})` },
+    area: { value: "3702000000" },
+  }];
+
+  assert.deepEqual(famous._shapeSearch(hit(74.0, 15.4)), {
+    id: "Q1171", name: "Goa", lat: 15.4, lng: 74, radiusKm: 40,
+  });
+  assert.equal(famous._shapeSearch(hit(-0.12, 51.5)), null);
+  assert.equal(famous._shapeSearch([]), null);
 });
 
 // ------------------------------------------------------------
@@ -172,6 +212,66 @@ test("route: outside India and bad input are refused without a lookup", async ()
       assert.equal((await get(`${base}/api/places/famous?lat=51.5&lng=-0.12`)).status, 400);
       assert.equal((await get(`${base}/api/places/famous?lat=abc&lng=72`)).status, 400);
       assert.equal((await get(`${base}/api/places/famous`)).status, 400);
+      assert.equal((await get(`${base}/api/places/famous?q=%22`)).status, 400);
+      assert.equal((await get(`${base}/api/places/famous?q=a`)).status, 400);
+    }
+  );
+});
+
+// Rows for a search: Wikidata's search answer, then the sights there.
+const GOA_SEARCH = [{
+  item: { value: W + "Q1171" },
+  itemLabel: { value: "Goa" },
+  coord: { value: "Point(74.0 15.4)" },
+  area: { value: "3702000000" },
+}];
+
+const GOA_ROWS = [
+  row("Q10", "Basilica of Bom Jesus", 73.9116, 15.5009, 40, "Q16970", { image: { value: commons("Bom.jpg") } }),
+  row("Q10", "Basilica of Bom Jesus", 73.9116, 15.5009, 40, "Q9259"),
+  row("Q11", "Aguada Fort", 73.7734, 15.4925, 18, "Q1785071"),
+  row("Q12", "Dudhsagar Falls", 74.3144, 15.3144, 30, "Q34038"),
+];
+
+test("route: a search finds the place, then its famous sights, with distance from you", async () => {
+  const asked = [];
+
+  await withRoute(
+    async (url, opts) => {
+      const query = decodeURIComponent(String(opts.body).slice("query=".length));
+      asked.push(query.includes("EntitySearch") ? "search" : "sights");
+
+      const bindings = query.includes("EntitySearch") ? GOA_SEARCH : GOA_ROWS;
+      return new Response(JSON.stringify({ results: { bindings } }), { status: 200 });
+    },
+    async (base, get) => {
+      const body = await (await get(`${base}/api/places/famous?q=goa&lat=17.385&lng=78.4867`)).json();
+
+      assert.equal(body.success, true);
+      assert.equal(body.place.name, "Goa");
+      assert.equal(body.radiusKm, 40);
+      assert.deepEqual(body.places.map((p) => p.name), [
+        "Basilica of Bom Jesus", "Dudhsagar Falls", "Aguada Fort",
+      ]);
+      assert.equal(body.places[0].kind, "Church");
+      assert.equal(body.places[0].worldHeritage, true);
+      // Hyderabad to Old Goa is about 500 km as the crow flies.
+      assert.ok(body.places[0].fromYouKm > 450 && body.places[0].fromYouKm < 560);
+
+      // The same search again is answered from memory.
+      await get(`${base}/api/places/famous?q=Goa`);
+      assert.deepEqual(asked, ["search", "sights"]);
+    }
+  );
+});
+
+test("route: a place that isn't in India is a clear 404", async () => {
+  await withRoute(
+    async () => new Response(JSON.stringify({ results: { bindings: [] } }), { status: 200 }),
+    async (base, get) => {
+      const res = await get(`${base}/api/places/famous?q=Atlantis`);
+      assert.equal(res.status, 404);
+      assert.match((await res.json()).message, /couldn't find/);
     }
   );
 });
