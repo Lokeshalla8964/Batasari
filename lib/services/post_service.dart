@@ -74,7 +74,7 @@ class PostService {
         await _client.from("travel_post_likes").upsert({
           "post_id": postId,
           "user_id": uid,
-        });
+        }, ignoreDuplicates: true);
       } else {
         await _client
             .from("travel_post_likes")
