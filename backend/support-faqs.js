@@ -325,7 +325,9 @@ const FAQS = [
       "how much will", "estimate cost", "compare", "compare costs",
       "planner", "plan my trip", "plan a trip", "itinerary", "cheapest",
       "cheap", "expensive", "calculate", ["trip", "cost"],
-      ["trip", "how much"],
+      ["trip", "how much"], "trip plan", "save plan", "saved plan",
+      "share plan", ["plan", "save"], ["plan", "saved"],
+      ["plan", "share"], ["plan", "send"],
     ],
   },
   {
@@ -460,9 +462,9 @@ const FAQS = [
     question: "Can I share my trip on Instagram?",
     answer:
       "Yes. In a squad, open Trip recap to make a card of your trip " +
-      "and share it straight to your Instagram story. Trips and posts " +
-      "also have a share button for WhatsApp and anything else on " +
-      "your phone.",
+      "and share it straight to your Instagram story. Plan a trip " +
+      "shares your plan as a picture too. Trips and posts also have a " +
+      "share button for WhatsApp and anything else on your phone.",
     keywords: [
       "instagram", "insta", "story", "stories", "share", "whatsapp",
       "recap", "facebook", "snapchat",
