@@ -74,7 +74,9 @@ TERMS = [
      "run the app. Don't post anything illegal, hateful, sexual, violent or "
      "misleading, or anyone's photo or personal details without their "
      "permission. We can remove content that breaks these rules. You can "
-     "report or block anyone from the ⋮ menu."),
+     "report or block anyone from the ⋮ menu. Chats are monitored for "
+     "safety: if someone in a chat reports another member, our safety team "
+     "can read that chat to look into it."),
 
     ("Not allowed",
      "Fraud and scams, including asking for money up front for a trip that "
@@ -139,7 +141,10 @@ PRIVACY = [
      "connect you with people going your way, keep the community safe, "
      "answer support requests, and improve the app. Only your age is shown "
      "to others, never your date of birth. Verification documents are seen "
-     "only by our team."),
+     "only by our team. Chats are private to the people in them; if someone "
+     "in a chat reports another member, our safety team can read that chat "
+     "for 90 days to look into the report, and every such review is "
+     "recorded."),
 
     ("Who we share it with",
      "Batasari does not sell your personal information. It is shared only "

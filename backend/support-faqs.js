@@ -375,6 +375,24 @@ const FAQS = [
     ],
   },
   {
+    id: "chat-privacy",
+    question: "Can Batasari read my chats?",
+    answer:
+      "Chats are private to the people in them and monitored for safety. " +
+      "Our team can read a chat only when someone in it reports another " +
+      "member from the chat, to look into that report - and every such " +
+      "review is recorded. To report someone, open the squad's member " +
+      "list and tap ⋮ -> Report.",
+    keywords: [
+      "read my chat", "read my chats", "read my messages",
+      "read our chat", "chat private", "chats private", "private chat",
+      "monitored", "monitor", "monitoring", "chat privacy",
+      "see my messages", "see my chat", "see our chat",
+      ["read", "chat"], ["see", "chat"], ["read", "messages"],
+      ["see", "messages"], ["chat", "monitored"],
+    ],
+  },
+  {
     id: "share-location",
     question: "How do I share my location with my squad?",
     answer:

@@ -250,6 +250,8 @@
       <div id="head-err" class="err"></div>
     </div>
 
+    <div id="t-chat" class="card mb-14 hide"></div>
+
     <div id="thread"></div>
 
     <div class="card">
@@ -2115,6 +2117,23 @@ function drawTicketActions(ticket){
   if (author) openButton("Open the post's author", author);
   if (ticket.user_id) openButton("Open sender's account", ticket.user_id);
 
+  // A report sent from inside a chat ends "Where: squad <name> (<chat id>)"
+  // or "Where: conversation (<chat id>)". Chats are private: the database
+  // opens one to staff only through such a report from one of its
+  // members, under 90 days old, and logs every look.
+  $("t-chat").classList.add("hide");
+  $("t-chat").innerHTML = "";
+
+  const chatId = /Where: [^\n]*\(([0-9a-f-]{36})\)/i.exec(body)?.[1];
+
+  if (ticket.category === "Safety" && chatId) {
+    const b = document.createElement("button");
+    b.className = "small";
+    b.textContent = "Read the reported chat";
+    b.onclick = () => showReportedChat(ticket.id, b);
+    box.appendChild(b);
+  }
+
   const postId = /Post id: ([0-9a-f-]{36})/i.exec(ticket.body ?? "")?.[1];
 
   if (postId) {
@@ -2142,6 +2161,58 @@ function drawTicketActions(ticket){
     };
     box.appendChild(b);
   }
+}
+
+async function showReportedChat(ticketId, button){
+  const panel = $("t-chat");
+  panel.classList.remove("hide");
+  panel.innerHTML = '<div class="empty">Loading the chat…</div>';
+  button.disabled = true;
+
+  const { data, error } = await db.rpc("staff_reported_chat", { p_ticket: ticketId });
+  button.disabled = false;
+
+  if (error || !data) {
+    panel.innerHTML = `<div class="empty">${esc(error?.message ?? "Could not open this chat.")}</div>`;
+    return;
+  }
+
+  const lines = (data.messages ?? []).map((m, i) => {
+    const at = when(m.at);
+
+    if (m.kind === "system") {
+      return `<div class="small muted mb-8">${esc(m.sender)} ${esc(m.body)} · ${at}</div>`;
+    }
+
+    let body = esc(m.body);
+    if (m.kind === "location") body = "📍 Shared a location";
+    if (m.kind === "photo") {
+      body = (m.body ? esc(m.body) + "<br>" : "") +
+        (m.path ? `<button class="small" data-photo="${i}">📷 Open photo</button>` : "📷 Photo");
+    }
+
+    return `<div class="msg user">
+      <div class="from">${esc(m.sender)} · ${at}</div>
+      <div class="body">${body}</div></div>`;
+  }).join("");
+
+  panel.innerHTML =
+    `<div class="row mb-10"><div class="bold grow-1">Reported chat: ${esc(data.name ?? "")}</div>` +
+    `<button class="small" id="t-chat-close">Close</button></div>` +
+    `<div class="small muted mb-10">Read-only. Opened only because someone in this chat reported it; your view is logged.</div>` +
+    (lines || '<div class="empty">No messages.</div>');
+
+  $("t-chat-close").onclick = () => { panel.classList.add("hide"); panel.innerHTML = ""; };
+
+  panel.querySelectorAll("[data-photo]").forEach(el => {
+    el.onclick = async () => {
+      const m = data.messages[Number(el.dataset.photo)];
+      const { data: signed, error: signErr } = await db.storage
+        .from("chat-photos").createSignedUrl(m.path, 600);
+      if (signErr || !signed?.signedUrl) { alert(signErr?.message ?? "Could not open the photo."); return; }
+      window.open(signed.signedUrl, "_blank", "noopener");
+    };
+  });
 }
 
 async function openTicket(id){
