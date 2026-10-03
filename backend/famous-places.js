@@ -85,6 +85,19 @@ const HERITAGE_BONUS = 0.5;
 const PER_CLUSTER = 3;
 const CLUSTER_KM = 2;
 
+// Nor more than this many of one kind: a list of famous places should
+// be a mix, not six mosques (Hyderabad) or six churches (Goa) before a
+// single beach. Temples, mosques, churches and other places of worship
+// count together.
+const PER_KIND = 3;
+const PER_WORSHIP = 4;
+const WORSHIP = new Set(["Temple", "Mosque", "Church", "Place of worship"]);
+const kindGroup = (kind) => (WORSHIP.has(kind) ? "worship" : kind);
+
+// Wikidata files some workplaces under "park" (HITEC City, a technology
+// park). Their descriptions give them away.
+const NOT_A_SIGHT = /business district|technology park|\bIT park|software park|special economic zone|industrial (area|estate|park)|office (building|complex)/i;
+
 // Lists hold two weeks (places do not move); a search's answer holds
 // two months.
 const STORE_TTL_MS = 14 * 24 * 60 * 60 * 1000;
@@ -340,18 +353,30 @@ function shapeRows(bindings) {
 
 const roundKm = (km) => (km < 10 ? Math.round(km * 10) / 10 : Math.round(km));
 
-/// Best first, but at most [PER_CLUSTER] places within [CLUSTER_KM] of
-/// one another before the list moves on; the held-back ones come after.
+/// Best first, but before the list moves on: at most [PER_CLUSTER]
+/// places within [CLUSTER_KM] of one another, and at most [PER_KIND] of
+/// one kind ([PER_WORSHIP] places of worship). The held-back places
+/// come after, best first.
 function spread(ranked, limit) {
   const first = [];
   const held = [];
+  const kinds = new Map();
 
   for (const p of ranked) {
     const close = first.filter(
       (q) => metresBetween(p.lat, p.lng, q.lat, q.lng) <= CLUSTER_KM * 1000
     ).length;
 
-    (close < PER_CLUSTER ? first : held).push(p);
+    const group = kindGroup(p.kind);
+    const sameKind = kinds.get(group) || 0;
+    const kindCap = group === "worship" ? PER_WORSHIP : PER_KIND;
+
+    if (close < PER_CLUSTER && sameKind < kindCap) {
+      first.push(p);
+      kinds.set(group, sameKind + 1);
+    } else {
+      held.push(p);
+    }
   }
 
   return [...first, ...held].slice(0, limit);
@@ -370,6 +395,7 @@ function rankFrom(places, lat, lng, options = {}) {
   const perKm = penaltyShare / radiusKm;
 
   const ranked = places
+    .filter((p) => !NOT_A_SIGHT.test(p.description || ""))
     .map((p) => {
       const km = metresBetween(lat, lng, p.lat, p.lng) / 1000;
       const score =

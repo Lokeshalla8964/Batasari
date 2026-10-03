@@ -83,18 +83,36 @@ test("ranking: the city's landmarks first, famous places further out still liste
 test("one street can't fill the list: at most three places within 2 km lead", () => {
   // Five famous churches on one street, then a beach and a fort apart.
   const street = [0, 1, 2, 3, 4].map((i) => ({
-    id: `C${i}`, name: `Church ${i}`, lat: 15.5 + i * 0.001, lng: 73.91,
+    id: `C${i}`, name: `Church ${i}`, kind: "Church", lat: 15.5 + i * 0.001, lng: 73.91,
     fame: 50 - i, worldHeritage: false,
   }));
   const apart = [
-    { id: "B", name: "Beach", lat: 15.55, lng: 73.75, fame: 12, worldHeritage: false },
-    { id: "F", name: "Fort", lat: 15.49, lng: 73.77, fame: 11, worldHeritage: false },
+    { id: "B", name: "Beach", kind: "Beach", lat: 15.55, lng: 73.75, fame: 12, worldHeritage: false },
+    { id: "F", name: "Fort", kind: "Fort", lat: 15.49, lng: 73.77, fame: 11, worldHeritage: false },
   ];
 
   const names = famous._rankFrom([...street, ...apart], 15.5, 73.85, { radiusKm: 60 })
     .map((p) => p.name);
 
   assert.deepEqual(names, ["Church 0", "Church 1", "Church 2", "Fort", "Beach", "Church 3", "Church 4"]);
+});
+
+test("a mix of kinds leads: no more than four places of worship, three of any other kind", () => {
+  const at = (i) => ({ lat: 17.3 + i * 0.05, lng: 78.4 });
+  const places = [
+    ...[0, 1, 2, 3, 4, 5].map((i) => ({
+      id: `M${i}`, name: `Mosque ${i}`, kind: i % 2 ? "Mosque" : "Temple",
+      fame: 60 - i, worldHeritage: false, ...at(i),
+    })),
+    { id: "L", name: "Lake", kind: "Lake", fame: 8, worldHeritage: false, ...at(7) },
+    { id: "H", name: "HITEC City", kind: "Park", description: "business district in Hyderabad, India",
+      fame: 30, worldHeritage: false, ...at(8) },
+  ];
+
+  const names = famous._rankFrom(places, 17.3, 78.4).map((p) => p.name);
+
+  assert.deepEqual(names.slice(0, 5), ["Mosque 0", "Mosque 1", "Mosque 2", "Mosque 3", "Lake"]);
+  assert.ok(!names.includes("HITEC City"));
 });
 
 test("a World Heritage Site with no other kind says so", () => {
