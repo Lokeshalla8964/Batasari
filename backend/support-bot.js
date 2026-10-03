@@ -217,6 +217,30 @@ async function fileBugQuietly(parsed, userId) {
 // ROUTE
 // ------------------------------------------------------------
 
+// The model is paid per call and this route needs no sign-in, so each
+// address gets a few model answers a minute. Written-down answers are
+// free and never limited. Per server instance, like contact.js - enough
+// to stop one script draining the credit.
+const MODEL_WINDOW_MS = 60 * 1000;
+const MODEL_PER_WINDOW = 8;
+const modelCalls = new Map();
+
+function modelLimited(ip) {
+  const now = Date.now();
+  const hits = (modelCalls.get(ip) || []).filter((t) => now - t < MODEL_WINDOW_MS);
+
+  hits.push(now);
+  modelCalls.set(ip, hits);
+
+  if (modelCalls.size > 5000) {
+    for (const [key, times] of modelCalls) {
+      if (!times.some((t) => now - t < MODEL_WINDOW_MS)) modelCalls.delete(key);
+    }
+  }
+
+  return hits.length > MODEL_PER_WINDOW;
+}
+
 /// The reply when nothing Dari knows fits the question.
 function noAnswer() {
   return {
@@ -310,6 +334,15 @@ function registerSupportBot(app) {
     // app a person is needed - it raises the ticket itself for Premium
     // members, and points everyone else to the ticket form.
     if (!process.env.ANTHROPIC_API_KEY) {
+      return res.json(noAnswer());
+    }
+
+    const ip =
+      String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
+      req.socket?.remoteAddress ||
+      "unknown";
+
+    if (modelLimited(ip)) {
       return res.json(noAnswer());
     }
 

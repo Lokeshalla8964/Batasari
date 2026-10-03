@@ -26,6 +26,7 @@ const Anthropic = require("@anthropic-ai/sdk");
 const { z } = require("zod");
 const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 const { createClient } = require("@supabase/supabase-js");
+const { verifyStaff } = require("./alerts.js");
 
 // Haiku rather than Opus: these are short, grounded rewrites of text
 // the agent then edits, not reasoning problems. Roughly a fifth the
@@ -133,30 +134,20 @@ function registerStaffAssist(app) {
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
 
-    // Who is asking. Verified against Supabase, never trusted from the
-    // request body - a caller can claim any id they like.
-    let userId = null;
+    // Staff only, by the same rule as every other staff route and the
+    // database's is_staff(): on the team and, once an authenticator is
+    // enrolled, signed in with it. Checking the team alone let a stolen
+    // staff password read tickets through drafts. This endpoint also
+    // costs money per call.
+    let staff = null;
 
     try {
-      const { data, error } = await admin.auth.getUser(accessToken);
-
-      if (error || !data?.user?.id) {
-        return res.status(401).json({ success: false, message: "Not signed in." });
-      }
-
-      userId = data.user.id;
+      staff = await verifyStaff(admin, accessToken);
     } catch {
-      return res.status(401).json({ success: false, message: "Not signed in." });
+      staff = null;
     }
 
-    // Staff only. This endpoint costs money per call.
-    const { data: role } = await admin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    if (!role) {
+    if (!staff) {
       return res.status(403).json({ success: false, message: "Staff only." });
     }
 

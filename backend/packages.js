@@ -63,7 +63,9 @@ function registerPackages(app, { razorpay, priceOrder }) {
 
     const count = Number(travellers);
 
-    if (!accessToken || !packageId || !Number.isFinite(count) || count < 1) {
+    // A whole number of people: 1.5 travellers would charge a fraction of
+    // a seat and leave a booking the database can't record.
+    if (!accessToken || !packageId || !Number.isInteger(count) || count < 1 || count > 100) {
       return res.status(400).json({
         success: false,
         message: "accessToken, packageId and travellers are required.",

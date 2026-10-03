@@ -49,12 +49,23 @@ function registerModeration(app) {
     }
 
     // The photo lives at <author>/<file> in the public travel-posts bucket.
+    // image_url is written by the author, so only a file inside their own
+    // folder is removed - otherwise a post pointing at someone else's
+    // photo would have staff delete that photo too.
     const marker = "/travel-posts/";
     const url = String(post.image_url || "");
     const at = url.indexOf(marker);
     if (at !== -1) {
-      const path = decodeURIComponent(url.slice(at + marker.length).split("?")[0]);
-      await db.storage.from("travel-posts").remove([path]);
+      let path = "";
+      try {
+        path = decodeURIComponent(url.slice(at + marker.length).split("?")[0]);
+      } catch {
+        path = "";
+      }
+      const parts = path.split("/");
+      if (parts.length === 2 && parts[0] === String(post.author_id) && parts[1] && !parts[1].startsWith(".")) {
+        await db.storage.from("travel-posts").remove([path]);
+      }
     }
 
     const { error: delErr } = await db.from("travel_posts").delete().eq("id", post.id);

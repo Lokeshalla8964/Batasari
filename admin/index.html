@@ -1159,12 +1159,18 @@ async function loadVerifications(){
   const person = Object.fromEntries((people ?? []).map(p => [p.id, p]));
   const selfie = Object.fromEntries((signed ?? []).map(s => [s.path, s.signedUrl]));
 
-  const photo = (url, label) => `<figure class="vphoto">
+  // A profile photo's address is written by the traveller, so only an
+  // https link is used - a "javascript:" one would run in this portal
+  // when clicked.
+  const photo = (raw, label) => {
+    const url = /^https:\/\//i.test(String(raw ?? "")) ? raw : null;
+    return `<figure class="vphoto">
       ${url
-        ? `<a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="${label}"></a>`
+        ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(url)}" alt="${label}"></a>`
         : `<div class="vnone">No ${label.toLowerCase()}</div>`}
       <figcaption>${label}</figcaption>
     </figure>`;
+  };
 
   $("list").innerHTML = rows.map(r => {
     const p = person[r.user_id] ?? {};

@@ -34,6 +34,7 @@ const Anthropic = require("@anthropic-ai/sdk");
 const { z } = require("zod");
 const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 const { createClient } = require("@supabase/supabase-js");
+const { verifyStaff } = require("./alerts.js");
 
 const MODEL = "claude-haiku-4-5";
 const MAX_TOKENS = 1024;
@@ -180,28 +181,18 @@ function registerSupportAuto(app) {
       process.env.SUPABASE_SERVICE_ROLE_KEY
     );
 
-    // Staff only. This spends API credit and writes to customers.
-    let userId = null;
+    // Staff only - on the team and, once an authenticator is enrolled,
+    // signed in with it (the same rule as the other staff routes). This
+    // spends API credit and writes to customers.
+    let staff = null;
 
     try {
-      const { data, error } = await admin.auth.getUser(accessToken);
-
-      if (error || !data?.user?.id) {
-        return res.status(401).json({ success: false, message: "Not signed in." });
-      }
-
-      userId = data.user.id;
+      staff = await verifyStaff(admin, accessToken);
     } catch {
-      return res.status(401).json({ success: false, message: "Not signed in." });
+      staff = null;
     }
 
-    const { data: role } = await admin
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", userId)
-      .maybeSingle();
-
-    if (!role) {
+    if (!staff) {
       return res.status(403).json({ success: false, message: "Staff only." });
     }
 
