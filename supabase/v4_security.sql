@@ -288,4 +288,31 @@ create policy chat_photos_read_members on storage.objects
     )
   );
 
+-- ------------------------------------------------------------
+-- LIKES ON TRAVEL HUMOUR POSTS
+-- ------------------------------------------------------------
+--
+-- The app saves a like as "insert, or update if it is already there"
+-- (an upsert), which Postgres only allows with UPDATE permission.
+-- v2_more.sql took UPDATE away, so every Like has failed with
+-- "permission denied" and the app showed "Couldn't save that. Check your
+-- connection." Update is allowed again on your own likes only - a like
+-- can't be moved into someone else's name.
+
+grant update (post_id, user_id) on public.travel_post_likes to authenticated;
+
+drop policy if exists travel_post_likes_update on public.travel_post_likes;
+
+create policy travel_post_likes_update on public.travel_post_likes
+  for update to authenticated
+  using (user_id = (select auth.uid()))
+  with check (user_id = (select auth.uid()));
+
+drop policy if exists not_suspended_update on public.travel_post_likes;
+
+create policy not_suspended_update on public.travel_post_likes
+  as restrictive for update to authenticated
+  using (not public.am_i_suspended())
+  with check (not public.am_i_suspended());
+
 select 'Batasari v4 security ready' as done;
