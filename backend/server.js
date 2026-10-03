@@ -298,6 +298,11 @@ registerAffiliate(app);
 const { registerNearby } = require("./nearby.js");
 registerNearby(app);
 
+// The best-known sights around the traveller, anywhere in India.
+// /api/places/famous, see famous-places.js.
+const { registerFamousPlaces } = require("./famous-places.js");
+registerFamousPlaces(app);
+
 const { registerContact } = require("./contact.js");
 registerContact(app);
 

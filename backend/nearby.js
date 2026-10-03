@@ -33,8 +33,16 @@ const { createClient } = require("@supabase/supabase-js");
 
 const OVERPASS_SERVERS = [
   "https://overpass-api.de/api/interpreter",
-  "https://overpass.kumi.systems/api/interpreter",
+  "https://overpass.private.coffee/api/interpreter",
+  "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
 ];
+
+// A server that has not answered in this long is usually queued behind
+// heavier work. The next server starts while the first keeps going, and
+// whichever answers first wins. One slow server used to spend the whole
+// budget on its own, so nothing but places already cached around
+// Hyderabad loaded - Mumbai and Chennai got "unavailable".
+const HEDGE_AFTER_MS = 7000;
 
 const USER_AGENT = "Batasari/1.0 (support@batasariapp.com)";
 
@@ -269,54 +277,88 @@ function shape(elements, lat, lng) {
 }
 
 // The function this runs in is allowed 30 seconds (vercel.json). The
-// whole lookup - first server, and the fallback if it fails - shares
-// one 25-second budget rather than each server getting its own, which
-// leaves room to answer from a stale cache if both run out.
-//
-// It used to be 8.5 seconds under the default 10-second limit, and the
-// free public servers regularly take 12 to 18 under load - so roughly
-// half of all live lookups failed.
+// whole lookup shares one 25-second budget, which leaves room to answer
+// from a stale cache if every server runs out of time.
 const LOOKUP_BUDGET_MS = 25000;
 
-async function overpass(query) {
-  let lastError = null;
-  const deadline = Date.now() + LOOKUP_BUDGET_MS;
+async function askServer(server, query, signal) {
+  const response = await fetch(server, {
+    method: "POST",
+    headers: {
+      "User-Agent": USER_AGENT,
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: "data=" + encodeURIComponent(query),
+    signal,
+  });
 
-  for (const server of OVERPASS_SERVERS) {
-    const remaining = deadline - Date.now();
-
-    if (remaining < 1500) break;
-
-    try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), remaining);
-
-      const response = await fetch(server, {
-        method: "POST",
-        headers: {
-          "User-Agent": USER_AGENT,
-          "Content-Type": "application/x-www-form-urlencoded",
-        },
-        body: "data=" + encodeURIComponent(query),
-        signal: controller.signal,
-      });
-
-      clearTimeout(timer);
-
-      if (!response.ok) {
-        lastError = new Error(`Overpass ${response.status}`);
-        continue;
-      }
-
-      const json = await response.json();
-
-      return json.elements || [];
-    } catch (error) {
-      lastError = error;
-    }
+  if (!response.ok) {
+    throw new Error(`Overpass ${response.status} from ${new URL(server).host}`);
   }
 
-  throw lastError || new Error("No Overpass server answered");
+  const json = await response.json();
+  const elements = json.elements || [];
+
+  // A query that overruns on the server still comes back 200, with the
+  // reason in "remark" and nothing found.
+  if (!elements.length && /runtime error/i.test(json.remark || "")) {
+    throw new Error(`Overpass ${new URL(server).host}: ${json.remark}`);
+  }
+
+  return elements;
+}
+
+/// Asks the first server, adds the next one every [HEDGE_AFTER_MS] while
+/// none has answered (or at once when one fails), and returns the first
+/// answer. The rest are cancelled.
+function overpass(query) {
+  const controller = new AbortController();
+  const errors = [];
+
+  return new Promise((resolve, reject) => {
+    let started = 0;
+    let running = 0;
+    let done = false;
+    let hedge = null;
+
+    const finish = (error, elements) => {
+      if (done) return;
+      done = true;
+      clearTimeout(budget);
+      clearInterval(hedge);
+      controller.abort();
+      error ? reject(error) : resolve(elements);
+    };
+
+    const startNext = () => {
+      if (done || started >= OVERPASS_SERVERS.length) return;
+
+      const server = OVERPASS_SERVERS[started++];
+      running++;
+
+      askServer(server, query, controller.signal).then(
+        (elements) => finish(null, elements),
+        (error) => {
+          running--;
+          errors.push(error.message);
+
+          if (started < OVERPASS_SERVERS.length) {
+            startNext();
+          } else if (running === 0) {
+            finish(new Error(errors.join("; ")));
+          }
+        }
+      );
+    };
+
+    const budget = setTimeout(
+      () => finish(new Error(`No Overpass server answered in time (${errors.join("; ") || "all slow"})`)),
+      LOOKUP_BUDGET_MS
+    );
+
+    hedge = setInterval(startNext, HEDGE_AFTER_MS);
+    startNext();
+  });
 }
 
 function cacheKey(category, lat, lng, radius) {
@@ -419,6 +461,13 @@ module.exports = {
   registerNearby,
   DEFAULT_RADIUS,
   cacheKey,
+  makeStore,
+  readStore,
+  writeStore,
+  metresBetween,
+  USER_AGENT,
   _shape: shape,
   _queryFor: queryFor,
+  _overpass: overpass,
+  _servers: OVERPASS_SERVERS,
 };
