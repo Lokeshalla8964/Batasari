@@ -24,13 +24,14 @@ import '../notifications/notifications_screen.dart';
 import '../nearby/live_nearby_screen.dart';
 import '../profile/my_trip_screen.dart';
 import '../planner/plan_trip_screen.dart';
-import '../planner/plan_widgets.dart';
 import '../safety/safety_screen.dart';
 import '../profile/profile_screen.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/premium_renew_banner.dart';
 import '../../data/india_places.dart';
 import '../../widgets/place_discovery.dart';
+import '../../widgets/famous_places.dart';
+import '../../services/user_location.dart';
 
 const Color _bg = Color(0xFFF7F8FC);
 const Color _ink = Color(0xFF172033);
@@ -62,6 +63,11 @@ class _HomePageState extends State<HomePage> {
   static const double _popularCardStride = 240 + 12;
 
   String query = "";
+
+  /// Bumped when the search box is submitted, so famous places are
+  /// looked up at once rather than after the typing pause.
+  int _submitted = 0;
+  String _submittedQuery = "";
 
   bool loading = true;
 
@@ -375,7 +381,12 @@ class _HomePageState extends State<HomePage> {
           // --------------------------------------------------
           TextField(
             controller: searchController,
+            textInputAction: TextInputAction.search,
             onChanged: (value) => setState(() => query = value),
+            onSubmitted: (value) => setState(() {
+              _submittedQuery = value.trim();
+              _submitted++;
+            }),
             style: const TextStyle(fontSize: 13, color: _ink),
             decoration: InputDecoration(
               hintText: "Search places, activities or budget…",
@@ -431,7 +442,14 @@ class _HomePageState extends State<HomePage> {
     final results = destinations.where((d) => d.matchesQuery(query)).toList();
     final places = searchIndiaPlaces(query);
 
-    if (results.isEmpty && places.isEmpty) {
+    // Famous places are looked up for anything typed, anywhere in
+    // India - so no "nothing matches" while that is still to answer.
+    final famous = FamousSearchResults.willSearch(
+      query,
+      submitted: query.trim() == _submittedQuery,
+    );
+
+    if (results.isEmpty && places.isEmpty && !famous) {
       return [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 60, 16, 0),
@@ -483,6 +501,13 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
 
+      // The place's famous sights - "Goa", "Ooty", "Rajasthan".
+      Padding(
+        key: const ValueKey("famous-search"),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+        child: FamousSearchResults(query: query, submitted: _submitted),
+      ),
+
       // Any city or place in India - not only the ones with a guide.
       PlaceSuggestionList(
         query: query,
@@ -507,8 +532,11 @@ class _HomePageState extends State<HomePage> {
       const TrendingPlacesRow(padding: EdgeInsets.fromLTRB(16, 22, 16, 0)),
       _quickActions(),
       _planTripCard(),
+      // Wherever the traveller is - this used to be a list of trips
+      // counted from Hyderabad, for everyone.
+      const FamousPlacesNearYou(padding: EdgeInsets.only(top: 14)),
       _memeCard(),
-      _popular(),
+      _guides(),
       // The "Going alone?" section used to list three invented
       // travellers from a hardcoded file, presented as real people
       // heading the same way. There is no real traveller directory
@@ -828,10 +856,6 @@ class _HomePageState extends State<HomePage> {
   /// and "what will this trip cost?" is the question people come with
   /// before they go anywhere.
   Widget _planTripCard() {
-    // One tap from Home to a finished plan: a popular place opens the
-    // planner already working out what it costs.
-    const popular = ["Tirupati", "Araku Valley", "Srisailam"];
-
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
       child: Container(
@@ -912,22 +936,6 @@ class _HomePageState extends State<HomePage> {
                             ),
                           ),
                           const Icon(Icons.chevron_right, color: Colors.white),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          for (final place in popular)
-                            PlanChip(
-                              dark: true,
-                              icon: Icons.place_outlined,
-                              label: place,
-                              onTap: () => _openAndRefresh(
-                                PlanTripScreen(initialDestination: place),
-                              ),
-                            ),
                         ],
                       ),
                     ],
@@ -1146,14 +1154,23 @@ class _HomePageState extends State<HomePage> {
   }
 
   // ============================================================
-  // POPULAR DESTINATIONS
+  // TRIP GUIDES
   // ============================================================
 
-  Widget _popular() {
+  /// The guides, nearest the traveller first once their location is
+  /// known. Rebuilt when it arrives.
+  Widget _guides() {
+    return ValueListenableBuilder(
+      valueListenable: UserLocation.position,
+      builder: (context, _, _) => _guidesRow(),
+    );
+  }
+
+  Widget _guidesRow() {
     // Nearest first. This used to sort by a star rating that was an
     // editorial number shown as though travellers had given it.
     final popular = [...destinations]
-      ..sort((a, b) => (a.distanceKm ?? 9999).compareTo(b.distanceKm ?? 9999));
+      ..sort((a, b) => (a.tripKm ?? 9999).compareTo(b.tripKm ?? 9999));
 
     return Padding(
       padding: const EdgeInsets.only(top: 22),
@@ -1166,7 +1183,7 @@ class _HomePageState extends State<HomePage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  "Places to go",
+                  "Batasari trip guides",
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
@@ -1174,8 +1191,10 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 SizedBox(height: 3),
+                // Gulbarga is in Karnataka, so not "Telangana & Andhra
+                // Pradesh" alone.
                 Text(
-                  "Nearest first, from Hyderabad.",
+                  "Day-by-day guides: Telangana, Andhra Pradesh and nearby.",
                   style: TextStyle(fontSize: 11.5, color: _muted),
                 ),
               ],

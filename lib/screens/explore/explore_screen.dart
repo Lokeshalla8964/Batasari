@@ -14,6 +14,8 @@ import 'destination_details_screen.dart';
 import '../../theme/app_theme.dart';
 import '../../data/india_places.dart';
 import '../../widgets/place_discovery.dart';
+import '../../widgets/famous_places.dart';
+import '../../services/user_location.dart';
 
 /// Categories a user can browse.
 ///
@@ -51,9 +53,9 @@ int _budgetRupees(Destination d) {
 
 final List<_Vibe> _vibes = [
   _Vibe("All", Icons.apps, (_) => true),
-  _Vibe("Go today", Icons.bolt, (d) => (d.distanceKm ?? 9999) <= 120),
+  _Vibe("Go today", Icons.bolt, (d) => (d.tripKm ?? 9999) <= 120),
   _Vibe("Under ₹1.5k", Icons.savings_outlined, (d) => _budgetRupees(d) <= 1500),
-  _Vibe("Ride-worthy", Icons.two_wheeler, (d) => (d.distanceKm ?? 9999) <= 250),
+  _Vibe("Ride-worthy", Icons.two_wheeler, (d) => (d.tripKm ?? 9999) <= 250),
   _Vibe(
     "Temples",
     Icons.temple_hindu_outlined,
@@ -96,6 +98,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   String query = "";
 
+  /// Bumped when the search box is submitted: famous places are looked
+  /// up at once.
+  int _submitted = 0;
+  String _submittedQuery = "";
+
   /// Open trips people have posted, soonest first - the live part of
   /// Explore. Null until loaded.
   List<CompanionTrip>? upcomingTrips;
@@ -107,6 +114,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
     super.initState();
     _loadOperators();
     _loadTrips();
+
+    // Distances and the "Go today" filters count from the traveller
+    // once their position is known. Never prompts from here.
+    UserLocation.position.addListener(_onPosition);
+    if (UserLocation.position.value == null) UserLocation.locate();
+  }
+
+  void _onPosition() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _loadTrips() async {
@@ -158,6 +174,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   @override
   void dispose() {
+    UserLocation.position.removeListener(_onPosition);
     searchController.dispose();
     super.dispose();
   }
@@ -261,6 +278,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   query = value;
                 });
               },
+              onSubmitted: (value) => setState(() {
+                _submittedQuery = value.trim();
+                _submitted++;
+              }),
               decoration: InputDecoration(
                 hintText: "Search places, activities or budget...",
                 prefixIcon: const Icon(Icons.search),
@@ -305,7 +326,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final found = results;
     final places = searchIndiaPlaces(query);
 
-    if (found.isEmpty && places.isEmpty) {
+    // Famous places answer for anywhere in India, so "nothing matches"
+    // waits until there is nothing to look up.
+    final famous = FamousSearchResults.willSearch(
+      query,
+      submitted: query.trim() == _submittedQuery,
+    );
+
+    if (found.isEmpty && places.isEmpty && !famous) {
       return Padding(
         padding: const EdgeInsets.only(top: 50),
         child: Center(
@@ -361,6 +389,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
           const SizedBox(height: 10),
         ],
+
+        // The place's famous sights - "Goa", "Ooty", "Rajasthan".
+        FamousSearchResults(
+          key: const ValueKey("famous-search"),
+          query: query,
+          submitted: _submitted,
+        ),
 
         // Any city or place in India - not only the ones with a guide.
         PlaceSuggestionList(query: query),
@@ -737,9 +772,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (picks.isEmpty) {
       return Padding(
         padding: const EdgeInsets.symmetric(vertical: 20),
+        // The guides are all in and around Telangana and Andhra
+        // Pradesh, so from Mumbai "Go today" finds none - say what
+        // will work instead.
         child: Text(
-          "Nothing matches that yet.",
-          style: TextStyle(color: Colors.grey.shade600),
+          "No Batasari guide matches that near you yet. Search any place "
+          "above to see its famous sights.",
+          style: TextStyle(height: 1.4, color: Colors.grey.shade600),
         ),
       );
     }
@@ -839,7 +878,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    "${d.distance} · ${d.budget}",
+                    [?d.fromYouLabel, d.budget].join("\n"),
                     style: const TextStyle(
                       color: Colors.white70,
                       fontSize: 11.5,

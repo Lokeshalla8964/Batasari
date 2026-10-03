@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/destination_model.dart';
+import '../services/user_location.dart';
 import 'network_photo.dart';
 import '../theme/app_theme.dart';
 
@@ -95,46 +96,58 @@ class DestinationCard extends StatelessWidget {
 
                   const SizedBox(height: 6),
 
-                  Row(
-                    children: [
-                      Icon(
-                        Icons.schedule,
-                        size: 13,
-                        color: Colors.grey.shade600,
-                      ),
+                  // Distance from the traveller, once their location is
+                  // known: this used to read the distance from Hyderabad
+                  // to everyone.
+                  ValueListenableBuilder(
+                    valueListenable: UserLocation.position,
+                    builder: (context, _, _) {
+                      final fromYou = destination.fromYouLabel;
 
-                      const SizedBox(width: 4),
-
-                      Text(
-                        destination.duration,
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: Colors.grey.shade600,
-                        ),
-                      ),
-
-                      const SizedBox(width: 12),
-
-                      Icon(
-                        Icons.location_on_outlined,
-                        size: 13,
-                        color: Colors.grey.shade600,
-                      ),
-
-                      const SizedBox(width: 4),
-
-                      Flexible(
-                        child: Text(
-                          destination.distance,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11.5,
+                      return Row(
+                        children: [
+                          Icon(
+                            Icons.schedule,
+                            size: 13,
                             color: Colors.grey.shade600,
                           ),
-                        ),
-                      ),
-                    ],
+
+                          const SizedBox(width: 4),
+
+                          Text(
+                            destination.duration,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.grey.shade600,
+                            ),
+                          ),
+
+                          if (fromYou != null) ...[
+                            const SizedBox(width: 12),
+
+                            Icon(
+                              Icons.location_on_outlined,
+                              size: 13,
+                              color: Colors.grey.shade600,
+                            ),
+
+                            const SizedBox(width: 4),
+
+                            Flexible(
+                              child: Text(
+                                fromYou,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: Colors.grey.shade600,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    },
                   ),
 
                   if (!compact) ...[

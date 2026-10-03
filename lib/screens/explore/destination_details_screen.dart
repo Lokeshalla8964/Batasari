@@ -147,12 +147,17 @@ class DestinationDetailsScreen extends StatelessWidget {
                       children: [
                         _fact(Icons.schedule, "Duration", destination.duration),
                         _divider(),
-                        _fact(
-                          Icons.location_on_outlined,
-                          "Distance",
-                          destination.distance,
-                        ),
-                        _divider(),
+                        // From the traveller; left out until their
+                        // location is known rather than showing the
+                        // distance from Hyderabad to everyone.
+                        if (destination.kmFromYou case final km?) ...[
+                          _fact(
+                            Icons.location_on_outlined,
+                            "From you",
+                            km < 10 ? "Under 10 km" : "$km km",
+                          ),
+                          _divider(),
+                        ],
                         _fact(
                           Icons.account_balance_wallet_outlined,
                           "Budget",

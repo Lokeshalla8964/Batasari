@@ -13,6 +13,7 @@ import '../../services/companion_trip_service.dart';
 import '../../services/launch_service.dart';
 import '../../services/saved_plans.dart';
 import '../../services/transport_service.dart';
+import '../../services/user_location.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/book_bus_sheet.dart';
 import '../../widgets/companion_trip_card.dart';
@@ -38,11 +39,19 @@ import 'plan_widgets.dart';
 /// appear - good for planning, not a quote. The arithmetic lives in
 /// models/trip_estimate.dart, where it is tested.
 class PlanTripScreen extends StatefulWidget {
-  const PlanTripScreen({super.key, this.initialDestination});
+  const PlanTripScreen({
+    super.key,
+    this.initialDestination,
+    this.initialPlan,
+  });
 
   /// Opens with this place filled in and works the cost out at once -
-  /// from a destination's page, or a popular place on Home.
+  /// from a destination's page, or a famous place.
   final String? initialDestination;
+
+  /// What the trip is for, e.g. "See Elephanta Caves" when a famous
+  /// place is planned as a trip to its town.
+  final String? initialPlan;
 
   @override
   State<PlanTripScreen> createState() => _PlanTripScreenState();
@@ -74,7 +83,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   late final TextEditingController _to = TextEditingController(
     text: widget.initialDestination ?? "",
   );
-  final _plan = TextEditingController();
+  late final TextEditingController _plan = TextEditingController(
+    text: widget.initialPlan ?? "",
+  );
   final _resultsKey = GlobalKey();
 
   /// Typed or chosen by the traveller - their home city must not
@@ -151,23 +162,33 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     if ((widget.initialDestination ?? "").trim().isNotEmpty) _work();
   }
 
-  /// Plans start from where the traveller lives, when their profile says.
+  /// Plans start from where the traveller lives, when their profile
+  /// says - or else from the city they are in now, when their location
+  /// is known. Neither: Hyderabad stays.
   Future<void> _loadHomeCity() async {
+    var city = "";
+
     try {
-      if (!AuthService.isSignedIn) return;
-
-      final row = await AuthService.profile().timeout(
-        const Duration(seconds: 3),
-      );
-      final city = (row?["home_city"] as String?)?.trim() ?? "";
-
-      if (!mounted || city.isEmpty || _fromEdited) return;
-      if (placeKey(city) == placeKey(_to.text)) return;
-
-      setState(() => _from.text = city);
+      if (AuthService.isSignedIn) {
+        final row = await AuthService.profile().timeout(
+          const Duration(seconds: 3),
+        );
+        city = (row?["home_city"] as String?)?.trim() ?? "";
+      }
     } catch (_) {
-      // No profile, no connection: Hyderabad stays.
+      // No profile, no connection: try where they are instead.
     }
+
+    final here = UserLocation.position.value;
+
+    if (city.isEmpty && here != null) {
+      city = nearestKnownPlace(here.lat, here.lng, citiesOnly: true) ?? "";
+    }
+
+    if (!mounted || city.isEmpty || _fromEdited) return;
+    if (placeKey(city) == placeKey(_to.text)) return;
+
+    setState(() => _from.text = city);
   }
 
   Future<void> _loadPartner() async {

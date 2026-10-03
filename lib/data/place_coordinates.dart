@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'india_places.dart';
+
 /// Rough positions of places people plan trips between, so Plan a trip
 /// can estimate a road distance for routes the guides don't record.
 ///
@@ -227,10 +229,55 @@ int? roadKmFromCoordinates(String from, String to) {
 
   if (a == null || b == null) return null;
 
+  return roadKmFromPoints(a, b);
+}
+
+/// Estimated road distance in km between two positions, rounded to
+/// 10 km.
+int roadKmFromPoints((double, double) a, (double, double) b) {
   final km = _haversineKm(a, b) * roadFactor;
 
   return (km / 10).round() * 10;
 }
+
+/// Keys of the places that are cities - somewhere a trip can start
+/// from, with a station or a bus stand.
+final Set<String> _cityKeys = {
+  for (final p in indiaPlaces)
+    if (p.kind == PlaceKind.city) placeKey(p.name),
+};
+
+/// The known place nearest to a position, as a display name ("Mumbai"),
+/// when one is within [maxKm] in a straight line - so a sight with no
+/// station of its own can be planned as a trip to its town. With
+/// [citiesOnly], sights and hill stations are passed over.
+String? nearestKnownPlace(
+  double lat,
+  double lng, {
+  double maxKm = 80,
+  bool citiesOnly = false,
+}) {
+  String? best;
+  var bestKm = maxKm;
+
+  for (final entry in placeCoordinates.entries) {
+    if (citiesOnly && !_cityKeys.contains(entry.key)) continue;
+
+    final km = _haversineKm((lat, lng), entry.value);
+
+    if (km <= bestKm) {
+      best = entry.key;
+      bestKm = km;
+    }
+  }
+
+  return best == null ? null : _titleCase(best);
+}
+
+String _titleCase(String key) => key
+    .split(" ")
+    .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
+    .join(" ");
 
 double _haversineKm((double, double) a, (double, double) b) {
   const earthKm = 6371.0;

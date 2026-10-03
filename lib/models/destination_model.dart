@@ -1,3 +1,4 @@
+import '../services/user_location.dart';
 import 'nearby_place_model.dart';
 
 class Destination {
@@ -60,11 +61,30 @@ class Destination {
   static const int weekendTripMaxKm = 200;
 
   /// The number out of [distance] ("215 km" -> 215), or null when it
-  /// cannot be read.
+  /// cannot be read. Always from Hyderabad - [distance] is written that
+  /// way; see [tripKm] for how far it is from the traveller.
   int? get distanceKm {
     final digits = RegExp(r"\d+").firstMatch(distance)?.group(0);
 
     return digits == null ? null : int.tryParse(digits);
+  }
+
+  /// Estimated road km from the traveller, once their location is
+  /// known.
+  int? get kmFromYou => UserLocation.roadKmToGuide(name);
+
+  /// How far for rules like "a weekend trip": from the traveller when
+  /// their location is known, else from Hyderabad as the guides record.
+  int? get tripKm => kmFromYou ?? distanceKm;
+
+  /// "120 km from you", or null when the traveller's location is
+  /// unknown - a distance from Hyderabad is no use to someone in Mumbai.
+  String? get fromYouLabel {
+    final km = kmFromYou;
+
+    if (km == null) return null;
+
+    return km < 10 ? "Under 10 km from you" : "$km km from you";
   }
 
   bool isInCategory(String category) {
@@ -79,7 +99,7 @@ class Destination {
     // and back over a weekend, so the tag alone is not enough. Araku
     // at 620 km was listed as one purely because the data said so.
     if (target == "weekend trips") {
-      final km = distanceKm;
+      final km = tripKm;
 
       return km != null && km <= weekendTripMaxKm;
     }

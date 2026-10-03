@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../../services/launch_service.dart';
 import '../../services/nearby_service.dart';
+import '../../services/user_location.dart';
 import '../../theme/app_theme.dart';
 
 /// Real places around a point - sights, food, stays, emergency help.
@@ -119,6 +120,8 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
 
       _lat = position.latitude;
       _lng = position.longitude;
+
+      UserLocation.publish(position.latitude, position.longitude);
 
       return true;
     } on TimeoutException {

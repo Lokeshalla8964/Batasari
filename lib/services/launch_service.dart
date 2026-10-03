@@ -38,6 +38,15 @@ class LaunchService {
     );
   }
 
+  /// Opens a web page - a Wikipedia article, a photo's licence page.
+  static Future<bool> openLink(String? url) {
+    if (url == null || url.trim().isEmpty) {
+      return Future.value(false);
+    }
+
+    return _open(url);
+  }
+
   /// Opens a provider's booking page.
   ///
   /// Deep-link only. Booking inside the app would need a partner API

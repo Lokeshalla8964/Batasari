@@ -67,6 +67,10 @@ class NetworkPhoto extends StatelessWidget {
                 height: height,
                 width: width,
                 fit: fit,
+                // Wikimedia's photo links redirect without CORS headers,
+                // which the web build's image decoder needs; a plain
+                // browser <img> shows them anyway.
+                webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                 loadingBuilder: (context, child, progress) {
                   if (progress == null) return child;
 
