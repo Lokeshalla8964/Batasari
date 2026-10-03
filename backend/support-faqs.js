@@ -314,12 +314,12 @@ const FAQS = [
     chip: true,
     question: "How do I work out what a trip will cost?",
     answer:
-      "Home or Create -> Plan a trip. Pick where from, where to, the " +
-      "dates and how many people, then choose how you'll travel (train, " +
-      "bus, car or flight), where you'll stay, food, local travel and " +
-      "entry tickets. The total counts only what you pick - per person " +
-      "and for the group - and you can post the plan or start a squad " +
-      "from it.",
+      "Home or Create -> Plan a trip, or tap a place on Home. Pick " +
+      "where from, where to, the dates and who's going, then tap Budget, " +
+      "Comfort or Premium - or choose travel, stay, food, local travel " +
+      "and the places you'll visit yourself. The total counts only what " +
+      "you pick, per person and for the group. Post it, start a squad " +
+      "from it, share it as a picture or save it for later.",
     keywords: [
       "budget", "trip cost", "cost of trip", "cost of a trip",
       "how much will", "estimate cost", "compare", "compare costs",
