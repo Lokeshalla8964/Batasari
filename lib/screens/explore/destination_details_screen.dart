@@ -7,7 +7,7 @@ import '../../services/launch_service.dart';
 import '../../widgets/going_there_section.dart';
 import '../nearby/live_nearby_screen.dart';
 import '../../widgets/network_photo.dart';
-import '../planner/trip_compare_screen.dart';
+import '../planner/plan_trip_screen.dart';
 import '../../theme/app_theme.dart';
 
 /// Full page for one destination.
@@ -47,7 +47,7 @@ class DestinationDetailsScreen extends StatelessWidget {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => TripCompareScreen(initialDestination: destination.name),
+        builder: (_) => PlanTripScreen(initialDestination: destination.name),
       ),
     );
   }

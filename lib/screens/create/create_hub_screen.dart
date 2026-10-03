@@ -10,7 +10,7 @@ import '../explore/create_companion_trip_screen.dart';
 import '../groups/create_group_screen.dart';
 import '../groups/squad_chat_screen.dart';
 import '../memes/create_post_screen.dart';
-import '../planner/trip_compare_screen.dart';
+import '../planner/plan_trip_screen.dart';
 
 /// The Create tab: every way to start something in Batasari.
 ///
@@ -136,7 +136,7 @@ class CreateHubScreen extends StatelessWidget {
                       icon: Icons.calculate_outlined,
                       title: "Plan a trip",
                       body: "What it will cost, per person",
-                      onTap: () => _push(context, const TripCompareScreen()),
+                      onTap: () => _push(context, const PlanTripScreen()),
                     ),
                   ),
                   const SizedBox(width: 12),

@@ -1,0 +1,1893 @@
+import 'package:flutter/material.dart';
+
+import '../../data/destination_data.dart';
+import '../../data/place_coordinates.dart';
+import '../../models/companion_trip_model.dart';
+import '../../models/destination_model.dart';
+import '../../models/nearby_place_model.dart';
+import '../../models/transport_model.dart';
+import '../../models/trip_estimate.dart';
+import '../../services/affiliate_service.dart';
+import '../../services/auth_service.dart';
+import '../../services/companion_trip_service.dart';
+import '../../services/launch_service.dart';
+import '../../services/saved_plans.dart';
+import '../../services/transport_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/book_bus_sheet.dart';
+import '../../widgets/companion_trip_card.dart';
+import '../../widgets/network_photo.dart';
+import '../../widgets/place_search_field.dart';
+import '../explore/companion_trip_detail_screen.dart';
+import '../explore/create_companion_trip_screen.dart';
+import '../groups/create_group_screen.dart';
+import '../transport/transport_selection_screen.dart';
+import 'plan_share_sheet.dart';
+import 'plan_widgets.dart';
+
+/// Plan a trip: where, when, who - and what it will cost.
+///
+/// Built from the owner's sketch (from, to, the plan, dates; travel,
+/// stay, food and tours, only what's picked; per person and for the
+/// group; post it or make it a trip with friends) and from how people
+/// actually plan: tap a popular place or a weekend instead of typing,
+/// see the total first, change one thing and watch it move.
+///
+/// Train and flight fares are live. Bus, car, stays, food and local
+/// travel are typical figures, labelled as estimates wherever they
+/// appear - good for planning, not a quote. The arithmetic lives in
+/// models/trip_estimate.dart, where it is tested.
+class PlanTripScreen extends StatefulWidget {
+  const PlanTripScreen({super.key, this.initialDestination});
+
+  /// Opens with this place filled in and works the cost out at once -
+  /// from a destination's page, or a popular place on Home.
+  final String? initialDestination;
+
+  @override
+  State<PlanTripScreen> createState() => _PlanTripScreenState();
+}
+
+enum _When { thisWeekend, nextWeekend, custom }
+
+const _months = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+const _weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+
+String _day(DateTime d) =>
+    "${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}";
+
+class _PlanTripScreenState extends State<PlanTripScreen> {
+  final _from = TextEditingController(text: "Hyderabad");
+  late final TextEditingController _to = TextEditingController(
+    text: widget.initialDestination ?? "",
+  );
+  final _plan = TextEditingController();
+  final _resultsKey = GlobalKey();
+
+  /// Typed or chosen by the traveller - their home city must not
+  /// overwrite it when the profile arrives late.
+  bool _fromEdited = false;
+
+  _When _when = _When.thisWeekend;
+  late DateTimeRange _dates = _weekend(0);
+  int _travellers = 2;
+
+  // Working it out ----------------------------------------------------
+
+  bool _loading = false;
+  bool _shown = false;
+  bool _trainDone = false;
+  bool _flightDone = false;
+
+  /// Each run gets a number; answers from an older run are ignored, so
+  /// a slow fare lookup can't overwrite a newer route.
+  int _run = 0;
+
+  List<TransportModel> _trains = const [];
+  List<TransportModel> _flights = const [];
+
+  /// Whether the fare service answered (even with nothing), as opposed
+  /// to being unreachable.
+  bool _trainChecked = true;
+  bool _flightChecked = true;
+
+  String _routeFrom = "";
+  String _routeTo = "";
+  int? _roadKm;
+  Destination? _guide;
+  List<CompanionTrip>? _companions;
+
+  // What the traveller picked - only these count ---------------------
+
+  TravelWay? _way;
+
+  /// They tapped their travel off on purpose: don't pick one for them.
+  bool _wayLeftOut = false;
+  int? _stay = 0;
+  int? _food = 0;
+  bool _local = true;
+  Set<String> _skipped = {};
+  int _extras = 0;
+  bool _picked = false;
+  bool _savedNow = false;
+
+  bool _staysPartner = false;
+  List<SavedPlan> _saved = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    _loadPartner();
+    _loadSaved();
+    _start();
+  }
+
+  @override
+  void dispose() {
+    _from.dispose();
+    _to.dispose();
+    _plan.dispose();
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    await _loadHomeCity();
+
+    if (!mounted) return;
+
+    if ((widget.initialDestination ?? "").trim().isNotEmpty) _work();
+  }
+
+  /// Plans start from where the traveller lives, when their profile says.
+  Future<void> _loadHomeCity() async {
+    try {
+      if (!AuthService.isSignedIn) return;
+
+      final row = await AuthService.profile().timeout(
+        const Duration(seconds: 3),
+      );
+      final city = (row?["home_city"] as String?)?.trim() ?? "";
+
+      if (!mounted || city.isEmpty || _fromEdited) return;
+      if (placeKey(city) == placeKey(_to.text)) return;
+
+      setState(() => _from.text = city);
+    } catch (_) {
+      // No profile, no connection: Hyderabad stays.
+    }
+  }
+
+  Future<void> _loadPartner() async {
+    try {
+      final found = await AffiliateService.partners("hotel");
+      if (mounted) setState(() => _staysPartner = found.isNotEmpty);
+    } catch (_) {}
+  }
+
+  Future<void> _loadSaved() async {
+    final saved = await SavedPlans.load();
+    if (mounted) setState(() => _saved = saved);
+  }
+
+  // Dates -------------------------------------------------------------
+
+  static DateTimeRange _weekend(int weeksAhead) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+
+    // The coming Saturday - today, if it is one. Sunday rolls over to
+    // the next.
+    final saturday = today.add(
+      Duration(days: (DateTime.saturday - today.weekday) % 7 + 7 * weeksAhead),
+    );
+
+    return DateTimeRange(
+      start: saturday,
+      end: saturday.add(const Duration(days: 1)),
+    );
+  }
+
+  int get _days => _dates.end.difference(_dates.start).inDays + 1;
+
+  String get _whenLabel =>
+      "${_day(_dates.start)} – ${_day(_dates.end)} · $_days "
+      "${_days == 1 ? "day" : "days"}";
+
+  Future<void> _setWhen(_When when) async {
+    if (when == _When.custom) {
+      final now = DateTime.now();
+
+      final picked = await showDateRangePicker(
+        context: context,
+        firstDate: DateTime(now.year, now.month, now.day),
+        lastDate: now.add(const Duration(days: 365)),
+        initialDateRange: _dates,
+      );
+
+      if (picked == null || !mounted) return;
+
+      setState(() {
+        _dates = picked;
+        _when = _When.custom;
+      });
+    } else {
+      setState(() {
+        _dates = _weekend(when == _When.nextWeekend ? 1 : 0);
+        _when = when;
+      });
+    }
+
+    // Fares belong to a date: new dates, fresh fares.
+    if (_shown || _loading) _work();
+  }
+
+  // Route -------------------------------------------------------------
+
+  void _routeEdited({bool from = false}) {
+    if (from) _fromEdited = true;
+
+    setState(() {
+      if (_shown || _loading) {
+        _shown = false;
+        _loading = false;
+        _run++;
+      }
+    });
+  }
+
+  void _swap() {
+    final a = _from.text;
+
+    setState(() {
+      _from.text = _to.text;
+      _to.text = a;
+      _fromEdited = true;
+    });
+
+    if (_from.text.trim().isNotEmpty && _to.text.trim().isNotEmpty) _work();
+  }
+
+  void _goTo(String place) {
+    setState(() => _to.text = place);
+    _work();
+  }
+
+  void _snack(String text) {
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  // Working it out ----------------------------------------------------
+
+  Future<void> _work() async {
+    final from = _from.text.trim();
+    final to = _to.text.trim();
+
+    if (from.isEmpty || to.isEmpty) {
+      _snack("Where from, and where to?");
+      return;
+    }
+
+    if (placeKey(from) == placeKey(to)) {
+      _snack("From and To are the same place - pick where you're going.");
+      return;
+    }
+
+    FocusScope.of(context).unfocus();
+
+    final run = ++_run;
+    final guide = guideFor(to);
+
+    setState(() {
+      _loading = true;
+      _shown = false;
+      _trainDone = false;
+      _flightDone = false;
+      _savedNow = false;
+      _companions = null;
+
+      // Ticked places belong to a destination.
+      if (guide?.name != _guide?.name) _skipped = {};
+
+      _routeFrom = from;
+      _routeTo = to;
+      _guide = guide;
+      _roadKm = roadKmBetween(from, to);
+    });
+
+    final service = TransportService();
+
+    Future<void> fares(String type) async {
+      ({List<TransportModel> options, String? status}) result;
+
+      try {
+        result = await service.getFares(
+          fromCity: from,
+          destination: to,
+          departureDate: _dates.start,
+          transportType: type,
+        );
+      } catch (_) {
+        result = (options: <TransportModel>[], status: "unavailable");
+      }
+
+      if (!mounted || run != _run) return;
+
+      // Live fares only. A demo fare in a plan would be worse than none
+      // - it would be the one number presented as real.
+      final live = result.options
+          .where((t) => t.isLive && t.price > 0)
+          .toList();
+
+      setState(() {
+        if (type == "Train") {
+          _trains = live;
+          _trainChecked = result.status != "unavailable";
+          _trainDone = true;
+        } else {
+          _flights = live;
+          _flightChecked = result.status != "unavailable";
+          _flightDone = true;
+        }
+      });
+    }
+
+    _loadCompanions(to, run);
+
+    await Future.wait([fares("Train"), fares("Flight")]);
+
+    if (!mounted || run != _run) return;
+
+    setState(() {
+      _loading = false;
+      _shown = true;
+      _applyPicks();
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _resultsKey.currentContext;
+
+      if (target != null) {
+        Scrollable.ensureVisible(
+          target,
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeOutCubic,
+          alignment: 0.02,
+        );
+      }
+    });
+  }
+
+  /// The first plan gets the Budget style; after that, the traveller's
+  /// own picks stand - only a way that no longer has a price is dropped.
+  void _applyPicks() {
+    final est = _estimate;
+
+    if (!_picked) {
+      final s = est.styled(TripStyle.budget);
+      _way = s.way;
+      _stay = s.stay;
+      _food = s.food;
+      _local = true;
+      _picked = true;
+    }
+
+    if (_way != null && est.wayPerPerson(_way!) == null) _way = null;
+    if (_way == null && !_wayLeftOut) _way = est.cheapestWay;
+  }
+
+  Future<void> _loadCompanions(String to, int run) async {
+    try {
+      final trips = await CompanionTripService.browse(
+        destination: to,
+        limit: 20,
+      );
+
+      if (!mounted || run != _run) return;
+
+      final today = DateUtils.dateOnly(DateTime.now());
+      final start = _dates.start;
+
+      final upcoming = trips.where((t) => !t.tripDate.isBefore(today)).toList()
+        ..sort(
+          (a, b) => a.tripDate
+              .difference(start)
+              .inDays
+              .abs()
+              .compareTo(b.tripDate.difference(start).inDays.abs()),
+        );
+
+      setState(() => _companions = upcoming.take(3).toList());
+    } catch (_) {
+      if (mounted && run == _run) setState(() => _companions = const []);
+    }
+  }
+
+  // The numbers -------------------------------------------------------
+
+  double? _cheapest(List<TransportModel> options) => options.isEmpty
+      ? null
+      : options.map((o) => o.price).reduce((a, b) => a < b ? a : b);
+
+  TripEstimate get _estimate => TripEstimate(
+    days: _days,
+    travellers: _travellers,
+    trainOneWay: _cheapest(_trains),
+    flightOneWay: _cheapest(_flights),
+    roadKm: _roadKm,
+  );
+
+  int get _tickets {
+    final guide = _guide;
+
+    if (guide == null) return 0;
+
+    return guide.nearbyPlaces
+        .where((p) => !_skipped.contains(p.name))
+        .fold(0, (sum, p) => sum + p.costFor(1));
+  }
+
+  List<CostLine> get _lines => _estimate.lines(
+    way: _way,
+    stay: _stay,
+    food: _food,
+    local: _local,
+    tickets: _tickets,
+    extras: _extras,
+  );
+
+  double get _perPerson => _lines.fold(0, (sum, l) => sum + l.perPerson);
+
+  /// A change to the picks: the saved copy no longer matches.
+  void _update(VoidCallback change) {
+    setState(() {
+      change();
+      _savedNow = false;
+    });
+  }
+
+  void _pickWay(TravelWay way) => _update(() {
+    if (_way == way) {
+      _way = null;
+      _wayLeftOut = true;
+    } else {
+      _way = way;
+      _wayLeftOut = false;
+    }
+  });
+
+  void _pickStyle(TripStyle style) {
+    final s = _estimate.styled(style);
+
+    _update(() {
+      _way = s.way;
+      _wayLeftOut = s.way == null;
+      _stay = s.stay;
+      _food = s.food;
+    });
+  }
+
+  List<String> get _dayPlanLines {
+    final guide = _guide;
+
+    if (guide == null) return const [];
+
+    final days = planDays(guide, _days);
+
+    return [
+      for (var d = 0; d < days.length; d++)
+        if (days[d].any((p) => !_skipped.contains(p.name)))
+          "${days.length == 1 ? "The day" : "Day ${d + 1}"} · "
+              "${days[d].where((p) => !_skipped.contains(p.name)).map((p) => p.name).join(", ")}",
+    ];
+  }
+
+  // Build -------------------------------------------------------------
+
+  @override
+  Widget build(BuildContext context) {
+    final lines = _shown ? _lines : const <CostLine>[];
+    final perPerson = lines.fold<double>(0, (s, l) => s + l.perPerson);
+
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      appBar: AppBar(
+        title: const Text("Plan a trip"),
+        actions: [
+          if (_shown)
+            IconButton(
+              tooltip: "Share this plan",
+              onPressed: _openShare,
+              icon: const Icon(Icons.ios_share),
+            ),
+        ],
+      ),
+      bottomNavigationBar: _shown
+          ? PlanTotalBar(perPerson: perPerson, travellers: _travellers)
+          : null,
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+        children: [
+          _hero(),
+          if (_saved.isNotEmpty && !_shown && !_loading) _savedStrip(),
+          const SizedBox(height: 14),
+          _tripCard(),
+          if (_loading) _loadingCard(),
+          if (_shown) ...[
+            KeyedSubtree(
+              key: _resultsKey,
+              child: _summaryCard(lines, perPerson),
+            ),
+            ..._results(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  // Header ------------------------------------------------------------
+
+  Widget _hero() {
+    final guide = guideFor(_to.text);
+    final cover = guide?.coverImage;
+    final typed = _to.text.trim();
+
+    final title = guide?.name ?? (typed.isEmpty ? "Where to next?" : typed);
+
+    final String subtitle;
+
+    if (guide != null) {
+      final km = roadKmBetween(_from.text, guide.name);
+
+      subtitle = [
+        if (guide.categories.isNotEmpty) guide.categories.first,
+        if (guide.duration.isNotEmpty)
+          "best for ${guide.duration.toLowerCase()}",
+        if (km != null && km >= TripRates.minRoadTripKm)
+          "about $km km from ${_from.text.trim()}",
+      ].join(" · ");
+    } else {
+      subtitle =
+          "Know what your trip costs before you go - travel, stay, food and "
+          "more, per person.";
+    }
+
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 300),
+      child: ClipRRect(
+        key: ValueKey(guide?.name ?? "plain"),
+        borderRadius: BorderRadius.circular(22),
+        child: SizedBox(
+          height: 168,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (cover != null) ...[
+                NetworkPhoto(url: cover, fit: BoxFit.cover),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x22000000), Color(0xCC02204D)],
+                    ),
+                  ),
+                ),
+              ] else ...[
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [AppTheme.primary, AppTheme.primarySoft],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  right: -24,
+                  top: -18,
+                  child: Icon(
+                    Icons.travel_explore,
+                    size: 160,
+                    color: Colors.white.withValues(alpha: 0.08),
+                  ),
+                ),
+              ],
+              Positioned(
+                left: 18,
+                right: 18,
+                bottom: 16,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      "PLAN A TRIP",
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        letterSpacing: 1.4,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white70,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.35,
+                        color: Colors.white.withValues(alpha: 0.88),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // Saved plans -------------------------------------------------------
+
+  Widget _savedStrip() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            "Your saved plans",
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.ink,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 92,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _saved.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              itemBuilder: (_, i) => _savedCard(_saved[i]),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _savedCard(SavedPlan plan) {
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
+        onTap: () => _restore(plan),
+        onLongPress: () => _forget(plan),
+        borderRadius: BorderRadius.circular(16),
+        child: Container(
+          width: 196,
+          padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: AppTheme.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.bookmark, size: 16, color: AppTheme.primary),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      plan.to,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.ink,
+                      ),
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => _forget(plan),
+                    borderRadius: BorderRadius.circular(12),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(Icons.close, size: 15, color: AppTheme.muted),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                "from ${plan.from} · ${_day(plan.start)}",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 11.5, color: AppTheme.muted),
+              ),
+              const Spacer(),
+              Text(
+                "${formatRupees(plan.perPerson)} each · ${plan.travellers} "
+                "${plan.travellers == 1 ? "person" : "people"}",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _restore(SavedPlan plan) {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final length = plan.end.difference(plan.start).inDays;
+    final passed = plan.start.isBefore(today);
+
+    setState(() {
+      _from.text = plan.from;
+      _to.text = plan.to;
+      _plan.text = plan.plan;
+      _fromEdited = true;
+      _travellers = plan.travellers.clamp(1, 20);
+
+      if (passed) {
+        final weekend = _weekend(0);
+        _dates = DateTimeRange(
+          start: weekend.start,
+          end: weekend.start.add(Duration(days: length)),
+        );
+        _when = length == 1 ? _When.thisWeekend : _When.custom;
+      } else {
+        _dates = DateTimeRange(start: plan.start, end: plan.end);
+        _when = _When.custom;
+      }
+
+      _way = TravelWay.values.where((w) => w.name == plan.way).firstOrNull;
+      _wayLeftOut = plan.way == null;
+      _stay = plan.stay;
+      _food = plan.food;
+      _local = plan.local;
+      _skipped = plan.skippedPlaces.toSet();
+      _extras = plan.extras;
+      _picked = true;
+    });
+
+    if (passed) _snack("Those dates have passed - moved to this weekend.");
+
+    _work();
+  }
+
+  Future<void> _forget(SavedPlan plan) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text("Remove this plan?"),
+        content: Text("${plan.from} → ${plan.to}, ${_day(plan.start)}."),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text("Keep"),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text("Remove"),
+          ),
+        ],
+      ),
+    );
+
+    if (sure != true) return;
+
+    await SavedPlans.remove(plan.id);
+    _loadSaved();
+  }
+
+  Future<void> _savePlan() async {
+    final ok = await SavedPlans.save(
+      SavedPlan(
+        from: _routeFrom,
+        to: _routeTo,
+        plan: _plan.text.trim(),
+        start: _dates.start,
+        end: _dates.end,
+        travellers: _travellers,
+        way: _way?.name,
+        stay: _stay,
+        food: _food,
+        local: _local,
+        skippedPlaces: _skipped.toList(),
+        extras: _extras,
+        perPerson: _perPerson.round(),
+        savedAt: DateTime.now(),
+      ),
+    );
+
+    if (!mounted) return;
+
+    if (!ok) {
+      _snack("Couldn't save the plan on this device.");
+      return;
+    }
+
+    setState(() => _savedNow = true);
+    _loadSaved();
+    _snack("Saved. It's at the top of Plan a trip whenever you come back.");
+  }
+
+  // Trip details --------------------------------------------------------
+
+  Widget _label(String text) {
+    return Text(
+      text,
+      style: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w800,
+        color: AppTheme.ink,
+      ),
+    );
+  }
+
+  /// Guide places, nearest to the starting point first.
+  List<(Destination, int?)> get _popular {
+    final from = _from.text.trim();
+
+    final ranked =
+        [for (final d in destinations) (d, roadKmBetween(from, d.name))]
+            .where((e) => e.$2 == null || e.$2! >= TripRates.minRoadTripKm)
+            .toList()
+          ..sort((a, b) => (a.$2 ?? 99999).compareTo(b.$2 ?? 99999));
+
+    return ranked;
+  }
+
+  Widget _tripCard() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.line),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  children: [
+                    PlaceSearchField(
+                      controller: _from,
+                      onChanged: (_) => _routeEdited(from: true),
+                      onSelected: (_) => _routeEdited(from: true),
+                      decoration: const InputDecoration(
+                        labelText: "From",
+                        prefixIcon: Icon(Icons.trip_origin, size: 20),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    PlaceSearchField(
+                      controller: _to,
+                      onChanged: (_) => _routeEdited(),
+                      onSelected: (_) {
+                        _routeEdited();
+                        if (_from.text.trim().isNotEmpty) _work();
+                      },
+                      decoration: const InputDecoration(
+                        labelText: "Where to?",
+                        prefixIcon: Icon(Icons.place_outlined, size: 20),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              IconButton.filledTonal(
+                tooltip: "Swap",
+                onPressed: _swap,
+                icon: const Icon(Icons.swap_vert),
+              ),
+            ],
+          ),
+
+          if (_to.text.trim().isEmpty) ...[
+            const SizedBox(height: 14),
+            _label(
+              "Trips from ${_from.text.trim().isEmpty ? "you" : _from.text.trim()} · nearest first",
+            ),
+            const SizedBox(height: 8),
+            // One swipeable line: every guide place, without pushing the
+            // rest of the form down the screen.
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final (place, km) in _popular) ...[
+                    PlanChip(
+                      icon: Icons.place_outlined,
+                      label: km == null ? place.name : "${place.name} · $km km",
+                      onTap: () => _goTo(place.name),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                ],
+              ),
+            ),
+          ],
+
+          const SizedBox(height: 14),
+
+          TextField(
+            controller: _plan,
+            minLines: 1,
+            maxLines: 3,
+            maxLength: 300,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: const InputDecoration(
+              labelText: "The plan (optional)",
+              hintText: "e.g. Temple darshan, waterfall, local food",
+              prefixIcon: Icon(Icons.edit_note, size: 22),
+            ),
+          ),
+
+          const SizedBox(height: 6),
+          _label("When"),
+          const SizedBox(height: 8),
+          PlanSegments<_When>(
+            options: const [
+              (_When.thisWeekend, "This weekend", null),
+              (_When.nextWeekend, "Next weekend", null),
+              (_When.custom, "Dates", Icons.calendar_month),
+            ],
+            selected: _when,
+            onSelect: _setWhen,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _whenLabel,
+            style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+          ),
+
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: _label("Who's going")),
+              IconButton.outlined(
+                visualDensity: VisualDensity.compact,
+                onPressed: _travellers > 1
+                    ? () => _update(() => _travellers--)
+                    : null,
+                icon: const Icon(Icons.remove, size: 18),
+              ),
+              SizedBox(
+                width: 40,
+                child: Text(
+                  "$_travellers",
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              IconButton.outlined(
+                visualDensity: VisualDensity.compact,
+                onPressed: _travellers < 20
+                    ? () => _update(() => _travellers++)
+                    : null,
+                icon: const Icon(Icons.add, size: 18),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          PlanSegments<int>(
+            options: const [
+              (1, "Solo", null),
+              (2, "Couple", null),
+              (4, "4 friends", null),
+              (8, "Group of 8", null),
+            ],
+            selected: const [1, 2, 4, 8].contains(_travellers)
+                ? _travellers
+                : null,
+            onSelect: (n) => _update(() => _travellers = n),
+          ),
+
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 54,
+            child: ElevatedButton.icon(
+              onPressed: _loading ? null : _work,
+              icon: const Icon(Icons.auto_awesome),
+              label: Text(_shown ? "Work it out again" : "See my trip cost"),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _loadingCard() {
+    Widget step(String label, bool done) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 18,
+              height: 18,
+              child: done
+                  ? const Icon(
+                      Icons.check_circle,
+                      size: 18,
+                      color: AppTheme.success,
+                    )
+                  : const CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: done ? AppTheme.ink : AppTheme.muted,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final km = _roadKm;
+
+    return Container(
+      margin: const EdgeInsets.only(top: 16),
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: AppTheme.line),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            "Working out your trip…",
+            style: TextStyle(
+              fontSize: 15.5,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.ink,
+            ),
+          ),
+          const SizedBox(height: 12),
+          step("Live train fares", _trainDone),
+          step("Live flight fares", _flightDone),
+          if (km != null && km >= TripRates.minRoadTripKm)
+            step("Road distance · about $km km", true),
+          step("Stay, food and local costs", true),
+        ],
+      ),
+    );
+  }
+
+  // Results -----------------------------------------------------------
+
+  Widget _summaryCard(List<CostLine> lines, double perPerson) {
+    return Container(
+      margin: const EdgeInsets.only(top: 18),
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [AppTheme.primary, AppTheme.primarySoft],
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: AppTheme.primary.withValues(alpha: 0.25),
+            blurRadius: 18,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            "YOUR TRIP BUDGET",
+            style: TextStyle(
+              fontSize: 11,
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w800,
+              color: Colors.white70,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            "$_routeFrom → $_routeTo · $_days ${_days == 1 ? "day" : "days"}",
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              color: Colors.white.withValues(alpha: 0.88),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Flexible(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: AnimatedRupees(
+                    perPerson,
+                    style: const TextStyle(
+                      fontSize: 36,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                "per person",
+                style: TextStyle(fontSize: 14, color: Colors.white70),
+              ),
+            ],
+          ),
+          const SizedBox(height: 2),
+          Text(
+            _travellers > 1
+                ? "${formatRupees(perPerson * _travellers)} for all $_travellers, split equally"
+                : "Just you",
+            style: const TextStyle(fontSize: 13, color: Colors.white70),
+          ),
+          const SizedBox(height: 16),
+          CostBreakdownBar(lines: lines),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _results() {
+    final est = _estimate;
+    final style = est.styleOf(way: _way, stay: _stay, food: _food);
+
+    return [
+      PlanSection(
+        icon: Icons.tune,
+        title: "Trip style",
+        subtitle: style == null
+            ? "Your own mix - or tap a style to set travel, stay and food"
+            : "One tap sets travel, stay and food together",
+        child: StyleSelector(selected: style, onSelect: _pickStyle),
+      ),
+      _gettingThere(est),
+      _staySection(est),
+      _foodSection(est),
+      _thingsToDo(est),
+      _companionsSection(),
+      _actions(),
+      _footnote(),
+    ];
+  }
+
+  void _openLive(String type) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => TransportSelectionScreen(
+          fromCity: _routeFrom,
+          destination: _routeTo,
+          departureDate: _dates.start,
+          returnDate: _dates.end,
+          transportType: type,
+          passengerCount: _travellers,
+        ),
+      ),
+    );
+  }
+
+  String _cheapestDuration(List<TransportModel> options) {
+    final cheapest = options.reduce((a, b) => a.price <= b.price ? a : b);
+    return cheapest.duration.isEmpty ? "one way" : cheapest.duration;
+  }
+
+  void _openBuses() {
+    BookBusSheet.show(
+      context,
+      fromCity: _routeFrom,
+      destination: _routeTo,
+      departureDate: _dates.start,
+    );
+  }
+
+  Widget _gettingThere(TripEstimate est) {
+    final km = _roadKm;
+    final cheapest = est.availableWays.length > 1 ? est.cheapestWay : null;
+
+    if (est.isLocal) {
+      return PlanSection(
+        icon: Icons.route_outlined,
+        title: "Getting there",
+        subtitle: "$_routeTo is right next to $_routeFrom",
+        child: _note(
+          Icons.near_me_outlined,
+          "No long trip to pay for - local travel below covers getting around.",
+        ),
+      );
+    }
+
+    String? money(TravelWay way) {
+      final v = est.wayPerPerson(way);
+      return v == null ? null : formatRupees(v);
+    }
+
+    final bus = est.busRange;
+    final car = est.wayPerPerson(TravelWay.car);
+    final cars = (_travellers / TripRates.carSeats).ceil();
+
+    return PlanSection(
+      icon: Icons.route_outlined,
+      title: "Getting there",
+      subtitle:
+          "Pick one · per person, there and back"
+          "${km != null ? " · about $km km by road" : ""}",
+      child: Column(
+        children: [
+          WayOptionCard(
+            way: TravelWay.train,
+            value: money(TravelWay.train),
+            // "None" only when the fare service actually answered. When it
+            // couldn't be reached, "no trains" would be a guess dressed as
+            // a fact.
+            note: _trains.isNotEmpty
+                ? "Cheapest of ${_trains.length} · ${_cheapestDuration(_trains)}"
+                : _trainChecked
+                ? "No direct trains on this date · tap to search IRCTC"
+                : "No live train fares found for this date · tap to check on IRCTC",
+            live: true,
+            available: money(TravelWay.train) != null,
+            selected: _way == TravelWay.train,
+            cheapest: cheapest == TravelWay.train,
+            onTap: money(TravelWay.train) != null
+                ? () => _pickWay(TravelWay.train)
+                : () => LaunchService.openBooking(
+                    "https://www.irctc.co.in/nget/train-search",
+                  ),
+            detailsLabel: _trains.isEmpty ? null : "See trains",
+            onDetails: _trains.isEmpty ? null : () => _openLive("Train"),
+          ),
+          WayOptionCard(
+            way: TravelWay.bus,
+            value: bus == null ? null : "about ${money(TravelWay.bus)}",
+            note: bus == null
+                ? "No estimate for this route yet · tap to compare bus sites"
+                : "${formatRupees(bus.$1)} – ${formatRupees(bus.$2)} · express to AC sleeper",
+            live: false,
+            available: bus != null,
+            selected: _way == TravelWay.bus,
+            cheapest: cheapest == TravelWay.bus,
+            onTap: bus != null ? () => _pickWay(TravelWay.bus) : _openBuses,
+            detailsLabel: "Compare bus sites",
+            onDetails: _openBuses,
+          ),
+          WayOptionCard(
+            way: TravelWay.car,
+            value: money(TravelWay.car),
+            note: car == null
+                ? "No estimate for this route yet"
+                : "Fuel and tolls, ${_travellers < TripRates.carSeats ? _travellers : TripRates.carSeats} to a car"
+                      "${cars > 1 ? " · $cars cars" : ""}",
+            live: false,
+            available: car != null,
+            selected: _way == TravelWay.car,
+            cheapest: cheapest == TravelWay.car,
+            onTap: car != null ? () => _pickWay(TravelWay.car) : null,
+          ),
+          WayOptionCard(
+            way: TravelWay.flight,
+            value: money(TravelWay.flight),
+            note: _flights.isNotEmpty
+                ? "Cheapest of ${_flights.length} · ${_cheapestDuration(_flights)}"
+                : _flightChecked
+                ? "No flights on this route · tap to search Google Flights"
+                : "Couldn't check live flight fares right now · tap to search Google Flights",
+            live: true,
+            available: money(TravelWay.flight) != null,
+            selected: _way == TravelWay.flight,
+            cheapest: cheapest == TravelWay.flight,
+            onTap: money(TravelWay.flight) != null
+                ? () => _pickWay(TravelWay.flight)
+                : () => LaunchService.openBooking(
+                    "https://www.google.com/travel/flights?q="
+                    "${Uri.encodeComponent("Flights from $_routeFrom to $_routeTo")}",
+                  ),
+            detailsLabel: _flights.isEmpty ? null : "See flights",
+            onDetails: _flights.isEmpty ? null : () => _openLive("Flight"),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _note(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.primaryWash,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 19, color: AppTheme.primary),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: AppTheme.ink,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _staySection(TripEstimate est) {
+    if (est.nights == 0) {
+      return PlanSection(
+        icon: Icons.hotel_outlined,
+        title: "Stay",
+        subtitle: "A day trip - back the same day",
+        child: _note(
+          Icons.wb_sunny_outlined,
+          "No stay needed. Pick more days above to add one.",
+        ),
+      );
+    }
+
+    return PlanSection(
+      icon: Icons.hotel_outlined,
+      title: "Stay",
+      subtitle:
+          "Pick one · per person · ${est.nights} ${est.nights == 1 ? "night" : "nights"} · "
+          "${est.rooms} ${est.rooms == 1 ? "room" : "rooms"}, two to a room",
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TierTiles(
+            labels: TripRates.stayLabels,
+            values: [
+              for (var i = 0; i < TripRates.stayLabels.length; i++)
+                est.stayPerPerson(i),
+            ],
+            selected: _stay,
+            noneLabel: "No stay",
+            onPick: (i) => _update(() => _stay = i),
+          ),
+          if (_staysPartner) ...[
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              onPressed: () async {
+                final hotels = await AffiliateService.partners("hotel");
+
+                if (hotels.isEmpty) return;
+
+                await AffiliateService.open(
+                  slug: hotels.first.slug,
+                  fromCity: _routeFrom,
+                  destination: _routeTo,
+                  date: _dates.start,
+                  dateEnd: _dates.end,
+                  travellers: _travellers,
+                );
+              },
+              icon: const Icon(Icons.open_in_new, size: 18),
+              label: const Text("Find real stays and prices"),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              "Opens a partner site - booking happens there. We may earn a "
+              "commission at no extra cost to you.",
+              style: TextStyle(
+                fontSize: 11.5,
+                color: AppTheme.muted,
+                height: 1.4,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _foodSection(TripEstimate est) {
+    return PlanSection(
+      icon: Icons.restaurant_outlined,
+      title: "Food",
+      subtitle: "Pick one · per person · $_days ${_days == 1 ? "day" : "days"}",
+      child: TierTiles(
+        labels: TripRates.foodLabels,
+        values: [
+          for (var i = 0; i < TripRates.foodLabels.length; i++)
+            est.foodPerPerson(i),
+        ],
+        selected: _food,
+        noneLabel: "Skip",
+        onPick: (i) => _update(() => _food = i),
+      ),
+    );
+  }
+
+  Widget _thingsToDo(TripEstimate est) {
+    final guide = _guide;
+    final planned = guide == null
+        ? const <List<NearbyPlace>>[]
+        : planDays(guide, _days);
+
+    final local = TickRow(
+      icon: Icons.local_taxi_outlined,
+      title: "Local travel",
+      note:
+          "Autos, cabs and local buses · about ${formatRupees(TripRates.localPerDay)} a day",
+      amount: formatRupees(est.localPerPerson),
+      selected: _local,
+      onChanged: (v) => _update(() => _local = v),
+    );
+
+    final extras = Container(
+      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.line),
+      ),
+      child: Row(
+        children: [
+          const Icon(
+            Icons.shopping_bag_outlined,
+            size: 20,
+            color: AppTheme.primary,
+          ),
+          const SizedBox(width: 10),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Extra spending",
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.ink,
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  "Shopping, offerings, snacks · per person",
+                  style: TextStyle(fontSize: 12, color: AppTheme.muted),
+                ),
+              ],
+            ),
+          ),
+          AmountStepper(
+            value: _extras,
+            onChanged: (v) => _update(() => _extras = v),
+          ),
+        ],
+      ),
+    );
+
+    if (guide == null || planned.isEmpty) {
+      return PlanSection(
+        icon: Icons.local_activity_outlined,
+        title: "Things to do",
+        subtitle: "Tick what to count · per person",
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [local, const SizedBox(height: 2), extras],
+        ),
+      );
+    }
+
+    return PlanSection(
+      icon: Icons.local_activity_outlined,
+      title: "Things to do in ${guide.name}",
+      subtitle: "A suggested plan · tick the places you'll visit",
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var d = 0; d < planned.length; d++) ...[
+            Padding(
+              padding: EdgeInsets.only(bottom: 8, top: d == 0 ? 0 : 8),
+              child: Text(
+                planned.length == 1 ? "YOUR DAY" : "DAY ${d + 1}",
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  letterSpacing: 1,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.primary,
+                ),
+              ),
+            ),
+            for (final place in planned[d])
+              TickRow(
+                icon: place.icon,
+                title: place.name,
+                note: "${place.type} · ${place.distance}",
+                amount: place.costFor(1) > 0
+                    ? formatRupees(place.costFor(1))
+                    : "Free",
+                selected: !_skipped.contains(place.name),
+                onChanged: (v) => _update(() {
+                  if (v) {
+                    _skipped.remove(place.name);
+                  } else {
+                    _skipped.add(place.name);
+                  }
+                }),
+              ),
+          ],
+          if (_days > planned.length)
+            Padding(
+              padding: const EdgeInsets.only(top: 2, bottom: 6),
+              child: Text(
+                "Day ${planned.length + 1}"
+                "${_days > planned.length + 1 ? "–$_days" : ""}: free time - "
+                "explore, rest, or add your own plans.",
+                style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+              ),
+            ),
+          const SizedBox(height: 10),
+          local,
+          const SizedBox(height: 2),
+          extras,
+        ],
+      ),
+    );
+  }
+
+  Widget _companionsSection() {
+    final list = _companions;
+
+    // Still looking: say nothing rather than flash "nobody's going".
+    if (list == null) return const SizedBox.shrink();
+
+    if (list.isEmpty) {
+      return PlanSection(
+        icon: Icons.groups_2_outlined,
+        title: "Go with others",
+        subtitle: "Nobody has posted a trip to $_routeTo yet",
+        child: Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: AppTheme.primaryWash,
+            borderRadius: BorderRadius.circular(16),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                "Be the first: tap Post trip below, and travellers heading to "
+                "$_routeTo can ask to join and share the cost.",
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  height: 1.45,
+                  color: AppTheme.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return PlanSection(
+      icon: Icons.groups_2_outlined,
+      title: "Travellers going to $_routeTo",
+      subtitle: "Join one and split the cost - nearest dates first",
+      child: Column(
+        children: [
+          for (final trip in list)
+            CompanionTripCard(
+              trip: trip,
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => CompanionTripDetailScreen(tripId: trip.id),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _actions() {
+    Widget caption(String text) => Padding(
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+      child: Text(
+        text,
+        textAlign: TextAlign.center,
+        style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 30),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            height: 54,
+            child: ElevatedButton.icon(
+              onPressed: _postTrip,
+              icon: const Icon(Icons.campaign_outlined),
+              label: const Text("Post trip"),
+            ),
+          ),
+          caption(
+            "Other travellers heading there can ask to join and split the cost.",
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            height: 52,
+            child: OutlinedButton.icon(
+              onPressed: _createTrip,
+              icon: const Icon(Icons.groups_outlined),
+              label: const Text("Create trip with friends"),
+            ),
+          ),
+          caption(
+            "A private squad: plan together in a group chat and split costs.",
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: _openShare,
+                    icon: const Icon(Icons.ios_share, size: 18),
+                    label: const Text("Share plan"),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SizedBox(
+                  height: 48,
+                  child: OutlinedButton.icon(
+                    onPressed: _savePlan,
+                    icon: Icon(
+                      _savedNow ? Icons.bookmark : Icons.bookmark_add_outlined,
+                      size: 18,
+                    ),
+                    label: Text(_savedNow ? "Saved" : "Save plan"),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _footnote() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Text(
+        "Train and flight fares are live. Bus, car, stays, food and local travel "
+        "are typical figures for planning - real prices vary. Batasari doesn't "
+        "sell tickets: every Book button opens the official site.",
+        textAlign: TextAlign.center,
+        style: const TextStyle(
+          fontSize: 11.5,
+          height: 1.45,
+          color: AppTheme.muted,
+        ),
+      ),
+    );
+  }
+
+  // Sharing and handing the plan on -----------------------------------
+
+  /// What each person pays for themselves, for the trip post, whose own
+  /// figures are the shared travel and stay.
+  String _ownCostsNote() {
+    final est = _estimate;
+
+    final own = [
+      if (_food != null)
+        "food about ${formatRupees(est.foodPerPerson(_food!))}",
+      if (_local) "local travel about ${formatRupees(est.localPerPerson)}",
+      if (_tickets > 0) "entry tickets ${formatRupees(_tickets)}",
+      if (_extras > 0) "extras ${formatRupees(_extras)}",
+    ];
+
+    return own.isEmpty
+        ? ""
+        : "Each person also pays their own ${own.join(", ")}.";
+  }
+
+  String get _shareText {
+    final buffer = StringBuffer()
+      ..writeln("Trip plan: $_routeFrom → $_routeTo")
+      ..writeln(
+        "$_whenLabel · $_travellers ${_travellers == 1 ? "traveller" : "travellers"}",
+      );
+
+    final plan = _plan.text.trim();
+    if (plan.isNotEmpty) buffer.writeln(plan);
+
+    for (final day in _dayPlanLines) {
+      buffer.writeln(day);
+    }
+
+    buffer.writeln();
+
+    for (final line in _lines) {
+      buffer.writeln("• ${line.label}: ${formatRupees(line.perPerson)}");
+    }
+
+    buffer
+      ..writeln()
+      ..write("Total: ${formatRupees(_perPerson)} per person");
+
+    if (_travellers > 1) {
+      buffer.write(
+        " (${formatRupees(_perPerson * _travellers)} for all $_travellers)",
+      );
+    }
+
+    buffer
+      ..writeln()
+      ..writeln()
+      ..write("Plan yours free on Batasari - https://batasariapp.com");
+
+    return buffer.toString();
+  }
+
+  void _openShare() {
+    final cover = _guide?.coverImage;
+
+    PlanShareSheet.show(
+      context,
+      data: PlanShareData(
+        from: _routeFrom,
+        to: _routeTo,
+        when: _whenLabel,
+        travellers: _travellers,
+        lines: _lines,
+        perPerson: _perPerson,
+        dayPlan: _dayPlanLines,
+        coverAsset: cover != null && cover.startsWith("assets/") ? cover : null,
+      ),
+      text: _shareText,
+    );
+  }
+
+  void _postTrip() {
+    final est = _estimate;
+    final travel = _way == null ? 0.0 : (est.wayPerPerson(_way!) ?? 0);
+    final stay = (_stay == null || est.nights == 0)
+        ? 0.0
+        : est.stayPerPerson(_stay!);
+
+    var notes = [
+      _plan.text.trim(),
+      _dayPlanLines.join("\n"),
+      _ownCostsNote(),
+    ].where((s) => s.isNotEmpty).join("\n\n");
+
+    if (notes.length > 900) notes = "${notes.substring(0, 897)}...";
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CreateCompanionTripScreen(
+          category: "Weekend Trips",
+          initialDestination: _routeTo,
+          initialFromCity: _routeFrom,
+          initialDates: _dates,
+          initialNotes: notes,
+          // The post's costs are for the whole group, split between
+          // everyone who goes.
+          initialTransportCost: (travel * _travellers).round(),
+          initialHotelCost: (stay * _travellers).round(),
+          initialSpots: _travellers > 1 ? _travellers - 1 : null,
+        ),
+      ),
+    );
+  }
+
+  void _createTrip() {
+    var name = "$_routeTo trip";
+    if (name.length > 60) name = name.substring(0, 60);
+
+    final budget = _lines.isEmpty
+        ? ""
+        : "Budget about ${formatRupees(_perPerson)} each "
+              "(${_lines.map((l) => "${l.label.split(" · ").first.toLowerCase()} ${formatRupees(l.perPerson)}").join(", ")}).";
+
+    var description = [
+      _plan.text.trim(),
+      _dayPlanLines.join("\n"),
+      budget,
+    ].where((s) => s.isNotEmpty).join("\n\n");
+
+    if (description.length > 500) {
+      description = "${description.substring(0, 497)}...";
+    }
+
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CreateGroupScreen(
+          initialName: name,
+          initialFromCity: _routeFrom,
+          initialDestination: _routeTo,
+          initialDates: _dates,
+          initialDescription: description,
+          startPrivate: true,
+        ),
+      ),
+    );
+  }
+}

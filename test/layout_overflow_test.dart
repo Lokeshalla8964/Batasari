@@ -1,5 +1,6 @@
 import 'package:batasari/screens/create/create_hub_screen.dart';
-import 'package:batasari/screens/planner/trip_compare_screen.dart';
+import 'package:batasari/screens/planner/plan_trip_screen.dart';
+import 'package:batasari/screens/planner/plan_widgets.dart';
 import 'package:batasari/services/auth_service.dart';
 import 'package:batasari/widgets/scam_alert.dart';
 import 'package:batasari/widgets/upi_pay_warning.dart';
@@ -38,33 +39,74 @@ void main() {
   });
 
   testWidgets("Plan a trip fits at large text", (tester) async {
+    SharedPreferences.setMockInitialValues({});
+
+    // Opened from a destination, it works the cost out by itself.
     await _pumpOnPhone(
       tester,
-      const TripCompareScreen(initialDestination: "Tirupati"),
+      const PlanTripScreen(initialDestination: "Tirupati"),
     );
 
     expect(tester.takeException(), isNull);
+    expect(find.text("Tirupati"), findsWidgets);
 
-    await tester.tap(find.text("Work out the cost"));
     await tester.runAsync(() => Future.delayed(const Duration(seconds: 3)));
     await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(tester.takeException(), isNull);
+    expect(find.text("YOUR TRIP BUDGET"), findsOneWidget);
+    expect(find.text("Trip style"), findsOneWidget);
     expect(find.text("Getting there"), findsOneWidget);
-
-    // The four-across stay and food choices, the tick rows, the
-    // receipt and the total bar are the tight spots at 125% text.
-    expect(find.text("No stay"), findsOneWidget);
-    expect(find.text("Local travel"), findsWidgets);
-    expect(find.text("Your trip budget"), findsOneWidget);
+    expect(find.text("Things to do in Tirupati"), findsOneWidget);
     expect(find.text("TOTAL COST"), findsOneWidget);
 
-    // Leaving food out takes it off the receipt.
+    // The tight spots at 125% text: three style tiles, four stay and
+    // food tiles, tick rows with prices, the stepper, the total bar.
+    expect(find.text("No stay"), findsOneWidget);
+    expect(find.text("Skip"), findsOneWidget);
+    expect(find.text("Tirumala Temple"), findsOneWidget);
+    expect(find.text("Extra spending"), findsOneWidget);
+
+    // Leaving food out takes it out of the money bar.
+    expect(find.textContaining("Food ₹"), findsOneWidget);
     await tester.tap(find.text("Skip"));
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(tester.takeException(), isNull);
-    expect(find.textContaining("Food ·"), findsNothing);
+    expect(find.textContaining("Food ₹"), findsNothing);
+
+    // Premium sets the best stay; the style tile shows it picked.
+    await tester.tap(
+      find.descendant(
+        of: find.byType(StyleSelector),
+        matching: find.text("Premium"),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.takeException(), isNull);
+    expect(find.textContaining("Stay ₹"), findsOneWidget);
+  });
+
+  testWidgets("Plan a trip opens on popular places and weekends", (
+    tester,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+
+    await _pumpOnPhone(tester, const PlanTripScreen());
+
+    expect(tester.takeException(), isNull);
+    expect(find.text("Where to next?"), findsOneWidget);
+    expect(find.text("This weekend"), findsOneWidget);
+    expect(find.text("Couple"), findsOneWidget);
+    expect(find.text("Dates"), findsOneWidget);
+    expect(find.textContaining("Tirupati ·"), findsOneWidget);
+    expect(find.text("See my trip cost"), findsOneWidget);
+
+    await tester.tap(find.text("Group of 8"));
+    await tester.pump();
+    expect(find.text("8"), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets("Scam warning fits at large text, and shows once", (

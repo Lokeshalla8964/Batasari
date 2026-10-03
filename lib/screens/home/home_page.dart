@@ -23,7 +23,8 @@ import '../memes/meme_feed_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../nearby/live_nearby_screen.dart';
 import '../profile/my_trip_screen.dart';
-import '../planner/trip_compare_screen.dart';
+import '../planner/plan_trip_screen.dart';
+import '../planner/plan_widgets.dart';
 import '../safety/safety_screen.dart';
 import '../profile/profile_screen.dart';
 import '../../theme/app_theme.dart';
@@ -827,53 +828,111 @@ class _HomePageState extends State<HomePage> {
   /// and "what will this trip cost?" is the question people come with
   /// before they go anywhere.
   Widget _planTripCard() {
+    // One tap from Home to a finished plan: a popular place opens the
+    // planner already working out what it costs.
+    const popular = ["Tirupati", "Araku Valley", "Srisailam"];
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Material(
-        color: AppTheme.primaryWash,
-        borderRadius: BorderRadius.circular(18),
-        child: InkWell(
-          onTap: () => _openAndRefresh(const TripCompareScreen()),
-          borderRadius: BorderRadius.circular(18),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
+      child: Container(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(20),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [AppTheme.primary, AppTheme.primarySoft],
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: AppTheme.primary.withValues(alpha: 0.22),
+              blurRadius: 16,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => _openAndRefresh(const PlanTripScreen()),
+            borderRadius: BorderRadius.circular(20),
+            child: Stack(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: const BoxDecoration(
-                    color: _primary,
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.calculate_outlined,
-                    color: Colors.white,
+                Positioned(
+                  right: -18,
+                  top: -14,
+                  child: Icon(
+                    Icons.travel_explore,
+                    size: 120,
+                    color: Colors.white.withValues(alpha: 0.07),
                   ),
                 ),
-                const SizedBox(width: 14),
-                const Expanded(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        "Plan a trip",
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: _ink,
-                        ),
+                      Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.14),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(
+                              Icons.calculate_outlined,
+                              color: Colors.white,
+                            ),
+                          ),
+                          const SizedBox(width: 13),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  "Plan a trip",
+                                  style: TextStyle(
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                                ),
+                                SizedBox(height: 3),
+                                Text(
+                                  "What will it cost? Travel, stay and food - "
+                                  "per person, in seconds.",
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    height: 1.35,
+                                    color: Colors.white70,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right, color: Colors.white),
+                        ],
                       ),
-                      SizedBox(height: 3),
-                      Text(
-                        "See what it will cost - travel, stay, food - per "
-                        "person",
-                        style: TextStyle(fontSize: 12.5, color: _muted),
+                      const SizedBox(height: 14),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          for (final place in popular)
+                            PlanChip(
+                              dark: true,
+                              icon: Icons.place_outlined,
+                              label: place,
+                              onTap: () => _openAndRefresh(
+                                PlanTripScreen(initialDestination: place),
+                              ),
+                            ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: _primary),
               ],
             ),
           ),
