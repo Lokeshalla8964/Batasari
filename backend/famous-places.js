@@ -58,7 +58,7 @@ const SPARQL_URL = "https://query.wikidata.org/sparql";
 const NEAR_RADIUS_KM = 120;
 
 // Around a searched place: its own size, within these bounds.
-const SEARCH_MIN_KM = 40;
+const SEARCH_MIN_KM = 50;
 const SEARCH_MAX_KM = 250;
 
 const RESULTS = 20;
@@ -78,6 +78,12 @@ const SEARCH_PENALTY_SHARE = 1.5;
 
 // A World Heritage Site is worth the trip.
 const HERITAGE_BONUS = 0.5;
+
+// No more than this many places from one small area lead the list, so
+// one street of churches in Old Goa, or Mumbai's Fort district, cannot
+// fill all twenty. The rest follow the spread-out places.
+const PER_CLUSTER = 3;
+const CLUSTER_KM = 2;
 
 // Lists hold two weeks (places do not move); a search's answer holds
 // two months.
@@ -211,13 +217,15 @@ const inIndia = ({ lat, lng }) =>
   lat >= INDIA.minLat && lat <= INDIA.maxLat && lng >= INDIA.minLng && lng <= INDIA.maxLng;
 
 /// How far around a searched place to look: the radius of a circle its
-/// size, with a fifth more for its edges, within the bounds above.
+/// size, and more again, within the bounds above. Places are not
+/// circles, and their centre point is often well inland - Goa's sits 30
+/// km from its beaches.
 function radiusForArea(areaM2) {
   const area = Number(areaM2);
 
   if (!Number.isFinite(area) || area <= 0) return SEARCH_MIN_KM;
 
-  const km = Math.sqrt(area / 1e6 / Math.PI) * 1.2;
+  const km = Math.sqrt(area / 1e6 / Math.PI) * 1.6;
 
   return Math.min(SEARCH_MAX_KM, Math.max(SEARCH_MIN_KM, Math.round(km / 10) * 10));
 }
@@ -315,11 +323,14 @@ function shapeRows(bindings) {
 
     const { classes, ...rest } = p;
 
-    places.push({
-      ...rest,
-      kind: kinds.length ? KINDS[rank.get(kinds[0])][1] : "Attraction",
-      worldHeritage: classes.has(WORLD_HERITAGE),
-    });
+    const worldHeritage = classes.has(WORLD_HERITAGE);
+    let kind = kinds.length ? KINDS[rank.get(kinds[0])][1] : "Attraction";
+
+    // CSMT is a railway station: "World Heritage Site" says more than
+    // "Attraction".
+    if (kind === "Attraction" && worldHeritage) kind = "World Heritage Site";
+
+    places.push({ ...rest, kind, worldHeritage });
 
     seenNames.add(key);
   }
@@ -328,6 +339,23 @@ function shapeRows(bindings) {
 }
 
 const roundKm = (km) => (km < 10 ? Math.round(km * 10) / 10 : Math.round(km));
+
+/// Best first, but at most [PER_CLUSTER] places within [CLUSTER_KM] of
+/// one another before the list moves on; the held-back ones come after.
+function spread(ranked, limit) {
+  const first = [];
+  const held = [];
+
+  for (const p of ranked) {
+    const close = first.filter(
+      (q) => metresBetween(p.lat, p.lng, q.lat, q.lng) <= CLUSTER_KM * 1000
+    ).length;
+
+    (close < PER_CLUSTER ? first : held).push(p);
+  }
+
+  return [...first, ...held].slice(0, limit);
+}
 
 /// Places ranked by fame less distance from [lat, lng], within
 /// [radiusKm]. With [you], each also says how far it is from there.
@@ -341,7 +369,7 @@ function rankFrom(places, lat, lng, options = {}) {
 
   const perKm = penaltyShare / radiusKm;
 
-  return places
+  const ranked = places
     .map((p) => {
       const km = metresBetween(lat, lng, p.lat, p.lng) / 1000;
       const score =
@@ -355,8 +383,9 @@ function rankFrom(places, lat, lng, options = {}) {
       };
     })
     .filter((p) => p.distanceKm <= radiusKm)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit);
+    .sort((a, b) => b.score - a.score);
+
+  return spread(ranked, limit);
 }
 
 async function sparql(query) {
@@ -390,7 +419,9 @@ async function sparql(query) {
 const areaKey = (lat, lng, radiusKm = NEAR_RADIUS_KM) =>
   `famous:${lat.toFixed(1)}:${lng.toFixed(1)}:${radiusKm}`;
 
-const searchKey = (term) => `place:${term.toLowerCase()}`;
+// "v2": searches stored before the radius rule changed (Goa at 40 km)
+// are left to expire unread.
+const searchKey = (term) => `place:v2:${term.toLowerCase()}`;
 
 /// The closest stored list for the same radius within [maxKm], for when
 /// Wikidata is down.
@@ -581,10 +612,16 @@ function registerFamousPlaces(app) {
         list = { value: near, cached: true, approximate: true };
       }
 
+      // A searched city or state is not one of its own sights ("Jaipur"
+      // in Jaipur's list); a searched landmark is ("Charminar").
+      const sights = (list.value.places || []).filter(
+        (p) => !(place && p.id === place.id && ["Attraction", "World Heritage Site"].includes(p.kind))
+      );
+
       return res.json({
         success: true,
         ...(place ? { place } : {}),
-        places: rankFrom(list.value.places || [], centre.lat, centre.lng, {
+        places: rankFrom(sights, centre.lat, centre.lng, {
           radiusKm: centre.radiusKm,
           penaltyShare: centre.penaltyShare,
           you: place ? you : null,

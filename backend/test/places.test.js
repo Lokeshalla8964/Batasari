@@ -80,6 +80,31 @@ test("ranking: the city's landmarks first, famous places further out still liste
   assert.ok(karla.distanceKm > 60 && karla.distanceKm < 80, `got ${karla.distanceKm}`);
 });
 
+test("one street can't fill the list: at most three places within 2 km lead", () => {
+  // Five famous churches on one street, then a beach and a fort apart.
+  const street = [0, 1, 2, 3, 4].map((i) => ({
+    id: `C${i}`, name: `Church ${i}`, lat: 15.5 + i * 0.001, lng: 73.91,
+    fame: 50 - i, worldHeritage: false,
+  }));
+  const apart = [
+    { id: "B", name: "Beach", lat: 15.55, lng: 73.75, fame: 12, worldHeritage: false },
+    { id: "F", name: "Fort", lat: 15.49, lng: 73.77, fame: 11, worldHeritage: false },
+  ];
+
+  const names = famous._rankFrom([...street, ...apart], 15.5, 73.85, { radiusKm: 60 })
+    .map((p) => p.name);
+
+  assert.deepEqual(names, ["Church 0", "Church 1", "Church 2", "Fort", "Beach", "Church 3", "Church 4"]);
+});
+
+test("a World Heritage Site with no other kind says so", () => {
+  const [csmt] = famous._shapeRows([
+    row("Q235884", "Chhatrapati Shivaji Maharaj Terminus", 72.8355, 18.9398, 55, "Q9259"),
+  ]);
+
+  assert.equal(csmt.kind, "World Heritage Site");
+});
+
 test("distances are measured from where the traveller is, not the area", () => {
   const places = famous._shapeRows(MUMBAI_ROWS);
   const fromChurchgate = famous._rankFrom(places, MUMBAI.lat, MUMBAI.lng);
@@ -119,10 +144,10 @@ test("search text can never break out of the query", () => {
 });
 
 test("a searched place's size sets how far around it to look", () => {
-  assert.equal(famous._radiusForArea(undefined), 40); // a landmark
-  assert.equal(famous._radiusForArea(36.4e6), 40); // Ooty, 36 km2
-  assert.equal(famous._radiusForArea(3702e6), 40); // Goa state
-  assert.equal(famous._radiusForArea(10000e6), 70);
+  assert.equal(famous._radiusForArea(undefined), 50); // a landmark
+  assert.equal(famous._radiusForArea(36.4e6), 50); // Ooty, 36 km2
+  assert.equal(famous._radiusForArea(3702e6), 50); // Goa state
+  assert.equal(famous._radiusForArea(10000e6), 90);
   assert.equal(famous._radiusForArea(342239e6), 250); // Rajasthan, capped
 });
 
@@ -135,7 +160,7 @@ test("a search match outside India, or without a position, is no match", () => {
   }];
 
   assert.deepEqual(famous._shapeSearch(hit(74.0, 15.4)), {
-    id: "Q1171", name: "Goa", lat: 15.4, lng: 74, radiusKm: 40,
+    id: "Q1171", name: "Goa", lat: 15.4, lng: 74, radiusKm: 50,
   });
   assert.equal(famous._shapeSearch(hit(-0.12, 51.5)), null);
   assert.equal(famous._shapeSearch([]), null);
@@ -249,7 +274,7 @@ test("route: a search finds the place, then its famous sights, with distance fro
 
       assert.equal(body.success, true);
       assert.equal(body.place.name, "Goa");
-      assert.equal(body.radiusKm, 40);
+      assert.equal(body.radiusKm, 50);
       assert.deepEqual(body.places.map((p) => p.name), [
         "Basilica of Bom Jesus", "Dudhsagar Falls", "Aguada Fort",
       ]);
