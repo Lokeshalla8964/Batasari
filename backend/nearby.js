@@ -185,20 +185,32 @@ const GENERIC_NAMES = new Set([
   "petrol bunk", "petrol pump", "bus stop", "view point", "viewpoint",
 ]);
 
-function queryFor(category, lat, lng, radius) {
+function queryFor(category, lat, lng, radius, { more = false } = {}) {
   const around = `(around:${radius},${lat},${lng})`;
 
+  const sights = [
+    `nwr["tourism"~"^(attraction|viewpoint|museum|zoo|theme_park|gallery)$"]${around};`,
+    `nwr["historic"~"^(monument|fort|castle|memorial|archaeological_site|ruins|palace)$"]${around};`,
+    `nwr["natural"~"^(waterfall|peak|cave_entrance|beach)$"]["name"]${around};`,
+    `nwr["leisure"~"^(park|nature_reserve)$"]["name"]${around};`,
+    // Places of worship only when notable enough to have a Wikipedia
+    // or Wikidata entry - otherwise every neighbourhood shrine in a
+    // 15 km radius drowns the list.
+    `nwr["amenity"="place_of_worship"]["wikidata"]${around};`,
+  ];
+
   const parts = {
-    sights: [
-      `nwr["tourism"~"^(attraction|viewpoint|museum|zoo|theme_park|gallery)$"]${around};`,
-      `nwr["historic"~"^(monument|fort|castle|memorial|archaeological_site|ruins|palace)$"]${around};`,
-      `nwr["natural"~"^(waterfall|peak|cave_entrance|beach)$"]["name"]${around};`,
-      `nwr["leisure"~"^(park|nature_reserve)$"]["name"]${around};`,
-      // Places of worship only when notable enough to have a Wikipedia
-      // or Wikidata entry - otherwise every neighbourhood shrine in a
-      // 15 km radius drowns the list.
-      `nwr["amenity"="place_of_worship"]["wikidata"]${around};`,
-    ],
+    // "See all": the small places locals know as well - a lake, a
+    // picnic spot, a garden, an old temple - after the well known.
+    sights: more
+      ? [
+          ...sights,
+          `nwr["natural"="water"]["water"~"^(lake|reservoir)$"]["name"]${around};`,
+          `nwr["tourism"="picnic_site"]["name"]${around};`,
+          `nwr["leisure"="garden"]["name"]${around};`,
+          `nwr["amenity"="place_of_worship"]["name"]["historic"]${around};`,
+        ]
+      : sights,
     // Points only: eateries are mapped as points, and skipping buildings
     // makes the query several times quicker.
     food: [
@@ -213,8 +225,8 @@ function queryFor(category, lat, lng, radius) {
   };
 
   // 80 places are plenty for a list; asking for fewer is what keeps a
-  // busy city centre's food query quick.
-  return `[out:json][timeout:12];(${(parts[category] || parts.sights).join("")});out center tags 80;`;
+  // busy city centre's food query quick. "See all" asks for more.
+  return `[out:json][timeout:12];(${(parts[category] || parts.sights).join("")});out center tags ${more ? 160 : 80};`;
 }
 
 function kindOf(tags) {
@@ -256,7 +268,7 @@ function metresBetween(lat1, lng1, lat2, lng2) {
   return Math.round(2 * 6371000 * Math.asin(Math.sqrt(a)));
 }
 
-function shape(elements, lat, lng) {
+function shape(elements, lat, lng, limit = 60) {
   const byName = new Map();
 
   for (const el of elements || []) {
@@ -299,7 +311,7 @@ function shape(elements, lat, lng) {
     .sort((a, b) =>
       a.notable !== b.notable ? (a.notable ? -1 : 1) : a.distanceM - b.distanceM
     )
-    .slice(0, 60);
+    .slice(0, limit);
 }
 
 // The whole lookup shares one 15-second budget. Past that a traveller
@@ -573,20 +585,38 @@ function registerNearby(app) {
       Math.max(500, Number(req.query.radius) || DEFAULT_RADIUS[category])
     );
 
+    // "See all" (more=1): Sights with the small places locals know -
+    // always looked up on the map as well as Wikidata, and kept as a
+    // list of its own.
+    const more = category === "sights" && req.query.more === "1";
+    const listName = more ? "sights+all" : category;
+
     // Rounded to ~1 km so travellers standing near each other share a
     // cached answer instead of each costing the public server a query.
-    const key = cacheKey(category, lat, lng, radius);
+    const key = cacheKey(listName, lat, lng, radius);
     let hit = cache.get(key);
 
+    // Sights stored before Wikipedia photos were added get them once,
+    // and are stored again with them.
+    const withPhotos = async (body, storeAgain) => {
+      if (category !== "sights") return body;
+
+      const { addWikipediaPhotos } = require("./famous-places.js");
+
+      if ((await addWikipediaPhotos(body.places)) && storeAgain) writeStore(db, key, body);
+
+      return body;
+    };
+
     if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
-      return res.json({ success: true, cached: true, ...hit.body, ...where });
+      return res.json({ success: true, cached: true, ...(await withPhotos(hit.body, true)), ...where });
     }
 
     const stored = await readStore(db, key);
 
     if (stored && Date.now() - stored.at < STORE_TTL_MS) {
       cache.set(key, stored);
-      return res.json({ success: true, cached: true, ...stored.body, ...where });
+      return res.json({ success: true, cached: true, ...(await withPhotos(stored.body, true)), ...where });
     }
 
     hit = hit || stored;
@@ -595,10 +625,10 @@ function registerNearby(app) {
     // it at once, re-measured from here, rather than make someone wait
     // on a busy public server for a list that would barely differ.
     if (!hit) {
-      const close = await nearestStored(db, category, lat, lng, 3000);
+      const close = await nearestStored(db, listName, lat, lng, 3000);
 
       if (close) {
-        return res.json({ success: true, cached: true, ...close, ...where });
+        return res.json({ success: true, cached: true, ...(await withPhotos(close, false)), ...where });
       }
     }
 
@@ -630,7 +660,7 @@ function registerNearby(app) {
             })
           : null;
 
-      if (category !== "sights" || places.length < ENOUGH_SIGHTS) {
+      if (category !== "sights" || more || places.length < ENOUGH_SIGHTS) {
         try {
           // Geoapify when it is set up and answers; the public map
           // servers otherwise.
@@ -641,12 +671,13 @@ function registerNearby(app) {
 
           usedGeoapify = Boolean(quick && quick.length);
 
+          const limit = more ? 150 : 60;
           const fromMap = usedGeoapify
             ? quick
-            : shape(await overpass(queryFor(category, lat, lng, radius)), lat, lng);
+            : shape(await overpass(queryFor(category, lat, lng, radius, { more })), lat, lng, limit);
           const named = new Set(places.map((p) => p.name.toLowerCase()));
 
-          places = [...places, ...fromMap.filter((p) => !named.has(p.name.toLowerCase()))].slice(0, 60);
+          places = [...places, ...fromMap.filter((p) => !named.has(p.name.toLowerCase()))].slice(0, limit);
           usedMap = true;
         } catch (error) {
           if (emergencyFirst) places = await emergencyFirst;
@@ -699,7 +730,7 @@ function registerNearby(app) {
         return res.json({ success: true, cached: true, stale: true, ...hit.body, ...where });
       }
 
-      const near = await nearestStored(db, category, lat, lng);
+      const near = await nearestStored(db, listName, lat, lng);
 
       if (near) {
         return res.json({ success: true, cached: true, ...near, ...where });

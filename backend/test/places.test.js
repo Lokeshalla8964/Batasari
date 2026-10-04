@@ -194,7 +194,16 @@ function serve(app) {
   });
 }
 
-async function withRoute(fakeFetch, fn) {
+// Wikipedia's photo lookup (addWikipediaPhotos), answered apart from
+// Wikidata so tests that count Wikidata calls are not thrown off: no
+// photos, unless a test brings its own answer.
+const noWikipediaPhotos = async () =>
+  new Response(JSON.stringify({ query: { pages: [] } }), { status: 200 });
+
+const isPhotoLookup = (url) =>
+  String(url).startsWith("https://en.wikipedia.org/w/api.php") && String(url).includes("prop=pageimages");
+
+async function withRoute(fakeFetch, fn, { wikipedia = noWikipediaPhotos } = {}) {
   const realFetch = global.fetch;
   const env = { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
   delete process.env.SUPABASE_URL;
@@ -210,7 +219,11 @@ async function withRoute(fakeFetch, fn) {
   const base = `http://127.0.0.1:${server.address().port}`;
 
   global.fetch = (url, opts) =>
-    String(url).startsWith(base) ? realFetch(url, opts) : fakeFetch(url, opts);
+    String(url).startsWith(base)
+      ? realFetch(url, opts)
+      : isPhotoLookup(url)
+        ? wikipedia(String(url), opts)
+        : fakeFetch(url, opts);
 
   try {
     await fn(base, realFetch);
@@ -545,7 +558,7 @@ test("nearby: every server failing is reported, not hung on", async () => {
 // Nearby route: Sights from Wikidata, location off
 // ------------------------------------------------------------
 
-async function withNearby(fakeFetch, fn) {
+async function withNearby(fakeFetch, fn, { wikipedia = noWikipediaPhotos } = {}) {
   const realFetch = global.fetch;
   const env = { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
   delete process.env.SUPABASE_URL;
@@ -563,7 +576,11 @@ async function withNearby(fakeFetch, fn) {
   const base = `http://127.0.0.1:${server.address().port}`;
 
   global.fetch = (url, opts) =>
-    String(url).startsWith(base) ? realFetch(url, opts) : fakeFetch(String(url), opts);
+    String(url).startsWith(base)
+      ? realFetch(url, opts)
+      : isPhotoLookup(url)
+        ? wikipedia(String(url), opts)
+        : fakeFetch(String(url), opts);
 
   try {
     await fn(base, realFetch);
@@ -833,6 +850,89 @@ test("route: one search failing still answers from the other", async () => {
     async (base, get) => {
       const body = await (await get(`${base}/api/places/suggest?q=raj`)).json();
       assert.equal(body.places[0].name, "Rajasthan");
+    }
+  );
+});
+
+test("photos: a place with no Wikidata photo gets its Wikipedia lead photo, asked once", async () => {
+  const titlesAsked = [];
+
+  await withRoute(
+    async () =>
+      new Response(JSON.stringify({ results: { bindings: MUMBAI_ROWS } }), { status: 200 }),
+    async (base, get) => {
+      const first = await (await get(`${base}/api/places/famous?lat=18.9322&lng=72.8264`)).json();
+      const gateway = first.places.find((p) => p.name === "Gateway of India");
+
+      assert.equal(gateway.image, "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Gateway.jpg/640px-Gateway.jpg");
+      assert.equal(gateway.imagePage, "https://en.wikipedia.org/wiki/File:Gateway.jpg");
+
+      // Elephanta already had its Wikidata photo: not asked about.
+      assert.ok(!titlesAsked.flat().includes("Elephanta Caves"));
+
+      // Karla Caves has no free photo: still none, and not asked again.
+      assert.equal(first.places.find((p) => p.name === "Karla Caves").image, null);
+
+      await get(`${base}/api/places/famous?lat=18.9301&lng=72.8299`);
+      assert.equal(titlesAsked.length, 1);
+    },
+    {
+      wikipedia: async (url) => {
+        const titles = decodeURIComponent(/titles=([^&]+)/.exec(url)[1]).split("|");
+        titlesAsked.push(titles);
+
+        return new Response(JSON.stringify({
+          query: {
+            pages: [
+              {
+                title: "Gateway of India",
+                pageimage: "Gateway.jpg",
+                thumbnail: { source: "https://upload.wikimedia.org/wikipedia/commons/thumb/a/ab/Gateway.jpg/640px-Gateway.jpg" },
+              },
+              { title: "Karla Caves" },
+            ],
+          },
+        }), { status: 200 });
+      },
+    }
+  );
+});
+
+test("nearby route: See all adds the map's small places even when Wikidata has plenty", async () => {
+  const asked = [];
+
+  await withNearby(
+    async (url, opts) => {
+      if (isOverpass(url)) {
+        asked.push("map");
+        const query = decodeURIComponent(String(opts.body).slice("data=".length));
+        // The small places: lakes, picnic spots, gardens, old temples.
+        assert.match(query, /picnic_site/);
+        assert.match(query, /out center tags 160/);
+
+        return new Response(JSON.stringify({
+          elements: [
+            { type: "node", id: 9, lat: 17.36, lon: 78.47, tags: { name: "Secret Hill Viewpoint", tourism: "viewpoint" } },
+          ],
+        }), { status: 200 });
+      }
+
+      asked.push("wikidata");
+      return new Response(JSON.stringify({ results: { bindings: OLD_CITY } }), { status: 200 });
+    },
+    async (base, get) => {
+      const all = await (await get(`${base}/api/nearby?lat=17.3616&lng=78.4746&category=sights&more=1`)).json();
+
+      assert.equal(all.places.length, OLD_CITY.length + 1);
+      assert.equal(all.places[0].name, "Charminar");
+      assert.equal(all.places.at(-1).name, "Secret Hill Viewpoint");
+      // Wikidata first, then the map (two map servers start together).
+      assert.equal(asked[0], "wikidata");
+      assert.ok(asked.includes("map"));
+
+      // The usual list is its own, and still Wikidata's alone.
+      const usual = await (await get(`${base}/api/nearby?lat=17.3616&lng=78.4746&category=sights`)).json();
+      assert.equal(usual.places.length, OLD_CITY.length);
     }
   );
 });

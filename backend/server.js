@@ -303,6 +303,11 @@ registerNearby(app);
 const { registerFamousPlaces } = require("./famous-places.js");
 registerFamousPlaces(app);
 
+// A photo from Google Maps for a place Wikimedia has none of - only once
+// GOOGLE_PLACES_API_KEY is set. /api/places/photo, see google-photos.js.
+const { registerGooglePhotos } = require("./google-photos.js");
+registerGooglePhotos(app);
+
 const { registerContact } = require("./contact.js");
 registerContact(app);
 

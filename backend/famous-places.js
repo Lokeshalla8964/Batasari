@@ -485,6 +485,92 @@ function commonsPhoto(uri) {
   };
 }
 
+// ------------------------------------------------------------
+// PHOTOS FROM WIKIPEDIA, WHERE WIKIDATA HAS NONE
+// ------------------------------------------------------------
+//
+// About one sight in ten has no photo on Wikidata - in smaller places
+// one in three (Pochera Falls, Kolleru Lake) - yet most of those have a
+// photo at the top of their Wikipedia article. Wikipedia hands those
+// over for fifty articles in one request, and only free ones: a film
+// poster or a logo used under fair use is never returned.
+
+const WIKIPEDIA_API = "https://en.wikipedia.org/w/api.php";
+const WIKIPEDIA_PHOTO_TIMEOUT_MS = 4000;
+
+/// The English Wikipedia title in an article URL, or null.
+function wikipediaTitle(url) {
+  const match = /^https:\/\/en\.wikipedia\.org\/wiki\/(.+)$/.exec(String(url || ""));
+  if (!match) return null;
+
+  try {
+    return decodeURIComponent(match[1]).replace(/_/g, " ");
+  } catch {
+    return null;
+  }
+}
+
+/// Gives each place in [places] that has no photo its Wikipedia
+/// article's lead photo, where there is one. Every place asked about is
+/// marked (photoChecked), so a stored list is asked about only once.
+/// True when anything changed - the caller then stores the list again.
+async function addWikipediaPhotos(places) {
+  const wanting = (places || []).filter(
+    (p) => !p.image && !p.photoChecked && wikipediaTitle(p.wikipedia)
+  );
+
+  let changed = false;
+
+  for (let i = 0; i < wanting.length; i += 50) {
+    const batch = wanting.slice(i, i + 50);
+    const titles = batch.map((p) => wikipediaTitle(p.wikipedia));
+
+    const url =
+      `${WIKIPEDIA_API}?action=query&format=json&formatversion=2&redirects=1` +
+      "&prop=pageimages&piprop=thumbnail|name&pithumbsize=640" +
+      `&titles=${encodeURIComponent(titles.join("|"))}`;
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), WIKIPEDIA_PHOTO_TIMEOUT_MS);
+
+    try {
+      const response = await fetch(url, {
+        headers: { "User-Agent": USER_AGENT },
+        signal: controller.signal,
+      });
+
+      if (!response.ok) throw new Error(`Wikipedia ${response.status}`);
+
+      const query = (await response.json()).query || {};
+      const normalized = new Map((query.normalized || []).map((n) => [n.from, n.to]));
+      const redirected = new Map((query.redirects || []).map((r) => [r.from, r.to]));
+      const pages = new Map((query.pages || []).map((page) => [page.title, page]));
+
+      batch.forEach((place, j) => {
+        let title = normalized.get(titles[j]) || titles[j];
+        title = redirected.get(title) || title;
+
+        const page = pages.get(title);
+
+        place.photoChecked = true;
+        changed = true;
+
+        if (page?.thumbnail?.source && page.pageimage) {
+          place.image = page.thumbnail.source;
+          place.imagePage = `https://en.wikipedia.org/wiki/File:${encodeURIComponent(page.pageimage)}`;
+        }
+      });
+    } catch (error) {
+      // Not marked: the next request asks again.
+      console.error("[famous] Wikipedia photos failed:", error.message);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return changed;
+}
+
 /// SPARQL rows -> one entry per place. A place comes back once per
 /// class it matches and per photo it has.
 function shapeRows(bindings) {
@@ -663,7 +749,7 @@ async function sparql(query, timeoutMs = LOOKUP_TIMEOUT_MS) {
 async function wikidataSights(lat, lng, radiusKm) {
   const places = shapeRows(await sparql(sparqlFor(lat, lng, radiusKm, 2), 9000));
 
-  return rankFrom(places, lat, lng, { radiusKm, penaltyShare: 4, limit: 60 }).map((p) => ({
+  const sights = rankFrom(places, lat, lng, { radiusKm, penaltyShare: 4, limit: 60 }).map((p) => ({
     id: `wikidata/${p.id}`,
     name: p.name,
     kind: p.kind,
@@ -679,6 +765,10 @@ async function wikidataSights(lat, lng, radiusKm) {
     imagePage: p.imagePage,
     wikipedia: p.wikipedia,
   }));
+
+  await addWikipediaPhotos(sights);
+
+  return sights;
 }
 
 /// Nearby's Emergency tab, the fast part: hospitals and police stations
@@ -979,6 +1069,13 @@ function registerFamousPlaces(app) {
         list = { value: near, cached: true, approximate: true };
       }
 
+      // Photos from Wikipedia where Wikidata has none: asked once per
+      // stored list, then stored with it. A stale or borrowed list is not
+      // written back - that would make it look fresh.
+      if ((await addWikipediaPhotos(list.value.places)) && !list.stale && !list.approximate) {
+        writeStore(db, key, list.value);
+      }
+
       // A searched city or state is not one of its own sights ("Jaipur"
       // in Jaipur's list); a searched landmark is ("Charminar").
       const sights = (list.value.places || []).filter(
@@ -1066,6 +1163,7 @@ function registerFamousPlaces(app) {
 
 module.exports = {
   registerFamousPlaces,
+  addWikipediaPhotos,
   wikidataSights,
   wikidataEmergency,
   _sparqlFor: sparqlFor,
