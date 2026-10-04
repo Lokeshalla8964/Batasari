@@ -415,6 +415,10 @@ class NearbyService {
         places: places,
       );
 
+      // "See all" without the map's small places (the map server was too
+      // busy): shown, but not kept, so the next look asks again.
+      if (data["partial"] == true) return _present(kept, lat, lng);
+
       // An empty answer is kept for this session only: it may be a
       // hiccup on the server's side, and the next session should ask
       // again rather than show "nothing here" for two weeks.
