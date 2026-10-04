@@ -150,6 +150,7 @@ const KINDS = [
 ];
 
 const WORLD_HERITAGE = "Q9259";
+const HERITAGE_SITE = "Q839954";
 
 /// Fewer, better-known places over a wide area, or a state-sized search
 /// would weigh thousands of minor entries.
@@ -179,6 +180,13 @@ SELECT ?item ?itemLabel ?desc ?coord ?links ?image ?article ?class WHERE {
   } UNION {
     ?item wdt:P1435 wd:${WORLD_HERITAGE} .
     BIND(wd:${WORLD_HERITAGE} AS ?class)
+  } UNION {
+    # Any protected heritage status - a Monument of National Importance
+    # and the like. Shaniwar Wada is filed as a "wada", a kind of house,
+    # and was missed without this.
+    ?item wdt:P1435 ?status .
+    FILTER(?status != wd:${WORLD_HERITAGE})
+    BIND(wd:${HERITAGE_SITE} AS ?class)
   }
   OPTIONAL { ?item wdt:P18 ?image . }
   OPTIONAL { ?item schema:description ?desc . FILTER(LANG(?desc) = "en") }
@@ -610,6 +618,55 @@ async function wikidataSights(lat, lng, radiusKm) {
   }));
 }
 
+/// Nearby's Emergency tab, the fast part: hospitals and police stations
+/// Wikidata knows of within [radiusKm], nearest first, with a phone
+/// number where it has one. The map adds clinics, pharmacies and the
+/// rest when its servers answer; this way the big hospitals show at
+/// once even when they do not.
+function emergencySparql(lat, lng, radiusKm) {
+  return `
+SELECT ?item ?itemLabel ?coord ?type ?phone WHERE {
+  hint:Query hint:optimizer "None" .
+  SERVICE wikibase:around {
+    ?item wdt:P625 ?coord .
+    bd:serviceParam wikibase:center "Point(${lng} ${lat})"^^geo:wktLiteral .
+    bd:serviceParam wikibase:radius "${radiusKm}" .
+  }
+  ?item wdt:P31/wdt:P279* ?type .
+  FILTER(?type IN (wd:Q16917, wd:Q861951))
+  OPTIONAL { ?item wdt:P1329 ?phone . }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . }
+}`;
+}
+
+async function wikidataEmergency(lat, lng, radiusKm) {
+  const bindings = await sparql(emergencySparql(lat, lng, radiusKm), 9000);
+  const byId = new Map();
+
+  for (const row of bindings) {
+    const id = lastSegment(row.item?.value);
+    const point = parsePoint(row.coord?.value);
+    const name = row.itemLabel?.value || "";
+
+    if (!id || !point || !name || name === id || byId.has(id)) continue;
+
+    byId.set(id, {
+      id: `wikidata/${id}`,
+      name,
+      kind: lastSegment(row.type?.value) === "Q861951" ? "Police" : "Hospital",
+      lat: point.lat,
+      lng: point.lng,
+      distanceM: metresBetween(lat, lng, point.lat, point.lng),
+      notable: true,
+      openingHours: null,
+      phone: row.phone?.value || null,
+      website: null,
+    });
+  }
+
+  return [...byId.values()].sort((a, b) => a.distanceM - b.distanceM).slice(0, 40);
+}
+
 const areaKey = (lat, lng, radiusKm = NEAR_RADIUS_KM) =>
   `famous:${lat.toFixed(1)}:${lng.toFixed(1)}:${radiusKm}`;
 
@@ -947,6 +1004,7 @@ function registerFamousPlaces(app) {
 module.exports = {
   registerFamousPlaces,
   wikidataSights,
+  wikidataEmergency,
   _sparqlFor: sparqlFor,
   _searchSparql: searchSparql,
   _placesAmongSparql: placesAmongSparql,

@@ -489,18 +489,26 @@ test("nearby: a server that fails at once hands over to the next straight away",
   );
 });
 
-test("nearby: a slow server gets company after 2.5 seconds, first answer wins", async () => {
+test("nearby: two servers start together; a third joins after 2 seconds; first answer wins", async () => {
   await withServers(
-    [() => {}, answer("from second")],
+    [() => {}, () => {}, answer("from third")],
     async () => {
       const t = Date.now();
       const elements = await nearby._overpass("[out:json];");
       const took = Date.now() - t;
 
-      assert.equal(elements[0].tags.name, "from second");
-      assert.ok(took >= 2400 && took < 4000, `took ${took} ms`);
+      assert.equal(elements[0].tags.name, "from third");
+      assert.ok(took >= 1900 && took < 3500, `took ${took} ms`);
     }
   );
+
+  await withServers([() => {}, answer("from second")], async () => {
+    const t = Date.now();
+    const elements = await nearby._overpass("[out:json];");
+
+    assert.equal(elements[0].tags.name, "from second");
+    assert.ok(Date.now() - t < 1000);
+  });
 });
 
 test("nearby: an overrun reported as a 200 with no places counts as a failure", async () => {
@@ -645,6 +653,63 @@ test("nearby route: location off means places around the network's city, said so
       assert.equal(abroad.status, 400);
       assert.match((await abroad.json()).message, /Turn on location/);
       assert.equal((await get(`${base}/api/places/famous`)).status, 400);
+    }
+  );
+});
+
+const HOSPITALS = [
+  {
+    item: { value: W + "Q100" }, itemLabel: { value: "Osmania General Hospital" },
+    coord: { value: "Point(78.4747 17.3713)" }, type: { value: W + "Q16917" },
+    phone: { value: "+91 40 2460 0146" },
+  },
+  {
+    item: { value: W + "Q101" }, itemLabel: { value: "Charminar Police Station" },
+    coord: { value: "Point(78.4745 17.3619)" }, type: { value: W + "Q861951" },
+  },
+];
+
+test("nearby route: Emergency shows Wikidata hospitals and police even when the map fails", async () => {
+  await withNearby(
+    async (url) => {
+      if (isOverpass(url)) return new Response("busy", { status: 504 });
+      return new Response(JSON.stringify({ results: { bindings: HOSPITALS } }), { status: 200 });
+    },
+    async (base, get) => {
+      const body = await (await get(`${base}/api/nearby?lat=17.3616&lng=78.4746&category=emergency`)).json();
+
+      assert.equal(body.success, true);
+      assert.deepEqual(body.places.map((p) => [p.name, p.kind]), [
+        ["Charminar Police Station", "Police"],
+        ["Osmania General Hospital", "Hospital"],
+      ]);
+      assert.equal(body.places[1].phone, "+91 40 2460 0146");
+      assert.equal(body.attribution, "Places: Wikidata");
+    }
+  );
+});
+
+test("nearby route: Emergency merges the map's list with Wikidata's, nearest first", async () => {
+  await withNearby(
+    async (url) => {
+      if (isOverpass(url)) {
+        return new Response(JSON.stringify({
+          elements: [
+            { type: "node", id: 7, lat: 17.3617, lon: 78.4747, tags: { name: "Apollo Pharmacy", amenity: "pharmacy" } },
+            { type: "node", id: 8, lat: 17.3713, lon: 78.4747, tags: { name: "Osmania General Hospital", amenity: "hospital" } },
+          ],
+        }), { status: 200 });
+      }
+
+      return new Response(JSON.stringify({ results: { bindings: HOSPITALS } }), { status: 200 });
+    },
+    async (base, get) => {
+      const body = await (await get(`${base}/api/nearby?lat=17.3616&lng=78.4746&category=emergency`)).json();
+
+      assert.deepEqual(body.places.map((p) => p.name), [
+        "Apollo Pharmacy", "Charminar Police Station", "Osmania General Hospital",
+      ]);
+      assert.match(body.attribution, /OpenStreetMap/);
     }
   );
 });

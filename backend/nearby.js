@@ -35,14 +35,22 @@ const OVERPASS_SERVERS = [
   "https://overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+  "https://overpass.osm.jp/api/interpreter",
+  "https://overpass.nchc.org.tw/api/interpreter",
 ];
+
+// Servers asked at the very start. The busiest public server often
+// answers "504, too busy" at once, and Vercel's shared network address
+// queues behind other apps' queries on it, so one server alone is a
+// gamble.
+const START_WITH = 2;
 
 // A server that has not answered in this long is usually queued behind
 // heavier work. The next server starts while the first keeps going, and
 // whichever answers first wins. One slow server used to spend the whole
 // budget on its own, so nothing but places already cached around
 // Hyderabad loaded - Mumbai and Chennai got "unavailable".
-const HEDGE_AFTER_MS = 2500;
+const HEDGE_AFTER_MS = 2000;
 
 const USER_AGENT = "Batasari/1.0 (support@batasariapp.com)";
 
@@ -290,10 +298,10 @@ function shape(elements, lat, lng) {
     .slice(0, 60);
 }
 
-// The function this runs in is allowed 30 seconds (vercel.json). The
-// whole lookup shares one 25-second budget, which leaves room to answer
-// from a stale cache if every server runs out of time.
-const LOOKUP_BUDGET_MS = 25000;
+// The whole lookup shares one 15-second budget. Past that a traveller
+// has given up; better to answer from a stored area, or say so, than
+// keep the spinner going to the function's 30-second limit.
+const LOOKUP_BUDGET_MS = 15000;
 
 async function askServer(server, query, signal) {
   const response = await fetch(server, {
@@ -322,9 +330,11 @@ async function askServer(server, query, signal) {
   return elements;
 }
 
-/// Asks the first server, adds the next one every [HEDGE_AFTER_MS] while
-/// none has answered (or at once when one fails), and returns the first
-/// answer. The rest are cancelled.
+/// Asks the first [START_WITH] servers, adds the next one every
+/// [HEDGE_AFTER_MS] while none has answered (or at once when one fails),
+/// and returns the first answer. The rest are cancelled. Each server's
+/// result and time is logged, so the logs show which ones work from
+/// Vercel.
 function overpass(query) {
   const controller = new AbortController();
   const errors = [];
@@ -348,13 +358,20 @@ function overpass(query) {
       if (done || started >= OVERPASS_SERVERS.length) return;
 
       const server = OVERPASS_SERVERS[started++];
+      const host = new URL(server).host;
+      const began = Date.now();
       running++;
 
       askServer(server, query, controller.signal).then(
-        (elements) => finish(null, elements),
+        (elements) => {
+          if (!done) console.log(`[nearby] ${host} answered in ${Date.now() - began} ms`);
+          finish(null, elements);
+        },
         (error) => {
           running--;
-          errors.push(error.message);
+          if (done) return;
+
+          errors.push(`${error.message} after ${Date.now() - began} ms`);
 
           if (started < OVERPASS_SERVERS.length) {
             startNext();
@@ -371,7 +388,7 @@ function overpass(query) {
     );
 
     hedge = setInterval(startNext, HEDGE_AFTER_MS);
-    startNext();
+    for (let i = 0; i < START_WITH; i++) startNext();
   });
 }
 
@@ -479,16 +496,27 @@ function registerNearby(app) {
       let places = [];
       let usedMap = false;
 
-      if (category === "sights") {
-        // Required here, not at the top: famous-places.js requires this
-        // file, and by the first request both have finished loading.
-        const { wikidataSights } = require("./famous-places.js");
+      // Required here, not at the top: famous-places.js requires this
+      // file, and by the first request both have finished loading.
+      const { wikidataSights, wikidataEmergency } = require("./famous-places.js");
 
+      if (category === "sights") {
         places = await wikidataSights(lat, lng, radius / 1000).catch((error) => {
           console.error("[nearby] wikidata sights failed:", error.message);
           return [];
         });
       }
+
+      // Hospitals and police from Wikidata come back in a second; the
+      // map's fuller list (clinics, pharmacies) is asked for at the same
+      // time and added when it answers.
+      const emergencyFirst =
+        category === "emergency"
+          ? wikidataEmergency(lat, lng, radius / 1000).catch((error) => {
+              console.error("[nearby] wikidata emergency failed:", error.message);
+              return [];
+            })
+          : null;
 
       if (category !== "sights" || places.length < ENOUGH_SIGHTS) {
         try {
@@ -498,10 +526,23 @@ function registerNearby(app) {
           places = [...places, ...fromMap.filter((p) => !named.has(p.name.toLowerCase()))].slice(0, 60);
           usedMap = true;
         } catch (error) {
-          // A few Wikipedia sights beat an error.
+          if (emergencyFirst) places = await emergencyFirst;
+
+          // A few Wikipedia places beat an error.
           if (!places.length) throw error;
-          console.error("[nearby] map lookup failed, answering with sights:", error.message);
+          console.error("[nearby] map lookup failed, answering with Wikidata:", error.message);
         }
+      }
+
+      if (emergencyFirst && usedMap) {
+        // Both answered: the map's list, plus any Wikidata hospital or
+        // police station it lacks, nearest first.
+        const fromWikidata = await emergencyFirst;
+        const named = new Set(places.map((p) => p.name.toLowerCase()));
+
+        places = [...places, ...fromWikidata.filter((p) => !named.has(p.name.toLowerCase()))]
+          .sort((a, b) => a.distanceM - b.distanceM)
+          .slice(0, 60);
       }
 
       console.log(`[nearby] ${category}: ${places.length} places in ${Date.now() - started} ms`);
@@ -510,9 +551,11 @@ function registerNearby(app) {
         category,
         radius,
         places,
-        attribution: usedMap
-          ? (category === "sights" ? "Places: Wikidata and © OpenStreetMap contributors" : "© OpenStreetMap contributors")
-          : "Places: Wikidata",
+        attribution: !usedMap
+          ? "Places: Wikidata"
+          : category === "sights" || category === "emergency"
+            ? "Places: Wikidata and © OpenStreetMap contributors"
+            : "© OpenStreetMap contributors",
       };
 
       if (cache.size >= CACHE_MAX) {
