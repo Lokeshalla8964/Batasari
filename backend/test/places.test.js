@@ -308,6 +308,87 @@ test("route: a search finds the place, then its famous sights, with distance fro
   );
 });
 
+const suggestRow = (id, name, desc, lng, lat, area) => ({
+  item: { value: W + id },
+  itemLabel: { value: name },
+  itemDescription: { value: desc },
+  coord: { value: `Point(${lng} ${lat})` },
+  ...(area ? { area: { value: String(area) } } : {}),
+});
+
+const RAJ = [
+  suggestRow("Q1437", "Rajasthan", "state of India", 73.84, 26.57, 342239e6),
+  // Two area values: one place, two rows.
+  suggestRow("Q1437", "Rajasthan", "state of India", 73.84, 26.57, 342240e6),
+  suggestRow("Q200016", "Rajkot", "city in Gujarat, India", 70.78, 22.3, 170e6),
+  suggestRow("Q7285", "Rajkot Junction railway station", "railway station in Gujarat", 70.8, 22.31),
+  suggestRow("Q1", "Q1", null, 70.8, 22.31),
+  suggestRow("Q9", "Rajgir", "city in Bihar, India", 85.42, 25.03),
+];
+
+test("suggestions: places in India to pick from, in search order, without stations", () => {
+  const places = famous._shapeSuggestions(RAJ);
+
+  assert.deepEqual(places.map((p) => p.name), ["Rajasthan", "Rajkot", "Rajgir"]);
+  assert.equal(places[0].radiusKm, 250);
+  assert.equal(places[1].description, "city in Gujarat, India");
+  assert.equal(places[2].radiusKm, 50);
+
+  const q = famous._suggestSparql(famous._cleanSearch("raj"));
+  assert.match(q, /mwapi:search 'raj'/);
+  assert.match(q, /mwapi:limit "50"/);
+  assert.match(famous._placeSparql("Q1437"), /VALUES \?item \{ wd:Q1437 \}/);
+});
+
+test("route: suggestions are cached at the edge and limited to real input", async () => {
+  let calls = 0;
+
+  await withRoute(
+    async () => {
+      calls++;
+      return new Response(JSON.stringify({ results: { bindings: RAJ } }), { status: 200 });
+    },
+    async (base, get) => {
+      const res = await get(`${base}/api/places/suggest?q=raj`);
+      const body = await res.json();
+
+      assert.equal(res.status, 200);
+      assert.deepEqual(body.places.map((p) => p.id), ["Q1437", "Q200016", "Q9"]);
+      assert.match(res.headers.get("cache-control"), /s-maxage=86400/);
+
+      await get(`${base}/api/places/suggest?q=RAJ`);
+      assert.equal(calls, 1);
+
+      assert.equal((await get(`${base}/api/places/suggest?q=r`)).status, 400);
+      assert.equal((await get(`${base}/api/places/suggest`)).status, 400);
+    }
+  );
+});
+
+test("route: a picked suggestion is looked up by its id", async () => {
+  const asked = [];
+
+  await withRoute(
+    async (url, opts) => {
+      const query = decodeURIComponent(String(opts.body).slice("query=".length));
+      asked.push(query.includes("VALUES ?item { wd:Q1171 }") ? "by id" : "sights");
+
+      const bindings = query.includes("VALUES") ? GOA_SEARCH : GOA_ROWS;
+      return new Response(JSON.stringify({ results: { bindings } }), { status: 200 });
+    },
+    async (base, get) => {
+      const body = await (await get(`${base}/api/places/famous?id=Q1171`)).json();
+
+      assert.equal(body.place.name, "Goa");
+      assert.equal(body.places[0].name, "Basilica of Bom Jesus");
+      assert.deepEqual(asked, ["by id", "sights"]);
+
+      assert.equal((await get(`${base}/api/places/famous?id=Q1%20}`)).status, 400);
+      assert.equal((await get(`${base}/api/places/famous?id=abc`)).status, 400);
+    }
+  );
+});
+
 test("route: a place that isn't in India is a clear 404", async () => {
   await withRoute(
     async () => new Response(JSON.stringify({ results: { bindings: [] } }), { status: 200 }),

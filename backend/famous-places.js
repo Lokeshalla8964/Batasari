@@ -7,10 +7,15 @@
 //     Gateway of India and Elephanta Caves in Mumbai, Marina Beach and
 //     the Shore Temple in Chennai, Charminar in Hyderabad.
 //
-// GET /api/places/famous?q=Goa[&lat=..&lng=..]
-//     The best-known sights in a place the traveller searched for -
-//     a city, a state, a hill station, a landmark. With lat/lng, each
-//     place also says how far it is from the traveller.
+// GET /api/places/suggest?q=raj
+//     Places in India whose names start with what the traveller has
+//     typed (Rajasthan, Rajkot, Rajahmundry...), to scroll and pick.
+//
+// GET /api/places/famous?id=Q1437[&lat=..&lng=..]
+//     The best-known sights in the place they picked - a city, a state,
+//     a hill station, a landmark. With lat/lng, each sight also says how
+//     far it is from the traveller. ?q=Goa does the same for typed text,
+//     taking the best match.
 //
 // Home showed the same twelve Telangana and Andhra places to everyone,
 // "nearest first, from Hyderabad", whether they lived there or not.
@@ -217,6 +222,45 @@ ORDER BY ?ordinal
 LIMIT 1`;
 }
 
+/// Up to 50 Wikidata matches for what the traveller has typed so far,
+/// kept to places in India. Wikidata's search matches the start of
+/// names, best known first, so "raj" gives Rajasthan, Rajkot,
+/// Rajahmundry, Rajgir...
+function suggestSparql(term) {
+  return `
+SELECT ?item ?itemLabel ?itemDescription ?coord ?area ?ordinal WHERE {
+  SERVICE wikibase:mwapi {
+    bd:serviceParam wikibase:api "EntitySearch" ;
+                    wikibase:endpoint "www.wikidata.org" ;
+                    mwapi:search '${term}' ;
+                    mwapi:language "en" ;
+                    mwapi:limit "50" .
+    ?item wikibase:apiOutputItem mwapi:item .
+    ?ordinal wikibase:apiOrdinal true .
+  }
+  ?item wdt:P625 ?coord ;
+        wdt:P17 wd:${INDIA_QID} .
+  OPTIONAL { ?item p:P2046/psn:P2046/wikibase:quantityAmount ?area . }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . }
+}
+ORDER BY ?ordinal`;
+}
+
+/// One place by its Wikidata ID - the suggestion the traveller picked.
+function placeSparql(id) {
+  return `
+SELECT ?item ?itemLabel ?coord ?area WHERE {
+  VALUES ?item { wd:${id} }
+  ?item wdt:P625 ?coord ;
+        wdt:P17 wd:${INDIA_QID} .
+  OPTIONAL { ?item p:P2046/psn:P2046/wikibase:quantityAmount ?area . }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . }
+}
+LIMIT 1`;
+}
+
+const PLACE_ID = /^Q\d{1,10}$/;
+
 const lastSegment = (uri) => String(uri || "").split("/").pop();
 
 /// "Point(72.83 18.92)" -> { lat: 18.92, lng: 72.83 }
@@ -259,6 +303,49 @@ function shapeSearch(bindings) {
     lng: point.lng,
     radiusKm: radiusForArea(row.area?.value),
   };
+}
+
+// Things with a position that nobody travels to see.
+const NOT_A_DESTINATION = /railway station|metro station|bus (station|stand|depot)|airport|constituency|school|college|university|hospital|company|headquarters|power (station|plant)/i;
+
+const SUGGESTIONS = 10;
+
+/// Search matches -> up to [SUGGESTIONS] places to pick from, in
+/// Wikidata's order, each with what it is ("city in Gujarat, India").
+function shapeSuggestions(bindings) {
+  const seen = new Set();
+  const out = [];
+
+  for (const row of bindings || []) {
+    const id = lastSegment(row.item?.value);
+    const point = parsePoint(row.coord?.value);
+    const name = row.itemLabel?.value || "";
+    const description = row.itemDescription?.value || null;
+
+    if (!id || seen.has(id) || !point || !inIndia(point)) continue;
+    if (!name || name === id) continue;
+    if (NOT_A_DESTINATION.test(description || "")) continue;
+
+    // The same name and description twice is one place filed twice.
+    const twin = `${name}|${description}`.toLowerCase();
+    if (seen.has(twin)) continue;
+
+    seen.add(id);
+    seen.add(twin);
+
+    out.push({
+      id,
+      name,
+      description,
+      lat: point.lat,
+      lng: point.lng,
+      radiusKm: radiusForArea(row.area?.value),
+    });
+
+    if (out.length === SUGGESTIONS) break;
+  }
+
+  return out;
 }
 
 /// A Commons file URL from Wikidata, as a 640-pixel-wide picture and the
@@ -403,6 +490,8 @@ function rankFrom(places, lat, lng, options = {}) {
 
       return {
         ...p,
+        // Lists stored before this rule still say "Attraction".
+        kind: p.kind === "Attraction" && p.worldHeritage ? "World Heritage Site" : p.kind,
         distanceKm: roundKm(km),
         ...(you ? { fromYouKm: roundKm(metresBetween(you.lat, you.lng, p.lat, p.lng) / 1000) } : {}),
         score: Math.round(score * 1000) / 1000,
@@ -448,6 +537,7 @@ const areaKey = (lat, lng, radiusKm = NEAR_RADIUS_KM) =>
 // "v2": searches stored before the radius rule changed (Goa at 40 km)
 // are left to expire unread.
 const searchKey = (term) => `place:v2:${term.toLowerCase()}`;
+const placeKey = (id) => `place:id:${id}`;
 
 /// The closest stored list for the same radius within [maxKm], for when
 /// Wikidata is down.
@@ -497,6 +587,28 @@ function lookupLimited(ip) {
   }
 
   return hits.length > LOOKUPS_PER_WINDOW;
+}
+
+// Typing sends a request per pause, so suggestions get a looser limit
+// of their own: 60 fresh ones a minute per address.
+const SUGGEST_WINDOW_MS = 60 * 1000;
+const SUGGESTS_PER_WINDOW = 60;
+const suggests = new Map();
+
+function suggestLimited(ip) {
+  const now = Date.now();
+  const hits = (suggests.get(ip) || []).filter((t) => now - t < SUGGEST_WINDOW_MS);
+
+  hits.push(now);
+  suggests.set(ip, hits);
+
+  if (suggests.size > 5000) {
+    for (const [key, times] of suggests) {
+      if (!times.some((t) => now - t < SUGGEST_WINDOW_MS)) suggests.delete(key);
+    }
+  }
+
+  return hits.length > SUGGESTS_PER_WINDOW;
 }
 
 class Unavailable extends Error {}
@@ -583,26 +695,34 @@ function registerFamousPlaces(app) {
     }
 
     const term = cleanSearch(req.query.q);
+    const id = req.query.id === undefined ? null : String(req.query.id).toUpperCase();
+
+    if (id !== null && !PLACE_ID.test(id)) {
+      return res.status(400).json({ success: false, message: "id must be a Wikidata ID like Q1437." });
+    }
 
     if (req.query.q !== undefined && term.replace(/\\'/g, "'").length < 2) {
       return res.status(400).json({ success: false, message: "Type at least two letters to search." });
     }
 
-    if (!term && !you) {
-      return res.status(400).json({ success: false, message: "lat and lng, or q, are required." });
+    if (!id && !term && !you) {
+      return res.status(400).json({ success: false, message: "lat and lng, q, or id are required." });
     }
 
     try {
       let centre;
       let place = null;
 
-      if (term) {
+      if (id || term) {
+        // A picked suggestion (id) is exact; typed text (q) takes
+        // Wikidata's best match.
         const found = await kept(
-          searchKey(term),
+          id ? placeKey(id) : searchKey(term),
           PLACE_TTL_MS,
           canLookUp,
           async () => {
-            const match = shapeSearch(await sparql(searchSparql(term)));
+            const query = id ? placeSparql(id) : searchSparql(term);
+            const match = shapeSearch(await sparql(query));
             if (!match) throw new NotFound();
             return match;
           },
@@ -676,12 +796,59 @@ function registerFamousPlaces(app) {
       });
     }
   });
+
+  // GET /api/places/suggest?q=raj
+  //
+  // Places in India whose names start with what the traveller has typed,
+  // for a list to scroll and pick from. The pick then goes to
+  // /api/places/famous?id=<its id>. Answers are the same for everyone,
+  // so Vercel's edge keeps them a day and most keystrokes never reach
+  // this function or Wikidata.
+  app.get("/api/places/suggest", async (req, res) => {
+    const term = cleanSearch(req.query.q);
+
+    if (term.replace(/\\'/g, "'").length < 2) {
+      return res.status(400).json({ success: false, message: "Type at least two letters." });
+    }
+
+    const key = `suggest:${term.toLowerCase()}`;
+    let suggestions = recalled(key);
+
+    if (!suggestions) {
+      const ip =
+        String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
+        req.socket?.remoteAddress ||
+        "unknown";
+
+      if (suggestLimited(ip)) {
+        return res.status(429).json({ success: false, message: "Too many searches. Try again in a minute." });
+      }
+
+      try {
+        suggestions = shapeSuggestions(await sparql(suggestSparql(term)));
+        remember(key, suggestions);
+      } catch (error) {
+        console.error("[famous] suggestions failed:", error.message);
+        return res.status(502).json({
+          success: false,
+          message: "Place search is unavailable right now. Try again shortly.",
+        });
+      }
+    }
+
+    res.set("Cache-Control", "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800");
+
+    return res.json({ success: true, places: suggestions });
+  });
 }
 
 module.exports = {
   registerFamousPlaces,
   _sparqlFor: sparqlFor,
   _searchSparql: searchSparql,
+  _suggestSparql: suggestSparql,
+  _placeSparql: placeSparql,
+  _shapeSuggestions: shapeSuggestions,
   _cleanSearch: cleanSearch,
   _shapeRows: shapeRows,
   _shapeSearch: shapeSearch,
