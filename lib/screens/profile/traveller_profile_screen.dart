@@ -1,0 +1,297 @@
+import 'package:flutter/material.dart';
+
+import '../../models/companion_trip_model.dart';
+import '../../services/auth_service.dart';
+import '../../services/companion_trip_service.dart';
+import '../../services/premium_gate.dart';
+import '../../services/squad_service.dart';
+import '../../services/traveller_search_service.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/block_person.dart';
+import '../../widgets/companion_trip_card.dart';
+import '../../widgets/network_photo.dart';
+import '../../widgets/traveller_about.dart';
+import '../explore/companion_trip_detail_screen.dart';
+import '../groups/squad_chat_screen.dart';
+
+/// Another traveller's profile, opened from a Connect search: who they
+/// are, their open trips, and a way to message - or block, or report.
+///
+/// Shows only what a trip card already shows (name, photo, home city,
+/// Verified) plus the About me they chose to add.
+class TravellerProfileScreen extends StatefulWidget {
+  const TravellerProfileScreen({super.key, required this.traveller});
+
+  final TravellerCard traveller;
+
+  @override
+  State<TravellerProfileScreen> createState() => _TravellerProfileScreenState();
+}
+
+class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
+  /// Null while loading.
+  List<CompanionTrip>? _trips;
+  bool _opening = false;
+
+  TravellerCard get t => widget.traveller;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadTrips();
+  }
+
+  Future<void> _loadTrips() async {
+    List<CompanionTrip> found = const [];
+
+    try {
+      final today = DateUtils.dateOnly(DateTime.now());
+      found = (await CompanionTripService.browse(
+        creatorId: t.id,
+      )).where((trip) => !trip.tripDate.isBefore(today)).toList();
+    } catch (_) {}
+
+    if (mounted) setState(() => _trips = found);
+  }
+
+  /// The same rule as messaging a trip's organiser: starting a private
+  /// chat is Premium; squad chats stay free.
+  Future<void> _message() async {
+    if (AuthService.user == null) return;
+
+    final allowed = await PremiumGate.require(
+      context,
+      feature: "private messages",
+      benefit:
+          "Message travellers directly, one to one, before you commit to "
+          "a trip. Squad chats stay free for everyone.",
+    );
+
+    if (!allowed || !mounted) return;
+
+    setState(() => _opening = true);
+
+    try {
+      final id = await SquadService.openDirect(t.id);
+      final direct = await SquadService.byId(id);
+
+      if (!mounted) return;
+      setState(() => _opening = false);
+
+      if (direct != null) await SquadChatScreen.open(context, direct);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _opening = false);
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Could not open a conversation.")),
+      );
+    }
+  }
+
+  Future<void> _menu(String choice) async {
+    if (choice == "block") {
+      final blocked = await confirmAndBlock(
+        context,
+        userId: t.id,
+        name: t.name,
+      );
+
+      if (blocked && mounted) Navigator.pop(context);
+    } else if (choice == "report") {
+      await reportPerson(
+        context,
+        userId: t.id,
+        name: t.name,
+        where: "Connect search (Batasari ID ${t.batasariId})",
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final trips = _trips;
+
+    return Scaffold(
+      backgroundColor: AppTheme.background,
+      appBar: AppBar(
+        title: Text(t.name, overflow: TextOverflow.ellipsis),
+        centerTitle: true,
+        actions: [
+          if (!t.isYou)
+            PopupMenuButton<String>(
+              onSelected: _menu,
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: "report", child: Text("Report")),
+                PopupMenuItem(value: "block", child: Text("Block")),
+              ],
+            ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: AppTheme.line),
+            ),
+            child: Column(
+              children: [
+                TravellerPhoto(traveller: t, radius: 46),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Flexible(
+                      child: Text(
+                        t.name,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                    ),
+                    if (t.verified) ...[
+                      const SizedBox(width: 6),
+                      const Icon(Icons.verified, color: Colors.green, size: 22),
+                    ],
+                  ],
+                ),
+                if (t.homeCity != null) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.home_outlined,
+                        size: 16,
+                        color: AppTheme.muted,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          t.homeCity!,
+                          style: const TextStyle(color: AppTheme.muted),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                if (t.batasariId.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Text(
+                    "Batasari ID: ${t.batasariId}",
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      letterSpacing: 0.5,
+                      color: AppTheme.muted,
+                    ),
+                  ),
+                ],
+                TravellerAboutView(
+                  userId: t.id,
+                  emptyNote: t.isYou ? null : "Hasn't added an About me yet.",
+                ),
+                if (!t.isYou) ...[
+                  const SizedBox(height: 16),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.icon(
+                      onPressed: _opening ? null : _message,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppTheme.primary,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                      icon: _opening
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.chat_bubble_outline),
+                      label: const Text("Message"),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 22),
+          Text(
+            t.isYou ? "Your open trips" : "Their open trips",
+            style: const TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: AppTheme.ink,
+            ),
+          ),
+          const SizedBox(height: 12),
+          if (trips == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 20),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (trips.isEmpty)
+            Text(
+              t.isYou
+                  ? "You have no open trips right now."
+                  : "${t.name.split(" ").first} has no open trips right now.",
+              style: const TextStyle(color: AppTheme.muted),
+            )
+          else
+            for (final trip in trips)
+              CompanionTripCard(
+                trip: trip,
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CompanionTripDetailScreen(tripId: trip.id),
+                  ),
+                ),
+              ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A traveller's photo in a circle, or their initials.
+class TravellerPhoto extends StatelessWidget {
+  const TravellerPhoto({super.key, required this.traveller, this.radius = 24});
+
+  final TravellerCard traveller;
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = traveller.photo;
+
+    if (photo != null) {
+      return NetworkPhoto(
+        url: photo,
+        height: radius * 2,
+        width: radius * 2,
+        radius: radius,
+        fallbackIcon: Icons.person,
+      );
+    }
+
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: AppTheme.primaryTint,
+      foregroundColor: AppTheme.primary,
+      child: Text(
+        traveller.initials.isEmpty ? "?" : traveller.initials,
+        style: TextStyle(fontSize: radius * 0.7, fontWeight: FontWeight.w800),
+      ),
+    );
+  }
+}

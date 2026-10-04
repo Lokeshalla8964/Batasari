@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/launch_service.dart';
+import '../../services/traveller_search_service.dart';
 import '../../services/support_service.dart';
 import '../../theme/app_theme.dart';
 import 'privacy_policy_screen.dart';
@@ -172,6 +173,8 @@ class PrivacySecurityScreen extends StatelessWidget {
           ]),
 
           _card("People", [
+            const _FindMeByName(),
+            const Divider(height: 1),
             ListTile(
               leading: const Icon(Icons.block),
               title: const Text("Blocked people"),
@@ -226,6 +229,80 @@ class PrivacySecurityScreen extends StatelessWidget {
           ]),
         ],
       ),
+    );
+  }
+}
+
+/// "Let others find me by name" - whether Connect's search finds this
+/// traveller by their name. A Batasari ID always finds its owner:
+/// sharing it is asking to be found.
+///
+/// Shows the saved setting, and puts the switch back if a change
+/// couldn't be saved - a privacy switch must never show a choice that
+/// isn't in force.
+class _FindMeByName extends StatefulWidget {
+  const _FindMeByName();
+
+  @override
+  State<_FindMeByName> createState() => _FindMeByNameState();
+}
+
+class _FindMeByNameState extends State<_FindMeByName> {
+  /// Null until loaded.
+  bool? _on;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final on = await TravellerSearchService.findableByName();
+    if (mounted) setState(() => _on = on);
+  }
+
+  Future<void> _set(bool on) async {
+    final before = _on;
+
+    setState(() {
+      _on = on;
+      _saving = true;
+    });
+
+    final saved = await TravellerSearchService.setFindableByName(on);
+
+    if (!mounted) return;
+
+    setState(() {
+      _saving = false;
+      if (!saved) _on = before;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          !saved
+              ? "Couldn't save that. Check your connection and try again."
+              : on
+              ? "Others can find you by name in Connect."
+              : "Others can't find you by name now.",
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile(
+      secondary: const Icon(Icons.person_search_outlined),
+      title: const Text("Let others find me by name"),
+      subtitle: const Text(
+        "Anyone you give your Batasari ID to can still find you.",
+      ),
+      value: _on ?? true,
+      onChanged: _on == null || _saving ? null : _set,
     );
   }
 }

@@ -24,6 +24,7 @@ import '../../widgets/user_avatar.dart';
 import '../../theme/app_theme.dart';
 import 'get_verified_screen.dart';
 import '../../widgets/sign_in_required.dart';
+import '../../widgets/batasari_id.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -75,8 +76,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   int get upcomingTrips => _trips.where((t) => !_isPast(t)).length;
 
-  /// Short, stable, and actually this user's - derived from the real
-  /// Supabase uid instead of the invented "TC100001".
+  /// The Batasari ID - short, stable, and actually this user's, from
+  /// the real account number instead of the invented "TC100001".
+  /// Friends search it in Connect to find each other.
   String get userId => AuthService.shortUserId;
 
   /// Earned from real trips rather than hardcoded to "Gold Explorer".
@@ -216,7 +218,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await ShareService.shareText(
       "I'm using Batasari to find people to travel with, plan trips "
       "together and split the cost by UPI. Come along: "
-      "https://batasariapp.com",
+      "https://batasariapp.com\n\n"
+      "My Batasari ID is $userId - search it in Connect to find me.",
     );
   }
 
@@ -456,7 +459,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                     ],
 
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 16),
+
+                    // Friends search it in Connect to find each other.
+                    BatasariIdRow(id: userId),
+
+                    const SizedBox(height: 16),
 
                     SizedBox(
                       width: double.infinity,

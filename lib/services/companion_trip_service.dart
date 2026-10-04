@@ -265,6 +265,9 @@ class CompanionTripService {
     /// browsing is not the same as being able to join, and hiding a
     /// trip someone might still ask about helps nobody.
     String? whoCanJoin,
+
+    /// Only this traveller's trips - their profile, found from Connect.
+    String? creatorId,
     int limit = 50,
   }) async {
     // Signed out: the trips table isn't readable, so guests get open
@@ -289,6 +292,10 @@ class CompanionTripService {
 
       if (whoCanJoin != null && whoCanJoin.trim().isNotEmpty) {
         query = query.eq("who_can_join", whoCanJoin);
+      }
+
+      if (creatorId != null && creatorId.isNotEmpty) {
+        query = query.eq("creator_id", creatorId);
       }
 
       if (city != null && city.trim().isNotEmpty) {

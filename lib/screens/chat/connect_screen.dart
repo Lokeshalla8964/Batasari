@@ -9,6 +9,7 @@ import '../../widgets/scam_alert.dart';
 import '../../theme/app_theme.dart';
 import '../explore/create_companion_trip_screen.dart';
 import '../../widgets/place_search_field.dart';
+import '../../widgets/traveller_search.dart';
 
 /// Every open companion trip, across all four categories.
 ///
@@ -49,10 +50,16 @@ class _ConnectScreenState extends State<ConnectScreen> {
   final _fromText = TextEditingController();
   final _toText = TextEditingController();
 
+  /// "Search travellers by name or Batasari ID" - while it holds
+  /// anything, the people found replace the trips below.
+  final _peopleText = TextEditingController();
+  String _people = "";
+
   @override
   void dispose() {
     _fromText.dispose();
     _toText.dispose();
+    _peopleText.dispose();
     super.dispose();
   }
 
@@ -224,50 +231,64 @@ class _ConnectScreenState extends State<ConnectScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
           children: [
-            _hero(),
+            TravellerSearchField(
+              controller: _peopleText,
+              onChanged: (value) => setState(() => _people = value),
+            ),
 
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
 
-            _kindFilter(),
-
-            const SizedBox(height: 12),
-
-            _filters(),
-
-            const SizedBox(height: 10),
-
-            _openToFilter(),
-
-            const SizedBox(height: 18),
-
-            if (trips == null)
-              const Padding(
-                padding: EdgeInsets.only(top: 40),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (_shown.isEmpty)
-              _empty()
-            else ...[
-              Text(
-                "${_shown.length} open "
-                "${_kind == "day" ? (_shown.length == 1 ? "plan" : "plans") : (_shown.length == 1 ? "trip" : "trips")}",
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              ..._shown.map(
-                (trip) =>
-                    CompanionTripCard(trip: trip, onTap: () => _openTrip(trip)),
-              ),
-            ],
+            if (_people.trim().isNotEmpty)
+              TravellerSearchResults(query: _people)
+            else
+              ..._trips(),
           ],
         ),
       ),
     );
+  }
+
+  /// The open trips, with their filters - what Connect shows when no
+  /// traveller is being searched for.
+  List<Widget> _trips() {
+    return [
+      _hero(),
+
+      const SizedBox(height: 18),
+
+      _kindFilter(),
+
+      const SizedBox(height: 12),
+
+      _filters(),
+
+      const SizedBox(height: 10),
+
+      _openToFilter(),
+
+      const SizedBox(height: 18),
+
+      if (trips == null)
+        const Padding(
+          padding: EdgeInsets.only(top: 40),
+          child: Center(child: CircularProgressIndicator()),
+        )
+      else if (_shown.isEmpty)
+        _empty()
+      else ...[
+        Text(
+          "${_shown.length} open "
+          "${_kind == "day" ? (_shown.length == 1 ? "plan" : "plans") : (_shown.length == 1 ? "trip" : "trips")}",
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+        ),
+
+        const SizedBox(height: 12),
+
+        ..._shown.map(
+          (trip) => CompanionTripCard(trip: trip, onTap: () => _openTrip(trip)),
+        ),
+      ],
+    ];
   }
 
   Widget _hero() {
