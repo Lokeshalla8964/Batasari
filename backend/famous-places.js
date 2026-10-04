@@ -54,6 +54,7 @@ const {
   readStore,
   writeStore,
   metresBetween,
+  approxLocation,
   USER_AGENT,
 } = require("./nearby.js");
 
@@ -154,7 +155,7 @@ const WORLD_HERITAGE = "Q9259";
 /// would weigh thousands of minor entries.
 const minSitelinks = (radiusKm) => (radiusKm > 150 ? 10 : 5);
 
-function sparqlFor(lat, lng, radiusKm = NEAR_RADIUS_KM) {
+function sparqlFor(lat, lng, radiusKm = NEAR_RADIUS_KM, minLinks = minSitelinks(radiusKm)) {
   const classes = KINDS.map(([q]) => `wd:${q}`).join(", ");
 
   // The optimizer is switched off so the query runs in the order
@@ -169,7 +170,7 @@ SELECT ?item ?itemLabel ?desc ?coord ?links ?image ?article ?class WHERE {
     bd:serviceParam wikibase:radius "${radiusKm}" .
   }
   ?item wikibase:sitelinks ?links .
-  FILTER(?links >= ${minSitelinks(radiusKm)})
+  FILTER(?links >= ${minLinks})
   ?article schema:about ?item ;
            schema:isPartOf <https://en.wikipedia.org/> .
   {
@@ -222,28 +223,53 @@ ORDER BY ?ordinal
 LIMIT 1`;
 }
 
-/// Up to 50 Wikidata matches for what the traveller has typed so far,
-/// kept to places in India. Wikidata's search matches the start of
-/// names, best known first, so "raj" gives Rajasthan, Rajkot,
-/// Rajahmundry, Rajgir...
-function suggestSparql(term) {
-  return `
-SELECT ?item ?itemLabel ?itemDescription ?coord ?area ?ordinal WHERE {
-  SERVICE wikibase:mwapi {
-    bd:serviceParam wikibase:api "EntitySearch" ;
-                    wikibase:endpoint "www.wikidata.org" ;
-                    mwapi:search '${term}' ;
-                    mwapi:language "en" ;
-                    mwapi:limit "50" .
-    ?item wikibase:apiOutputItem mwapi:item .
-    ?ordinal wikibase:apiOrdinal true .
-  }
-  ?item wdt:P625 ?coord ;
-        wdt:P17 wd:${INDIA_QID} .
-  OPTIONAL { ?item p:P2046/psn:P2046/wikibase:quantityAmount ?area . }
-  SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . }
+const WIKIDATA_API = "https://www.wikidata.org/w/api.php";
+
+/// Wikidata's own type-ahead search: items whose name or another name
+/// for them starts with [text] - Rajasthan, Rajkot, Raj Kapoor, Raja
+/// Ravi Varma... Two pages of 50, asked for together, because a short
+/// prefix matches far more people and films than places.
+async function searchEntities(text, signal) {
+  const page = async (offset) => {
+    const url =
+      `${WIKIDATA_API}?action=wbsearchentities&format=json&type=item` +
+      `&language=en&uselang=en&limit=50&continue=${offset}` +
+      `&search=${encodeURIComponent(text)}`;
+
+    const response = await fetch(url, { headers: { "User-Agent": USER_AGENT }, signal });
+
+    if (!response.ok) throw new Error(`Wikidata search ${response.status}`);
+
+    const json = await response.json();
+
+    return (json.search || []).map((e) => ({
+      id: e.id,
+      name: e.label || e.display?.label?.value || "",
+      description: e.description || e.display?.description?.value || null,
+    }));
+  };
+
+  const [first, second] = await Promise.all([page(0), page(50).catch(() => [])]);
+  const seen = new Set();
+
+  return [...first, ...second].filter((e) => {
+    if (!PLACE_ID.test(e.id || "") || seen.has(e.id)) return false;
+    seen.add(e.id);
+    return true;
+  });
 }
-ORDER BY ?ordinal`;
+
+/// Which of [ids] are places in India: their position, size and how
+/// many Wikipedia editions cover them.
+function placesAmongSparql(ids) {
+  return `
+SELECT ?item ?coord ?area ?links WHERE {
+  VALUES ?item { ${ids.map((id) => `wd:${id}`).join(" ")} }
+  ?item wdt:P625 ?coord ;
+        wdt:P17 wd:${INDIA_QID} ;
+        wikibase:sitelinks ?links .
+  OPTIONAL { ?item p:P2046/psn:P2046/wikibase:quantityAmount ?area . }
+}`;
 }
 
 /// One place by its Wikidata ID - the suggestion the traveller picked.
@@ -310,42 +336,69 @@ const NOT_A_DESTINATION = /railway station|metro station|bus (station|stand|depo
 
 const SUGGESTIONS = 10;
 
-/// Search matches -> up to [SUGGESTIONS] places to pick from, in
-/// Wikidata's order, each with what it is ("city in Gujarat, India").
-function shapeSuggestions(bindings) {
-  const seen = new Set();
-  const out = [];
+/// Search matches and their place rows -> up to [SUGGESTIONS] places
+/// in India to pick from, best known first ("raj": Rajasthan, Rajkot,
+/// Rajahmundry...), each with what it is ("city in Gujarat, India").
+/// Stations, airports, schools and other non-destinations are left out.
+function shapeSuggestions(matches, bindings) {
+  const rows = new Map();
 
   for (const row of bindings || []) {
     const id = lastSegment(row.item?.value);
     const point = parsePoint(row.coord?.value);
-    const name = row.itemLabel?.value || "";
-    const description = row.itemDescription?.value || null;
 
-    if (!id || seen.has(id) || !point || !inIndia(point)) continue;
-    if (!name || name === id) continue;
-    if (NOT_A_DESTINATION.test(description || "")) continue;
+    if (id && point && inIndia(point) && !rows.has(id)) {
+      rows.set(id, { point, area: row.area?.value, fame: Number(row.links?.value) || 0 });
+    }
+  }
+
+  const seen = new Set();
+  const out = [];
+
+  (matches || []).forEach((m, order) => {
+    const row = rows.get(m.id);
+
+    if (!row || !m.name || m.name === m.id) return;
+    if (NOT_A_DESTINATION.test(m.description || "")) return;
 
     // The same name and description twice is one place filed twice.
-    const twin = `${name}|${description}`.toLowerCase();
-    if (seen.has(twin)) continue;
-
-    seen.add(id);
+    const twin = `${m.name}|${m.description}`.toLowerCase();
+    if (seen.has(twin)) return;
     seen.add(twin);
 
     out.push({
-      id,
-      name,
-      description,
-      lat: point.lat,
-      lng: point.lng,
-      radiusKm: radiusForArea(row.area?.value),
+      id: m.id,
+      name: m.name,
+      description: m.description,
+      lat: row.point.lat,
+      lng: row.point.lng,
+      radiusKm: radiusForArea(row.area),
+      fame: row.fame,
+      order,
     });
+  });
 
-    if (out.length === SUGGESTIONS) break;
+  return out
+    .sort((a, b) => b.fame - a.fame || a.order - b.order)
+    .slice(0, SUGGESTIONS)
+    .map(({ fame, order, ...place }) => place);
+}
+
+/// Places in India whose names start with [text].
+async function findSuggestions(text) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+
+  try {
+    const matches = await searchEntities(text, controller.signal);
+    if (!matches.length) return [];
+
+    const bindings = await sparql(placesAmongSparql(matches.map((m) => m.id)));
+
+    return shapeSuggestions(matches, bindings);
+  } finally {
+    clearTimeout(timer);
   }
-
-  return out;
 }
 
 /// A Commons file URL from Wikidata, as a 640-pixel-wide picture and the
@@ -503,9 +556,9 @@ function rankFrom(places, lat, lng, options = {}) {
   return spread(ranked, limit);
 }
 
-async function sparql(query) {
+async function sparql(query, timeoutMs = LOOKUP_TIMEOUT_MS) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), LOOKUP_TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const response = await fetch(SPARQL_URL, {
@@ -531,6 +584,32 @@ async function sparql(query) {
   }
 }
 
+/// Nearby's Sights tab: places with a Wikipedia article within
+/// [radiusKm], the close and the well known first, in Nearby's shape.
+/// Wikidata answers in a second or two; the map servers Nearby used for
+/// sights took up to twenty. Lesser-known places count here (two
+/// Wikipedia editions), since they are around the corner.
+async function wikidataSights(lat, lng, radiusKm) {
+  const places = shapeRows(await sparql(sparqlFor(lat, lng, radiusKm, 2), 9000));
+
+  return rankFrom(places, lat, lng, { radiusKm, penaltyShare: 4, limit: 60 }).map((p) => ({
+    id: `wikidata/${p.id}`,
+    name: p.name,
+    kind: p.kind,
+    lat: p.lat,
+    lng: p.lng,
+    distanceM: metresBetween(lat, lng, p.lat, p.lng),
+    notable: true,
+    openingHours: null,
+    phone: null,
+    website: null,
+    description: p.description,
+    image: p.image,
+    imagePage: p.imagePage,
+    wikipedia: p.wikipedia,
+  }));
+}
+
 const areaKey = (lat, lng, radiusKm = NEAR_RADIUS_KM) =>
   `famous:${lat.toFixed(1)}:${lng.toFixed(1)}:${radiusKm}`;
 
@@ -545,9 +624,11 @@ async function nearestStoredArea(db, lat, lng, radiusKm, maxKm = 40) {
   if (!db) return null;
 
   try {
+    // Keys only, then the one closest list: see nearestStored in
+    // nearby.js.
     const { data } = await db
       .from("nearby_cache")
-      .select("key, body")
+      .select("key")
       .like("key", "famous:%");
 
     let best = null;
@@ -558,10 +639,18 @@ async function nearestStoredArea(db, lat, lng, radiusKm, maxKm = 40) {
 
       const km = metresBetween(lat, lng, Number(la), Number(ln)) / 1000;
 
-      if (km <= maxKm && (!best || km < best.km)) best = { km, body: row.body };
+      if (km <= maxKm && (!best || km < best.km)) best = { km, key: row.key };
     }
 
-    return best ? best.body : null;
+    if (!best) return null;
+
+    const { data: stored } = await db
+      .from("nearby_cache")
+      .select("body")
+      .eq("key", best.key)
+      .maybeSingle();
+
+    return stored ? stored.body : null;
   } catch {
     return null;
   }
@@ -681,7 +770,16 @@ function registerFamousPlaces(app) {
     const canLookUp = () => !lookupLimited(ip);
 
     const hasPosition = req.query.lat !== undefined || req.query.lng !== undefined;
-    const you = hasPosition ? { lat: Number(req.query.lat), lng: Number(req.query.lng) } : null;
+    let you = hasPosition ? { lat: Number(req.query.lat), lng: Number(req.query.lng) } : null;
+
+    // Location off and nothing searched: around the city the request
+    // comes from, said plainly in the answer.
+    const roughly =
+      !hasPosition && req.query.q === undefined && req.query.id === undefined
+        ? approxLocation(req)
+        : null;
+
+    if (roughly) you = { lat: roughly.lat, lng: roughly.lng };
 
     if (you && (!Number.isFinite(you.lat) || !Number.isFinite(you.lng))) {
       return res.status(400).json({ success: false, message: "lat and lng must be numbers." });
@@ -706,7 +804,10 @@ function registerFamousPlaces(app) {
     }
 
     if (!id && !term && !you) {
-      return res.status(400).json({ success: false, message: "lat and lng, q, or id are required." });
+      return res.status(400).json({
+        success: false,
+        message: "Turn on location to see famous places near you, or search for a place.",
+      });
     }
 
     try {
@@ -773,6 +874,7 @@ function registerFamousPlaces(app) {
           you: place ? you : null,
         }),
         radiusKm: centre.radiusKm,
+        ...(roughly ? { locatedBy: "network", around: roughly.city } : {}),
         cached: list.cached,
         ...(list.stale ? { stale: true } : {}),
         ...(list.approximate ? { approximate: true } : {}),
@@ -825,7 +927,7 @@ function registerFamousPlaces(app) {
       }
 
       try {
-        suggestions = shapeSuggestions(await sparql(suggestSparql(term)));
+        suggestions = await findSuggestions(term.replace(/\\'/g, "'"));
         remember(key, suggestions);
       } catch (error) {
         console.error("[famous] suggestions failed:", error.message);
@@ -844,9 +946,10 @@ function registerFamousPlaces(app) {
 
 module.exports = {
   registerFamousPlaces,
+  wikidataSights,
   _sparqlFor: sparqlFor,
   _searchSparql: searchSparql,
-  _suggestSparql: suggestSparql,
+  _placesAmongSparql: placesAmongSparql,
   _placeSparql: placeSparql,
   _shapeSuggestions: shapeSuggestions,
   _cleanSearch: cleanSearch,

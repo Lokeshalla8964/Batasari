@@ -308,61 +308,95 @@ test("route: a search finds the place, then its famous sights, with distance fro
   );
 });
 
-const suggestRow = (id, name, desc, lng, lat, area) => ({
+// What Wikidata's type-ahead search returns for "raj" (people and films
+// among the places), and which of them are places in India.
+const RAJ_MATCHES = [
+  { id: "Q2340", label: "Raj", description: "given name" },
+  { id: "Q1437", label: "Rajasthan", description: "state in north-western India" },
+  { id: "Q312", label: "Raj Kapoor", description: "Indian actor" },
+  { id: "Q7285", label: "Rajkot Junction railway station", description: "railway station in Gujarat" },
+  { id: "Q200016", label: "Rajkot", description: "city in Gujarat, India" },
+  { id: "Q9", label: "Rajgir", description: "city in Bihar, India" },
+  { id: "Q8", label: "Rajahmundry", description: "city in Andhra Pradesh, India" },
+];
+
+const placeRow = (id, lng, lat, links, area) => ({
   item: { value: W + id },
-  itemLabel: { value: name },
-  itemDescription: { value: desc },
   coord: { value: `Point(${lng} ${lat})` },
+  links: { value: String(links) },
   ...(area ? { area: { value: String(area) } } : {}),
 });
 
-const RAJ = [
-  suggestRow("Q1437", "Rajasthan", "state of India", 73.84, 26.57, 342239e6),
+const RAJ_PLACES = [
+  placeRow("Q1437", 73.84, 26.57, 190, 342239e6),
   // Two area values: one place, two rows.
-  suggestRow("Q1437", "Rajasthan", "state of India", 73.84, 26.57, 342240e6),
-  suggestRow("Q200016", "Rajkot", "city in Gujarat, India", 70.78, 22.3, 170e6),
-  suggestRow("Q7285", "Rajkot Junction railway station", "railway station in Gujarat", 70.8, 22.31),
-  suggestRow("Q1", "Q1", null, 70.8, 22.31),
-  suggestRow("Q9", "Rajgir", "city in Bihar, India", 85.42, 25.03),
+  placeRow("Q1437", 73.84, 26.57, 190, 342240e6),
+  placeRow("Q7285", 70.8, 22.31, 6),
+  placeRow("Q200016", 70.78, 22.3, 80, 170e6),
+  placeRow("Q9", 85.42, 25.03, 40),
+  placeRow("Q8", 81.78, 17.0, 55),
 ];
 
-test("suggestions: places in India to pick from, in search order, without stations", () => {
-  const places = famous._shapeSuggestions(RAJ);
+const asMatches = (list) => list.map((m) => ({ id: m.id, name: m.label, description: m.description }));
 
-  assert.deepEqual(places.map((p) => p.name), ["Rajasthan", "Rajkot", "Rajgir"]);
+test("suggestions: places in India to pick from, best known first, without stations", () => {
+  const places = famous._shapeSuggestions(asMatches(RAJ_MATCHES), RAJ_PLACES);
+
+  assert.deepEqual(places.map((p) => p.name), ["Rajasthan", "Rajkot", "Rajahmundry", "Rajgir"]);
   assert.equal(places[0].radiusKm, 250);
   assert.equal(places[1].description, "city in Gujarat, India");
-  assert.equal(places[2].radiusKm, 50);
+  assert.equal(places[3].radiusKm, 50);
+  assert.ok(!("fame" in places[0]));
 
-  const q = famous._suggestSparql(famous._cleanSearch("raj"));
-  assert.match(q, /mwapi:search 'raj'/);
-  assert.match(q, /mwapi:limit "50"/);
+  const q = famous._placesAmongSparql(["Q1437", "Q8"]);
+  assert.match(q, /VALUES \?item \{ wd:Q1437 wd:Q8 \}/);
   assert.match(famous._placeSparql("Q1437"), /VALUES \?item \{ wd:Q1437 \}/);
 });
 
-test("route: suggestions are cached at the edge and limited to real input", async () => {
-  let calls = 0;
+// Wikidata faked: the type-ahead search (two pages), then the place query.
+function fakeWikidata(matches, places, log = []) {
+  return async (url, opts) => {
+    const u = String(url);
 
-  await withRoute(
-    async () => {
-      calls++;
-      return new Response(JSON.stringify({ results: { bindings: RAJ } }), { status: 200 });
-    },
-    async (base, get) => {
-      const res = await get(`${base}/api/places/suggest?q=raj`);
-      const body = await res.json();
-
-      assert.equal(res.status, 200);
-      assert.deepEqual(body.places.map((p) => p.id), ["Q1437", "Q200016", "Q9"]);
-      assert.match(res.headers.get("cache-control"), /s-maxage=86400/);
-
-      await get(`${base}/api/places/suggest?q=RAJ`);
-      assert.equal(calls, 1);
-
-      assert.equal((await get(`${base}/api/places/suggest?q=r`)).status, 400);
-      assert.equal((await get(`${base}/api/places/suggest`)).status, 400);
+    if (u.startsWith("https://www.wikidata.org/w/api.php")) {
+      const offset = Number(new URL(u).searchParams.get("continue"));
+      log.push(`search ${new URL(u).searchParams.get("search")} @${offset}`);
+      return new Response(JSON.stringify({ search: offset === 0 ? matches : [] }), { status: 200 });
     }
-  );
+
+    log.push("places");
+    return new Response(JSON.stringify({ results: { bindings: places } }), { status: 200 });
+  };
+}
+
+test("route: suggestions are cached at the edge and limited to real input", async () => {
+  const log = [];
+
+  await withRoute(fakeWikidata(RAJ_MATCHES, RAJ_PLACES, log), async (base, get) => {
+    const res = await get(`${base}/api/places/suggest?q=raj`);
+    const body = await res.json();
+
+    assert.equal(res.status, 200);
+    assert.deepEqual(body.places.map((p) => p.id), ["Q1437", "Q200016", "Q8", "Q9"]);
+    assert.match(res.headers.get("cache-control"), /s-maxage=86400/);
+
+    await get(`${base}/api/places/suggest?q=RAJ`);
+    assert.deepEqual(log, ["search raj @0", "search raj @50", "places"]);
+
+    assert.equal((await get(`${base}/api/places/suggest?q=r`)).status, 400);
+    assert.equal((await get(`${base}/api/places/suggest`)).status, 400);
+  });
+});
+
+test("route: a name with an apostrophe is searched as typed", async () => {
+  const log = [];
+
+  await withRoute(fakeWikidata([], [], log), async (base, get) => {
+    const body = await (await get(`${base}/api/places/suggest?q=${encodeURIComponent("Coorg's")}`)).json();
+
+    assert.deepEqual(body.places, []);
+    assert.equal(log[0], "search Coorg's @0");
+  });
 });
 
 test("route: a picked suggestion is looked up by its id", async () => {
@@ -455,7 +489,7 @@ test("nearby: a server that fails at once hands over to the next straight away",
   );
 });
 
-test("nearby: a slow server gets company after 7 seconds, first answer wins", async () => {
+test("nearby: a slow server gets company after 2.5 seconds, first answer wins", async () => {
   await withServers(
     [() => {}, answer("from second")],
     async () => {
@@ -464,7 +498,7 @@ test("nearby: a slow server gets company after 7 seconds, first answer wins", as
       const took = Date.now() - t;
 
       assert.equal(elements[0].tags.name, "from second");
-      assert.ok(took >= 6900 && took < 9000, `took ${took} ms`);
+      assert.ok(took >= 2400 && took < 4000, `took ${took} ms`);
     }
   );
 });
@@ -488,4 +522,129 @@ test("nearby: every server failing is reported, not hung on", async () => {
   await withServers([fail, fail, fail], async () => {
     await assert.rejects(nearby._overpass("[out:json];"), /504/);
   });
+});
+
+// ------------------------------------------------------------
+// Nearby route: Sights from Wikidata, location off
+// ------------------------------------------------------------
+
+async function withNearby(fakeFetch, fn) {
+  const realFetch = global.fetch;
+  const env = { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
+  delete process.env.SUPABASE_URL;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  delete require.cache[require.resolve("../nearby.js")];
+  delete require.cache[require.resolve("../famous-places.js")];
+  const { registerNearby } = require("../nearby.js");
+  const { registerFamousPlaces } = require("../famous-places.js");
+
+  const app = express();
+  registerNearby(app);
+  registerFamousPlaces(app);
+  const server = await serve(app);
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  global.fetch = (url, opts) =>
+    String(url).startsWith(base) ? realFetch(url, opts) : fakeFetch(String(url), opts);
+
+  try {
+    await fn(base, realFetch);
+  } finally {
+    global.fetch = realFetch;
+    server.close();
+    if (env.url) process.env.SUPABASE_URL = env.url;
+    if (env.key) process.env.SUPABASE_SERVICE_ROLE_KEY = env.key;
+  }
+}
+
+const isOverpass = (url) => /interpreter/.test(url);
+
+// Ten Wikipedia sights around Charminar.
+const OLD_CITY = [
+  row("Q1771696", "Charminar", 78.4746, 17.3616, 51, "Q32815"),
+  row("Q536288", "Mecca Masjid", 78.4733, 17.3605, 21, "Q32815"),
+  row("Q1864572", "Salar Jung Museum", 78.4803, 17.3714, 26, "Q33506"),
+  row("Q2263539", "Falaknuma Palace", 78.4675, 17.331, 17, "Q16560"),
+  row("Q3275994", "Hussain Sagar", 78.4739, 17.4222, 19, "Q23397"),
+  row("Q4704598", "St Joseph's Cathedral", 78.473, 17.393, 11, "Q16970"),
+  row("Q3764957", "Birla Science Museum", 78.4706, 17.4033, 9, "Q33506"),
+  row("Q4653501", "State Archaeology Museum", 78.4867, 17.385, 11, "Q33506"),
+  row("Q7573247", "Spanish Mosque", 78.4726, 17.4438, 14, "Q32815"),
+  row("Q4984164", "Buddha Statue of Hyderabad", 78.475, 17.4156, 11, "Q4989906"),
+];
+
+test("nearby route: Sights come from Wikidata alone when there are enough", async () => {
+  const asked = [];
+
+  await withNearby(
+    async (url) => {
+      asked.push(isOverpass(url) ? "map" : "wikidata");
+      return new Response(JSON.stringify({ results: { bindings: OLD_CITY } }), { status: 200 });
+    },
+    async (base, get) => {
+      const body = await (await get(`${base}/api/nearby?lat=17.3616&lng=78.4746&category=sights`)).json();
+
+      assert.equal(body.success, true);
+      assert.equal(body.places[0].name, "Charminar");
+      assert.equal(body.places[0].id, "wikidata/Q1771696");
+      assert.ok(body.places[0].distanceM < 100);
+      assert.equal(body.attribution, "Places: Wikidata");
+      assert.deepEqual(asked, ["wikidata"]);
+    }
+  );
+});
+
+test("nearby route: few Wikipedia sights get the map's places added below", async () => {
+  await withNearby(
+    async (url) => {
+      if (isOverpass(url)) {
+        return new Response(JSON.stringify({
+          elements: [
+            { type: "node", id: 1, lat: 17.1, lon: 78.1, tags: { name: "Village Lake View", tourism: "viewpoint" } },
+            { type: "node", id: 2, lat: 17.1, lon: 78.1, tags: { name: "Charminar", tourism: "attraction" } },
+          ],
+        }), { status: 200 });
+      }
+
+      return new Response(JSON.stringify({ results: { bindings: OLD_CITY.slice(0, 1) } }), { status: 200 });
+    },
+    async (base, get) => {
+      const body = await (await get(`${base}/api/nearby?lat=17.36&lng=78.47&category=sights`)).json();
+
+      assert.deepEqual(body.places.map((p) => p.name), ["Charminar", "Village Lake View"]);
+      assert.match(body.attribution, /OpenStreetMap/);
+    }
+  );
+});
+
+test("nearby route: location off means places around the network's city, said so", async () => {
+  await withNearby(
+    async () => new Response(JSON.stringify({ results: { bindings: OLD_CITY } }), { status: 200 }),
+    async (base, get) => {
+      const headers = {
+        "x-vercel-ip-country": "IN",
+        "x-vercel-ip-city": "Hyderabad",
+        "x-vercel-ip-latitude": "17.385",
+        "x-vercel-ip-longitude": "78.4867",
+      };
+
+      const near = await (await get(`${base}/api/nearby?category=sights`, { headers })).json();
+      assert.equal(near.locatedBy, "network");
+      assert.equal(near.around, "Hyderabad");
+      assert.ok(near.places.length > 0);
+
+      const famousNear = await (await get(`${base}/api/places/famous`, { headers })).json();
+      assert.equal(famousNear.locatedBy, "network");
+      assert.equal(famousNear.around, "Hyderabad");
+
+      // Outside India, or no network location at all: ask for location.
+      const abroad = await get(`${base}/api/nearby?category=sights`, {
+        headers: { ...headers, "x-vercel-ip-country": "US" },
+      });
+      assert.equal(abroad.status, 400);
+      assert.match((await abroad.json()).message, /Turn on location/);
+      assert.equal((await get(`${base}/api/places/famous`)).status, 400);
+    }
+  );
 });

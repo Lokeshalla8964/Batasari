@@ -42,7 +42,7 @@ const OVERPASS_SERVERS = [
 // whichever answers first wins. One slow server used to spend the whole
 // budget on its own, so nothing but places already cached around
 // Hyderabad loaded - Mumbai and Chennai got "unavailable".
-const HEDGE_AFTER_MS = 7000;
+const HEDGE_AFTER_MS = 2500;
 
 const USER_AGENT = "Batasari/1.0 (support@batasariapp.com)";
 
@@ -111,9 +111,12 @@ async function nearestStored(db, category, lat, lng, maxMetres = 8000) {
   if (!db) return null;
 
   try {
+    // Keys only: the stored lists are large, and only the closest one
+    // is needed. Reading every body made each lookup slower as the
+    // cache grew.
     const { data } = await db
       .from("nearby_cache")
-      .select("key, body")
+      .select("key")
       .like("key", `${category}:%`);
 
     let best = null;
@@ -123,11 +126,20 @@ async function nearestStored(db, category, lat, lng, maxMetres = 8000) {
       const d = metresBetween(lat, lng, Number(la), Number(ln));
 
       if (d <= maxMetres && (!best || d < best.d)) {
-        best = { d, body: row.body };
+        best = { d, key: row.key };
       }
     }
 
     if (!best) return null;
+
+    const { data: stored } = await db
+      .from("nearby_cache")
+      .select("body")
+      .eq("key", best.key)
+      .maybeSingle();
+
+    if (!stored) return null;
+    best.body = stored.body;
 
     const places = (best.body.places || [])
       .map((p) => ({ ...p, distanceM: metresBetween(lat, lng, p.lat, p.lng) }))
@@ -188,7 +200,9 @@ function queryFor(category, lat, lng, radius) {
     ],
   };
 
-  return `[out:json][timeout:22];(${(parts[category] || parts.sights).join("")});out center tags 120;`;
+  // 80 places are plenty for a list; asking for fewer is what keeps a
+  // busy city centre's food query quick.
+  return `[out:json][timeout:12];(${(parts[category] || parts.sights).join("")});out center tags 80;`;
 }
 
 function kindOf(tags) {
@@ -361,6 +375,36 @@ function overpass(query) {
   });
 }
 
+/// Where a request comes from, roughly: the city Vercel works out from
+/// the network address. For a traveller who has location off - so the
+/// screen shows places around their city instead of nothing. Only in
+/// India; mobile networks can place someone in the wrong city, so the
+/// app says it is approximate and offers to turn location on.
+function approxLocation(req) {
+  const h = req.headers || {};
+
+  if (String(h["x-vercel-ip-country"] || "").toUpperCase() !== "IN") return null;
+
+  const lat = Number(h["x-vercel-ip-latitude"]);
+  const lng = Number(h["x-vercel-ip-longitude"]);
+
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+
+  let city = null;
+
+  try {
+    city = decodeURIComponent(String(h["x-vercel-ip-city"] || "")) || null;
+  } catch {
+    city = null;
+  }
+
+  return { lat, lng, city };
+}
+
+// A Sights answer with at least this many Wikipedia places is complete;
+// fewer (a village, a highway) and the map's places are added below.
+const ENOUGH_SIGHTS = 8;
+
 function cacheKey(category, lat, lng, radius) {
   return `${category}:${lat.toFixed(2)}:${lng.toFixed(2)}:${radius}`;
 }
@@ -369,13 +413,27 @@ function registerNearby(app) {
   const db = makeStore();
 
   app.get("/api/nearby", async (req, res) => {
-    const lat = Number(req.query.lat);
-    const lng = Number(req.query.lng);
+    let lat = Number(req.query.lat);
+    let lng = Number(req.query.lng);
     const category = String(req.query.category || "sights");
+
+    // Location off: around the city the request comes from.
+    const roughly =
+      req.query.lat === undefined && req.query.lng === undefined ? approxLocation(req) : null;
+
+    if (roughly) {
+      lat = roughly.lat;
+      lng = roughly.lng;
+    }
+
+    const where = roughly ? { locatedBy: "network", around: roughly.city } : {};
 
     if (!Number.isFinite(lat) || !Number.isFinite(lng) ||
         Math.abs(lat) > 90 || Math.abs(lng) > 180) {
-      return res.status(400).json({ success: false, message: "lat and lng are required." });
+      return res.status(400).json({
+        success: false,
+        message: "Turn on location to see places near you.",
+      });
     }
 
     if (!DEFAULT_RADIUS[category]) {
@@ -393,14 +451,14 @@ function registerNearby(app) {
     let hit = cache.get(key);
 
     if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
-      return res.json({ success: true, cached: true, ...hit.body });
+      return res.json({ success: true, cached: true, ...hit.body, ...where });
     }
 
     const stored = await readStore(db, key);
 
     if (stored && Date.now() - stored.at < STORE_TTL_MS) {
       cache.set(key, stored);
-      return res.json({ success: true, cached: true, ...stored.body });
+      return res.json({ success: true, cached: true, ...stored.body, ...where });
     }
 
     hit = hit || stored;
@@ -412,18 +470,49 @@ function registerNearby(app) {
       const close = await nearestStored(db, category, lat, lng, 3000);
 
       if (close) {
-        return res.json({ success: true, cached: true, ...close });
+        return res.json({ success: true, cached: true, ...close, ...where });
       }
     }
 
     try {
-      const elements = await overpass(queryFor(category, lat, lng, radius));
+      const started = Date.now();
+      let places = [];
+      let usedMap = false;
+
+      if (category === "sights") {
+        // Required here, not at the top: famous-places.js requires this
+        // file, and by the first request both have finished loading.
+        const { wikidataSights } = require("./famous-places.js");
+
+        places = await wikidataSights(lat, lng, radius / 1000).catch((error) => {
+          console.error("[nearby] wikidata sights failed:", error.message);
+          return [];
+        });
+      }
+
+      if (category !== "sights" || places.length < ENOUGH_SIGHTS) {
+        try {
+          const fromMap = shape(await overpass(queryFor(category, lat, lng, radius)), lat, lng);
+          const named = new Set(places.map((p) => p.name.toLowerCase()));
+
+          places = [...places, ...fromMap.filter((p) => !named.has(p.name.toLowerCase()))].slice(0, 60);
+          usedMap = true;
+        } catch (error) {
+          // A few Wikipedia sights beat an error.
+          if (!places.length) throw error;
+          console.error("[nearby] map lookup failed, answering with sights:", error.message);
+        }
+      }
+
+      console.log(`[nearby] ${category}: ${places.length} places in ${Date.now() - started} ms`);
 
       const body = {
         category,
         radius,
-        places: shape(elements, lat, lng),
-        attribution: "© OpenStreetMap contributors",
+        places,
+        attribution: usedMap
+          ? (category === "sights" ? "Places: Wikidata and © OpenStreetMap contributors" : "© OpenStreetMap contributors")
+          : "Places: Wikidata",
       };
 
       if (cache.size >= CACHE_MAX) {
@@ -433,20 +522,20 @@ function registerNearby(app) {
       cache.set(key, { at: Date.now(), body });
       writeStore(db, key, body);
 
-      return res.json({ success: true, cached: false, ...body });
+      return res.json({ success: true, cached: false, ...body, ...where });
     } catch (error) {
       console.error("[nearby] lookup failed:", error.message);
 
       // A stale answer beats none for someone standing somewhere
       // unfamiliar looking for a hospital.
       if (hit) {
-        return res.json({ success: true, cached: true, stale: true, ...hit.body });
+        return res.json({ success: true, cached: true, stale: true, ...hit.body, ...where });
       }
 
       const near = await nearestStored(db, category, lat, lng);
 
       if (near) {
-        return res.json({ success: true, cached: true, ...near });
+        return res.json({ success: true, cached: true, ...near, ...where });
       }
 
       return res.status(502).json({
@@ -465,6 +554,7 @@ module.exports = {
   readStore,
   writeStore,
   metresBetween,
+  approxLocation,
   USER_AGENT,
   _shape: shape,
   _queryFor: queryFor,
