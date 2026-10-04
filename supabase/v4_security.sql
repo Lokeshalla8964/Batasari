@@ -18,6 +18,7 @@
 --     storage.
 --   * Verification selfies are deleted as soon as staff decide, and
 --     the decision records who made it.
+--   * Travellers can turn off being found by name (profiles.searchable).
 --   * Chat safety, "reviewed when reported":
 --       - every new chat opens with a notice that chats are monitored
 --         for safety and reviewed when someone reports them;
@@ -355,5 +356,19 @@ create policy verifications_read_own_or_staff on storage.objects
       )
     )
   );
+
+-- ------------------------------------------------------------
+-- FINDING TRAVELLERS
+-- ------------------------------------------------------------
+--
+-- Connect's search finds travellers by name or by the Batasari ID on
+-- their profile (backend/travellers.js). "Let others find me by name"
+-- in Privacy & Security turns the name search off for that person; a
+-- shared Batasari ID still finds them.
+
+alter table public.profiles
+  add column if not exists searchable boolean not null default true;
+
+grant select (searchable), update (searchable) on public.profiles to authenticated;
 
 select 'Batasari v4 security ready' as done;

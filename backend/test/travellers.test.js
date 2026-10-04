@@ -55,7 +55,7 @@ function fakeDb(tables, log) {
   };
 }
 
-async function withFind(tables, fn) {
+async function withFind(tables, fn, path = "find", param = "id") {
   const alerts = require("../alerts.js");
   const real = alerts.serviceClient;
   const log = [];
@@ -67,9 +67,9 @@ async function withFind(tables, fn) {
   const app = express();
   registerTravellers(app);
   const server = await new Promise((r) => { const s = app.listen(0, () => r(s)); });
-  const base = `http://127.0.0.1:${server.address().port}/api/travellers/find`;
+  const base = `http://127.0.0.1:${server.address().port}/api/travellers/${path}`;
   const get = (q, token = "good") =>
-    fetch(`${base}?id=${q}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    fetch(`${base}?${param}=${encodeURIComponent(q)}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
 
   try {
     await fn(get, log);
@@ -93,6 +93,7 @@ test("route: finds the traveller, with only what a trip card shows", async () =>
       id: LOKI, batasariId: "4F3A9C21", name: "loki", photo: null,
       homeCity: "Hyderabad", verified: true, isYou: false,
     });
+    assert.ok(!("email" in body.traveller) && !("phone" in body.traveller));
 
     const profileQuery = log.find((q) => q.table === "profiles");
     assert.deepEqual(profileQuery.calls.slice(1, 3), [
@@ -104,11 +105,11 @@ test("route: finds the traveller, with only what a trip card shows", async () =>
 });
 
 test("route: blocked either way, or suspended, is not found", async () => {
-  await withFind({ profiles: [LOKI_ROW], user_blocks: [{ blocker_id: LOKI }] }, async (get) => {
+  await withFind({ profiles: [LOKI_ROW], user_blocks: [{ blocker_id: LOKI, blocked_id: ME }] }, async (get) => {
     assert.equal((await get("4F3A9C21")).status, 404);
   });
 
-  await withFind({ profiles: [LOKI_ROW], user_suspensions: [{ ends_at: null }] }, async (get) => {
+  await withFind({ profiles: [LOKI_ROW], user_suspensions: [{ user_id: LOKI }] }, async (get) => {
     assert.equal((await get("4F3A9C21")).status, 404);
   });
 });
@@ -130,5 +131,57 @@ test("route: more than 10 searches a minute are refused", async () => {
   await withFind({ profiles: [LOKI_ROW] }, async (get) => {
     for (let i = 0; i < 10; i++) assert.equal((await get("4F3A9C21")).status, 200);
     assert.equal((await get("4F3A9C21")).status, 429);
+  });
+});
+
+// ------------------------------------------------------------
+// The search box: by name or by Batasari ID
+// ------------------------------------------------------------
+
+const search = (tables, fn) => withFind(tables, fn, "search", "q");
+
+test("names are kept to letters, spaces and . ' -", () => {
+  const { _cleanName } = require("../travellers.js");
+
+  assert.equal(_cleanName("  Ravi  Kumar "), "Ravi Kumar");
+  assert.equal(_cleanName("ra%vi_,(x)"), "ra vi x");
+  assert.equal(_cleanName("రవి"), "రవి");
+  assert.equal(_cleanName("O'Brien-Smith"), "O'Brien-Smith");
+});
+
+test("search: a name finds people who allow it, verified first", async () => {
+  await search({ profiles: [LOKI_ROW] }, async (get, log) => {
+    const body = await (await get("lok")).json();
+
+    assert.equal(body.matchedBy, "name");
+    assert.deepEqual(body.travellers.map((t) => t.name), ["loki"]);
+
+    const q = log.find((x) => x.table === "profiles").calls;
+    assert.deepEqual(q.find((c) => c[0] === "ilike"), ["ilike", "full_name", "%lok%"]);
+    assert.deepEqual(q.find((c) => c[0] === "eq"), ["eq", "searchable", true]);
+    assert.deepEqual(q.find((c) => c[0] === "limit"), ["limit", 20]);
+  });
+});
+
+test("search: a Batasari ID finds its owner without the name opt-out", async () => {
+  await search({ profiles: [LOKI_ROW] }, async (get, log) => {
+    const body = await (await get("4F3A9C21")).json();
+
+    assert.equal(body.matchedBy, "id");
+    assert.equal(body.travellers[0].id, LOKI);
+    assert.ok(!log.find((x) => x.table === "profiles").calls.some((c) => c[0] === "eq" && c[1] === "searchable"));
+  });
+});
+
+test("search: blocked people never appear; too short is refused", async () => {
+  await search({ profiles: [LOKI_ROW], user_blocks: [{ blocker_id: ME, blocked_id: LOKI }] }, async (get) => {
+    const body = await (await get("loki")).json();
+    assert.deepEqual(body.travellers, []);
+  });
+
+  await search({ profiles: [] }, async (get) => {
+    assert.equal((await get("lo")).status, 400);
+    assert.equal((await get("%%%")).status, 400);
+    assert.equal((await get("loki", null)).status, 401);
   });
 });

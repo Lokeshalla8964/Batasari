@@ -1,6 +1,17 @@
 // ============================================================
-// FIND A TRAVELLER BY THEIR BATASARI ID
+// FIND TRAVELLERS - BY BATASARI ID OR BY NAME
 // ============================================================
+//
+// GET /api/travellers/search?q=ravi        (or q=0B82B945)
+//   Authorization: Bearer <the caller's sign-in token>
+//   The search box on Connect. Eight letters and numbers are tried as a
+//   Batasari ID first; anything else (at least 3 letters) searches
+//   names. Up to 20 travellers, verified first.
+//
+//   Name search only finds people who allow it: "Let others find me by
+//   name" (profiles.searchable, on unless turned off, in Profile ->
+//   Privacy & Security). A Batasari ID always finds its owner - someone
+//   who shares their ID wants to be found.
 //
 // GET /api/travellers/find?id=4F3A9C21
 //   Authorization: Bearer <the caller's sign-in token>
@@ -40,6 +51,13 @@ function cleanShortId(raw) {
   return SHORT_ID.test(short) ? short : null;
 }
 
+/// Exactly a Batasari ID (8 letters and numbers) or a full account
+/// number - not a longer word that merely starts like one.
+function looksLikeId(raw) {
+  const compact = String(raw || "").trim().replace(/^#/, "").replace(/[\s-]/g, "");
+  return /^[0-9a-f]{8}$/i.test(compact) || /^[0-9a-f]{32}$/i.test(compact);
+}
+
 const WINDOW_MS = 60 * 1000;
 const PER_WINDOW = 10;
 const lookups = new Map();
@@ -60,21 +78,141 @@ function limited(userId) {
   return hits.length > PER_WINDOW;
 }
 
-function registerTravellers(app) {
-  app.get("/api/travellers/find", async (req, res) => {
-    const shortId = cleanShortId(req.query.id);
+/// Signs the caller in from the Authorization header and applies the
+/// rate limit. Returns their user ID, or sends the error and returns
+/// null.
+async function caller(req, res, db) {
+  const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
 
-    if (!shortId) {
+  if (!token) {
+    res.status(401).json({ success: false, message: "Sign in to find travellers." });
+    return null;
+  }
+
+  const { data, error } = await db.auth.getUser(token);
+
+  if (error || !data?.user?.id) {
+    res.status(401).json({ success: false, message: "Sign in to find travellers." });
+    return null;
+  }
+
+  if (limited(data.user.id)) {
+    res.status(429).json({ success: false, message: "Too many searches. Try again in a minute." });
+    return null;
+  }
+
+  return data.user.id;
+}
+
+/// Of [people], those the caller may see: not blocked either way, not
+/// suspended right now.
+async function visibleTo(db, me, people) {
+  const others = people.filter((p) => p.id !== me).map((p) => p.id);
+  if (!others.length) return people;
+
+  const [{ data: blocks }, { data: suspensions }] = await Promise.all([
+    db
+      .from("user_blocks")
+      .select("blocker_id, blocked_id")
+      .or(`blocker_id.eq.${me},blocked_id.eq.${me}`),
+    db
+      .from("user_suspensions")
+      .select("user_id")
+      .in("user_id", others)
+      .is("lifted_at", null)
+      .or(`ends_at.is.null,ends_at.gt.${new Date().toISOString()}`),
+  ]);
+
+  const hidden = new Set();
+
+  for (const b of blocks || []) hidden.add(b.blocker_id === me ? b.blocked_id : b.blocker_id);
+  for (const s of suspensions || []) hidden.add(s.user_id);
+
+  return people.filter((p) => p.id === me || !hidden.has(p.id));
+}
+
+/// What a search shows of a traveller: what a trip card already shows.
+function card(person, me) {
+  const photo = /^https:\/\//i.test(String(person.profile_image_url || "")) ? person.profile_image_url : null;
+
+  return {
+    id: person.id,
+    batasariId: person.id.replace(/-/g, "").slice(0, 8).toUpperCase(),
+    name: (person.full_name || "").trim() || "Traveller",
+    photo,
+    homeCity: (person.home_city || "").trim() || null,
+    verified: Boolean(person.is_verified),
+    isYou: person.id === me,
+  };
+}
+
+const CARD_COLUMNS = "id, full_name, profile_image_url, home_city, is_verified";
+const NAME_MIN = 3;
+const NAME_RESULTS = 20;
+
+/// A name as typed, kept to letters (any script), spaces and . ' - so
+/// nothing in it can act as a search pattern or filter syntax.
+function cleanName(raw) {
+  return String(raw || "")
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{M} .'-]/gu, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 40);
+}
+
+/// Profiles whose name contains [name], among those who allow it. Until
+/// supabase/v4_security.sql adds profiles.searchable, everyone is
+/// searchable (the column defaults to true).
+async function byName(db, name) {
+  const query = (withOptOut) => {
+    let q = db
+      .from("profiles")
+      .select(CARD_COLUMNS)
+      .ilike("full_name", `%${name}%`)
+      .order("is_verified", { ascending: false })
+      .order("full_name", { ascending: true })
+      .limit(NAME_RESULTS);
+
+    if (withOptOut) q = q.eq("searchable", true);
+    return q;
+  };
+
+  let { data, error } = await query(true);
+
+  if (error && (error.code === "42703" || error.code === "PGRST204" || /searchable/.test(error.message || ""))) {
+    ({ data, error } = await query(false));
+  }
+
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+
+async function byShortId(db, shortId) {
+  const [low, high] = idRange(shortId);
+
+  const { data, error } = await db
+    .from("profiles")
+    .select(CARD_COLUMNS)
+    .gte("id", low)
+    .lte("id", high)
+    .limit(2);
+
+  if (error) throw new Error(error.message);
+  return data || [];
+}
+
+function registerTravellers(app) {
+  app.get("/api/travellers/search", async (req, res) => {
+    const raw = String(req.query.q || "");
+    const shortId = cleanShortId(raw);
+    const name = cleanName(raw);
+
+    if (!shortId && name.replace(/[ .'-]/g, "").length < NAME_MIN) {
       return res.status(400).json({
         success: false,
-        message: "A Batasari ID is 8 letters and numbers, like 4F3A9C21.",
+        message: "Type at least 3 letters of a name, or a Batasari ID like 0B82B945.",
       });
-    }
-
-    const token = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-
-    if (!token) {
-      return res.status(401).json({ success: false, message: "Sign in to find travellers." });
     }
 
     const db = serviceClient();
@@ -82,81 +220,87 @@ function registerTravellers(app) {
       return res.status(500).json({ success: false, message: "Server not configured." });
     }
 
-    const { data: caller, error: authErr } = await db.auth.getUser(token);
+    const me = await caller(req, res, db);
+    if (!me) return;
 
-    if (authErr || !caller?.user?.id) {
-      return res.status(401).json({ success: false, message: "Sign in to find travellers." });
-    }
+    try {
+      let people = [];
+      let matchedBy = "name";
 
-    const me = caller.user.id;
+      // An ID that belongs to someone finds them; a name that happens to
+      // look like one ("deadbeef") falls through to the name search.
+      if (shortId && looksLikeId(raw)) {
+        people = await byShortId(db, shortId);
+        if (people.length) matchedBy = "id";
+      }
 
-    if (limited(me)) {
-      return res.status(429).json({ success: false, message: "Too many searches. Try again in a minute." });
-    }
+      if (!people.length && name.replace(/[ .'-]/g, "").length >= NAME_MIN) {
+        people = await byName(db, name);
+      }
 
-    const notFound = () =>
-      res.status(404).json({ success: false, message: "No traveller has that Batasari ID. Check it and try again." });
+      people = await visibleTo(db, me, people);
 
-    const [low, high] = idRange(shortId);
-
-    const { data: matches, error } = await db
-      .from("profiles")
-      .select("id, full_name, profile_image_url, home_city, is_verified")
-      .gte("id", low)
-      .lte("id", high)
-      .limit(2);
-
-    if (error) {
+      return res.json({
+        success: true,
+        matchedBy,
+        travellers: people.map((p) => card(p, me)),
+      });
+    } catch (error) {
       return res.status(500).json({ success: false, message: error.message });
     }
+  });
 
-    // Two accounts sharing the first 8 characters is about a one in a
-    // thousand chance with 100,000 travellers; ask for the full ID then.
-    if (matches?.length === 2) {
-      return res.status(409).json({
+  // The same lookup for an ID alone, answering one traveller.
+  app.get("/api/travellers/find", async (req, res) => {
+    const shortId = cleanShortId(req.query.id);
+
+    if (!shortId) {
+      return res.status(400).json({
         success: false,
-        message: "More than one traveller starts with that ID. Ask them for their full ID.",
+        message: "A Batasari ID is 8 letters and numbers, like 0B82B945.",
       });
     }
 
-    const person = matches?.[0];
-    if (!person) return notFound();
-
-    if (person.id !== me) {
-      const [{ data: blocks }, { data: suspensions }] = await Promise.all([
-        db
-          .from("user_blocks")
-          .select("blocker_id")
-          .or(`and(blocker_id.eq.${me},blocked_id.eq.${person.id}),and(blocker_id.eq.${person.id},blocked_id.eq.${me})`)
-          .limit(1),
-        db
-          .from("user_suspensions")
-          .select("ends_at")
-          .eq("user_id", person.id)
-          .is("lifted_at", null)
-          .or(`ends_at.is.null,ends_at.gt.${new Date().toISOString()}`)
-          .limit(1),
-      ]);
-
-      // Blocked either way, or suspended: as if there were no such ID.
-      if (blocks?.length || suspensions?.length) return notFound();
+    const db = serviceClient();
+    if (!db) {
+      return res.status(500).json({ success: false, message: "Server not configured." });
     }
 
-    const photo = /^https:\/\//i.test(String(person.profile_image_url || "")) ? person.profile_image_url : null;
+    const me = await caller(req, res, db);
+    if (!me) return;
 
-    return res.json({
-      success: true,
-      traveller: {
-        id: person.id,
-        batasariId: shortId.toUpperCase(),
-        name: (person.full_name || "").trim() || "Traveller",
-        photo,
-        homeCity: (person.home_city || "").trim() || null,
-        verified: Boolean(person.is_verified),
-        isYou: person.id === me,
-      },
-    });
+    try {
+      const matches = await byShortId(db, shortId);
+
+      // Two accounts sharing the first 8 characters is about a one in a
+      // thousand chance with 100,000 travellers; ask for the full ID then.
+      if (matches.length === 2) {
+        return res.status(409).json({
+          success: false,
+          message: "More than one traveller starts with that ID. Ask them for their full ID.",
+        });
+      }
+
+      const [person] = await visibleTo(db, me, matches);
+
+      // Blocked either way, or suspended: as if there were no such ID.
+      if (!person) {
+        return res.status(404).json({
+          success: false,
+          message: "No traveller has that Batasari ID. Check it and try again.",
+        });
+      }
+
+      return res.json({ success: true, traveller: card(person, me) });
+    } catch (error) {
+      return res.status(500).json({ success: false, message: error.message });
+    }
   });
 }
 
-module.exports = { registerTravellers, _cleanShortId: cleanShortId, _idRange: idRange };
+module.exports = {
+  registerTravellers,
+  _cleanShortId: cleanShortId,
+  _cleanName: cleanName,
+  _idRange: idRange,
+};
