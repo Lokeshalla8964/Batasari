@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/india_places.dart';
 import '../screens/explore/place_trips_screen.dart';
+import '../services/famous_places_service.dart';
 import '../services/place_service.dart';
 import '../theme/app_theme.dart';
+import 'famous_places.dart';
 
 void _openPlace(BuildContext context, String place) {
   Navigator.push(
@@ -109,31 +113,220 @@ class _TrendingPlacesRowState extends State<TrendingPlacesRow> {
   }
 }
 
-/// "Places in India" matching a search - any city or place, not only
-/// the ones with a full guide. Tapping one shows who's going there.
-class PlaceSuggestionList extends StatelessWidget {
+/// Places in India matching a search, as each letter is typed - from
+/// the app's own list of about 4,000, so they appear at once ("ra":
+/// Rajasthan, Raipur, Ranchi, Rameswaram...). Only when that list knows
+/// almost nothing by the name is the server asked as well. Tapping one
+/// opens it: its famous sights, and who's going there.
+///
+/// When nothing at all matches and the screen has nothing else to show
+/// ([otherResults] false), this says so.
+class PlaceSuggestionList extends StatefulWidget {
   const PlaceSuggestionList({
     super.key,
     required this.query,
     this.padding = EdgeInsets.zero,
+    this.otherResults = false,
   });
 
   final String query;
   final EdgeInsets padding;
+  final bool otherResults;
+
+  @override
+  State<PlaceSuggestionList> createState() => _PlaceSuggestionListState();
+}
+
+class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
+  static const int _shown = 8;
+  static const int _most = 40;
+
+  bool _expanded = false;
+
+  Timer? _timer;
+  String? _remoteFor;
+  List<IndiaPlace> _remote = const [];
+  bool _remoteLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    IndiaPlaceIndex.loaded.addListener(_reindexed);
+    _askServerIfNeeded();
+  }
+
+  @override
+  void didUpdateWidget(PlaceSuggestionList old) {
+    super.didUpdateWidget(old);
+
+    if (widget.query.trim() != old.query.trim()) {
+      _expanded = false;
+      _askServerIfNeeded();
+    }
+  }
+
+  @override
+  void dispose() {
+    IndiaPlaceIndex.loaded.removeListener(_reindexed);
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  /// The full index came in: the list may be fuller now.
+  void _reindexed() {
+    if (!mounted) return;
+
+    setState(() {});
+    _askServerIfNeeded();
+  }
+
+  /// The server, after a pause in typing, for a name the app's own list
+  /// barely knows - a small town, a lesser-known temple.
+  void _askServerIfNeeded() {
+    _timer?.cancel();
+
+    final q = widget.query.trim();
+
+    if (q.length < 3 || countIndiaPlaces(q) >= 3) {
+      _remoteFor = null;
+      _remote = const [];
+      _remoteLoading = false;
+      return;
+    }
+
+    _timer = Timer(const Duration(milliseconds: 300), () async {
+      if (!mounted) return;
+
+      setState(() {
+        _remoteFor = q;
+        _remote = const [];
+        _remoteLoading = true;
+      });
+
+      final found = await FamousPlacesService.suggest(q);
+
+      if (!mounted || _remoteFor != q) return;
+
+      setState(() {
+        _remote = found;
+        _remoteLoading = false;
+      });
+    });
+  }
+
+  IconData _iconFor(IndiaPlace p) => switch (p.kindLabel) {
+    "State" || "Union territory" || "District" => Icons.map_outlined,
+    "City" || "Town" || "Village" || "Neighbourhood" =>
+      Icons.location_city_outlined,
+    "Hill station" ||
+    "Mountain" ||
+    "Hill" ||
+    "Mountain pass" ||
+    "Valley" => Icons.landscape_outlined,
+    "Island" => Icons.beach_access_outlined,
+    _ when p.label == null => switch (p.kind) {
+      PlaceKind.city => Icons.location_city_outlined,
+      PlaceKind.hills => Icons.landscape_outlined,
+      PlaceKind.beach => Icons.beach_access_outlined,
+      PlaceKind.pilgrimage => Icons.temple_hindu_outlined,
+      PlaceKind.heritage => Icons.account_balance_outlined,
+      PlaceKind.nature => Icons.forest_outlined,
+      PlaceKind.adventure => Icons.hiking,
+    },
+    _ => famousKindIcon(p.kindLabel),
+  };
+
+  void _open(IndiaPlace place) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PlaceTripsScreen(place: place.name, info: place),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final places = searchIndiaPlaces(query, limit: 6);
+    final q = widget.query.trim();
 
-    if (places.isEmpty) return const SizedBox.shrink();
+    if (q.isEmpty) return const SizedBox.shrink();
+
+    final total = countIndiaPlaces(q);
+    final local = searchIndiaPlaces(q, limit: _expanded ? _most : _shown);
+    final listed = {for (final p in local) p.name.toLowerCase()};
+    final remote = _remoteFor == q
+        ? [
+            for (final p in _remote)
+              if (!listed.contains(p.name.toLowerCase())) p,
+          ]
+        : const <IndiaPlace>[];
+    final places = [...local, ...remote];
+    final more = (total < _most ? total : _most) - local.length;
+    final looking = _remoteLoading && _remoteFor == q;
+
+    if (places.isEmpty) {
+      if (looking) {
+        return Padding(
+          padding: widget.padding,
+          child: const Row(
+            children: [
+              SizedBox(
+                height: 16,
+                width: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+              SizedBox(width: 10),
+              Text(
+                "Looking for more places…",
+                style: TextStyle(fontSize: 12.5, color: AppTheme.muted),
+              ),
+            ],
+          ),
+        );
+      }
+
+      if (widget.otherResults) return const SizedBox.shrink();
+
+      return Padding(
+        padding: widget.padding.add(const EdgeInsets.only(top: 34)),
+        child: Center(
+          child: Column(
+            children: [
+              Icon(Icons.search_off, size: 52, color: Colors.grey.shade400),
+              const SizedBox(height: 12),
+              Text(
+                "Nothing matches \"$q\"",
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.ink,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                "Try the name of a city, a state or a sight, like "
+                "\"Goa\", \"Ooty\" or \"Charminar\".",
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.5,
+                  color: AppTheme.muted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
     return Padding(
-      padding: padding,
+      padding: widget.padding,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Text(
-            "Places in India",
+            "Places",
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
@@ -141,37 +334,68 @@ class PlaceSuggestionList extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 8),
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
+          // A Material, not a coloured box: a tap's ripple is drawn on
+          // the nearest Material, and a box's colour would hide it.
+          Material(
+            color: Colors.white,
+            shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.line),
+              side: const BorderSide(color: AppTheme.line),
             ),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               children: [
                 for (var i = 0; i < places.length; i++) ...[
                   if (i > 0) const Divider(height: 1),
-                  ListTile(
-                    leading: const Icon(
-                      Icons.place_outlined,
-                      color: AppTheme.primary,
-                    ),
-                    title: Text(
-                      places[i].name,
-                      style: const TextStyle(fontWeight: FontWeight.w600),
-                    ),
-                    subtitle: Text(
-                      "${places[i].state} · ${places[i].kindLabel}",
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _openPlace(context, places[i].name),
-                  ),
+                  _tile(places[i]),
                 ],
               ],
             ),
           ),
+          if (!_expanded && more > 0)
+            TextButton(
+              onPressed: () => setState(() => _expanded = true),
+              child: Text("Show $more more ${more == 1 ? "place" : "places"}"),
+            ),
+          if (looking)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text(
+                "Looking for more places…",
+                style: TextStyle(fontSize: 12, color: AppTheme.muted),
+              ),
+            ),
         ],
       ),
+    );
+  }
+
+  Widget _tile(IndiaPlace place) {
+    return ListTile(
+      dense: true,
+      leading: CircleAvatar(
+        radius: 17,
+        backgroundColor: AppTheme.primaryWash,
+        child: Icon(_iconFor(place), size: 18, color: AppTheme.primary),
+      ),
+      title: Text(
+        place.name,
+        style: const TextStyle(
+          fontSize: 14,
+          fontWeight: FontWeight.w700,
+          color: AppTheme.ink,
+        ),
+      ),
+      subtitle: Text(
+        place.worldHeritage
+            ? "${place.subtitle} · World Heritage"
+            : place.subtitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+      ),
+      trailing: const Icon(Icons.chevron_right, color: AppTheme.muted),
+      onTap: () => _open(place),
     );
   }
 }

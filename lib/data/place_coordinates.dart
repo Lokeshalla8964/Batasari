@@ -224,12 +224,26 @@ String placeKey(String name) {
 /// Estimated road distance in km between two places with known
 /// positions, rounded to 10 km - or null when either is unknown.
 int? roadKmFromCoordinates(String from, String to) {
-  final a = placeCoordinates[placeKey(from)];
-  final b = placeCoordinates[placeKey(to)];
+  final a = _positionOf(from);
+  final b = _positionOf(to);
 
   if (a == null || b == null) return null;
 
   return roadKmFromPoints(a, b);
+}
+
+/// A place's position: from the list above, else from the search index
+/// - so a trip to any of the 4,000 places search offers (Rajgir,
+/// Ratnagiri) gets an estimate, not only the hand-picked ones.
+(double, double)? _positionOf(String name) {
+  final known = placeCoordinates[placeKey(name)];
+  if (known != null) return known;
+
+  final place = IndiaPlaceIndex.named(name.split(",").first);
+  final lat = place?.lat;
+  final lng = place?.lng;
+
+  return lat == null || lng == null ? null : (lat, lng);
 }
 
 /// Estimated road distance in km between two positions, rounded to

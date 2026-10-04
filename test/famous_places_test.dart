@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:batasari/data/destination_data.dart';
+import 'package:batasari/data/india_places.dart';
 import 'package:batasari/data/place_coordinates.dart';
 import 'package:batasari/services/famous_places_service.dart';
 import 'package:batasari/services/user_location.dart';
@@ -307,15 +308,16 @@ void main() {
       );
     });
 
-    testWidgets("search waits for a pause, then lists the place's sights", (
+    testWidgets("a place named in full shows its sights after a pause", (
       tester,
     ) async {
       final asked = <String>[];
 
       FamousPlacesService.client = MockClient((request) async {
-        asked.add(request.url.queryParameters["q"]!);
+        final q = request.url.queryParameters;
+        asked.add(q["id"] ?? q["q"]!);
 
-        if (request.url.queryParameters["q"] == "Xyzzy") {
+        if (q["q"] == "Xyzzy") {
           return _json({
             "success": false,
             "message": "We couldn't find that place in India.",
@@ -329,25 +331,42 @@ void main() {
         });
       });
 
-      Widget box(String q, [int submitted = 0]) =>
-          FamousSearchResults(query: q, submitted: submitted);
+      const goa = IndiaPlace(
+        "Goa",
+        "",
+        PlaceKind.city,
+        label: "State",
+        wikidata: "Q1171",
+      );
 
+      Widget box(String q, {int submitted = 0, IndiaPlace? place}) =>
+          FamousSearchResults(query: q, submitted: submitted, place: place);
+
+      // Part of a word looks nothing up, however long the pause: "ram"
+      // used to show the sights around Ram Mandir mid-way to
+      // "Rameswaram".
       await _pump(tester, box("Go"));
-      await _pump(tester, box("Goa"));
-      await tester.pump(const Duration(milliseconds: 300));
+      await _pump(tester, box("Ram"));
+      await tester.pump(const Duration(seconds: 2));
+      expect(asked, isEmpty);
+
+      // A place named exactly is looked up by its id, after a pause.
+      await _pump(tester, box("Goa", place: goa));
+      await tester.pump(const Duration(milliseconds: 100));
       expect(asked, isEmpty);
 
       await tester.pump(FamousSearchResults.pause);
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();
 
-      expect(asked, ["Goa"]);
+      expect(asked, ["Q1171"]);
       expect(find.text("Famous places in Goa"), findsOneWidget);
       expect(find.text("Dudhsagar Falls"), findsOneWidget);
       expect(tester.takeException(), isNull);
 
-      // Submitting looks up at once, and a miss says what to try.
-      await _pump(tester, box("Xyzzy", 1));
+      // Submitting looks up whatever was typed, at once, and a miss
+      // says what to try.
+      await _pump(tester, box("Xyzzy", submitted: 1));
       await tester.runAsync(() => Future<void>.delayed(Duration.zero));
       await tester.pump();
 

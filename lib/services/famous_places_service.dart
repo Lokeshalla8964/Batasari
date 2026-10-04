@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../data/india_places.dart';
 import 'api_config.dart';
 
 /// A well-known sight from Wikidata, via the backend. See
@@ -165,11 +166,90 @@ class FamousPlacesService {
     });
   }
 
+  /// The famous sights of a place picked from search: by its Wikidata
+  /// [id] when known, which finds exactly that place ("Aurangabad" is
+  /// in two states), else by [name].
+  static Future<FamousResult> inPlace({
+    String? id,
+    required String name,
+    double? lat,
+    double? lng,
+  }) {
+    if (id == null) return search(name, lat: lat, lng: lng);
+
+    return _get({
+      "id": id,
+      if (lat != null && lng != null) ...{"lat": _coord(lat), "lng": _coord(lng)},
+    }, name: name);
+  }
+
+  static final Map<String, List<IndiaPlace>> _suggested = {};
+
+  /// Places in India whose names start with [text], from the server -
+  /// for the rare place the app's own list lacks. Empty on any failure:
+  /// suggestions are a help, never an error.
+  static Future<List<IndiaPlace>> suggest(String text) async {
+    final q = text.trim().toLowerCase();
+
+    if (q.length < 2) return const [];
+
+    final kept = _suggested[q];
+    if (kept != null) return kept;
+
+    try {
+      final uri = Uri.parse(
+        "${ApiConfig.baseUrl}/api/places/suggest",
+      ).replace(queryParameters: {"q": q});
+
+      final response = await (client?.get(uri) ?? http.get(uri)).timeout(
+        const Duration(seconds: 12),
+      );
+
+      if (response.statusCode != 200) return const [];
+
+      final data = jsonDecode(response.body);
+
+      if (data is! Map || data["success"] != true) return const [];
+
+      final places = <IndiaPlace>[];
+
+      for (final p in (data["places"] as List? ?? const []).whereType<Map>()) {
+        final name = (p["name"] as String?)?.trim();
+
+        if (name == null || name.isEmpty) continue;
+
+        final description = (p["description"] as String?)?.trim();
+
+        places.add(
+          IndiaPlace(
+            name,
+            "",
+            PlaceKind.city,
+            label: description == null || description.isEmpty
+                ? "Place in India"
+                : description[0].toUpperCase() + description.substring(1),
+            lat: (p["lat"] as num?)?.toDouble(),
+            lng: (p["lng"] as num?)?.toDouble(),
+            wikidata: p["id"] as String?,
+          ),
+        );
+      }
+
+      return _suggested[q] = places;
+    } catch (e) {
+      debugPrint("FamousPlacesService.suggest: $e");
+      return const [];
+    }
+  }
+
   // Two decimals is about a kilometre: plenty for "near you", and the
   // same spot asked twice is one answer.
   static String _coord(double v) => v.toStringAsFixed(2);
 
-  static Future<FamousResult> _get(Map<String, String> query) async {
+  static Future<FamousResult> _get(
+    Map<String, String> query, {
+    String? name,
+  }) async {
     final key = jsonEncode({
       for (final e in query.entries) e.key: e.value.toLowerCase(),
     });
@@ -231,7 +311,7 @@ class FamousPlacesService {
       places: places,
       place: centre is Map && centre["lat"] is num && centre["lng"] is num
           ? FamousCentre(
-              name: (centre["name"] as String?) ?? query["q"] ?? "",
+              name: (centre["name"] as String?) ?? name ?? query["q"] ?? "",
               lat: (centre["lat"] as num).toDouble(),
               lng: (centre["lng"] as num).toDouble(),
             )

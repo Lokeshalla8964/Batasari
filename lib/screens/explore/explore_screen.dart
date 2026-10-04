@@ -324,57 +324,32 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _searchResults() {
     final found = results;
-    final places = searchIndiaPlaces(query);
+    final exact = exactIndiaPlace(query);
 
-    // Famous places answer for anywhere in India, so "nothing matches"
-    // waits until there is nothing to look up.
+    // Famous places for a place named in full, or for anything once the
+    // box is submitted.
     final famous = FamousSearchResults.willSearch(
       query,
       submitted: query.trim() == _submittedQuery,
+      place: exact,
     );
-
-    if (found.isEmpty && places.isEmpty && !famous) {
-      return Padding(
-        padding: const EdgeInsets.only(top: 50),
-        child: Center(
-          child: Column(
-            children: [
-              Icon(Icons.search_off, size: 55, color: Colors.grey.shade400),
-
-              const SizedBox(height: 14),
-
-              Text(
-                "Nothing matches \"$query\"",
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-
-              const SizedBox(height: 8),
-
-              Text(
-                "Try a place, an activity like \"caves\", "
-                "or a category such as \"budget\".",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.5,
-                  color: Colors.grey.shade600,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Places first, as each letter is typed: "ra" offers Rajasthan,
+        // Raipur and Rameswaram at once. Guides used to come first, and
+        // ten of them matched "ra" somewhere in their text.
+        PlaceSuggestionList(
+          query: query,
+          otherResults: found.isNotEmpty || famous,
+        ),
+
         if (found.isNotEmpty) ...[
+          const SizedBox(height: 22),
+
           Text(
-            "${found.length} ${found.length == 1 ? "guide" : "guides"}",
+            "${found.length} Batasari ${found.length == 1 ? "guide" : "guides"}",
             style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
           ),
 
@@ -386,19 +361,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
               onTap: () => openDestination(d),
             ),
           ),
-
-          const SizedBox(height: 10),
         ],
+
+        const SizedBox(height: 14),
 
         // The place's famous sights - "Goa", "Ooty", "Rajasthan".
         FamousSearchResults(
           key: const ValueKey("famous-search"),
           query: query,
           submitted: _submitted,
+          place: exact,
         ),
-
-        // Any city or place in India - not only the ones with a guide.
-        PlaceSuggestionList(query: query),
       ],
     );
   }

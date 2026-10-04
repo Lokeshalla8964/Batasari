@@ -109,22 +109,36 @@ class Destination {
 
   /// Whether this destination matches a free-text search.
   ///
-  /// Also searches nearby place names, so "caves" finds Araku Valley
-  /// through Borra Caves.
+  /// Only from the start of a word, never inside one: "ra" listed all
+  /// ten guides with an "ra" somewhere ("Ananthagiri Hills" - a
+  /// trekking t*ra*il), ahead of the places actually called Ra-. The
+  /// guide's own name matches from the first letter; what it offers -
+  /// categories, nearby places and their kinds, its description - from
+  /// three, so "caves" still finds Araku Valley through Borra Caves. A
+  /// number matches the budget ("2500").
   bool matchesQuery(String query) {
     final q = query.trim().toLowerCase();
 
     if (q.isEmpty) return true;
 
-    if (name.toLowerCase().contains(q)) return true;
-    if (description.toLowerCase().contains(q)) return true;
-    if (budget.toLowerCase().contains(q)) return true;
+    if (_startsAWord(name, q)) return true;
 
-    if (categories.any((c) => c.toLowerCase().contains(q))) return true;
+    if (RegExp(r"^\d+$").hasMatch(q)) return budget.contains(q);
 
-    return nearbyPlaces.any(
-      (p) =>
-          p.name.toLowerCase().contains(q) || p.type.toLowerCase().contains(q),
-    );
+    if (q.length < 3) return false;
+
+    return _startsAWord(description, q) ||
+        categories.any((c) => _startsAWord(c, q)) ||
+        nearbyPlaces.any(
+          (p) => _startsAWord(p.name, q) || _startsAWord(p.type, q),
+        );
+  }
+
+  /// Whether a word of [text] - or a run of words - starts with [q].
+  static bool _startsAWord(String text, String q) {
+    final t = text.toLowerCase();
+
+    return t.startsWith(q) ||
+        RegExp("[^a-z0-9]${RegExp.escape(q)}").hasMatch(t);
   }
 }

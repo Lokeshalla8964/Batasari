@@ -1,3 +1,8 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show rootBundle;
+
 /// Places across India for search suggestions - cities, hill stations,
 /// beaches, pilgrimage and heritage sites, parks and treks.
 ///
@@ -6,24 +11,69 @@
 /// type-ahead use). Only names and states - nothing here claims a
 /// guide exists; the 12 places with full guides are in
 /// destination_data.dart.
+///
+/// The hand-picked list below is joined at start-up by about 3,900 more
+/// from Wikidata - every state, city and well-known sight - in
+/// assets/data/india_places.tsv (see tool/india_places/build.js), so a
+/// search for "ra" offers Rajasthan, Ranchi and Rameswaram the moment
+/// it is typed.
 enum PlaceKind { city, hills, beach, pilgrimage, heritage, nature, adventure }
 
 class IndiaPlace {
   final String name;
+
+  /// Empty for a state or union territory itself.
   final String state;
   final PlaceKind kind;
 
-  const IndiaPlace(this.name, this.state, this.kind);
+  /// What it is in a word or two - "Waterfall", "City", "State" - for
+  /// places from the index; the hand-picked ones fall back to [kind].
+  final String? label;
 
-  String get kindLabel => switch (kind) {
-    PlaceKind.city => "City",
-    PlaceKind.hills => "Hill station",
-    PlaceKind.beach => "Beach",
-    PlaceKind.pilgrimage => "Pilgrimage",
-    PlaceKind.heritage => "Heritage",
-    PlaceKind.nature => "Nature",
-    PlaceKind.adventure => "Adventure",
-  };
+  final double? lat;
+  final double? lng;
+
+  /// Its Wikidata id ("Q1437"), so its famous sights are looked up for
+  /// exactly this place and not another of the same name.
+  final String? wikidata;
+
+  /// How well known it is - roughly, how many Wikipedia editions write
+  /// about it. Ranks suggestions.
+  final int fame;
+
+  final bool worldHeritage;
+
+  /// Other names it is searched by ("Rajamahendravaram" for
+  /// Rajahmundry).
+  final List<String> aliases;
+
+  const IndiaPlace(
+    this.name,
+    this.state,
+    this.kind, {
+    this.label,
+    this.lat,
+    this.lng,
+    this.wikidata,
+    this.fame = 0,
+    this.worldHeritage = false,
+    this.aliases = const [],
+  });
+
+  String get kindLabel =>
+      label ??
+      switch (kind) {
+        PlaceKind.city => "City",
+        PlaceKind.hills => "Hill station",
+        PlaceKind.beach => "Beach",
+        PlaceKind.pilgrimage => "Pilgrimage",
+        PlaceKind.heritage => "Heritage",
+        PlaceKind.nature => "Nature",
+        PlaceKind.adventure => "Adventure",
+      };
+
+  /// "City · Karnataka"; just "State" for a state.
+  String get subtitle => state.isEmpty ? kindLabel : "$kindLabel · $state";
 }
 
 const _c = PlaceKind.city;
@@ -410,44 +460,339 @@ const Map<String, String> _aliases = {
   "corbett": "Jim Corbett",
 };
 
-/// Up to [limit] places matching [query]: names starting with it first,
-/// then names with a word starting with it, then anywhere in the name
-/// or state.
+// ============================================================
+// THE FULL INDEX
+// ============================================================
+
+/// The icon group for a kind from the index ("Waterfall" -> nature).
+PlaceKind placeKindFor(String label) => switch (label) {
+  "Hill station" => PlaceKind.hills,
+  "Beach" || "Island" => PlaceKind.beach,
+  "Temple" ||
+  "Jain temple" ||
+  "Buddhist temple" ||
+  "Stupa" ||
+  "Gurudwara" ||
+  "Dargah" ||
+  "Mosque" ||
+  "Church" ||
+  "Place of worship" ||
+  "Ghat" => PlaceKind.pilgrimage,
+  "Fort" ||
+  "Palace" ||
+  "Mausoleum" ||
+  "Stepwell" ||
+  "Museum" ||
+  "Heritage site" ||
+  "Monument" ||
+  "Attraction" ||
+  "Amusement park" => PlaceKind.heritage,
+  "Waterfall" ||
+  "Cave" ||
+  "National park" ||
+  "Tiger reserve" ||
+  "Wildlife sanctuary" ||
+  "Biosphere reserve" ||
+  "Nature reserve" ||
+  "Valley" ||
+  "Lake" ||
+  "Dam" ||
+  "Zoo" ||
+  "Botanical garden" ||
+  "Garden" ||
+  "Park" => PlaceKind.nature,
+  "Mountain" || "Hill" || "Mountain pass" => PlaceKind.adventure,
+  _ => PlaceKind.city,
+};
+
+/// Regions rather than places: a hand-picked place is never merged into
+/// one through a nickname ("ladakh" is typed for Leh, but Leh is not
+/// the union territory of Ladakh).
+const Set<String> _regionKinds = {
+  "State",
+  "Union territory",
+  "District",
+  "Neighbourhood",
+};
+
+/// The rows of assets/data/india_places.tsv: name, state, kind, lat,
+/// lng, fame, Wikidata id, World Heritage (1/0), other names ("|").
+@visibleForTesting
+List<IndiaPlace> parsePlaceIndex(String tsv) {
+  final places = <IndiaPlace>[];
+
+  for (final line in const LineSplitter().convert(tsv)) {
+    if (line.isEmpty || line.startsWith("#")) continue;
+
+    final f = line.split("\t");
+
+    if (f.length < 7 || f[0].trim().isEmpty) continue;
+
+    places.add(
+      IndiaPlace(
+        f[0].trim(),
+        f[1].trim(),
+        placeKindFor(f[2]),
+        label: f[2],
+        lat: double.tryParse(f[3]),
+        lng: double.tryParse(f[4]),
+        fame: int.tryParse(f[5]) ?? 0,
+        wikidata: f[6].isEmpty ? null : f[6],
+        worldHeritage: f.length > 7 && f[7] == "1",
+        aliases: f.length > 8 && f[8].trim().isNotEmpty
+            ? f[8].trim().split("|")
+            : const [],
+      ),
+    );
+  }
+
+  return places;
+}
+
+/// Lower case, "&" as "and", punctuation as spaces - so "Ri-Bhoi" is
+/// found by "ri bhoi" and "J&K" by "j and k".
+String _norm(String s) => s
+    .toLowerCase()
+    .replaceAll("&", " and ")
+    .replaceAll(RegExp(r"[^\p{L}\p{N}]+", unicode: true), " ")
+    .trim();
+
+/// Fame for a hand-picked place the index has no match for: about a
+/// mid-sized town's, so it is offered ahead of obscure places.
+const int _pickedFame = 30;
+
+/// The hand-picked places joined with the index, one entry per place.
+///
+/// A hand-picked place keeps the name people use ("Rajahmundry",
+/// "Ooty") and takes the index's position, id, fame and kind; its old
+/// names become ways to find it. Index places not on the hand-picked
+/// list follow.
+@visibleForTesting
+List<IndiaPlace> mergePlaces(
+  List<IndiaPlace> picked,
+  List<IndiaPlace> indexed,
+) {
+  final byName = <String, List<int>>{};
+
+  for (var i = 0; i < indexed.length; i++) {
+    for (final n in {indexed[i].name, ...indexed[i].aliases}) {
+      (byName[_norm(n)] ??= []).add(i);
+    }
+  }
+
+  final nicknames = <String, List<String>>{};
+
+  for (final e in _aliases.entries) {
+    (nicknames[_norm(e.value)] ??= []).add(e.key);
+  }
+
+  bool sameState(String a, String b) {
+    final x = _norm(a);
+    final y = _norm(b);
+
+    // "Andaman & Nicobar" is Wikidata's "Andaman and Nicobar Islands".
+    return x.isEmpty || y.isEmpty || x.startsWith(y) || y.startsWith(x);
+  }
+
+  final taken = <int>{};
+  final merged = <IndiaPlace>[];
+
+  for (final p in picked) {
+    final others = nicknames[_norm(p.name)] ?? const <String>[];
+    int? match;
+
+    // Its own name first; a nickname only for a place, never a region.
+    for (final (n, viaNickname) in [
+      (p.name, false),
+      for (final o in others) (o, true),
+    ]) {
+      for (final i in byName[_norm(n)] ?? const <int>[]) {
+        final x = indexed[i];
+
+        if (taken.contains(i) || !sameState(x.state, p.state)) continue;
+        if (viaNickname && _regionKinds.contains(x.label)) continue;
+        if (match == null || x.fame > indexed[match].fame) match = i;
+      }
+
+      if (match != null) break;
+    }
+
+    if (match == null) {
+      merged.add(
+        IndiaPlace(
+          p.name,
+          p.state,
+          p.kind,
+          fame: _pickedFame,
+          aliases: others,
+        ),
+      );
+      continue;
+    }
+
+    taken.add(match);
+
+    final x = indexed[match];
+    final own = _norm(p.name);
+
+    merged.add(
+      IndiaPlace(
+        p.name,
+        x.state,
+        x.kind,
+        label: x.label,
+        lat: x.lat,
+        lng: x.lng,
+        wikidata: x.wikidata,
+        fame: x.fame,
+        worldHeritage: x.worldHeritage,
+        aliases: {
+          x.name,
+          ...x.aliases,
+          ...others,
+        }.where((a) => _norm(a) != own).toList(),
+      ),
+    );
+  }
+
+  for (var i = 0; i < indexed.length; i++) {
+    if (!taken.contains(i)) merged.add(indexed[i]);
+  }
+
+  return merged;
+}
+
+/// A place with its names ready to match against.
+class _Entry {
+  _Entry(this.place)
+    : name = _norm(place.name),
+      aliases = [for (final a in place.aliases) _norm(a)];
+
+  final IndiaPlace place;
+  final String name;
+  final List<String> aliases;
+}
+
+/// Every place search can suggest.
+///
+/// Until the index has loaded - a moment after start-up - only the
+/// hand-picked places are searched, so a search never waits on it.
+class IndiaPlaceIndex {
+  IndiaPlaceIndex._();
+
+  static List<_Entry> _entries = _entriesFor(mergePlaces(indiaPlaces, const []));
+
+  /// Becomes true when the full index has loaded, so an open search can
+  /// show the fuller list.
+  static final ValueNotifier<bool> loaded = ValueNotifier(false);
+
+  static Future<void>? _loading;
+
+  static List<_Entry> _entriesFor(List<IndiaPlace> places) => [
+    for (final p in places) _Entry(p),
+  ];
+
+  /// Reads assets/data/india_places.tsv. Called at start-up; safe to
+  /// call again.
+  static Future<void> load() {
+    return _loading ??= () async {
+      try {
+        final tsv = await rootBundle.loadString("assets/data/india_places.tsv");
+
+        _entries = _entriesFor(mergePlaces(indiaPlaces, parsePlaceIndex(tsv)));
+        loaded.value = true;
+      } catch (e) {
+        debugPrint("IndiaPlaceIndex.load: $e");
+      }
+    }();
+  }
+
+  @visibleForTesting
+  static void use(List<IndiaPlace> places) {
+    _entries = _entriesFor(places);
+  }
+
+  /// The place called [name] (or known by it), the best known first.
+  static IndiaPlace? named(String name) {
+    final q = _norm(name);
+    _Entry? best;
+    var bestScore = -1;
+
+    for (final e in _entries) {
+      final byName = e.name == q;
+
+      if (!byName && !e.aliases.contains(q)) continue;
+
+      // Its own name beats an old one; then the better known.
+      final score = (byName ? 1 << 20 : 0) + e.place.fame;
+
+      if (score > bestScore) {
+        best = e;
+        bestScore = score;
+      }
+    }
+
+    return best?.place;
+  }
+}
+
+/// How [e] matches [q]: 0 its name or another name is exactly [q], 1 one
+/// of them starts with it, 2 a later word of its name does ("kutch"
+/// finds Rann of Kutch, "fort" every fort); null not at all.
+///
+/// Never inside a word: "ra" used to list Ananthagiri Hills.
+int? _tier(_Entry e, String q) {
+  if (e.name == q || e.aliases.contains(q)) return 0;
+  if (e.name.startsWith(q) || e.aliases.any((a) => a.startsWith(q))) return 1;
+  if (e.name.contains(" $q")) return 2;
+  return null;
+}
+
+/// Places matching [query], up to [limit]: exact names first, then
+/// names (or old names - "bangalore") starting with it, then names with
+/// a later word starting with it; the best known first within each.
 List<IndiaPlace> searchIndiaPlaces(String query, {int limit = 8}) {
-  final q = query.trim().toLowerCase();
+  final q = _norm(query);
 
   if (q.isEmpty) return const [];
 
-  int score(IndiaPlace p) {
-    final name = p.name.toLowerCase();
+  final hits = <(int, _Entry)>[
+    for (final e in IndiaPlaceIndex._entries)
+      if (_tier(e, q) case final t?) (t, e),
+  ];
 
-    if (name == q) return 0;
-    if (name.startsWith(q)) return 1;
-    if (name.split(RegExp(r"[\s-]")).any((w) => w.startsWith(q))) return 2;
-    // Inside a word only once there's enough to go on - "go" should
-    // not suggest Ongole.
-    if (q.length >= 3 && name.contains(q)) return 3;
-    if (p.state.toLowerCase().startsWith(q)) return 4;
-    return 99;
+  hits.sort((a, b) {
+    if (a.$1 != b.$1) return a.$1.compareTo(b.$1);
+
+    final fame = b.$2.place.fame.compareTo(a.$2.place.fame);
+    if (fame != 0) return fame;
+
+    return a.$2.name.length.compareTo(b.$2.name.length);
+  });
+
+  return [for (final h in hits.take(limit)) h.$2.place];
+}
+
+/// How many places match [query] in all - for "Show 12 more".
+int countIndiaPlaces(String query) {
+  final q = _norm(query);
+
+  if (q.isEmpty) return 0;
+
+  var n = 0;
+
+  for (final e in IndiaPlaceIndex._entries) {
+    if (_tier(e, q) != null) n++;
   }
 
-  // A typed old or other name counts as a strong match for its place.
-  final aliased = {
-    for (final e in _aliases.entries)
-      if (e.key.startsWith(q)) e.value,
-  };
+  return n;
+}
 
-  int ranked(IndiaPlace p) =>
-      aliased.contains(p.name) ? (score(p) < 1 ? score(p) : 1) : score(p);
+/// The place [query] names exactly ("goa", "Bombay"), or null - so a
+/// search can show that place's famous sights while the box still says
+/// just its name.
+IndiaPlace? exactIndiaPlace(String query) {
+  final q = query.trim();
 
-  final hits =
-      [
-        for (final p in indiaPlaces)
-          if (ranked(p) < 99) p,
-      ]..sort((a, b) {
-        final d = ranked(a).compareTo(ranked(b));
-        return d != 0 ? d : a.name.length.compareTo(b.name.length);
-      });
-
-  return hits.take(limit).toList();
+  return q.length < 2 ? null : IndiaPlaceIndex.named(q);
 }

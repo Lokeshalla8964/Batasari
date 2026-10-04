@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../data/india_places.dart';
 import '../data/place_coordinates.dart';
 import '../screens/explore/create_companion_trip_screen.dart';
 import '../screens/planner/plan_trip_screen.dart';
@@ -681,28 +682,42 @@ class _LocationCard extends StatelessWidget {
 // SEARCH: FAMOUS PLACES IN <PLACE>
 // ============================================================
 
-/// "Famous places in Goa" for whatever is typed in a search box.
+/// "Famous places in Goa" for a place being searched.
 ///
-/// Looks the words up 700 ms after typing stops (three letters or
-/// more), or straight away when the box is submitted - the parent bumps
-/// [submitted] for that.
+/// Shown for a place the search box names exactly ([place] - "goa",
+/// "Bombay"), a moment after typing stops, or for whatever was typed
+/// once the box is submitted - the parent bumps [submitted] for that.
+/// Not for part of a word: "ram" used to show the sights around Ram
+/// Mandir while the traveller was still typing "Rameswaram".
 class FamousSearchResults extends StatefulWidget {
   const FamousSearchResults({
     super.key,
     required this.query,
     this.submitted = 0,
+    this.place,
+    this.immediate = false,
   });
 
   final String query;
   final int submitted;
 
-  static const Duration pause = Duration(milliseconds: 700);
+  /// The place [query] names exactly, if it does.
+  final IndiaPlace? place;
 
-  /// Whether [query] will be looked up - so a screen knows not to say
-  /// "nothing matches" while this is still going to answer.
-  static bool willSearch(String query, {bool submitted = false}) {
-    final q = query.trim();
-    return q.length >= 3 || (submitted && q.length >= 2);
+  /// Look [place] up at once rather than after a pause: for a screen
+  /// opened on one place, not a box still being typed in.
+  final bool immediate;
+
+  static const Duration pause = Duration(milliseconds: 350);
+
+  /// Whether this will show anything for [query] - so a screen knows
+  /// not to say "nothing matches" while this is still going to answer.
+  static bool willSearch(
+    String query, {
+    bool submitted = false,
+    IndiaPlace? place,
+  }) {
+    return place != null || (submitted && query.trim().length >= 2);
   }
 
   @override
@@ -712,16 +727,38 @@ class FamousSearchResults extends StatefulWidget {
 class _FamousSearchResultsState extends State<FamousSearchResults> {
   Timer? _timer;
 
-  /// What was last looked up, and what came of it.
+  /// What the box held when it was last submitted.
+  String? _submittedText;
+
+  /// What was last looked up ("id:Q1171", "q:goa"), and what came of it.
   String? _term;
   bool _loading = false;
   FamousResult? _result;
   FamousPlacesException? _error;
 
+  /// What the box asks for now, in the same form as [_term] - or null
+  /// when it asks for nothing.
+  String? get _wanted {
+    final place = widget.place;
+
+    if (place != null) return "id:${place.wikidata ?? place.name.toLowerCase()}";
+
+    final q = widget.query.trim();
+
+    if (q.length >= 2 && q.toLowerCase() == _submittedText?.toLowerCase()) {
+      return "q:${q.toLowerCase()}";
+    }
+
+    return null;
+  }
+
   @override
   void initState() {
     super.initState();
-    _schedule();
+
+    if (widget.place != null) {
+      widget.immediate ? _search() : _schedule();
+    }
   }
 
   @override
@@ -730,11 +767,12 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
 
     if (widget.submitted != old.submitted) {
       _timer?.cancel();
-      if (FamousSearchResults.willSearch(widget.query, submitted: true)) {
-        _search(widget.query.trim());
-      }
-    } else if (widget.query != old.query) {
+      _submittedText = widget.query.trim();
+      _search();
+    } else if (_wanted != null && _wanted != _term) {
       _schedule();
+    } else if (_wanted == null) {
+      _timer?.cancel();
     }
   }
 
@@ -746,41 +784,47 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
 
   void _schedule() {
     _timer?.cancel();
-
-    final q = widget.query.trim();
-
-    if (!FamousSearchResults.willSearch(q)) return;
-
-    _timer = Timer(FamousSearchResults.pause, () => _search(q));
+    _timer = Timer(FamousSearchResults.pause, _search);
   }
 
-  Future<void> _search(String term, {bool again = false}) async {
-    if (!again && term.toLowerCase() == _term?.toLowerCase()) return;
+  Future<void> _search({bool again = false}) async {
+    final wanted = _wanted;
+
+    if (wanted == null || (!again && wanted == _term && _error == null)) return;
 
     final here = UserLocation.position.value;
+    final place = widget.place;
+    final text = widget.query.trim();
 
     setState(() {
-      _term = term;
+      _term = wanted;
       _loading = true;
       _error = null;
     });
 
     try {
-      final result = await FamousPlacesService.search(
-        term,
-        lat: here?.lat,
-        lng: here?.lng,
-      );
+      final result = place != null
+          ? await FamousPlacesService.inPlace(
+              id: place.wikidata,
+              name: place.name,
+              lat: here?.lat,
+              lng: here?.lng,
+            )
+          : await FamousPlacesService.search(
+              text,
+              lat: here?.lat,
+              lng: here?.lng,
+            );
 
       // Typing moved on while this was out: a newer search will answer.
-      if (!mounted || term != _term) return;
+      if (!mounted || wanted != _term) return;
 
       setState(() {
         _result = result;
         _loading = false;
       });
     } on FamousPlacesException catch (e) {
-      if (!mounted || term != _term) return;
+      if (!mounted || wanted != _term) return;
 
       setState(() {
         _error = e;
@@ -792,14 +836,11 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
 
   @override
   Widget build(BuildContext context) {
-    final q = widget.query.trim();
+    final wanted = _wanted;
 
-    // Nothing looked up yet, or the box was cut back below what gets
-    // looked up: an older answer would be for different words.
-    final term = _term;
-    final same = term != null && q.toLowerCase() == term.toLowerCase();
-
-    if (term == null || !FamousSearchResults.willSearch(q, submitted: same)) {
+    // Nothing asked for, or the box moved on to other words: an older
+    // answer would be for a different place.
+    if (wanted == null || wanted != _term) {
       return const SizedBox.shrink();
     }
 
@@ -847,7 +888,7 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
         padding: const EdgeInsets.only(bottom: 10),
         child: _RetryCard(
           message: error.message,
-          onRetry: () => _search(_term!, again: true),
+          onRetry: () => _search(again: true),
         ),
       );
     }
@@ -855,7 +896,7 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
     final result = _result;
     if (result == null) return const SizedBox.shrink();
 
-    final name = result.place?.name ?? _term!;
+    final name = widget.place?.name ?? result.place?.name ?? widget.query.trim();
 
     if (result.places.isEmpty) {
       return Padding(

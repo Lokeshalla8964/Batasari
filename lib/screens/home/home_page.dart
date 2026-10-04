@@ -10,6 +10,7 @@ import '../../models/squad_model.dart';
 import '../../services/squad_service.dart';
 import '../groups/squad_chat_screen.dart';
 import '../../services/auth_service.dart';
+import '../../services/nearby_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/trip_store.dart';
 import '../../widgets/destination_card.dart';
@@ -96,15 +97,33 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _load();
     _popularScrollController.addListener(_onPopularScroll);
+    UserLocation.position.addListener(_prefetchNearby);
+    _prefetchNearby();
   }
 
   @override
   void dispose() {
+    UserLocation.position.removeListener(_prefetchNearby);
     searchController.dispose();
     _popularScrollController
       ..removeListener(_onPopularScroll)
       ..dispose();
     super.dispose();
+  }
+
+  /// Near you's Sights, fetched as soon as Home knows where the
+  /// traveller is, so the screen opens on a list instead of a spinner.
+  /// Skipped when a recent list for here is already kept.
+  void _prefetchNearby() {
+    final here = UserLocation.position.value;
+
+    if (here == null) return;
+
+    NearbyService.prefetch(
+      lat: here.lat,
+      lng: here.lng,
+      categories: const ["sights"],
+    );
   }
 
   // Only calls setState when the active dot actually changes, not on
@@ -437,52 +456,35 @@ class _HomePageState extends State<HomePage> {
   // ============================================================
 
   List<Widget> _searchResults() {
-    // matchesQuery already searches name, description, budget,
-    // categories and nearby place names - so "caves" finds Araku.
+    // Guides match a word's start: "caves" finds Araku through Borra
+    // Caves, and "ra" no longer lists guides with an "ra" inside a word.
     final results = destinations.where((d) => d.matchesQuery(query)).toList();
-    final places = searchIndiaPlaces(query);
+    final exact = exactIndiaPlace(query);
 
-    // Famous places are looked up for anything typed, anywhere in
-    // India - so no "nothing matches" while that is still to answer.
+    // Famous places for a place named in full, or for anything once the
+    // box is submitted.
     final famous = FamousSearchResults.willSearch(
       query,
       submitted: query.trim() == _submittedQuery,
+      place: exact,
     );
 
-    if (results.isEmpty && places.isEmpty && !famous) {
-      return [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 60, 16, 0),
-          child: Column(
-            children: [
-              Icon(Icons.search_off, size: 56, color: Colors.grey.shade400),
-              const SizedBox(height: 14),
-              const Text(
-                "Nothing matches that",
-                style: TextStyle(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w800,
-                  color: _ink,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                "Try a place, an activity or a budget like 3000.",
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, height: 1.5, color: _muted),
-              ),
-            ],
-          ),
-        ),
-      ];
-    }
-
     return [
-      if (results.isNotEmpty)
+      // Places first, as each letter is typed: "ra" offers Rajasthan,
+      // Raipur and Rameswaram at once.
+      PlaceSuggestionList(
+        query: query,
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        otherResults: results.isNotEmpty || famous,
+      ),
+
+      if (results.isNotEmpty) ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+          padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
           child: Text(
-            results.length == 1 ? "1 guide" : "${results.length} guides",
+            results.length == 1
+                ? "1 Batasari guide"
+                : "${results.length} Batasari guides",
             style: const TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
@@ -491,27 +493,26 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
 
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
-        child: Column(
-          children: [
-            for (final d in results)
-              DestinationCard(destination: d, onTap: () => _openDestination(d)),
-          ],
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          child: Column(
+            children: [
+              for (final d in results)
+                DestinationCard(destination: d, onTap: () => _openDestination(d)),
+            ],
+          ),
         ),
-      ),
+      ],
 
       // The place's famous sights - "Goa", "Ooty", "Rajasthan".
       Padding(
         key: const ValueKey("famous-search"),
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-        child: FamousSearchResults(query: query, submitted: _submitted),
-      ),
-
-      // Any city or place in India - not only the ones with a guide.
-      PlaceSuggestionList(
-        query: query,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+        child: FamousSearchResults(
+          query: query,
+          submitted: _submitted,
+          place: exact,
+        ),
       ),
     ];
   }

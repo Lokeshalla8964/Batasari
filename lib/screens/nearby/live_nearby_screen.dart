@@ -1,7 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:geolocator/geolocator.dart';
 
 import '../../services/launch_service.dart';
 import '../../services/nearby_service.dart';
@@ -15,6 +15,11 @@ import '../../theme/app_theme.dart';
 /// screen it replaces showed five hand-written places per destination,
 /// and opened on Ananthagiri Hills for anyone without a planned trip -
 /// so "Nearby" in Hyderabad listed places 80 km away.
+///
+/// Opens at once: on the position Home already found, and on the list
+/// kept from last time (or fetched by Home ahead of time), with a fresh
+/// list fetched behind it. It used to ask for a new location fix (up to
+/// 20 seconds) and then wait on the network, every time and every tab.
 class LiveNearbyScreen extends StatefulWidget {
   /// Around a known point.
   const LiveNearbyScreen.around({
@@ -55,126 +60,205 @@ const _categories = [
   _Category("emergency", "Emergency", Icons.local_hospital_outlined),
 ];
 
+/// A move further than this from where the list was made makes a new
+/// list.
+const int _movedM = 700;
+
 class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
   String _category = "sights";
 
   double? _lat;
   double? _lng;
 
-  bool _loading = true;
-  String? _error;
+  /// The list shown - kept from earlier, or just fetched.
   NearbyResult? _result;
+
+  /// Nothing to show yet: placeholders.
+  bool _waiting = true;
+
+  /// A fresh list is on its way behind the one shown.
+  bool _refreshing = false;
+
+  String? _error;
 
   @override
   void initState() {
     super.initState();
     _lat = widget.lat;
     _lng = widget.lng;
+
+    if (widget.nearMe) UserLocation.position.addListener(_moved);
+
     _start();
+  }
+
+  @override
+  void dispose() {
+    if (widget.nearMe) UserLocation.position.removeListener(_moved);
+    super.dispose();
   }
 
   Future<void> _start() async {
     if (widget.nearMe) {
-      final ok = await _locate();
+      final known = UserLocation.position.value;
 
-      if (!ok) return;
+      if (known != null) {
+        _lat = known.lat;
+        _lng = known.lng;
+
+        // Found a while ago: look again behind the list. A move shows up
+        // through _moved.
+        UserLocation.refreshIfOlderThan(const Duration(minutes: 2));
+      } else {
+        setState(() {
+          _waiting = true;
+          _error = null;
+        });
+
+        final found = await UserLocation.locate(ask: true);
+
+        if (!mounted) return;
+
+        if (found == null) {
+          _fail(_locationProblem());
+          return;
+        }
+
+        _lat = found.lat;
+        _lng = found.lng;
+      }
     }
 
-    await _load();
-  }
+    // Usually read long before; at most a few milliseconds otherwise.
+    await NearbyService.restore();
 
-  /// The traveller's position, asked for once. Refusing is respected -
-  /// the screen says what it needs rather than nagging.
-  Future<bool> _locate() async {
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
+    if (!mounted) return;
 
-    try {
-      if (!await Geolocator.isLocationServiceEnabled()) {
-        _fail(
-          "Turn on location in your phone settings to see what's near you.",
-        );
-        return false;
-      }
+    await _show();
 
-      var permission = await Geolocator.checkPermission();
+    // The other tabs, one by one behind this one, so switching is
+    // instant.
+    final lat = _lat;
+    final lng = _lng;
 
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-      }
-
-      if (permission == LocationPermission.denied ||
-          permission == LocationPermission.deniedForever) {
-        _fail("Location permission is needed to see what's near you.");
-        return false;
-      }
-
-      final position = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.medium,
-          timeLimit: Duration(seconds: 20),
+    if (lat != null && lng != null) {
+      unawaited(
+        NearbyService.prefetch(
+          lat: lat,
+          lng: lng,
+          categories: [
+            for (final c in _categories)
+              if (c.key != _category) c.key,
+          ],
         ),
       );
-
-      _lat = position.latitude;
-      _lng = position.longitude;
-
-      UserLocation.publish(position.latitude, position.longitude);
-
-      return true;
-    } on TimeoutException {
-      _fail("Couldn't get a location fix. Try again in the open.");
-      return false;
-    } catch (_) {
-      _fail("Couldn't get your location.");
-      return false;
     }
+  }
+
+  /// What would fix a missing position, in words.
+  String _locationProblem() {
+    return switch (UserLocation.problem) {
+      LocationProblem.serviceOff =>
+        "Turn on location in your phone settings to see what's near you.",
+      LocationProblem.blocked when kIsWeb =>
+        "Location is blocked for this site. Allow it in your browser's site "
+            "settings, then try again.",
+      LocationProblem.blocked =>
+        "Location is blocked for Batasari. Allow it in your phone's settings "
+            "to see what's near you.",
+      LocationProblem.notAllowed =>
+        "Location permission is needed to see what's near you.",
+      _ => "Couldn't get a location fix. Try again in the open.",
+    };
+  }
+
+  /// The traveller moved: a list for where they are now.
+  void _moved() {
+    final here = UserLocation.position.value;
+    final lat = _lat;
+    final lng = _lng;
+
+    if (here == null || lat == null || lng == null) return;
+    if (metresBetween(lat, lng, here.lat, here.lng) < _movedM) return;
+
+    _lat = here.lat;
+    _lng = here.lng;
+    _show();
   }
 
   void _fail(String message) {
     if (!mounted) return;
 
     setState(() {
-      _loading = false;
+      _waiting = false;
+      _refreshing = false;
       _error = message;
     });
   }
 
-  Future<void> _load() async {
+  /// Shows the kept list for this tab straight away, if there is one,
+  /// and fetches a fresh one unless it is recent - or always, when
+  /// [force]d by pulling down.
+  Future<void> _show({bool force = false}) async {
     final lat = _lat;
     final lng = _lng;
+    final category = _category;
 
     if (lat == null || lng == null) return;
 
+    final kept = NearbyService.peek(lat: lat, lng: lng, category: category);
+    final fresh =
+        !force && NearbyService.isFresh(lat: lat, lng: lng, category: category);
+
     setState(() {
-      _loading = true;
+      _result = kept;
+      _waiting = kept == null;
+      _refreshing = !fresh;
       _error = null;
     });
+
+    if (fresh) return;
 
     final result = await NearbyService.fetch(
       lat: lat,
       lng: lng,
-      category: _category,
+      category: category,
     );
 
-    if (!mounted) return;
+    // Another tab was picked, or the traveller moved, while this was
+    // out: a newer call answers for what is on screen.
+    if (!mounted || category != _category || lat != _lat || lng != _lng) {
+      return;
+    }
 
     setState(() {
-      _loading = false;
-      _result = result;
-      _error = result == null
-          ? "The map service is slow right now. Pull down to try again."
-          : null;
+      _waiting = false;
+      _refreshing = false;
+
+      if (result != null) {
+        _result = result;
+      } else if (_result == null) {
+        // A kept list stays up when a refresh fails; with none, say so.
+        _error = "The map service is slow right now. Pull down to try again.";
+      }
     });
   }
 
   void _select(String category) {
     if (category == _category) return;
 
-    setState(() => _category = category);
-    _load();
+    _category = category;
+    _show();
+  }
+
+  Future<void> _pulled() async {
+    if (widget.nearMe) UserLocation.refreshIfOlderThan(Duration.zero);
+
+    if (_lat == null) {
+      await _start();
+    } else {
+      await _show(force: true);
+    }
   }
 
   IconData _iconFor(String kind) {
@@ -301,13 +385,18 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
               ),
             ),
 
+          // A list is up and a fresher one is coming: a thin line, not a
+          // spinner in the way.
+          SizedBox(
+            height: 2,
+            child: _refreshing && !_waiting
+                ? const LinearProgressIndicator(minHeight: 2)
+                : null,
+          ),
+
           Expanded(
             child: RefreshIndicator(
-              onRefresh: widget.nearMe
-                  ? () async {
-                      if (await _locate()) await _load();
-                    }
-                  : _load,
+              onRefresh: _pulled,
               child: _body(places),
             ),
           ),
@@ -317,19 +406,20 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
   }
 
   Widget _body(List<LivePlace> places) {
-    if (_loading) {
-      return ListView(
-        children: const [
-          SizedBox(height: 140),
-          Center(child: CircularProgressIndicator()),
-          SizedBox(height: 14),
-          Center(
-            child: Text(
-              "Finding real places nearby…",
-              style: TextStyle(color: AppTheme.muted),
-            ),
+    if (_waiting) {
+      // The shape of the list to come, so the screen never sits empty.
+      return ListView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
+        itemCount: 7,
+        itemBuilder: (_, _) => Container(
+          height: 66,
+          margin: const EdgeInsets.only(bottom: 8),
+          decoration: BoxDecoration(
+            color: const Color(0xFFE9ECF2),
+            borderRadius: BorderRadius.circular(14),
           ),
-        ],
+        ),
       );
     }
 
@@ -348,7 +438,7 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
           const SizedBox(height: 14),
           Center(
             child: OutlinedButton(
-              onPressed: _start,
+              onPressed: _lat == null ? _start : () => _show(force: true),
               child: const Text("Try again"),
             ),
           ),

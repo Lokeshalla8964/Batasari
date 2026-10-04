@@ -3,24 +3,27 @@ import 'package:flutter/material.dart';
 import '../../data/destination_data.dart';
 import '../../data/india_places.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/famous_places.dart';
 import '../../widgets/going_there_section.dart';
 import 'destination_details_screen.dart';
 
-/// Any place in India - who's going there, and posting a trip there.
+/// Any place in India - its famous sights, who's going there, and
+/// posting a trip there.
 ///
 /// Reached from search suggestions and "Trending now". Places with a
-/// full guide link to it; for the rest this is about the people, which
-/// is what Batasari is for.
+/// full guide link to it.
 class PlaceTripsScreen extends StatelessWidget {
-  const PlaceTripsScreen({super.key, required this.place});
+  const PlaceTripsScreen({super.key, required this.place, this.info});
 
   final String place;
 
+  /// The place as search found it - with its Wikidata id, so its sights
+  /// are looked up for exactly this place. Found by name when not given.
+  final IndiaPlace? info;
+
   @override
   Widget build(BuildContext context) {
-    final info = indiaPlaces
-        .where((p) => p.name.toLowerCase() == place.toLowerCase())
-        .firstOrNull;
+    final info = this.info ?? IndiaPlaceIndex.named(place);
 
     final guide = destinations
         .where(
@@ -38,7 +41,9 @@ class PlaceTripsScreen extends StatelessWidget {
         children: [
           if (info != null)
             Text(
-              "${info.kindLabel} · ${info.state}",
+              info.worldHeritage
+                  ? "${info.subtitle} · World Heritage"
+                  : info.subtitle,
               style: const TextStyle(color: AppTheme.muted),
             ),
 
@@ -57,6 +62,16 @@ class PlaceTripsScreen extends StatelessWidget {
           ],
 
           const SizedBox(height: 18),
+
+          // What there is to see, so a place picked from search is more
+          // than a name.
+          FamousSearchResults(
+            query: place,
+            place: info ?? IndiaPlace(place, "", PlaceKind.city),
+            immediate: true,
+          ),
+
+          const SizedBox(height: 8),
 
           GoingThereSection(destination: place),
         ],

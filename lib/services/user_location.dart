@@ -73,13 +73,25 @@ class UserLocation {
         return null;
       }
 
-      // City-level accuracy is all "near you" needs, and it comes back
-      // far faster than a GPS fix.
+      // The phone keeps its last fix. Answering with it is instant; a
+      // fresh fix follows in the background and replaces it.
+      if (!kIsWeb) {
+        Position? last;
+
+        try {
+          last = await Geolocator.getLastKnownPosition();
+        } catch (_) {}
+
+        if (last != null &&
+            DateTime.now().difference(last.timestamp) < _lastFixUsable) {
+          publish(last.latitude, last.longitude);
+          unawaited(_refresh());
+          return position.value;
+        }
+      }
+
       final found = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.low,
-          timeLimit: Duration(seconds: 15),
-        ),
+        locationSettings: _settings,
       );
 
       publish(found.latitude, found.longitude);
@@ -91,9 +103,53 @@ class UserLocation {
     }
   }
 
+  /// How old the phone's last fix may be and still be shown first.
+  static const Duration _lastFixUsable = Duration(minutes: 15);
+
+  /// City-level accuracy is all "near you" needs, and it comes back far
+  /// faster than a GPS fix. A browser hands back a fix it took in the
+  /// last ten minutes at once instead of finding a new one.
+  static LocationSettings get _settings => kIsWeb
+      ? WebSettings(
+          accuracy: LocationAccuracy.low,
+          timeLimit: const Duration(seconds: 15),
+          maximumAge: const Duration(minutes: 10),
+        )
+      : const LocationSettings(
+          accuracy: LocationAccuracy.low,
+          timeLimit: Duration(seconds: 15),
+        );
+
+  static Future<void> _refresh() async {
+    try {
+      final found = await Geolocator.getCurrentPosition(
+        locationSettings: _settings,
+      );
+
+      publish(found.latitude, found.longitude);
+    } catch (e) {
+      debugPrint("UserLocation._refresh: $e");
+    }
+  }
+
+  /// When [position] was found; null until it is.
+  static DateTime? foundAt;
+
+  /// Looks again, in the background, when the position held is older
+  /// than [age] - someone who opened the app at home may be across town
+  /// by now. Listeners to [position] hear of the new one.
+  static void refreshIfOlderThan(Duration age) {
+    final at = foundAt;
+
+    if (at == null || DateTime.now().difference(at) < age) return;
+
+    unawaited(_refresh());
+  }
+
   /// Records a position found elsewhere (Nearby asks for its own).
   static void publish(double lat, double lng) {
     problem = null;
+    foundAt = DateTime.now();
     position.value = (lat: lat, lng: lng);
   }
 

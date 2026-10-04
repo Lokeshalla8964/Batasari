@@ -45,6 +45,7 @@ flutter:
   assets:
     - assets/images/destinations/
     - assets/brand/
+    - assets/data/
 
   fonts:
     - family: Inter

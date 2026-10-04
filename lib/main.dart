@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'data/india_places.dart';
 import 'routing/app_navigator.dart';
 import 'routing/app_routes.dart';
 import 'routing/payment_route_observer.dart';
 import 'routing/url_strategy.dart';
+import 'services/nearby_service.dart';
 import 'services/supabase_config.dart';
 import 'theme/app_theme.dart';
 import 'widgets/support_chat_bubble.dart';
@@ -28,6 +30,12 @@ Future<void> main() async {
   } catch (e) {
     debugPrint("Supabase init failed: $e");
   }
+
+  // Not awaited: neither may hold up the first frame. Search offers the
+  // hand-picked places until the full index is in, and Near you fetches
+  // as before until its kept lists are read.
+  IndiaPlaceIndex.load();
+  NearbyService.restore();
 
   runApp(const Batasari());
 }

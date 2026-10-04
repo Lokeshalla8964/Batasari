@@ -112,7 +112,7 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
       final n = counts[p.name.toLowerCase()];
       return _Option(
         p.name,
-        "${p.state} · ${p.kindLabel}"
+        "${p.subtitle}"
         "${n == null ? "" : " · $n ${n == 1 ? "trip" : "trips"}"}",
         _iconFor(p.kind),
       );
