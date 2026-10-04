@@ -142,7 +142,10 @@ PRIVACY = [
      "connect you with people going your way, keep the community safe, "
      "answer support requests, and improve the app. Only your age is shown "
      "to others, never your date of birth. A verification selfie is seen "
-     "only by our team and deleted as soon as they have decided. Chats are private to the people in them; if someone "
+     "only by our team. If it is approved, it is kept while your account "
+     "exists, as proof of who you are, and looked at again only if someone "
+     "reports you or the police lawfully ask; if it is not approved, it is "
+     "deleted straight away. Chats are private to the people in them; if someone "
      "in a chat reports another member, our safety team can read that chat "
      "for 90 days to look into the report, and every such review is "
      "recorded."),

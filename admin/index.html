@@ -1113,9 +1113,10 @@ const VERIFY_STATUS = {
 ///
 /// Only requests waiting for a decision are listed. Approving or
 /// rejecting goes through the backend, which saves the decision (and
-/// who made it) and deletes the selfie: nobody's face is kept once it
-/// has been checked. Opening the tab also clears photos left from
-/// earlier decisions.
+/// who made it). A rejected selfie is deleted; the approved one is kept
+/// as proof of who the person is, and opens again only from a Safety
+/// report about them ("See their verification photo"). Opening the tab
+/// also clears photos nothing needs any more.
 async function loadVerifications(){
   show("view-list");
   $("list").innerHTML = '<div class="empty">Loading…</div>';
@@ -1137,8 +1138,9 @@ async function loadVerifications(){
 
   if (!rows || !rows.length) {
     $("list").innerHTML =
-      '<div class="empty">No requests waiting. Approved and rejected requests ' +
-      'leave this list, and their photos are deleted.</div>';
+      '<div class="empty">No requests waiting. Decided requests leave this list: ' +
+      'rejected photos are deleted, and an approved photo opens only from a ' +
+      'Safety report about that person.</div>';
     return;
   }
 
@@ -1250,7 +1252,7 @@ async function setVerification(id, status, button){
   }
 
   if (status === "approved" &&
-      !confirm("Approve? Their Verified tick appears for everyone, and the photos are deleted.")) {
+      !confirm("Approve? Their Verified tick appears for everyone.")) {
     return;
   }
 
@@ -2154,6 +2156,17 @@ function drawTicketActions(ticket){
   if (author) openButton("Open the post's author", author);
   if (ticket.user_id) openButton("Open sender's account", ticket.user_id);
 
+  // The selfie a verified person was approved with is the proof of who
+  // they are. Staff cannot browse these: one opens only from a Safety
+  // report about that person (last 90 days), and every look is recorded.
+  if (ticket.category === "Safety" && (reported || author)) {
+    const b = document.createElement("button");
+    b.className = "small";
+    b.textContent = "See their verification photo";
+    b.onclick = () => showVerificationPhoto(ticket.id, b);
+    box.appendChild(b);
+  }
+
   // A report sent from inside a chat ends "Where: squad <name> (<chat id>)"
   // or "Where: conversation (<chat id>)". Chats are private: the database
   // opens one to staff only through such a report from one of its
@@ -2197,6 +2210,47 @@ function drawTicketActions(ticket){
       }
     };
     box.appendChild(b);
+  }
+}
+
+async function showVerificationPhoto(ticketId, button){
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) { alert("Session expired. Sign in again."); return; }
+
+  button.disabled = true;
+
+  try {
+    const r = await fetch(API_BASE + "/api/staff/reported-person-photo", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessToken: session.access_token, ticketId }),
+    });
+    const j = await r.json();
+
+    if (!r.ok || !j.success) {
+      alert(j.message ?? "Could not open the photo.");
+      button.disabled = false;
+      return;
+    }
+
+    if (!j.verified) {
+      button.textContent = "Not verified - no photo";
+      return;
+    }
+
+    const fig = document.createElement("figure");
+    fig.className = "vphoto";
+    fig.style.marginTop = "10px";
+    fig.innerHTML =
+      `<a href="${esc(j.url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(j.url)}" alt="Verification selfie"></a>` +
+      `<figcaption>Verification selfie, approved ${esc(when(j.verifiedAt))}` +
+      `${j.code ? " · code " + esc(j.code) : ""}. Opened because of this report; ` +
+      `this look is recorded. The link stops working in 10 minutes.</figcaption>`;
+
+    button.replaceWith(fig);
+  } catch (e) {
+    alert("Server unreachable. Try again.");
+    button.disabled = false;
   }
 }
 

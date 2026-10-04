@@ -16,8 +16,10 @@
 --     travel-posts and chat-photos. It accepted any file of any size,
 --     which let anyone host web pages or large files on Batasari's
 --     storage.
---   * Verification selfies are deleted as soon as staff decide, and
---     the decision records who made it.
+--   * Verification selfies: a rejected one is deleted at once; the
+--     approved one is kept as proof of identity, seen by staff only
+--     through a Safety report about that person, every look recorded.
+--     Decisions record who made them.
 --   * Chat safety, "reviewed when reported":
 --       - every new chat opens with a notice that chats are monitored
 --         for safety and reviewed when someone reports them;
@@ -331,5 +333,51 @@ alter table public.verification_requests
 
 alter table public.verification_requests
   add column if not exists reviewed_by uuid references auth.users (id) on delete set null;
+
+-- An approved selfie is kept while the account exists: it is the proof
+-- of who a verified traveller is if they cheat or harm someone. Staff
+-- see a selfie directly only while its request waits for a decision;
+-- after that, only through a Safety report about that person (the
+-- backend's /api/staff/reported-person-photo), and every look is
+-- recorded here.
+
+create table if not exists public.staff_access_log (
+  id uuid primary key default gen_random_uuid(),
+  staff_id uuid references auth.users (id) on delete set null,
+  subject_id uuid,
+  ticket_id uuid,
+  what text not null,
+  viewed_at timestamptz not null default now()
+);
+
+alter table public.staff_access_log enable row level security;
+
+drop policy if exists staff_access_log_admin_read on public.staff_access_log;
+
+create policy staff_access_log_admin_read on public.staff_access_log
+  for select to authenticated
+  using (public.is_admin());
+
+revoke insert, update, delete on public.staff_access_log from anon, authenticated;
+
+drop policy if exists verifications_read_own_or_staff on storage.objects;
+
+create policy verifications_read_own_or_staff on storage.objects
+  for select to authenticated
+  using (
+    bucket_id = 'verifications'
+    and (
+      (storage.foldername(name))[1] = (select auth.uid())::text
+      or (
+        public.is_staff()
+        and exists (
+          select 1
+            from public.verification_requests v
+           where v.selfie_path = objects.name
+             and v.status = 'pending'
+        )
+      )
+    )
+  );
 
 select 'Batasari v4 security ready' as done;
