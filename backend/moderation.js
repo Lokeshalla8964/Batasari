@@ -18,7 +18,7 @@
 // database refuses their writes in the meantime (am_i_suspended() in
 // supabase/v3_moderation.sql), even before their sign-in token runs out.
 
-const { alertOwner, verifyStaff, serviceClient } = require("./alerts.js");
+const { alertOwner, verifyStaff, serviceClient, serverError } = require("./alerts.js");
 
 function registerModeration(app) {
   app.post("/api/staff/remove-post", async (req, res) => {
@@ -45,7 +45,7 @@ function registerModeration(app) {
       .maybeSingle();
 
     if (findErr) {
-      return res.status(500).json({ success: false, message: findErr.message });
+      return serverError(res, "moderation", findErr);
     }
 
     if (!post) {
@@ -81,10 +81,10 @@ function registerModeration(app) {
         area: "moderation",
         severity: "high",
       });
-      return res.status(500).json({ success: false, message: delErr.message });
+      return serverError(res, "moderation", delErr);
     }
 
-    console.log(`moderation: post ${post.id} removed by ${staff.email}`);
+    console.log(`moderation: post ${post.id} removed by staff ${staff.id}`);
     return res.json({ success: true });
   });
 
@@ -120,7 +120,7 @@ function registerModeration(app) {
       .maybeSingle();
 
     if (error) {
-      res.status(500).json({ success: false, message: error.message });
+      serverError(res, "moderation", error);
       return null;
     }
 
@@ -165,10 +165,10 @@ function registerModeration(app) {
         area: "moderation",
         severity: "high",
       });
-      return res.status(500).json({ success: false, message: error.message });
+      return serverError(res, "moderation", error);
     }
 
-    console.log(`moderation: secret place ${place.id} removed by ${staff.email}`);
+    console.log(`moderation: secret place ${place.id} removed by staff ${staff.id}`);
     return res.json({ success: true });
   });
 
@@ -183,11 +183,11 @@ function registerModeration(app) {
       .update({ hidden: false, report_count: 0 })
       .eq("id", place.id);
 
-    if (error) return res.status(500).json({ success: false, message: error.message });
+    if (error) return serverError(res, "moderation", error);
 
     await db.from("secret_place_reports").delete().eq("place_id", place.id);
 
-    console.log(`moderation: secret place ${place.id} kept by ${staff.email}`);
+    console.log(`moderation: secret place ${place.id} kept by staff ${staff.id}`);
     return res.json({ success: true });
   });
 
@@ -258,7 +258,7 @@ function registerModeration(app) {
     }).select("id").single();
 
     if (insErr) {
-      return res.status(500).json({ success: false, message: insErr.message });
+      return serverError(res, "moderation", insErr);
     }
 
     // "Until lifted" is a ban of about a hundred years; lifting clears it.
@@ -274,7 +274,7 @@ function registerModeration(app) {
         area: "moderation",
         severity: "high",
       });
-      return res.status(500).json({ success: false, message: "Couldn't block sign-in: " + banErr.message });
+      return serverError(res, "moderation", banErr, "Couldn't block sign-in. Please try again.");
     }
 
     // Nobody should keep paying or packing for a suspended person's trip.
@@ -283,7 +283,7 @@ function registerModeration(app) {
       .eq("creator_id", userId).in("status", ["open", "full"])
       .select("id");
 
-    console.log(`moderation: ${userId} suspended by ${staff.email} for ${length || "until lifted"} days`);
+    console.log(`moderation: ${userId} suspended by staff ${staff.id} for ${length || "until lifted"} days`);
 
     return res.json({ success: true, endsAt, tripsCancelled: (cancelled ?? []).length });
   });
@@ -307,7 +307,7 @@ function registerModeration(app) {
 
     const { error: banErr } = await db.auth.admin.updateUserById(userId, { ban_duration: "none" });
     if (banErr) {
-      return res.status(500).json({ success: false, message: "Couldn't restore sign-in: " + banErr.message });
+      return serverError(res, "moderation", banErr, "Couldn't restore sign-in. Please try again.");
     }
 
     const { error: liftErr } = await db.from("user_suspensions")
@@ -319,10 +319,10 @@ function registerModeration(app) {
       .eq("user_id", userId).is("lifted_at", null);
 
     if (liftErr) {
-      return res.status(500).json({ success: false, message: liftErr.message });
+      return serverError(res, "moderation", liftErr);
     }
 
-    console.log(`moderation: ${userId} unsuspended by ${staff.email}`);
+    console.log(`moderation: ${userId} unsuspended by staff ${staff.id}`);
     return res.json({ success: true });
   });
 }

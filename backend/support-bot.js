@@ -33,6 +33,8 @@ const {
   faqMatch,
   chipQuestions,
 } = require("./support-faqs.js");
+const { serviceClient } = require("./alerts.js");
+const { overSharedLimit, clientIp } = require("./rate-limit.js");
 
 const MODEL = "claude-opus-5";
 
@@ -218,11 +220,14 @@ async function fileBugQuietly(parsed, userId) {
 // ------------------------------------------------------------
 
 // The model is paid per call and this route needs no sign-in, so each
-// address gets a few model answers a minute. Written-down answers are
-// free and never limited. Per server instance, like contact.js - enough
-// to stop one script draining the credit.
+// address gets a few model answers a minute, and all travellers
+// together a daily total (SUPPORT_AI_DAILY_CAP, default 1,000).
+// Written-down answers are free and never limited. Counted in this
+// copy's memory first, then across every copy in the database
+// (rate-limit.js), so spreading requests over copies gains nothing.
 const MODEL_WINDOW_MS = 60 * 1000;
 const MODEL_PER_WINDOW = 8;
+const MODEL_DAILY_CAP = Number(process.env.SUPPORT_AI_DAILY_CAP) || 1000;
 const modelCalls = new Map();
 
 function modelLimited(ip) {
@@ -337,12 +342,18 @@ function registerSupportBot(app) {
       return res.json(noAnswer());
     }
 
-    const ip =
-      String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
-      req.socket?.remoteAddress ||
-      "unknown";
+    const ip = clientIp(req);
 
     if (modelLimited(ip)) {
+      return res.json(noAnswer());
+    }
+
+    const db = serviceClient();
+
+    if (
+      (await overSharedLimit(db, `support-ai:ip:${ip}`, MODEL_PER_WINDOW, 60)) ||
+      (await overSharedLimit(db, "support-ai:all", MODEL_DAILY_CAP, 24 * 60 * 60))
+    ) {
       return res.json(noAnswer());
     }
 

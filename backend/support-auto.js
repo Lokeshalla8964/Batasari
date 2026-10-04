@@ -34,7 +34,7 @@ const Anthropic = require("@anthropic-ai/sdk");
 const { z } = require("zod");
 const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 const { createClient } = require("@supabase/supabase-js");
-const { verifyStaff } = require("./alerts.js");
+const { verifyStaff, serverError } = require("./alerts.js");
 
 const MODEL = "claude-haiku-4-5";
 const MAX_TOKENS = 1024;
@@ -214,7 +214,7 @@ function registerSupportAuto(app) {
       .limit(BATCH * 3);
 
     if (listErr) {
-      return res.status(500).json({ success: false, message: listErr.message });
+      return serverError(res, "support-auto", listErr);
     }
 
     const resolved = [];

@@ -23,7 +23,7 @@
 // bucket themselves) after verifyStaff: a staff role, and two-step
 // sign-in where it is set up.
 
-const { alertOwner, verifyStaff, serviceClient } = require("./alerts.js");
+const { alertOwner, verifyStaff, serviceClient, serverError } = require("./alerts.js");
 
 const BUCKET = "verifications";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -122,7 +122,7 @@ function registerVerifications(app) {
       .maybeSingle();
 
     if (findErr) {
-      return res.status(500).json({ success: false, message: findErr.message });
+      return serverError(res, "verifications", findErr);
     }
 
     if (!request) {
@@ -140,7 +140,7 @@ function registerVerifications(app) {
         return res.status(409).json({ success: false, message: "Someone has already decided this request." });
       }
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return serverError(res, "verifications", error);
     }
 
     let photosDeleted = 0;
@@ -199,7 +199,7 @@ function registerVerifications(app) {
       return res.json({ success: true, deleted });
     } catch (error) {
       console.error("[verifications] cleanup failed:", error.message);
-      return res.status(500).json({ success: false, message: error.message });
+      return serverError(res, "verifications", error);
     }
   });
 }

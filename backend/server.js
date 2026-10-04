@@ -32,16 +32,16 @@ for (const name of ["RAZORPAY_KEY_ID", "RAZORPAY_KEY_SECRET"]) {
   }
 }
 
-// Which mode, and the key lengths - never the keys - so a wrong or
-// mangled value shows up in the logs.
-console.log(
-  "Razorpay:",
-  String(process.env.RAZORPAY_KEY_ID || "").slice(0, 9),
-  "id length",
-  String(process.env.RAZORPAY_KEY_ID || "").length,
-  "secret length",
-  String(process.env.RAZORPAY_KEY_SECRET || "").length
-);
+// Which mode only - never the keys, nor anything about the secret - so
+// a test key left in production shows up in the logs.
+{
+  const keyId = String(process.env.RAZORPAY_KEY_ID || "");
+  const mode = keyId.startsWith("rzp_live_") ? "live"
+    : keyId.startsWith("rzp_test_") ? "test"
+    : keyId ? "unrecognised key" : "no key";
+
+  console.log("Razorpay mode:", mode);
+}
 
 // Fail fast with a clear message. Without this, the Razorpay
 // constructor throws "`key_id` or `oauthToken` is mandatory",
@@ -257,6 +257,19 @@ async function priceOrder(
 // from a recent saved lookup, are genuinely none, or couldn't be checked.
 app.use(cors({ exposedHeaders: ["X-Fare-Status"] }));
 
+// Standard headers for an API. No guessing a response's type, never
+// shown inside another page, and the framework is not announced.
+// Nothing here changes what the app, portals or partners receive.
+app.disable("x-powered-by");
+app.use((req, res, next) => {
+  res.set({
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+  });
+  next();
+});
+
 // IMPORTANT: any webhook route must be mounted with
 // express.raw() BEFORE the global JSON parser below. HMAC
 // verification needs the exact raw bytes Razorpay signed - once
@@ -274,9 +287,9 @@ app.use(express.json());
 const { registerSupportBot } = require("./support-bot.js");
 registerSupportBot(app);
 
-// The AI trip planner (trip-planner.js) is no longer registered: the
+// The AI trip planner was removed (October 2026 security audit): the
 // app dropped it, and an unused public endpoint that spends AI credits
-// is only a cost to be abused.
+// is only a cost to be abused. It is in git history if ever needed.
 
 // Staff reply drafting. Verifies the caller is staff itself, and files
 // any defect it spots into bug_reports without telling the portal.

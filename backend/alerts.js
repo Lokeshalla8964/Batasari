@@ -33,9 +33,11 @@ function sessionAal(accessToken) {
   }
 }
 
-/// The caller if they are staff - on the team, and (once an
-/// authenticator is enrolled) signed in with it - the same rule as the
-/// database's is_staff(). Null otherwise.
+/// The caller if they are staff - on the team, and signed in with
+/// their authenticator (two-step, aal2) - the same rule as the
+/// database's is_staff(). Null otherwise. A staff member who has not
+/// set up an authenticator yet gets nothing: the staff portal enrols
+/// them before it calls any staff route.
 async function verifyStaff(db, accessToken) {
   if (!accessToken) return null;
 
@@ -50,12 +52,9 @@ async function verifyStaff(db, accessToken) {
 
   if (!role) return null;
 
-  const { data: factors } = await db.auth.admin.mfa.listFactors({
-    userId: caller.user.id,
-  });
-
-  const enrolled = (factors?.factors ?? []).some((f) => f.status === "verified");
-  if (enrolled && sessionAal(accessToken) !== "aal2") return null;
+  // The token was just checked by Supabase (getUser), so its aal claim
+  // can be trusted.
+  if (sessionAal(accessToken) !== "aal2") return null;
 
   return { id: caller.user.id, email: caller.user.email, role: role.role };
 }
@@ -207,21 +206,15 @@ function registerProblemReports(app) {
       return res.status(401).json({ success: false, message: "Not signed in." });
     }
 
-    // The same rule as the database's is_staff(): on the team, and -
-    // once an authenticator is enrolled - signed in with it.
+    // The same rule as the database's is_staff(): on the team, and
+    // signed in with their authenticator (two-step).
     const { data: role } = await db
       .from("user_roles")
       .select("role")
       .eq("user_id", caller.user.id)
       .maybeSingle();
 
-    const { data: factors } = await db.auth.admin.mfa.listFactors({
-      userId: caller.user.id,
-    });
-
-    const enrolled = (factors?.factors ?? []).some((f) => f.status === "verified");
-
-    if (!role || (enrolled && sessionAal(accessToken) !== "aal2")) {
+    if (!role || sessionAal(accessToken) !== "aal2") {
       return res.status(403).json({ success: false, message: "Staff only." });
     }
 
@@ -239,4 +232,12 @@ function registerProblemReports(app) {
   });
 }
 
-module.exports = { alertOwner, registerProblemReports, verifyStaff, serviceClient };
+/// Answers a failed request with a plain message and keeps the detail
+/// in the Vercel logs. Database error text can name tables, columns
+/// and constraints, which callers have no need to see.
+function serverError(res, where, error, message = "Something went wrong. Please try again.") {
+  console.error(`[${where}]`, error?.message || error);
+  return res.status(500).json({ success: false, message });
+}
+
+module.exports = { alertOwner, registerProblemReports, verifyStaff, serviceClient, serverError };

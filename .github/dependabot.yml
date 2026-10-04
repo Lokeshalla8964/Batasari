@@ -1,0 +1,15 @@
+# Weekly check of the backend's npm packages. Dependabot opens a pull
+# request when a package has a newer or patched version, so known
+# security fixes (like the axios and qs ones in the October 2026 audit)
+# are not missed. Nothing merges by itself: each pull request waits for
+# review, and the backend tests run first.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 3
+    groups:
+      backend-minor-and-patch:
+        update-types: ["minor", "patch"]

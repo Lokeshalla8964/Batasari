@@ -15,6 +15,7 @@
 
 const { createClient } = require("@supabase/supabase-js");
 const { alertOwner } = require("./alerts.js");
+const { overSharedLimit, clientIp } = require("./rate-limit.js");
 
 const TOPICS = new Set([
   "general",
@@ -54,12 +55,11 @@ function registerContact(app) {
       return res.json({ success: true });
     }
 
-    const ip =
-      String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
-      req.socket?.remoteAddress ||
-      "unknown";
+    const ip = clientIp(req);
 
-    if (limited(ip)) {
+    // This copy's count first, then the count across every copy.
+    if (limited(ip) ||
+        (await overSharedLimit(db, `contact:ip:${ip}`, PER_WINDOW, WINDOW_MS / 1000))) {
       return res.status(429).json({
         success: false,
         message: "Too many messages - please try again in a few minutes.",

@@ -8,8 +8,8 @@
 //
 // Only destinations with real nearbyPlaces data are listed here -
 // Vijayawada has bus routes in server.js's demo catalogue but no
-// activities data, so AI planning is not offered for it (see
-// trip-planner.js, which declines rather than inventing places).
+// activities data, so AI planning is not offered for it (the old AI
+// trip planner declined rather than inventing places).
 
 const DESTINATION_ACTIVITIES = {
   "ananthagiri hills": [

@@ -16,7 +16,7 @@
 // stolen staff password alone must not be able to delete accounts.
 
 const { createClient } = require("@supabase/supabase-js");
-const { alertOwner } = require("./alerts.js");
+const { alertOwner, serverError } = require("./alerts.js");
 
 const BUCKETS = ["avatars", "travel-posts", "verifications", "chat-photos"];
 
@@ -128,7 +128,7 @@ function registerAccountDeletion(app) {
       );
 
       if (lookupErr) {
-        return res.status(500).json({ success: false, message: lookupErr.message });
+        return serverError(res, "account-deletion", lookupErr);
       }
 
       targetId = found;
@@ -143,7 +143,7 @@ function registerAccountDeletion(app) {
       : { data: [], error: null };
 
     if (findErr) {
-      return res.status(500).json({ success: false, message: findErr.message });
+      return serverError(res, "account-deletion", findErr);
     }
 
     if (!matches || !matches.length) {

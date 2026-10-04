@@ -149,10 +149,10 @@
     </div>
   </div>
 
-  <!-- Two-factor setup. Staff access rests on an email inbox alone
-       until an authenticator app is enrolled, so this is shown until
-       they do. Once enrolled, the database stops accepting
-       single-factor sessions for that account entirely. -->
+  <!-- Two-factor setup. The database and the backend give staff powers
+       only to sessions signed in with an authenticator app (aal2), so
+       a new staff member sees this before anything else and can do
+       nothing as staff until they finish it. -->
   <div id="view-mfa" class="signin hide">
     <div class="card">
       <div class="center big">🔐</div>

@@ -27,7 +27,8 @@
 // nobody is found who has blocked the searcher (or been blocked by
 // them), or whose account is suspended.
 
-const { serviceClient } = require("./alerts.js");
+const { serviceClient, serverError } = require("./alerts.js");
+const { overSharedLimit } = require("./rate-limit.js");
 
 const SHORT_ID = /^[0-9a-f]{8}$/;
 
@@ -96,7 +97,10 @@ async function caller(req, res, db) {
     return null;
   }
 
-  if (limited(data.user.id)) {
+  // This copy's count first, then the count across every copy: a
+  // script walking the member list gets 10 a minute in total.
+  if (limited(data.user.id) ||
+      (await overSharedLimit(db, `travellers:user:${data.user.id}`, PER_WINDOW, WINDOW_MS / 1000))) {
     res.status(429).json({ success: false, message: "Too many searches. Try again in a minute." });
     return null;
   }
@@ -246,7 +250,7 @@ function registerTravellers(app) {
         travellers: people.map((p) => card(p, me)),
       });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return serverError(res, "travellers", error);
     }
   });
 
@@ -293,7 +297,7 @@ function registerTravellers(app) {
 
       return res.json({ success: true, traveller: card(person, me) });
     } catch (error) {
-      return res.status(500).json({ success: false, message: error.message });
+      return serverError(res, "travellers", error);
     }
   });
 }

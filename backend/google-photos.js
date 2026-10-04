@@ -26,6 +26,7 @@
 // app shows them, with "Google Maps", wherever the photo is shown.
 
 const { makeStore, readStore, writeStore } = require("./nearby.js");
+const { overSharedLimit, clientIp } = require("./rate-limit.js");
 
 const PLACES_API = "https://places.googleapis.com/v1";
 
@@ -123,10 +124,7 @@ function registerGooglePhotos(app) {
       return res.status(400).json({ success: false, message: "A place name and a position in India are needed." });
     }
 
-    const ip =
-      String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
-      req.socket?.remoteAddress ||
-      "unknown";
+    const ip = clientIp(req);
     const minute = Math.floor(Date.now() / 60000);
     const mine = perIp.get(ip);
     const count = mine && mine.minute === minute ? mine.count + 1 : 1;
@@ -134,7 +132,9 @@ function registerGooglePhotos(app) {
     perIp.set(ip, { minute, count });
     if (perIp.size > 5000) perIp.clear();
 
-    if (count > PER_MINUTE_PER_IP) {
+    // This copy's count first (free), then the count across every copy.
+    if (count > PER_MINUTE_PER_IP ||
+        (await overSharedLimit(db, `places-photo:ip:${ip}`, PER_MINUTE_PER_IP, 60))) {
       return res.status(429).json({ success: false, message: "Too many photos at once. Try again in a minute." });
     }
 
@@ -145,7 +145,9 @@ function registerGooglePhotos(app) {
       usedToday = 0;
     }
 
-    if (usedToday >= DAILY_CAP) {
+    // The daily cap holds across every copy of the server, not per copy.
+    if (usedToday >= DAILY_CAP ||
+        (await overSharedLimit(db, "places-photo:all", DAILY_CAP, 24 * 60 * 60))) {
       return res.status(503).json({ success: false, message: "No more photos today." });
     }
 
