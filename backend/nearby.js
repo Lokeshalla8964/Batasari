@@ -33,6 +33,10 @@ const { createClient } = require("@supabase/supabase-js");
 
 const OVERPASS_SERVERS = [
   "https://overpass-api.de/api/interpreter",
+  // One of the two machines behind overpass-api.de, asked directly:
+  // the main name sometimes hands a query to the other, busier one,
+  // which answers 504 (seen 2026-10-04: lz4 3 s, z 504 after 14 s).
+  "https://lz4.overpass-api.de/api/interpreter",
   "https://overpass.private.coffee/api/interpreter",
   "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
   "https://overpass.osm.jp/api/interpreter",
