@@ -350,6 +350,9 @@ test("suggestions: places in India to pick from, best known first, without stati
 
   const q = famous._placesAmongSparql(["Q1437", "Q8"]);
   assert.match(q, /VALUES \?item \{ wd:Q1437 wd:Q8 \}/);
+  // Only destinations: settlements, administrative areas, islands, sights.
+  assert.match(q, /FILTER EXISTS/);
+  assert.match(q, /wd:Q486972, wd:Q56061, wd:Q23442, wd:Q842402/);
   assert.match(famous._placeSparql("Q1437"), /VALUES \?item \{ wd:Q1437 \}/);
 });
 

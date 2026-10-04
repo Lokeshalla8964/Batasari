@@ -152,6 +152,13 @@ const KINDS = [
 const WORLD_HERITAGE = "Q9259";
 const HERITAGE_SITE = "Q839954";
 
+// What counts as somewhere to go in a search: human settlements (city,
+// town, village, hill station), administrative areas (district,
+// state), islands, and every kind of sight above.
+const DESTINATION_CLASSES = ["Q486972", "Q56061", "Q23442", ...KINDS.map(([q]) => q)]
+  .map((q) => `wd:${q}`)
+  .join(", ");
+
 /// Fewer, better-known places over a wide area, or a state-sized search
 /// would weigh thousands of minor entries.
 const minSitelinks = (radiusKm) => (radiusKm > 150 ? 10 : 5);
@@ -310,6 +317,13 @@ SELECT ?item ?itemLabel ?itemDescription ?coord ?area ?links WHERE {
   ?item wdt:P625 ?coord ;
         wdt:P17 wd:${INDIA_QID} ;
         wikibase:sitelinks ?links .
+  # Somewhere to go: a city, town or village, a district or state, an
+  # island, a sight, or anything with heritage status. Not an event, a
+  # port, a power station, a parliament or a hotel.
+  FILTER EXISTS {
+    { ?item wdt:P31/wdt:P279* ?cls . FILTER(?cls IN (${DESTINATION_CLASSES})) }
+    UNION { ?item wdt:P1435 ?status . }
+  }
   OPTIONAL { ?item p:P2046/psn:P2046/wikibase:quantityAmount ?area . }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . }
 }`;
