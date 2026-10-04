@@ -389,7 +389,7 @@ function shapeSearch(bindings) {
 }
 
 // Things with a position that nobody travels to see.
-const NOT_A_DESTINATION = /railway station|metro station|bus (station|stand|depot)|airport|constituency|school|college|university|hospital|company|headquarters|power (station|plant)/i;
+const NOT_A_DESTINATION = /railway station|metro station|bus (station|stand|depot)|airport|air (force )?station|naval|military|army|constituency|school|college|university|hospital|company|headquarters|power (station|plant)/i;
 
 const SUGGESTIONS = 10;
 
