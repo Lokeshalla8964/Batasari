@@ -908,7 +908,7 @@ test("nearby route: See all adds the map's small places even when Wikidata has p
         const query = decodeURIComponent(String(opts.body).slice("data=".length));
         // The small places: lakes, picnic spots, gardens, old temples.
         assert.match(query, /picnic_site/);
-        assert.match(query, /out center tags 160/);
+        assert.match(query, /out center tags 150/);
 
         return new Response(JSON.stringify({
           elements: [

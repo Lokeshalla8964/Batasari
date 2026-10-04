@@ -188,29 +188,19 @@ const GENERIC_NAMES = new Set([
 function queryFor(category, lat, lng, radius, { more = false } = {}) {
   const around = `(around:${radius},${lat},${lng})`;
 
-  const sights = [
-    `nwr["tourism"~"^(attraction|viewpoint|museum|zoo|theme_park|gallery)$"]${around};`,
-    `nwr["historic"~"^(monument|fort|castle|memorial|archaeological_site|ruins|palace)$"]${around};`,
-    `nwr["natural"~"^(waterfall|peak|cave_entrance|beach)$"]["name"]${around};`,
-    `nwr["leisure"~"^(park|nature_reserve)$"]["name"]${around};`,
-    // Places of worship only when notable enough to have a Wikipedia
-    // or Wikidata entry - otherwise every neighbourhood shrine in a
-    // 15 km radius drowns the list.
-    `nwr["amenity"="place_of_worship"]["wikidata"]${around};`,
-  ];
+  if (category === "sights" && more) return smallPlacesQuery(lat, lng, radius);
 
   const parts = {
-    // "See all": the small places locals know as well - a lake, a
-    // picnic spot, a garden, an old temple - after the well known.
-    sights: more
-      ? [
-          ...sights,
-          `nwr["natural"="water"]["water"~"^(lake|reservoir)$"]["name"]${around};`,
-          `nwr["tourism"="picnic_site"]["name"]${around};`,
-          `nwr["leisure"="garden"]["name"]${around};`,
-          `nwr["amenity"="place_of_worship"]["name"]["historic"]${around};`,
-        ]
-      : sights,
+    sights: [
+      `nwr["tourism"~"^(attraction|viewpoint|museum|zoo|theme_park|gallery)$"]${around};`,
+      `nwr["historic"~"^(monument|fort|castle|memorial|archaeological_site|ruins|palace)$"]${around};`,
+      `nwr["natural"~"^(waterfall|peak|cave_entrance|beach)$"]["name"]${around};`,
+      `nwr["leisure"~"^(park|nature_reserve)$"]["name"]${around};`,
+      // Places of worship only when notable enough to have a Wikipedia
+      // or Wikidata entry - otherwise every neighbourhood shrine in a
+      // 15 km radius drowns the list.
+      `nwr["amenity"="place_of_worship"]["wikidata"]${around};`,
+    ],
     // Points only: eateries are mapped as points, and skipping buildings
     // makes the query several times quicker.
     food: [
@@ -225,8 +215,30 @@ function queryFor(category, lat, lng, radius, { more = false } = {}) {
   };
 
   // 80 places are plenty for a list; asking for fewer is what keeps a
-  // busy city centre's food query quick. "See all" asks for more.
-  return `[out:json][timeout:12];(${(parts[category] || parts.sights).join("")});out center tags ${more ? 160 : 80};`;
+  // busy city centre's food query quick.
+  return `[out:json][timeout:12];(${(parts[category] || parts.sights).join("")});out center tags 80;`;
+}
+
+/// "See all places around here": the small places locals know - a
+/// viewpoint, a lake, a picnic spot, a garden, an old temple - within
+/// 5 km. Points for most kinds and outlines only for parks, gardens and
+/// lakes: the public map server answers this in about 6 seconds, where
+/// the full sights query across 10 km timed out.
+function smallPlacesQuery(lat, lng, radius) {
+  const around = `(around:${Math.min(radius, 5000)},${lat},${lng})`;
+
+  return (
+    "[out:json][timeout:20];(" +
+    [
+      `node["tourism"~"^(attraction|viewpoint|picnic_site|museum)$"]${around};`,
+      `way["tourism"~"^(attraction|viewpoint)$"]${around};`,
+      `node["natural"~"^(waterfall|peak|cave_entrance)$"]["name"]${around};`,
+      `node["historic"]["name"]${around};`,
+      `way["leisure"~"^(park|garden|nature_reserve)$"]["name"]${around};`,
+      `way["natural"="water"]["water"~"^(lake|reservoir)$"]["name"]${around};`,
+    ].join("") +
+    ");out center tags 150;"
+  );
 }
 
 function kindOf(tags) {
@@ -250,11 +262,18 @@ function kindOf(tags) {
     resort: "Resort", motel: "Motel",
     hospital: "Hospital", clinic: "Clinic", police: "Police",
     pharmacy: "Pharmacy", fire_station: "Fire station",
+    // "See all": the small places.
+    picnic_site: "Picnic spot", garden: "Garden", water: "Lake",
+    temple: "Temple", wayside_shrine: "Shrine", tomb: "Tomb",
+    city_gate: "Old gate", building: "Heritage building",
   };
 
   const key = t.tourism || t.historic || t.natural || t.leisure || t.amenity;
 
-  return labels[key] || "Place";
+  if (labels[key]) return labels[key];
+
+  // Some other old thing worth a look.
+  return t.historic ? "Heritage site" : "Place";
 }
 
 function metresBetween(lat1, lng1, lat2, lng2) {
@@ -637,6 +656,7 @@ function registerNearby(app) {
       let places = [];
       let usedMap = false;
       let usedGeoapify = false;
+      let mapFailed = false;
 
       // Required here, not at the top: famous-places.js requires this
       // file, and by the first request both have finished loading.
@@ -684,6 +704,7 @@ function registerNearby(app) {
 
           // A few Wikipedia places beat an error.
           if (!places.length) throw error;
+          mapFailed = true;
           console.error("[nearby] map lookup failed, answering with Wikidata:", error.message);
         }
       }
@@ -712,6 +733,12 @@ function registerNearby(app) {
               ? "Places: Wikidata and © OpenStreetMap contributors"
               : "© OpenStreetMap contributors") + (usedGeoapify ? " · Powered by Geoapify" : ""),
       };
+
+      // "See all" without the map's small places is only half a list:
+      // say so, and keep nothing, so the next look asks the map again.
+      if (more && mapFailed) {
+        return res.json({ success: true, cached: false, partial: true, ...body, ...where });
+      }
 
       if (cache.size >= CACHE_MAX) {
         cache.delete(cache.keys().next().value);
