@@ -2,22 +2,32 @@
 // VERIFICATION DECISIONS (staff)
 // ============================================================
 //
+// WHAT IS KEPT, AND WHY
+// ---------------------
+// The Verified tick says a real, identifiable person is behind the
+// account. If a verified traveller cheats or harms someone, the selfie
+// they were approved with is the proof of who they are - for our team,
+// and for the police on a lawful request. So:
+//
+//   - approved: that one selfie is kept while the account exists, and
+//     deleted with it (account-deletion.js);
+//   - rejected, and any older attempt: deleted at once;
+//   - staff cannot browse kept selfies. One is shown only from a Safety
+//     report about that person, and every look is recorded
+//     (staff_access_log) - the same rule as reported chats.
+//
 // POST /api/staff/verification-decision
 //   { accessToken, requestId, status: "approved" | "rejected", note }
-//
-// Approves or rejects a "Get verified" request, records who decided, and
-// deletes the traveller's verification photos. A selfie holding a code
-// is only needed until someone has looked at it; keeping faces after the
-// decision helps nobody and is a risk if storage is ever exposed. What
-// stays is the small record the app needs - approved or rejected, the
-// reason, when and by whom - so the traveller sees their tick or why to
-// try again.
+//   Approves or rejects a waiting request, records who decided, and
+//   deletes the photos that are no longer needed.
 //
 // POST /api/staff/verification-cleanup  { accessToken }
+//   Deletes every photo neither a waiting request nor an approval needs.
+//   The staff portal calls it when the Verifications tab opens.
 //
-// Deletes every verification photo not needed by a request still
-// waiting: photos of requests decided before this existed, and older
-// attempts. The staff portal calls it when the Verifications tab opens.
+// POST /api/staff/reported-person-photo  { accessToken, ticketId }
+//   The approved selfie of the person a Safety report is about, as a
+//   link that works for ten minutes. Logged.
 //
 // Both run with the service key (staff cannot delete from the private
 // bucket themselves) after verifyStaff: a staff role, and two-step
@@ -50,23 +60,47 @@ async function deletePhotos(db, userId, keep = new Set()) {
   return paths.length;
 }
 
-/// Photos still needed: those of requests waiting for a decision.
-async function waitingPhotos(db, userId = null) {
-  let query = db.from("verification_requests").select("selfie_path").eq("status", "pending");
+/// Photos still needed: a waiting request's, and the latest approved
+/// one for each traveller (the proof behind their tick).
+async function neededPhotos(db, userId = null) {
+  let query = db
+    .from("verification_requests")
+    .select("user_id, selfie_path, status, reviewed_at")
+    .in("status", ["pending", "approved"]);
   if (userId) query = query.eq("user_id", userId);
 
   const { data, error } = await query;
   if (error) throw new Error(error.message);
 
-  return new Set((data || []).map((r) => r.selfie_path).filter(Boolean));
+  const keep = new Set();
+  const latestApproved = new Map();
+
+  for (const r of data || []) {
+    if (!r.selfie_path) continue;
+
+    if (r.status === "pending") {
+      keep.add(r.selfie_path);
+    } else {
+      const seen = latestApproved.get(r.user_id);
+      if (!seen || new Date(r.reviewed_at || 0) > new Date(seen.reviewed_at || 0)) {
+        latestApproved.set(r.user_id, r);
+      }
+    }
+  }
+
+  for (const r of latestApproved.values()) keep.add(r.selfie_path);
+
+  return keep;
 }
 
-/// The decision itself. Until supabase/v4_security.sql has run, the
-/// table has no reviewed_by column and selfie_path cannot be emptied;
-/// the decision is then saved without them, and the photo is still
-/// deleted.
+/// The decision itself. A rejected request no longer points at a photo
+/// (it is deleted); an approved one keeps its photo. Until
+/// supabase/v4_security.sql has run, the table has no reviewed_by column
+/// and selfie_path cannot be emptied; the decision is then saved without
+/// them, and the photo is still deleted.
 async function saveDecision(db, request, status, note, staffId) {
   const base = { status, note: status === "rejected" ? note : null };
+  const extra = status === "rejected" ? { reviewed_by: staffId, selfie_path: null } : { reviewed_by: staffId };
 
   const attempt = (fields) =>
     db
@@ -76,7 +110,7 @@ async function saveDecision(db, request, status, note, staffId) {
       .eq("status", "pending") // nobody else decided it meanwhile
       .select("id");
 
-  let { data, error } = await attempt({ ...base, reviewed_by: staffId, selfie_path: null });
+  let { data, error } = await attempt({ ...base, ...extra });
 
   if (error && (error.code === "PGRST204" || error.code === "23502")) {
     ({ data, error } = await attempt(base));
@@ -146,7 +180,7 @@ function registerVerifications(app) {
     let photosDeleted = 0;
 
     try {
-      photosDeleted = await deletePhotos(db, request.user_id, await waitingPhotos(db, request.user_id));
+      photosDeleted = await deletePhotos(db, request.user_id, await neededPhotos(db, request.user_id));
     } catch (error) {
       // The decision stands; the next cleanup removes the photo.
       console.error("[verifications] photo delete failed:", error.message);
@@ -180,7 +214,7 @@ function registerVerifications(app) {
     }
 
     try {
-      const keep = await waitingPhotos(db);
+      const keep = await neededPhotos(db);
 
       // One folder per traveller, named by their user ID.
       const { data: folders, error } = await db.storage.from(BUCKET).list("", { limit: 1000 });
@@ -192,9 +226,9 @@ function registerVerifications(app) {
         deleted += await deletePhotos(db, folder.name, keep);
       }
 
-      // Decided requests no longer point at a photo. Fails quietly until
+      // Rejected requests no longer point at a photo. Fails quietly until
       // v4_security.sql lets selfie_path be empty.
-      await db.from("verification_requests").update({ selfie_path: null }).neq("status", "pending");
+      await db.from("verification_requests").update({ selfie_path: null }).eq("status", "rejected");
 
       return res.json({ success: true, deleted });
     } catch (error) {
@@ -204,4 +238,116 @@ function registerVerifications(app) {
   });
 }
 
-module.exports = { registerVerifications, _deletePhotos: deletePhotos, _saveDecision: saveDecision };
+/// The person a Safety report is about: "Reported person: Name (id)"
+/// from a person report, "Posted by: Name (id)" from a post report.
+function reportedPerson(body) {
+  const text = String(body || "");
+
+  return (
+    /Reported person: [^\n]*\(([0-9a-f-]{36})\)/i.exec(text)?.[1] ||
+    /Posted by: [^\n]*\(([0-9a-f-]{36})\)/i.exec(text)?.[1] ||
+    null
+  );
+}
+
+const REPORT_WINDOW_DAYS = 90;
+
+function registerReportedPersonPhoto(app) {
+  app.post("/api/staff/reported-person-photo", async (req, res) => {
+    const { accessToken, ticketId } = req.body ?? {};
+
+    if (!accessToken || !UUID.test(String(ticketId || ""))) {
+      return res.status(400).json({ success: false, message: "accessToken and ticketId are required." });
+    }
+
+    const db = serviceClient();
+    if (!db) {
+      return res.status(500).json({ success: false, message: "Server not configured." });
+    }
+
+    const staff = await verifyStaff(db, accessToken);
+    if (!staff) {
+      return res.status(403).json({ success: false, message: "Staff only." });
+    }
+
+    const { data: ticket, error: ticketErr } = await db
+      .from("support_tickets")
+      .select("id, category, body, created_at")
+      .eq("id", ticketId)
+      .maybeSingle();
+
+    if (ticketErr) {
+      return res.status(500).json({ success: false, message: ticketErr.message });
+    }
+
+    const person = ticket ? reportedPerson(ticket.body) : null;
+    const recent =
+      ticket && Date.now() - new Date(ticket.created_at).getTime() < REPORT_WINDOW_DAYS * 86400000;
+
+    if (!ticket || ticket.category !== "Safety" || !person || !recent) {
+      return res.status(403).json({
+        success: false,
+        message: "A verification photo opens only from a Safety report about that person, in the last 90 days.",
+      });
+    }
+
+    const { data: approved, error: findErr } = await db
+      .from("verification_requests")
+      .select("selfie_path, reviewed_at, code")
+      .eq("user_id", person)
+      .eq("status", "approved")
+      .not("selfie_path", "is", null)
+      .order("reviewed_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (findErr) {
+      return res.status(500).json({ success: false, message: findErr.message });
+    }
+
+    if (!approved) {
+      return res.json({ success: true, verified: false });
+    }
+
+    const { data: signed, error: signErr } = await db.storage
+      .from(BUCKET)
+      .createSignedUrl(approved.selfie_path, 600);
+
+    if (signErr || !signed?.signedUrl) {
+      return res.status(500).json({ success: false, message: signErr?.message || "Could not open the photo." });
+    }
+
+    // Every look is recorded. Until v4_security.sql has made the table,
+    // the server log keeps it.
+    const { error: logErr } = await db.from("staff_access_log").insert({
+      staff_id: staff.id,
+      subject_id: person,
+      ticket_id: ticket.id,
+      what: "verification_photo",
+    });
+
+    console.log(
+      `[verifications] ${staff.email} viewed the verification photo of ${person} for ticket ${ticket.id}` +
+        (logErr ? ` (not in staff_access_log: ${logErr.message})` : "")
+    );
+
+    return res.json({
+      success: true,
+      verified: true,
+      url: signed.signedUrl,
+      verifiedAt: approved.reviewed_at,
+      code: approved.code,
+    });
+  });
+}
+
+module.exports = {
+  registerVerifications: (app) => {
+    registerVerifications(app);
+    registerReportedPersonPhoto(app);
+  },
+  _deletePhotos: deletePhotos,
+  _saveDecision: saveDecision,
+  _neededPhotos: neededPhotos,
+  _reportedPerson: reportedPerson,
+};
