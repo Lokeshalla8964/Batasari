@@ -59,7 +59,9 @@ const USER_AGENT = "Batasari/1.0 (support@batasariapp.com)";
 // than either.
 const DEFAULT_RADIUS = {
   sights: 10000,
-  food: 3000,
+  // 2 km is a walk; a 3 km food query in a busy city centre is what
+  // made the public map server time out.
+  food: 2000,
   stays: 8000,
   emergency: 10000,
 };
@@ -197,8 +199,10 @@ function queryFor(category, lat, lng, radius) {
       // 15 km radius drowns the list.
       `nwr["amenity"="place_of_worship"]["wikidata"]${around};`,
     ],
+    // Points only: eateries are mapped as points, and skipping buildings
+    // makes the query several times quicker.
     food: [
-      `nwr["amenity"~"^(restaurant|cafe|fast_food)$"]["name"]${around};`,
+      `node["amenity"~"^(restaurant|cafe|fast_food)$"]["name"]${around};`,
     ],
     stays: [
       `nwr["tourism"~"^(hotel|guest_house|hostel|resort|motel)$"]["name"]${around};`,
@@ -371,7 +375,7 @@ function overpass(query) {
           running--;
           if (done) return;
 
-          errors.push(`${error.message} after ${Date.now() - began} ms`);
+          errors.push(`${host}: ${error.message} after ${Date.now() - began} ms`);
 
           if (started < OVERPASS_SERVERS.length) {
             startNext();
@@ -390,6 +394,113 @@ function overpass(query) {
     hedge = setInterval(startNext, HEDGE_AFTER_MS);
     for (let i = 0; i < START_WITH; i++) startNext();
   });
+}
+
+// ------------------------------------------------------------
+// GEOAPIFY (optional, faster)
+// ------------------------------------------------------------
+//
+// The free public map servers are shared by thousands of apps; from
+// Vercel only overpass-api.de answers, and when it is busy a food
+// lookup fails. Geoapify serves the same OpenStreetMap places from its
+// own servers in well under a second. Its free plan (3,000 credits a
+// day, no card) is plenty, because every area is stored for a week.
+// Set GEOAPIFY_API_KEY in Vercel to use it; without the key nothing
+// changes.
+
+const GEOAPIFY_CATEGORIES = {
+  food: "catering.restaurant,catering.cafe,catering.fast_food,catering.food_court",
+  stays: "accommodation.hotel,accommodation.guest_house,accommodation.hostel,accommodation.motel",
+  emergency: "healthcare.hospital,healthcare.clinic_or_praxis,healthcare.pharmacy,service.police,service.fire_station",
+};
+
+const GEOAPIFY_KINDS = [
+  ["catering.restaurant", "Restaurant"],
+  ["catering.cafe", "Café"],
+  ["catering.fast_food", "Quick bites"],
+  ["catering.food_court", "Food court"],
+  ["accommodation.hotel", "Hotel"],
+  ["accommodation.guest_house", "Guest house"],
+  ["accommodation.hostel", "Hostel"],
+  ["accommodation.motel", "Motel"],
+  ["healthcare.hospital", "Hospital"],
+  ["healthcare.clinic_or_praxis", "Clinic"],
+  ["healthcare.pharmacy", "Pharmacy"],
+  ["service.police", "Police"],
+  ["service.fire_station", "Fire station"],
+];
+
+/// Geoapify's answer -> Nearby's places, nearest first.
+function shapeGeoapify(json, lat, lng) {
+  const byName = new Map();
+
+  for (const f of json?.features || []) {
+    const p = f.properties || {};
+    const raw = p.datasource?.raw || {};
+    const name = String(p.name || raw["name:en"] || raw.name || "").trim();
+
+    if (name.length < 3 || GENERIC_NAMES.has(name.toLowerCase())) continue;
+
+    const pLat = Number(p.lat ?? f.geometry?.coordinates?.[1]);
+    const pLng = Number(p.lon ?? f.geometry?.coordinates?.[0]);
+
+    if (!Number.isFinite(pLat) || !Number.isFinite(pLng)) continue;
+
+    const categories = p.categories || [];
+    const kind = (GEOAPIFY_KINDS.find(([c]) => categories.includes(c)) || [null, "Place"])[1];
+
+    const place = {
+      id: raw.osm_type && raw.osm_id
+        ? `${{ n: "node", w: "way", r: "relation" }[raw.osm_type] || raw.osm_type}/${raw.osm_id}`
+        : `geoapify/${p.place_id}`,
+      name,
+      kind,
+      lat: pLat,
+      lng: pLng,
+      distanceM: metresBetween(lat, lng, pLat, pLng),
+      notable: Boolean(raw.wikidata || raw.wikipedia),
+      openingHours: p.opening_hours || raw.opening_hours || null,
+      phone: p.contact?.phone || raw.phone || raw["contact:phone"] || null,
+      website: p.website || raw.website || raw["contact:website"] || null,
+    };
+
+    const key = name.toLowerCase();
+    const existing = byName.get(key);
+
+    if (!existing || place.distanceM < existing.distanceM) byName.set(key, place);
+  }
+
+  return [...byName.values()].sort((a, b) => a.distanceM - b.distanceM).slice(0, 60);
+}
+
+async function geoapify(category, lat, lng, radius) {
+  const key = process.env.GEOAPIFY_API_KEY;
+
+  if (!key || !GEOAPIFY_CATEGORIES[category]) return null;
+
+  const url =
+    "https://api.geoapify.com/v2/places" +
+    `?categories=${GEOAPIFY_CATEGORIES[category]}` +
+    `&filter=circle:${lng},${lat},${radius}` +
+    `&bias=proximity:${lng},${lat}` +
+    `&limit=80&lang=en&apiKey=${encodeURIComponent(key)}`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  const began = Date.now();
+
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+
+    if (!response.ok) throw new Error(`Geoapify ${response.status}`);
+
+    const places = shapeGeoapify(await response.json(), lat, lng);
+    console.log(`[nearby] geoapify ${category}: ${places.length} places in ${Date.now() - began} ms`);
+
+    return places;
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /// Where a request comes from, roughly: the city Vercel works out from
@@ -495,6 +606,7 @@ function registerNearby(app) {
       const started = Date.now();
       let places = [];
       let usedMap = false;
+      let usedGeoapify = false;
 
       // Required here, not at the top: famous-places.js requires this
       // file, and by the first request both have finished loading.
@@ -520,7 +632,18 @@ function registerNearby(app) {
 
       if (category !== "sights" || places.length < ENOUGH_SIGHTS) {
         try {
-          const fromMap = shape(await overpass(queryFor(category, lat, lng, radius)), lat, lng);
+          // Geoapify when it is set up and answers; the public map
+          // servers otherwise.
+          const quick = await geoapify(category, lat, lng, radius).catch((error) => {
+            console.error("[nearby] geoapify failed:", error.message);
+            return null;
+          });
+
+          usedGeoapify = Boolean(quick && quick.length);
+
+          const fromMap = usedGeoapify
+            ? quick
+            : shape(await overpass(queryFor(category, lat, lng, radius)), lat, lng);
           const named = new Set(places.map((p) => p.name.toLowerCase()));
 
           places = [...places, ...fromMap.filter((p) => !named.has(p.name.toLowerCase()))].slice(0, 60);
@@ -551,11 +674,12 @@ function registerNearby(app) {
         category,
         radius,
         places,
-        attribution: !usedMap
-          ? "Places: Wikidata"
-          : category === "sights" || category === "emergency"
-            ? "Places: Wikidata and © OpenStreetMap contributors"
-            : "© OpenStreetMap contributors",
+        attribution:
+          (!usedMap
+            ? "Places: Wikidata"
+            : category === "sights" || category === "emergency"
+              ? "Places: Wikidata and © OpenStreetMap contributors"
+              : "© OpenStreetMap contributors") + (usedGeoapify ? " · Powered by Geoapify" : ""),
       };
 
       if (cache.size >= CACHE_MAX) {
@@ -600,6 +724,7 @@ module.exports = {
   approxLocation,
   USER_AGENT,
   _shape: shape,
+  _shapeGeoapify: shapeGeoapify,
   _queryFor: queryFor,
   _overpass: overpass,
   _servers: OVERPASS_SERVERS,

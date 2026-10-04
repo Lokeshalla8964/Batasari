@@ -713,3 +713,85 @@ test("nearby route: Emergency merges the map's list with Wikidata's, nearest fir
     }
   );
 });
+
+// ------------------------------------------------------------
+// Geoapify, when GEOAPIFY_API_KEY is set
+// ------------------------------------------------------------
+
+const GEOAPIFY_FOOD = {
+  type: "FeatureCollection",
+  features: [
+    {
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [73.8572, 18.5209] },
+      properties: {
+        name: "Vaishali", lat: 18.5209, lon: 73.8572, place_id: "abc",
+        categories: ["catering", "catering.restaurant"],
+        opening_hours: "07:00-23:00",
+        datasource: { raw: { osm_type: "n", osm_id: 123, phone: "+91 20 2553 1244" } },
+      },
+    },
+    {
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [73.856, 18.5205] },
+      properties: {
+        name: "Cafe", lat: 18.5205, lon: 73.856, categories: ["catering.cafe"],
+        datasource: { raw: {} },
+      },
+    },
+    {
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [73.8561, 18.5206] },
+      properties: {
+        name: "Cafe Goodluck", lat: 18.5206, lon: 73.8561, place_id: "xyz",
+        categories: ["catering.cafe"], datasource: { raw: {} },
+      },
+    },
+  ],
+};
+
+test("geoapify answers become Nearby places, nearest first, generic names dropped", () => {
+  const places = nearby._shapeGeoapify(GEOAPIFY_FOOD, 18.5204, 73.8567);
+
+  assert.deepEqual(places.map((p) => [p.name, p.kind]), [
+    ["Cafe Goodluck", "Café"],
+    ["Vaishali", "Restaurant"],
+  ]);
+  assert.equal(places[1].id, "node/123");
+  assert.equal(places[1].phone, "+91 20 2553 1244");
+  assert.equal(places[1].openingHours, "07:00-23:00");
+  assert.equal(places[0].id, "geoapify/xyz");
+});
+
+test("nearby route: with a Geoapify key, Food comes from Geoapify, not the map servers", async () => {
+  const saved = process.env.GEOAPIFY_API_KEY;
+  process.env.GEOAPIFY_API_KEY = "test-key";
+  const asked = [];
+
+  try {
+    await withNearby(
+      async (url) => {
+        if (url.startsWith("https://api.geoapify.com/")) {
+          const u = new URL(url);
+          asked.push(`geoapify ${u.searchParams.get("filter")}`);
+          return new Response(JSON.stringify(GEOAPIFY_FOOD), { status: 200 });
+        }
+
+        asked.push("other");
+        return new Response("no", { status: 500 });
+      },
+      async (base, get) => {
+        const body = await (await get(`${base}/api/nearby?lat=18.5204&lng=73.8567&category=food`)).json();
+
+        assert.equal(body.success, true);
+        assert.equal(body.radius, 2000);
+        assert.deepEqual(body.places.map((p) => p.name), ["Cafe Goodluck", "Vaishali"]);
+        assert.match(body.attribution, /Geoapify/);
+        assert.deepEqual(asked, ["geoapify circle:73.8567,18.5204,2000"]);
+      }
+    );
+  } finally {
+    if (saved === undefined) delete process.env.GEOAPIFY_API_KEY;
+    else process.env.GEOAPIFY_API_KEY = saved;
+  }
+});
