@@ -233,19 +233,45 @@ LIMIT 1`;
 
 const WIKIDATA_API = "https://www.wikidata.org/w/api.php";
 
-/// Wikidata's own type-ahead search: items whose name or another name
-/// for them starts with [text] - Rajasthan, Rajkot, Raj Kapoor, Raja
-/// Ravi Varma... Two pages of 50, asked for together, because a short
-/// prefix matches far more people and films than places.
+/// Two type-ahead searches together, for what the traveller has typed:
+///
+/// - English Wikipedia's title search, ranked by how much each article
+///   is read, so "raj" brings Rajasthan, Rajkot and Rajahmundry rather
+///   than the hundred people and films called exactly "Raj"; redirects
+///   are followed, so "Bombay" and "Vizag" find Mumbai and Visakhapatnam.
+/// - Wikidata's own search, for places with no English article under
+///   that name.
+///
+/// Returns Wikidata IDs in that order, with a name and description where
+/// the search gave one. Which of them are places in India is decided
+/// after (placesAmongSparql).
 async function searchEntities(text, signal) {
-  const page = async (offset) => {
+  const wikipedia = async () => {
     const url =
-      `${WIKIDATA_API}?action=wbsearchentities&format=json&type=item` +
-      `&language=en&uselang=en&limit=50&continue=${offset}` +
-      `&search=${encodeURIComponent(text)}`;
+      "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2" +
+      `&generator=prefixsearch&gpssearch=${encodeURIComponent(text)}&gpslimit=50&gpsnamespace=0` +
+      "&redirects=1&prop=pageprops|description&ppprop=wikibase_item";
 
     const response = await fetch(url, { headers: { "User-Agent": USER_AGENT }, signal });
+    if (!response.ok) throw new Error(`Wikipedia search ${response.status}`);
 
+    const json = await response.json();
+
+    return (json.query?.pages || [])
+      .sort((a, b) => (a.index ?? 999) - (b.index ?? 999))
+      .map((page) => ({
+        id: page.pageprops?.wikibase_item,
+        name: page.title,
+        description: page.description || null,
+      }));
+  };
+
+  const wikidata = async () => {
+    const url =
+      `${WIKIDATA_API}?action=wbsearchentities&format=json&type=item` +
+      `&language=en&uselang=en&limit=50&search=${encodeURIComponent(text)}`;
+
+    const response = await fetch(url, { headers: { "User-Agent": USER_AGENT }, signal });
     if (!response.ok) throw new Error(`Wikidata search ${response.status}`);
 
     const json = await response.json();
@@ -257,26 +283,35 @@ async function searchEntities(text, signal) {
     }));
   };
 
-  const [first, second] = await Promise.all([page(0), page(50).catch(() => [])]);
+  // Either search alone is enough to answer with; both failing is not.
+  const results = await Promise.allSettled([wikipedia(), wikidata()]);
+
+  if (results.every((r) => r.status === "rejected")) {
+    throw results[0].reason;
+  }
+
   const seen = new Set();
 
-  return [...first, ...second].filter((e) => {
-    if (!PLACE_ID.test(e.id || "") || seen.has(e.id)) return false;
-    seen.add(e.id);
-    return true;
-  });
+  return results
+    .flatMap((r) => (r.status === "fulfilled" ? r.value : []))
+    .filter((e) => {
+      if (!PLACE_ID.test(e.id || "") || seen.has(e.id)) return false;
+      seen.add(e.id);
+      return true;
+    });
 }
 
 /// Which of [ids] are places in India: their position, size and how
 /// many Wikipedia editions cover them.
 function placesAmongSparql(ids) {
   return `
-SELECT ?item ?coord ?area ?links WHERE {
+SELECT ?item ?itemLabel ?itemDescription ?coord ?area ?links WHERE {
   VALUES ?item { ${ids.map((id) => `wd:${id}`).join(" ")} }
   ?item wdt:P625 ?coord ;
         wdt:P17 wd:${INDIA_QID} ;
         wikibase:sitelinks ?links .
   OPTIONAL { ?item p:P2046/psn:P2046/wikibase:quantityAmount ?area . }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . }
 }`;
 }
 
@@ -356,7 +391,13 @@ function shapeSuggestions(matches, bindings) {
     const point = parsePoint(row.coord?.value);
 
     if (id && point && inIndia(point) && !rows.has(id)) {
-      rows.set(id, { point, area: row.area?.value, fame: Number(row.links?.value) || 0 });
+      rows.set(id, {
+        point,
+        area: row.area?.value,
+        fame: Number(row.links?.value) || 0,
+        label: row.itemLabel?.value,
+        description: row.itemDescription?.value,
+      });
     }
   }
 
@@ -365,19 +406,25 @@ function shapeSuggestions(matches, bindings) {
 
   (matches || []).forEach((m, order) => {
     const row = rows.get(m.id);
+    if (!row) return;
 
-    if (!row || !m.name || m.name === m.id) return;
-    if (NOT_A_DESTINATION.test(m.description || "")) return;
+    // Wikidata's own name and description where it has them: the same
+    // wording for every place, whichever search found it.
+    const name = row.label && row.label !== m.id ? row.label : m.name;
+    const description = row.description || m.description || null;
+
+    if (!name || name === m.id) return;
+    if (NOT_A_DESTINATION.test(description || "")) return;
 
     // The same name and description twice is one place filed twice.
-    const twin = `${m.name}|${m.description}`.toLowerCase();
+    const twin = `${name}|${description}`.toLowerCase();
     if (seen.has(twin)) return;
     seen.add(twin);
 
     out.push({
       id: m.id,
-      name: m.name,
-      description: m.description,
+      name,
+      description,
       lat: row.point.lat,
       lng: row.point.lng,
       radiusKm: radiusForArea(row.area),

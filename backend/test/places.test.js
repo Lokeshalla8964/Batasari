@@ -353,15 +353,20 @@ test("suggestions: places in India to pick from, best known first, without stati
   assert.match(famous._placeSparql("Q1437"), /VALUES \?item \{ wd:Q1437 \}/);
 });
 
-// Wikidata faked: the type-ahead search (two pages), then the place query.
-function fakeWikidata(matches, places, log = []) {
+// Both searches faked (Wikipedia's finds nothing unless given pages),
+// then the place query.
+function fakeWikidata(matches, places, log = [], wikipediaPages = []) {
   return async (url, opts) => {
     const u = String(url);
 
+    if (u.startsWith("https://en.wikipedia.org/w/api.php")) {
+      log.push(`wikipedia ${new URL(u).searchParams.get("gpssearch")}`);
+      return new Response(JSON.stringify({ query: { pages: wikipediaPages } }), { status: 200 });
+    }
+
     if (u.startsWith("https://www.wikidata.org/w/api.php")) {
-      const offset = Number(new URL(u).searchParams.get("continue"));
-      log.push(`search ${new URL(u).searchParams.get("search")} @${offset}`);
-      return new Response(JSON.stringify({ search: offset === 0 ? matches : [] }), { status: 200 });
+      log.push(`wikidata ${new URL(u).searchParams.get("search")}`);
+      return new Response(JSON.stringify({ search: matches }), { status: 200 });
     }
 
     log.push("places");
@@ -381,7 +386,7 @@ test("route: suggestions are cached at the edge and limited to real input", asyn
     assert.match(res.headers.get("cache-control"), /s-maxage=86400/);
 
     await get(`${base}/api/places/suggest?q=RAJ`);
-    assert.deepEqual(log, ["search raj @0", "search raj @50", "places"]);
+    assert.deepEqual(log.sort(), ["places", "wikidata raj", "wikipedia raj"]);
 
     assert.equal((await get(`${base}/api/places/suggest?q=r`)).status, 400);
     assert.equal((await get(`${base}/api/places/suggest`)).status, 400);
@@ -395,7 +400,8 @@ test("route: a name with an apostrophe is searched as typed", async () => {
     const body = await (await get(`${base}/api/places/suggest?q=${encodeURIComponent("Coorg's")}`)).json();
 
     assert.deepEqual(body.places, []);
-    assert.equal(log[0], "search Coorg's @0");
+    assert.ok(log.includes("wikidata Coorg's"));
+    assert.ok(log.includes("wikipedia Coorg's"));
   });
 });
 
@@ -794,4 +800,36 @@ test("nearby route: with a Geoapify key, Food comes from Geoapify, not the map s
     if (saved === undefined) delete process.env.GEOAPIFY_API_KEY;
     else process.env.GEOAPIFY_API_KEY = saved;
   }
+});
+
+test("route: Wikipedia's search finds the cities; a redirect like Bombay finds Mumbai", async () => {
+  const pages = [
+    { title: "Mumbai", index: 1, pageprops: { wikibase_item: "Q1156" }, description: "Capital of Maharashtra, India" },
+    { title: "Bombay Talkies", index: 2, pageprops: { wikibase_item: "Q4940" }, description: "film studio" },
+  ];
+  const places = [
+    { ...placeRow("Q1156", 72.8775, 19.076, 250, 603e6), itemLabel: { value: "Mumbai" },
+      itemDescription: { value: "capital city of Maharashtra, India" } },
+  ];
+
+  await withRoute(fakeWikidata([], places, [], pages), async (base, get) => {
+    const body = await (await get(`${base}/api/places/suggest?q=bombay`)).json();
+
+    assert.deepEqual(body.places.map((p) => [p.id, p.name, p.description]), [
+      ["Q1156", "Mumbai", "capital city of Maharashtra, India"],
+    ]);
+  });
+});
+
+test("route: one search failing still answers from the other", async () => {
+  const fake = fakeWikidata(RAJ_MATCHES, RAJ_PLACES);
+
+  await withRoute(
+    async (url, opts) =>
+      String(url).startsWith("https://en.wikipedia.org/") ? new Response("down", { status: 503 }) : fake(url, opts),
+    async (base, get) => {
+      const body = await (await get(`${base}/api/places/suggest?q=raj`)).json();
+      assert.equal(body.places[0].name, "Rajasthan");
+    }
+  );
 });
