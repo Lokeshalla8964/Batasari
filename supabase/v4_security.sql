@@ -16,6 +16,8 @@
 --     travel-posts and chat-photos. It accepted any file of any size,
 --     which let anyone host web pages or large files on Batasari's
 --     storage.
+--   * Verification selfies are deleted as soon as staff decide, and
+--     the decision records who made it.
 --   * Chat safety, "reviewed when reported":
 --       - every new chat opens with a notice that chats are monitored
 --         for safety and reviewed when someone reports them;
@@ -314,5 +316,20 @@ create policy not_suspended_update on public.travel_post_likes
   as restrictive for update to authenticated
   using (not public.am_i_suspended())
   with check (not public.am_i_suspended());
+
+-- ------------------------------------------------------------
+-- VERIFICATION PHOTOS: DELETED ONCE DECIDED
+-- ------------------------------------------------------------
+--
+-- Staff approve or reject through the backend (verifications.js), which
+-- deletes the selfie and records who decided. The request row stays -
+-- the app shows the traveller their tick, or why to try again - but no
+-- longer points at a photo, and says which staff member decided.
+
+alter table public.verification_requests
+  alter column selfie_path drop not null;
+
+alter table public.verification_requests
+  add column if not exists reviewed_by uuid references auth.users (id) on delete set null;
 
 select 'Batasari v4 security ready' as done;

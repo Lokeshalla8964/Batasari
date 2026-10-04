@@ -1110,15 +1110,23 @@ const VERIFY_STATUS = {
 /// profile photo, and is the code on the paper the one we gave them
 /// (proof the photo was taken now, not found online). So both photos
 /// and the code are on the card, and nothing else is needed to decide.
-/// Approving sets the tick through the apply_verification_decision
-/// trigger; the table and the private bucket both check is_staff().
+///
+/// Only requests waiting for a decision are listed. Approving or
+/// rejecting goes through the backend, which saves the decision (and
+/// who made it) and deletes the selfie: nobody's face is kept once it
+/// has been checked. Opening the tab also clears photos left from
+/// earlier decisions.
 async function loadVerifications(){
   show("view-list");
   $("list").innerHTML = '<div class="empty">Loading…</div>';
 
+  // Not awaited: the list does not depend on it.
+  verificationCleanup();
+
   const { data: rows, error } = await db.from("verification_requests")
     .select("*")
-    .order("created_at", { ascending: false })
+    .eq("status", "pending")
+    .order("created_at", { ascending: true })
     .limit(100);
 
   if (error) {
@@ -1128,17 +1136,13 @@ async function loadVerifications(){
   }
 
   if (!rows || !rows.length) {
-    $("list").innerHTML = '<div class="empty">No verification requests yet.</div>';
+    $("list").innerHTML =
+      '<div class="empty">No requests waiting. Approved and rejected requests ' +
+      'leave this list, and their photos are deleted.</div>';
     return;
   }
 
-  // Waiting first, oldest waiting at the top - they have waited longest.
-  rows.sort((a, b) =>
-    (a.status === "pending") !== (b.status === "pending")
-      ? (a.status === "pending" ? -1 : 1)
-      : a.status === "pending"
-        ? new Date(a.created_at) - new Date(b.created_at)
-        : new Date(b.created_at) - new Date(a.created_at));
+  // Oldest at the top: they have waited longest.
 
   const ids = [...new Set(rows.map(r => r.user_id))];
 
@@ -1178,15 +1182,10 @@ async function loadVerifications(){
     const p = person[r.user_id] ?? {};
     const [label, fg, bg] = VERIFY_STATUS[r.status] ?? ["?", "#475569", "#F1F5F9"];
 
-    const actions = [];
-
-    if (r.status !== "approved") {
-      actions.push(`<button class="small" data-vact="approved" data-id="${r.id}">Approve</button>`);
-    }
-
-    if (r.status === "pending") {
-      actions.push(`<button class="small danger" data-vact="rejected" data-id="${r.id}">Reject</button>`);
-    }
+    const actions = [
+      `<button class="small" data-vact="approved" data-id="${r.id}">Approve</button>`,
+      `<button class="small danger" data-vact="rejected" data-id="${r.id}">Reject</button>`,
+    ];
 
     return `<div class="card mb-8">
       <div class="rowline">
@@ -1213,11 +1212,28 @@ async function loadVerifications(){
   }).join("");
 
   [...$("list").querySelectorAll("button[data-vact]")].forEach(b => {
-    b.onclick = () => setVerification(b.dataset.id, b.dataset.vact);
+    b.onclick = () => setVerification(b.dataset.id, b.dataset.vact, b);
   });
 }
 
-async function setVerification(id, status){
+/// Deletes verification photos no waiting request needs (earlier
+/// decisions, older attempts). Quiet: failing leaves them for next time.
+async function verificationCleanup(){
+  try {
+    const { data: { session } } = await db.auth.getSession();
+    if (!session) return;
+
+    await fetch(API_BASE + "/api/staff/verification-cleanup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessToken: session.access_token }),
+    });
+  } catch (e) {
+    // Next time the tab opens.
+  }
+}
+
+async function setVerification(id, status, button){
   let note = null;
 
   if (status === "rejected") {
@@ -1228,17 +1244,38 @@ async function setVerification(id, status){
     if (note === null) return;
   }
 
-  if (status === "approved" &&
-      !confirm("Approve? Their Verified tick appears for everyone.")) {
+  if (status === "rejected" && !note.trim()) {
+    alert("Write a reason - the traveller sees it and knows what to fix.");
     return;
   }
 
-  const { error } = await db.from("verification_requests")
-    .update({ status, note })
-    .eq("id", id);
+  if (status === "approved" &&
+      !confirm("Approve? Their Verified tick appears for everyone, and the photos are deleted.")) {
+    return;
+  }
 
-  if (error) {
-    alert("Could not update: " + error.message);
+  const { data: { session } } = await db.auth.getSession();
+  if (!session) { alert("Session expired. Sign in again."); return; }
+
+  if (button) button.disabled = true;
+
+  try {
+    const r = await fetch(API_BASE + "/api/staff/verification-decision", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessToken: session.access_token, requestId: id, status, note }),
+    });
+    const j = await r.json();
+
+    if (!r.ok || !j.success) {
+      alert(j.message ?? "Could not save the decision.");
+      if (button) button.disabled = false;
+      if (r.status === 409) loadVerifications();
+      return;
+    }
+  } catch (e) {
+    alert("Server unreachable. Try again.");
+    if (button) button.disabled = false;
     return;
   }
 

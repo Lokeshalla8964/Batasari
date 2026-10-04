@@ -315,6 +315,11 @@ registerProblemReports(app);
 const { registerModeration } = require("./moderation.js");
 registerModeration(app);
 
+// Staff approve or reject "Get verified" selfies; the photos are then
+// deleted. See verifications.js.
+const { registerVerifications } = require("./verifications.js");
+registerVerifications(app);
+
 // Staff carry out account deletion requests (admin + two-step only).
 const { registerAccountDeletion } = require("./account-deletion.js");
 registerAccountDeletion(app);

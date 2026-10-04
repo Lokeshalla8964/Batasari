@@ -35,7 +35,8 @@ TERMS = [
      "split costs and stay safe. We don't organise trips, sell tickets or "
      "stays, or act as a travel agent. Who you meet or travel with is your "
      "own decision. We can't check everyone: the Verified tick means our team "
-     "checked an ID document - not that a person is safe or honest."),
+     "checked a selfie of the person holding a code from the app against "
+     "their profile photo - not that a person is safe or honest."),
 
     ("Bookings on other sites",
      "Book buttons open other websites and apps, such as IRCTC and bus, "
@@ -126,8 +127,8 @@ PRIVACY = [
      "Your name, email address or phone number, and date of birth (to "
      "confirm you're 18 or older); your profile photo and anything else you "
      "add to your profile; the trips, posts, photos and messages you share; "
-     "your UPI ID if you add one for Split costs; an ID document if you ask "
-     "to be verified; your Premium payments (handled by Razorpay - we never "
+     "your UPI ID if you add one for Split costs; a selfie holding a code "
+     "if you ask to be verified; your Premium payments (handled by Razorpay - we never "
      "see your card or UPI PIN); and any feedback or support messages you "
      "send."),
 
@@ -140,8 +141,8 @@ PRIVACY = [
      "To run Batasari: to show your profile and trips to other travellers, "
      "connect you with people going your way, keep the community safe, "
      "answer support requests, and improve the app. Only your age is shown "
-     "to others, never your date of birth. Verification documents are seen "
-     "only by our team. Chats are private to the people in them; if someone "
+     "to others, never your date of birth. A verification selfie is seen "
+     "only by our team and deleted as soon as they have decided. Chats are private to the people in them; if someone "
      "in a chat reports another member, our safety team can read that chat "
      "for 90 days to look into the report, and every such review is "
      "recorded."),
