@@ -8,6 +8,7 @@ import '../services/famous_places_service.dart';
 import '../services/place_service.dart';
 import '../theme/app_theme.dart';
 import 'famous_places.dart';
+import 'network_photo.dart';
 
 void _openPlace(BuildContext context, String place) {
   Navigator.push(
@@ -216,8 +217,10 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
 
   IconData _iconFor(IndiaPlace p) => switch (p.kindLabel) {
     "State" || "Union territory" || "District" => Icons.map_outlined,
-    "City" || "Town" || "Village" || "Neighbourhood" =>
-      Icons.location_city_outlined,
+    "City" ||
+    "Town" ||
+    "Village" ||
+    "Neighbourhood" => Icons.location_city_outlined,
     "Hill station" ||
     "Mountain" ||
     "Hill" ||
@@ -365,19 +368,41 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
                 style: TextStyle(fontSize: 12, color: AppTheme.muted),
               ),
             ),
+          // The photos are other people's work, credited as their
+          // licences ask.
+          if (places.any((p) => p.photo != null))
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                "Photos: Wikimedia Commons",
+                style: TextStyle(fontSize: 10.5, color: AppTheme.muted),
+              ),
+            ),
         ],
       ),
     );
   }
 
   Widget _tile(IndiaPlace place) {
+    final photo = place.photoUrl(120);
+
     return ListTile(
       dense: true,
-      leading: CircleAvatar(
-        radius: 17,
-        backgroundColor: AppTheme.primaryWash,
-        child: Icon(_iconFor(place), size: 18, color: AppTheme.primary),
-      ),
+      // Its photo where Wikimedia has one, so a name is never all there
+      // is to go on.
+      leading: photo != null
+          ? NetworkPhoto(
+              url: photo,
+              height: 38,
+              width: 38,
+              radius: 10,
+              fallbackIcon: _iconFor(place),
+            )
+          : CircleAvatar(
+              radius: 19,
+              backgroundColor: AppTheme.primaryWash,
+              child: Icon(_iconFor(place), size: 18, color: AppTheme.primary),
+            ),
       title: Text(
         place.name,
         style: const TextStyle(

@@ -43,17 +43,17 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             buildSection(
               "What we collect",
-              "Your name, email address or phone number, and date of birth (to confirm you're 18 or older); your profile photo and anything else you add to your profile; the trips, posts, photos and messages you share; your UPI ID if you add one for Split costs; an ID document if you ask to be verified; your Premium payments (handled by Razorpay - we never see your card or UPI PIN); and any feedback or support messages you send.",
+              "Your name, email address or phone number, and date of birth (to confirm you're 18 or older); your profile photo and anything else you add to your profile; the trips, posts, photos and messages you share; the secret places you share; your UPI ID if you add one for Split costs; a selfie holding a code if you ask to be verified; your Premium payments (handled by Razorpay - we never see your card or UPI PIN); and any feedback or support messages you send.",
             ),
 
             buildSection(
               "Location",
-              "With your permission, Batasari uses your location to show places near you, and shares it with a squad only when you choose to share it in that squad's chat.",
+              "With your permission, Batasari uses your location to show places near you, and shares it with a squad only when you choose to share it in that squad's chat. A secret place you share shows where that place is; others see it two hours after you share it, so nobody can tell you are there at that moment.",
             ),
 
             buildSection(
               "How we use it",
-              "To run Batasari: to show your profile and trips to other travellers, connect you with people going your way, keep the community safe, answer support requests, and improve the app. Only your age is shown to others, never your date of birth. Verification documents are seen only by our team.",
+              "To run Batasari: to show your profile and trips to other travellers, connect you with people going your way, keep the community safe, answer support requests, and improve the app. Only your age is shown to others, never your date of birth. A verification selfie is seen only by our team and deleted as soon as they have decided. Chats are private to the people in them; if someone in a chat reports another member, our safety team can read that chat for 90 days to look into the report, and every such review is recorded.",
             ),
 
             buildSection(

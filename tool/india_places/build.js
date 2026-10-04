@@ -350,6 +350,119 @@ SELECT ?item ?state ?stateLabel WHERE {
   return state;
 }
 
+// ------------------------------------------------------------
+// PHOTOS
+// ------------------------------------------------------------
+//
+// A photo per place where a free one exists: Wikidata's (P18, always on
+// Commons), else the lead photo of the place's English Wikipedia
+// article (free images only). Stored as where the file lives and the
+// two hex characters of its path - "c:ab/Charminar.jpg" - which is all
+// the app needs to ask Wikimedia for a thumbnail of any width.
+
+const crypto = require("crypto");
+
+// Files Wikimedia does not thumbnail as a plain picture - and drawings:
+// an .svg is nearly always a map, a flag, an emblem or a logo, and so
+// are files named for one.
+const NOT_A_PICTURE =
+  /\.(tiff?|pdf|djvu|webm|ogv|ogg|mp4|gif|svg)$|map|locator|location|emblem|flag|seal|logo|coat_of_arms|symbol/i;
+
+/// "Charminar 2023.jpg" -> "c:3e/Charminar_2023.jpg".
+function commonsRef(fileName) {
+  const file = fileName.replace(/ /g, "_");
+  const hash = crypto.createHash("md5").update(file).digest("hex").slice(0, 2);
+
+  return `c:${hash}/${file}`;
+}
+
+/// A thumbnail URL from Wikipedia's answer -> "c:ab/File.jpg" or
+/// "e:ab/File.jpg"; null for anything else.
+function refFromThumb(url) {
+  const m = /upload\.wikimedia\.org\/wikipedia\/(commons|en)\/thumb\/[0-9a-f]\/([0-9a-f]{2})\/([^/]+)\//.exec(url || "");
+  if (!m) return null;
+
+  return `${m[1] === "commons" ? "c" : "e"}:${m[2]}/${decodeURIComponent(m[3])}`;
+}
+
+async function addPhotos(rows) {
+  // Wikidata's own photo, 300 places a question.
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const ids = rows.map((r) => r.id);
+
+  for (let i = 0; i < ids.length; i += 300) {
+    const batch = ids.slice(i, i + 300);
+    const found = await sparql(
+      `SELECT ?item ?image WHERE { VALUES ?item { ${batch.map((id) => `wd:${id}`).join(" ")} } ?item wdt:P18 ?image . }`,
+      `photos_${batch[0]}_${batch.length}`
+    );
+
+    for (const f of found) {
+      const row = byId.get(qid(f.item));
+      const file = decodeURIComponent(String(f.image).replace(/^.*Special:FilePath\//, ""));
+
+      if (row && !row.photo && !NOT_A_PICTURE.test(file)) row.photo = commonsRef(file);
+    }
+  }
+
+  // No photo of its own - often a state, whose "photo" is a map: the
+  // wide banner Wikivoyage shows for it (P948), a real view.
+  const noPhoto = rows.filter((r) => !r.photo).map((r) => r.id);
+
+  for (let i = 0; i < noPhoto.length; i += 300) {
+    const batch = noPhoto.slice(i, i + 300);
+    const found = await sparql(
+      `SELECT ?item ?banner WHERE { VALUES ?item { ${batch.map((id) => `wd:${id}`).join(" ")} } ?item wdt:P948 ?banner . }`,
+      `banners_${batch[0]}_${batch.length}`
+    );
+
+    for (const f of found) {
+      const row = byId.get(qid(f.item));
+      const file = decodeURIComponent(String(f.banner).replace(/^.*Special:FilePath\//, ""));
+
+      if (row && !row.photo && !NOT_A_PICTURE.test(file)) row.photo = commonsRef(file);
+    }
+  }
+
+  // The rest: their Wikipedia article's lead photo, 50 articles a
+  // question.
+  const wanting = rows.filter((r) => !r.photo && r.title);
+
+  for (let i = 0; i < wanting.length; i += 50) {
+    const batch = wanting.slice(i, i + 50);
+    const file = path.join(CACHE, `pageimages_${batch[0].id}_${batch.length}.json`);
+    let json;
+
+    if (fs.existsSync(file)) {
+      json = JSON.parse(fs.readFileSync(file, "utf8"));
+    } else {
+      const url =
+        "https://en.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&redirects=1" +
+        "&prop=pageimages&piprop=thumbnail&pithumbsize=320" +
+        `&titles=${encodeURIComponent(batch.map((r) => r.title).join("|"))}`;
+      const response = await fetch(url, { headers: { "User-Agent": USER_AGENT } });
+
+      if (!response.ok) throw new Error(`Wikipedia ${response.status}`);
+
+      json = await response.json();
+      fs.writeFileSync(file, JSON.stringify(json));
+    }
+
+    const query = json.query || {};
+    const normalized = new Map((query.normalized || []).map((n) => [n.from, n.to]));
+    const redirected = new Map((query.redirects || []).map((r) => [r.from, r.to]));
+    const pages = new Map((query.pages || []).map((p) => [p.title, p]));
+
+    for (const row of batch) {
+      let title = normalized.get(row.title) || row.title;
+      title = redirected.get(title) || title;
+
+      const ref = refFromThumb(pages.get(title)?.thumbnail?.source);
+      if (ref && !NOT_A_PICTURE.test(ref)) row.photo = ref;
+    }
+  }
+}
+
 (async () => {
   console.log("Fetching places in India from Wikidata...");
   const items = await fetchItems();
@@ -398,6 +511,8 @@ SELECT ?item ?state ?stateLabel WHERE {
       id: p.id,
       heritage: p.heritage ? 1 : 0,
       aliases: [...aliases].join("|"),
+      title: p.title,
+      photo: "",
     });
   }
 
@@ -429,13 +544,20 @@ SELECT ?item ?state ?stateLabel WHERE {
 
   const out = [...unique.values()].sort((a, b) => b.fame - a.fame || a.name.localeCompare(b.name));
 
+  console.log("Finding photos...");
+  await addPhotos(out);
+  console.log(`${out.filter((r) => r.photo).length} of ${out.length} have a photo`);
+
   const clean = (s) => String(s).replace(/[\t\r\n]+/g, " ").trim();
 
   const tsv = [
     "# Places in India for search suggestions. Generated by tool/india_places/build.js from Wikidata (CC0).",
-    "# name\tstate\tkind\tlat\tlng\tfame\twikidata\tworld_heritage\taliases",
+    "# Photos are Wikimedia files, each under its own free licence: c:<hash>/<file> on Commons, e:<hash>/<file> on English Wikipedia.",
+    "# name\tstate\tkind\tlat\tlng\tfame\twikidata\tworld_heritage\taliases\tphoto",
     ...out.map((r) =>
-      [r.name, r.state, r.kind, r.lat, r.lng, r.fame, r.id, r.heritage, r.aliases].map(clean).join("\t")
+      [r.name, r.state, r.kind, r.lat, r.lng, r.fame, r.id, r.heritage, r.aliases, r.photo]
+        .map(clean)
+        .join("\t")
     ),
   ].join("\n");
 

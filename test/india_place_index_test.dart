@@ -62,6 +62,22 @@ void main() {
     expect(exactIndiaPlace("go"), isNull);
   });
 
+  test("a place's photo comes straight from Wikimedia, with its page", () {
+    final charminar = IndiaPlaceIndex.named("Charminar")!;
+
+    expect(
+      charminar.photoUrl(120),
+      "https://upload.wikimedia.org/wikipedia/commons/thumb/d/d1/"
+      "Charminar-Pride_of_Hyderabad.jpg/120px-Charminar-Pride_of_Hyderabad.jpg",
+    );
+    expect(charminar.photoPage, startsWith("https://commons.wikimedia.org/wiki/File:"));
+
+    // Most places have one; maps and emblems never count as a photo.
+    final places = parsePlaceIndex(tsv);
+    expect(places.where((p) => p.photo != null).length, greaterThan(2500));
+    expect(places.any((p) => (p.photo ?? "").toLowerCase().endsWith(".svg")), isFalse);
+  });
+
   test("guides match the start of a word, never the middle", () {
     List<String> guides(String q) => [
       for (final d in destinations)

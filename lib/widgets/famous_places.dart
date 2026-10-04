@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import '../data/india_places.dart';
 import '../data/place_coordinates.dart';
 import '../screens/explore/create_companion_trip_screen.dart';
+import '../screens/nearby/live_nearby_screen.dart';
 import '../screens/planner/plan_trip_screen.dart';
 import '../services/famous_places_service.dart';
 import '../services/launch_service.dart';
@@ -141,7 +142,11 @@ class FamousPlaceCard extends StatelessWidget {
                       fallbackIcon: famousKindIcon(place.kind),
                     ),
                     if (place.worldHeritage)
-                      const Positioned(top: 10, left: 10, child: _HeritageTag()),
+                      const Positioned(
+                        top: 10,
+                        left: 10,
+                        child: _HeritageTag(),
+                      ),
                   ],
                 ),
                 Expanded(
@@ -292,7 +297,8 @@ class FamousPlaceTile extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         [
-                          place.worldHeritage && place.kind != "World Heritage Site"
+                          place.worldHeritage &&
+                                  place.kind != "World Heritage Site"
                               ? "${place.kind} · World Heritage"
                               : place.kind,
                           ?fromYou,
@@ -455,7 +461,10 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
     setState(() => _phase = _Phase.loading);
 
     try {
-      final result = await FamousPlacesService.near(lat: here.lat, lng: here.lng);
+      final result = await FamousPlacesService.near(
+        lat: here.lat,
+        lng: here.lng,
+      );
 
       if (!mounted) return;
 
@@ -480,24 +489,43 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          Padding(
+            padding: const EdgeInsets.only(left: 16, right: 4),
+            child: Row(
               children: [
-                Text(
-                  "Famous places near you",
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.ink,
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "Famous places near you",
+                        style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.ink,
+                        ),
+                      ),
+                      SizedBox(height: 3),
+                      Text(
+                        "The best-known sights around you, from forts to beaches.",
+                        style: TextStyle(fontSize: 11.5, color: AppTheme.muted),
+                      ),
+                    ],
                   ),
                 ),
-                SizedBox(height: 3),
-                Text(
-                  "The best-known sights around you, from forts to beaches.",
-                  style: TextStyle(fontSize: 11.5, color: AppTheme.muted),
-                ),
+                // Every place around, the small ones locals know too.
+                if (_phase == _Phase.ready)
+                  TextButton(
+                    onPressed: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const LiveNearbyScreen.nearMe(
+                          initialCategory: "all",
+                        ),
+                      ),
+                    ),
+                    child: const Text("See all"),
+                  ),
               ],
             ),
           ),
@@ -588,31 +616,34 @@ class _LocationCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final problem = UserLocation.problem;
 
-    final (String? hint, String button, VoidCallback onPressed) =
-        switch (problem) {
-          LocationProblem.serviceOff => (
-            "Location is switched off on your phone.",
-            "Open settings",
-            () => Geolocator.openLocationSettings(),
-          ),
-          LocationProblem.blocked when !kIsWeb => (
-            "Location is blocked for Batasari. Allow it in your phone's settings.",
-            "Open settings",
-            () => Geolocator.openAppSettings(),
-          ),
-          LocationProblem.blocked => (
-            "Location is blocked for this site. Allow it in your browser's "
-                "site settings, then try again.",
-            "Try again",
-            onAsk,
-          ),
-          LocationProblem.failed => (
-            "Couldn't find where you are just now.",
-            "Try again",
-            onAsk,
-          ),
-          _ => (null, "Turn on location", onAsk),
-        };
+    final (
+      String? hint,
+      String button,
+      VoidCallback onPressed,
+    ) = switch (problem) {
+      LocationProblem.serviceOff => (
+        "Location is switched off on your phone.",
+        "Open settings",
+        () => Geolocator.openLocationSettings(),
+      ),
+      LocationProblem.blocked when !kIsWeb => (
+        "Location is blocked for Batasari. Allow it in your phone's settings.",
+        "Open settings",
+        () => Geolocator.openAppSettings(),
+      ),
+      LocationProblem.blocked => (
+        "Location is blocked for this site. Allow it in your browser's "
+            "site settings, then try again.",
+        "Try again",
+        onAsk,
+      ),
+      LocationProblem.failed => (
+        "Couldn't find where you are just now.",
+        "Try again",
+        onAsk,
+      ),
+      _ => (null, "Turn on location", onAsk),
+    };
 
     return Container(
       padding: const EdgeInsets.all(14),
@@ -741,7 +772,9 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
   String? get _wanted {
     final place = widget.place;
 
-    if (place != null) return "id:${place.wikidata ?? place.name.toLowerCase()}";
+    if (place != null) {
+      return "id:${place.wikidata ?? place.name.toLowerCase()}";
+    }
 
     final q = widget.query.trim();
 
@@ -896,7 +929,8 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
     final result = _result;
     if (result == null) return const SizedBox.shrink();
 
-    final name = widget.place?.name ?? result.place?.name ?? widget.query.trim();
+    final name =
+        widget.place?.name ?? result.place?.name ?? widget.query.trim();
 
     if (result.places.isEmpty) {
       return Padding(
@@ -913,10 +947,7 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
       children: [
         _header("Famous places in $name"),
         for (final p in result.places) FamousPlaceTile(place: p),
-        const Padding(
-          padding: EdgeInsets.only(bottom: 12),
-          child: _Credit(),
-        ),
+        const Padding(padding: EdgeInsets.only(bottom: 12), child: _Credit()),
       ],
     );
   }
@@ -1196,11 +1227,7 @@ class _SheetButton extends StatelessWidget {
         Icon(icon, size: 18),
         const SizedBox(width: 6),
         Flexible(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
+          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
       ],
     );

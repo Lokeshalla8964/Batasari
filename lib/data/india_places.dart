@@ -47,6 +47,11 @@ class IndiaPlace {
   /// Rajahmundry).
   final List<String> aliases;
 
+  /// A free photo of it on Wikimedia: "c:ab/File.jpg" on Commons,
+  /// "e:ab/File.jpg" on English Wikipedia (see
+  /// tool/india_places/build.js). Null for about a third of places.
+  final String? photo;
+
   const IndiaPlace(
     this.name,
     this.state,
@@ -58,7 +63,36 @@ class IndiaPlace {
     this.fame = 0,
     this.worldHeritage = false,
     this.aliases = const [],
+    this.photo,
   });
+
+  /// A [width]-pixel-wide copy of [photo], straight from Wikimedia - or
+  /// null when there is no photo.
+  String? photoUrl(int width) {
+    final p = photo;
+
+    if (p == null || p.length < 7 || p[1] != ":" || p[4] != "/") return null;
+
+    final wiki = p.startsWith("c:") ? "commons" : "en";
+    final hash = p.substring(2, 4);
+    final file = Uri.encodeComponent(p.substring(5));
+
+    return "https://upload.wikimedia.org/wikipedia/$wiki/thumb/"
+        "${hash[0]}/$hash/$file/${width}px-$file";
+  }
+
+  /// The photo's own page, naming its author and licence.
+  String? get photoPage {
+    final p = photo;
+
+    if (p == null || p.length < 7) return null;
+
+    final file = Uri.encodeComponent(p.substring(5));
+
+    return p.startsWith("c:")
+        ? "https://commons.wikimedia.org/wiki/File:$file"
+        : "https://en.wikipedia.org/wiki/File:$file";
+  }
 
   String get kindLabel =>
       label ??
@@ -516,7 +550,8 @@ const Set<String> _regionKinds = {
 };
 
 /// The rows of assets/data/india_places.tsv: name, state, kind, lat,
-/// lng, fame, Wikidata id, World Heritage (1/0), other names ("|").
+/// lng, fame, Wikidata id, World Heritage (1/0), other names ("|"),
+/// photo.
 @visibleForTesting
 List<IndiaPlace> parsePlaceIndex(String tsv) {
   final places = <IndiaPlace>[];
@@ -542,6 +577,7 @@ List<IndiaPlace> parsePlaceIndex(String tsv) {
         aliases: f.length > 8 && f[8].trim().isNotEmpty
             ? f[8].trim().split("|")
             : const [],
+        photo: f.length > 9 && f[9].trim().isNotEmpty ? f[9].trim() : null,
       ),
     );
   }
@@ -619,13 +655,7 @@ List<IndiaPlace> mergePlaces(
 
     if (match == null) {
       merged.add(
-        IndiaPlace(
-          p.name,
-          p.state,
-          p.kind,
-          fame: _pickedFame,
-          aliases: others,
-        ),
+        IndiaPlace(p.name, p.state, p.kind, fame: _pickedFame, aliases: others),
       );
       continue;
     }
@@ -646,6 +676,7 @@ List<IndiaPlace> mergePlaces(
         wikidata: x.wikidata,
         fame: x.fame,
         worldHeritage: x.worldHeritage,
+        photo: x.photo,
         aliases: {
           x.name,
           ...x.aliases,
@@ -680,7 +711,9 @@ class _Entry {
 class IndiaPlaceIndex {
   IndiaPlaceIndex._();
 
-  static List<_Entry> _entries = _entriesFor(mergePlaces(indiaPlaces, const []));
+  static List<_Entry> _entries = _entriesFor(
+    mergePlaces(indiaPlaces, const []),
+  );
 
   /// Becomes true when the full index has loaded, so an open search can
   /// show the fuller list.

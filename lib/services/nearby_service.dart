@@ -25,6 +25,13 @@ class LivePlace {
   final String? phone;
   final String? website;
 
+  /// For sights from Wikidata: what it is in a line, a photo and the
+  /// photo's page (author and licence), and its Wikipedia article.
+  final String? description;
+  final String? image;
+  final String? imagePage;
+  final String? wikipedia;
+
   const LivePlace({
     required this.id,
     required this.name,
@@ -36,6 +43,10 @@ class LivePlace {
     this.openingHours,
     this.phone,
     this.website,
+    this.description,
+    this.image,
+    this.imagePage,
+    this.wikipedia,
   });
 
   String get distanceLabel => distanceM < 1000
@@ -68,6 +79,10 @@ class LivePlace {
       openingHours: openingHours,
       phone: phone,
       website: website,
+      description: description,
+      image: image,
+      imagePage: imagePage,
+      wikipedia: wikipedia,
     );
   }
 
@@ -83,6 +98,10 @@ class LivePlace {
       openingHours: json["openingHours"] as String?,
       phone: json["phone"] as String?,
       website: json["website"] as String?,
+      description: json["description"] as String?,
+      image: json["image"] as String?,
+      imagePage: json["imagePage"] as String?,
+      wikipedia: json["wikipedia"] as String?,
     );
   }
 
@@ -97,6 +116,10 @@ class LivePlace {
     if (openingHours != null) "openingHours": openingHours,
     if (phone != null) "phone": phone,
     if (website != null) "website": website,
+    if (description != null) "description": description,
+    if (image != null) "image": image,
+    if (imagePage != null) "imagePage": imagePage,
+    if (wikipedia != null) "wikipedia": wikipedia,
   };
 }
 
@@ -192,6 +215,10 @@ class NearbyService {
 
   /// Older than this, a kept list is not shown at all.
   static const Duration _expires = Duration(days: 14);
+
+  /// Sights with the small places locals know added - "See all places
+  /// around here". Kept as a list of its own.
+  static const String allSights = "sights+all";
 
   static const int _keepAtMost = 16;
   static const String _prefsKey = "nearby_lists_v1";
@@ -291,8 +318,9 @@ class NearbyService {
         places.sort((a, b) => a.distanceM.compareTo(b.distanceM));
 
       // Sights arrive ranked by the server - well known and close
-      // first - and keep that order.
+      // first, the small places after - and keep that order.
       case "sights":
+      case allSights:
         break;
 
       default:
@@ -351,7 +379,8 @@ class NearbyService {
       queryParameters: {
         "lat": lat.toStringAsFixed(3),
         "lng": lng.toStringAsFixed(3),
-        "category": category,
+        "category": category == allSights ? "sights" : category,
+        if (category == allSights) "more": "1",
       },
     );
 

@@ -31,10 +31,7 @@ class TermsConditionsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9FC),
-      appBar: AppBar(
-        title: const Text("Terms & Conditions"),
-        centerTitle: true,
-      ),
+      appBar: AppBar(title: const Text("Terms & Conditions"), centerTitle: true),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Column(
@@ -51,7 +48,7 @@ class TermsConditionsScreen extends StatelessWidget {
 
             buildSection(
               "What Batasari is - and isn't",
-              "Batasari helps travellers find each other, plan trips, chat in squads, split costs and stay safe. We don't organise trips, sell tickets or stays, or act as a travel agent. Who you meet or travel with is your own decision. We can't check everyone: the Verified tick means our team checked an ID document - not that a person is safe or honest.",
+              "Batasari helps travellers find each other, plan trips, chat in squads, split costs and stay safe. We don't organise trips, sell tickets or stays, or act as a travel agent. Who you meet or travel with is your own decision. We can't check everyone: the Verified tick means our team checked a selfie of the person holding a code from the app against their profile photo - not that a person is safe or honest.",
             ),
 
             buildSection(
@@ -76,7 +73,12 @@ class TermsConditionsScreen extends StatelessWidget {
 
             buildSection(
               "Your posts and messages",
-              "You own what you post - trips, photos, posts and messages. You let Batasari store it and show it to the people it's meant for, only to run the app. Don't post anything illegal, hateful, sexual, violent or misleading, or anyone's photo or personal details without their permission. We can remove content that breaks these rules. You can report or block anyone from the ⋮ menu.",
+              "You own what you post - trips, photos, posts and messages. You let Batasari store it and show it to the people it's meant for, only to run the app. Don't post anything illegal, hateful, sexual, violent or misleading, or anyone's photo or personal details without their permission. We can remove content that breaks these rules. You can report or block anyone from the ⋮ menu. Chats are monitored for safety: if someone in a chat reports another member, our safety team can read that chat to look into it.",
+            ),
+
+            buildSection(
+              "Places you share",
+              "A secret place you share is public: its name, your photo and words, where it is, and your first name. Share only places anyone may visit - never someone's home or private land - with a photo you took, mark any risks such as deep water or steep edges, and leave out phone numbers and links. A place several people report is hidden until our team looks, and we can remove any place. Visiting one is at your own risk: check the conditions, go with others and respect local rules.",
             ),
 
             buildSection(

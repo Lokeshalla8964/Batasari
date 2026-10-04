@@ -3,10 +3,15 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../services/famous_places_service.dart';
 import '../../services/launch_service.dart';
 import '../../services/nearby_service.dart';
+import '../../services/secret_place_service.dart';
 import '../../services/user_location.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/famous_places.dart';
+import '../../widgets/network_photo.dart';
+import '../../widgets/secret_places.dart';
 
 /// Real places around a point - sights, food, stays, emergency help.
 ///
@@ -27,10 +32,11 @@ class LiveNearbyScreen extends StatefulWidget {
     required this.title,
     required double this.lat,
     required double this.lng,
+    this.initialCategory = "sights",
   }) : nearMe = false;
 
   /// Around the traveller's current location.
-  const LiveNearbyScreen.nearMe({super.key})
+  const LiveNearbyScreen.nearMe({super.key, this.initialCategory = "sights"})
     : title = "Near you",
       lat = null,
       lng = null,
@@ -40,6 +46,10 @@ class LiveNearbyScreen extends StatefulWidget {
   final double? lat;
   final double? lng;
   final bool nearMe;
+
+  /// The tab to open on: "sights", "food", "stays", "emergency" or
+  /// "secret" - or "all": Sights with the small places too.
+  final String initialCategory;
 
   @override
   State<LiveNearbyScreen> createState() => _LiveNearbyScreenState();
@@ -60,12 +70,22 @@ const _categories = [
   _Category("emergency", "Emergency", Icons.local_hospital_outlined),
 ];
 
+/// Places travellers share - shown once the database has them
+/// (supabase/v5_secret_places.sql).
+const _secret = _Category("secret", "Secret places", Icons.diamond_outlined);
+
 /// A move further than this from where the list was made makes a new
 /// list.
 const int _movedM = 700;
 
 class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
   String _category = "sights";
+
+  /// Sights with the small places added ("See all places around here").
+  bool _allSights = false;
+
+  /// Whether the Secret places tab exists yet.
+  bool _secretAvailable = false;
 
   double? _lat;
   double? _lng;
@@ -81,13 +101,40 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
 
   String? _error;
 
+  /// The list the tab shows, as NearbyService keeps it.
+  String get _listKey =>
+      _category == "sights" && _allSights ? NearbyService.allSights : _category;
+
   @override
   void initState() {
     super.initState();
     _lat = widget.lat;
     _lng = widget.lng;
 
+    if (widget.initialCategory == "secret") {
+      _category = "secret";
+      _secretAvailable = true;
+    } else if (widget.initialCategory == "all") {
+      // "See all places around <a place>": sights, the small ones too.
+      _allSights = true;
+    } else if (_categories.any((c) => c.key == widget.initialCategory)) {
+      _category = widget.initialCategory;
+    }
+
     if (widget.nearMe) UserLocation.position.addListener(_moved);
+
+    SecretPlaceService.available().then((ok) {
+      if (!mounted) return;
+
+      setState(() {
+        _secretAvailable = ok;
+
+        // Opened on a tab that isn't there yet: Sights instead.
+        if (!ok && _category == "secret") _category = "sights";
+      });
+
+      if (!ok && _waiting) _show();
+    });
 
     _start();
   }
@@ -148,7 +195,7 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
           lng: lng,
           categories: [
             for (final c in _categories)
-              if (c.key != _category) c.key,
+              if (c.key != _listKey) c.key,
           ],
         ),
       );
@@ -202,9 +249,13 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
   Future<void> _show({bool force = false}) async {
     final lat = _lat;
     final lng = _lng;
-    final category = _category;
+    final category = _listKey;
 
-    if (lat == null || lng == null) return;
+    // Secret places load in their own list.
+    if (lat == null || lng == null || _category == "secret") {
+      if (lat != null && mounted) setState(() => _waiting = false);
+      return;
+    }
 
     final kept = NearbyService.peek(lat: lat, lng: lng, category: category);
     final fresh =
@@ -227,7 +278,7 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
 
     // Another tab was picked, or the traveller moved, while this was
     // out: a newer call answers for what is on screen.
-    if (!mounted || category != _category || lat != _lat || lng != _lng) {
+    if (!mounted || category != _listKey || lat != _lat || lng != _lng) {
       return;
     }
 
@@ -247,8 +298,37 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
   void _select(String category) {
     if (category == _category) return;
 
-    _category = category;
+    setState(() {
+      _category = category;
+      _allSights = false;
+    });
     _show();
+  }
+
+  /// Every place around, the small ones too - or back to the best known.
+  void _showAll(bool all) {
+    setState(() => _allSights = all);
+    _show();
+  }
+
+  /// A sight up close: photo, what it is, directions, read more.
+  void _openSight(LivePlace p) {
+    showFamousPlaceSheet(
+      context,
+      FamousPlace(
+        id: p.id,
+        name: p.name,
+        lat: p.lat,
+        lng: p.lng,
+        kind: p.kind,
+        distanceKm: p.distanceM / 1000,
+        description: p.description,
+        image: p.image,
+        imagePage: p.imagePage,
+        wikipedia: p.wikipedia,
+      ),
+      distance: "${p.distanceLabel} away",
+    );
   }
 
   Future<void> _pulled() async {
@@ -329,7 +409,7 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
               scrollDirection: Axis.horizontal,
               padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
               children: [
-                for (final c in _categories)
+                for (final c in [..._categories, if (_secretAvailable) _secret])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
                     child: ChoiceChip(
@@ -389,20 +469,33 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
           // spinner in the way.
           SizedBox(
             height: 2,
-            child: _refreshing && !_waiting
+            child: _refreshing && !_waiting && _category != "secret"
                 ? const LinearProgressIndicator(minHeight: 2)
                 : null,
           ),
 
           Expanded(
-            child: RefreshIndicator(
-              onRefresh: _pulled,
-              child: _body(places),
-            ),
+            child: _category == "secret"
+                ? _secretBody()
+                : RefreshIndicator(onRefresh: _pulled, child: _body(places)),
           ),
         ],
       ),
     );
+  }
+
+  /// Secret places around the same point, once it is known.
+  Widget _secretBody() {
+    final lat = _lat;
+    final lng = _lng;
+
+    if (lat == null || lng == null) {
+      return _error != null
+          ? _body(const [])
+          : const Center(child: CircularProgressIndicator());
+    }
+
+    return SecretPlacesList(lat: lat, lng: lng);
   }
 
   Widget _body(List<LivePlace> places) {
@@ -463,11 +556,18 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
       );
     }
 
+    final sights = _category == "sights";
+
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
-      itemCount: places.length + 1,
+      itemCount: places.length + (sights ? 3 : 1),
       itemBuilder: (context, index) {
-        if (index == places.length) {
+        // Sights: a line saying which list this is, at the top.
+        if (sights && index == 0) return _sightsHeader();
+
+        final i = sights ? index - 1 : index;
+
+        if (i == places.length) {
           // ODbL requires the credit wherever the data is shown.
           return Padding(
             padding: const EdgeInsets.only(top: 12),
@@ -479,24 +579,95 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
           );
         }
 
-        return _tile(places[index]);
+        if (i == places.length + 1) return _seeAllButton();
+
+        return _tile(places[i]);
       },
+    );
+  }
+
+  Widget _sightsHeader() {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              _allSights
+                  ? "Every place around here - the best known first, then "
+                        "the small ones locals know."
+                  : "The best-known places around here.",
+              style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+            ),
+          ),
+          if (_allSights)
+            TextButton(
+              onPressed: () => _showAll(false),
+              child: const Text("Best known only"),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// "See all places around here" - the small ones too, which a list of
+  /// famous places leaves out: a lake, a viewpoint, an old temple.
+  Widget _seeAllButton() {
+    if (_allSights) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: OutlinedButton.icon(
+        onPressed: () => _showAll(true),
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size.fromHeight(48),
+          backgroundColor: Colors.white,
+        ),
+        icon: const Icon(Icons.travel_explore, size: 18),
+        label: const Text("See all places around here, small ones too"),
+      ),
     );
   }
 
   Widget _tile(LivePlace p) {
     final emergency = _category == "emergency";
+    final sight = _category == "sights";
+    final image = p.image;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
-      decoration: BoxDecoration(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.line),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: AppTheme.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          // A sight opens up close; food, stays and help have their
+          // call and directions buttons.
+          onTap: sight ? () => _openSight(p) : null,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
+            child: _tileRow(p, emergency: emergency, image: image),
+          ),
+        ),
       ),
-      child: Row(
-        children: [
+    );
+  }
+
+  Widget _tileRow(LivePlace p, {required bool emergency, String? image}) {
+    return Row(
+      children: [
+        if (image != null)
+          NetworkPhoto(
+            url: image,
+            height: 48,
+            width: 48,
+            radius: 12,
+            fallbackIcon: _iconFor(p.kind),
+          )
+        else
           CircleAvatar(
             radius: 21,
             backgroundColor: emergency
@@ -508,60 +679,59 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
               color: emergency ? AppTheme.danger : AppTheme.primary,
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        p.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: AppTheme.ink,
-                        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Text(
+                      p.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.ink,
                       ),
                     ),
-                    if (p.notable) ...[
-                      const SizedBox(width: 5),
-                      const Icon(Icons.star, size: 14, color: AppTheme.gold),
-                    ],
+                  ),
+                  if (p.notable) ...[
+                    const SizedBox(width: 5),
+                    const Icon(Icons.star, size: 14, color: AppTheme.gold),
                   ],
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  [
-                    p.kind,
-                    p.distanceLabel,
-                    if (p.openingHours != null) p.openingHours!,
-                  ].join(" · "),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 12, color: AppTheme.muted),
-                ),
-              ],
-            ),
-          ),
-          if (p.dialable != null)
-            IconButton(
-              tooltip: "Call",
-              onPressed: () => LaunchService.call(p.dialable),
-              icon: Icon(
-                Icons.call_outlined,
-                color: emergency ? AppTheme.danger : AppTheme.primary,
+                ],
               ),
-            ),
-          IconButton(
-            tooltip: "Directions",
-            onPressed: () => LaunchService.directionsTo(lat: p.lat, lng: p.lng),
-            icon: const Icon(Icons.directions, color: AppTheme.primary),
+              const SizedBox(height: 3),
+              Text(
+                [
+                  p.kind,
+                  p.distanceLabel,
+                  if (p.openingHours != null) p.openingHours!,
+                ].join(" · "),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+              ),
+            ],
           ),
-        ],
-      ),
+        ),
+        if (p.dialable != null)
+          IconButton(
+            tooltip: "Call",
+            onPressed: () => LaunchService.call(p.dialable),
+            icon: Icon(
+              Icons.call_outlined,
+              color: emergency ? AppTheme.danger : AppTheme.primary,
+            ),
+          ),
+        IconButton(
+          tooltip: "Directions",
+          onPressed: () => LaunchService.directionsTo(lat: p.lat, lng: p.lng),
+          icon: const Icon(Icons.directions, color: AppTheme.primary),
+        ),
+      ],
     );
   }
 }
