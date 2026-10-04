@@ -7,6 +7,10 @@
 // Safety ticket naming the post, and the staff portal offers this button
 // on it. Any staff member may remove a post (signed in with two-step).
 //
+// POST /api/staff/remove-secret-place and /api/staff/keep-secret-place -
+// the same for a secret place a traveller shared: remove it with its
+// photo, or show it again with its reports cleared.
+//
 // POST /api/staff/suspend and /api/staff/unsuspend - suspend an account
 // for a set time (or until lifted), and lift it. Suspending records why
 // and who (user_suspensions), bans the account from signing in, and
@@ -81,6 +85,109 @@ function registerModeration(app) {
     }
 
     console.log(`moderation: post ${post.id} removed by ${staff.email}`);
+    return res.json({ success: true });
+  });
+
+  // Secret places travellers share (supabase/v5_secret_places.sql) go
+  // public at once. A report arrives as a Safety ticket naming the
+  // place, and the third report has already hidden it; staff then
+  // either remove it with its photo, or keep it - shown again, its
+  // reports cleared so the count starts over.
+  async function secretPlaceFor(req, res) {
+    const { accessToken, placeId } = req.body ?? {};
+
+    if (!accessToken || !placeId) {
+      res.status(400).json({ success: false, message: "accessToken and placeId are required." });
+      return null;
+    }
+
+    const db = serviceClient();
+    if (!db) {
+      res.status(500).json({ success: false, message: "Server not configured." });
+      return null;
+    }
+
+    const staff = await verifyStaff(db, accessToken);
+    if (!staff) {
+      res.status(403).json({ success: false, message: "Staff only." });
+      return null;
+    }
+
+    const { data: place, error } = await db
+      .from("secret_places")
+      .select("id, name, photo_url, author_id")
+      .eq("id", placeId)
+      .maybeSingle();
+
+    if (error) {
+      res.status(500).json({ success: false, message: error.message });
+      return null;
+    }
+
+    if (!place) {
+      res.json({ success: true, alreadyGone: true });
+      return null;
+    }
+
+    return { db, staff, place };
+  }
+
+  app.post("/api/staff/remove-secret-place", async (req, res) => {
+    const found = await secretPlaceFor(req, res);
+    if (!found) return;
+
+    const { db, staff, place } = found;
+
+    // As with posts: only a file inside the sharer's own folder.
+    const marker = "/secret-places/";
+    const url = String(place.photo_url || "");
+    const at = url.indexOf(marker);
+
+    if (at !== -1) {
+      let path = "";
+      try {
+        path = decodeURIComponent(url.slice(at + marker.length).split("?")[0]);
+      } catch {
+        path = "";
+      }
+      const parts = path.split("/");
+      if (parts.length === 2 && parts[0] === String(place.author_id) && parts[1] && !parts[1].startsWith(".")) {
+        await db.storage.from("secret-places").remove([path]);
+      }
+    }
+
+    const { error } = await db.from("secret_places").delete().eq("id", place.id);
+
+    if (error) {
+      await alertOwner({
+        summary: "A reported secret place could not be removed",
+        detail: `Place: ${place.id}\nError: ${error.message}`,
+        area: "moderation",
+        severity: "high",
+      });
+      return res.status(500).json({ success: false, message: error.message });
+    }
+
+    console.log(`moderation: secret place ${place.id} removed by ${staff.email}`);
+    return res.json({ success: true });
+  });
+
+  app.post("/api/staff/keep-secret-place", async (req, res) => {
+    const found = await secretPlaceFor(req, res);
+    if (!found) return;
+
+    const { db, staff, place } = found;
+
+    const { error } = await db
+      .from("secret_places")
+      .update({ hidden: false, report_count: 0 })
+      .eq("id", place.id);
+
+    if (error) return res.status(500).json({ success: false, message: error.message });
+
+    await db.from("secret_place_reports").delete().eq("place_id", place.id);
+
+    console.log(`moderation: secret place ${place.id} kept by ${staff.email}`);
     return res.json({ success: true });
   });
 

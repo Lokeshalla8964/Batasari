@@ -2198,6 +2198,43 @@ function drawTicketActions(ticket){
     };
     box.appendChild(b);
   }
+
+  // A shared secret place. It went public without review; three reports
+  // hide it until someone here decides.
+  const secretId = /Secret place id: ([0-9a-f-]{36})/i.exec(body)?.[1];
+
+  if (secretId) {
+    const act = (label, done, path, ask, danger) => {
+      const b = document.createElement("button");
+      b.className = danger ? "small danger" : "small";
+      b.textContent = label;
+      b.onclick = async () => {
+        if (ask && !confirm(ask)) return;
+        const { data: { session } } = await db.auth.getSession();
+        if (!session) { alert("Session expired. Sign in again."); return; }
+        b.disabled = true;
+        try {
+          const r = await fetch(API_BASE + path, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ accessToken: session.access_token, placeId: secretId }),
+          });
+          const j = await r.json();
+          if (!r.ok || !j.success) { alert(j.message ?? "Could not do that."); b.disabled = false; return; }
+          b.textContent = j.alreadyGone ? "Place already removed" : done;
+        } catch (e) {
+          alert("Server unreachable. Try again.");
+          b.disabled = false;
+        }
+      };
+      box.appendChild(b);
+    };
+
+    act("Remove secret place", "Place removed", "/api/staff/remove-secret-place",
+        "Remove this place and its photo for everyone? This can't be undone.", true);
+    act("Keep it - show again", "Shown again", "/api/staff/keep-secret-place",
+        "Show this place again and clear its reports?", false);
+  }
 }
 
 async function showReportedChat(ticketId, button){

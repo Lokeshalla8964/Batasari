@@ -393,6 +393,24 @@ const FAQS = [
     ],
   },
   {
+    id: "secret-places",
+    question: "How do I share a secret place?",
+    answer:
+      "Open Nearby on Home, go to Secret places and tap Share a secret " +
+      "place while you are there: add a photo you took, its name, a few " +
+      "words, and tick any risks (deep water, steep edges...). Travellers " +
+      "nearby see it straight away. Share only public places - never " +
+      "someone's home or private land - and no phone numbers or links. " +
+      "If a place looks fake or unsafe, open it and tap Report.",
+    keywords: [
+      "secret place", "secret places", "hidden place", "hidden places",
+      "hidden gem", "hidden gems", "share a place", "add a place",
+      "share place", "unknown place", "local place", "local spot",
+      ["share", "secret"], ["add", "secret"], ["secret", "place"],
+      ["hidden", "place"], ["share", "place"],
+    ],
+  },
+  {
     id: "share-location",
     question: "How do I share my location with my squad?",
     answer:

@@ -79,6 +79,15 @@ TERMS = [
      "safety: if someone in a chat reports another member, our safety team "
      "can read that chat to look into it."),
 
+    ("Places you share",
+     "A secret place you share is public: its name, your photo and words, "
+     "where it is, and your first name. Share only places anyone may visit - "
+     "never someone's home or private land - with a photo you took, mark any "
+     "risks such as deep water or steep edges, and leave out phone numbers "
+     "and links. A place several people report is hidden until our team "
+     "looks, and we can remove any place. Visiting one is at your own risk: "
+     "check the conditions, go with others and respect local rules."),
+
     ("Not allowed",
      "Fraud and scams, including asking for money up front for a trip that "
      "isn't real; harassment, threats or hate; fake profiles or pretending "
@@ -127,7 +136,7 @@ PRIVACY = [
      "Your name, email address or phone number, and date of birth (to "
      "confirm you're 18 or older); your profile photo and anything else you "
      "add to your profile; the trips, posts, photos and messages you share; "
-     "your UPI ID if you add one for Split costs; a selfie holding a code "
+     "the secret places you share; your UPI ID if you add one for Split costs; a selfie holding a code "
      "if you ask to be verified; your Premium payments (handled by Razorpay - we never "
      "see your card or UPI PIN); and any feedback or support messages you "
      "send."),
@@ -135,7 +144,9 @@ PRIVACY = [
     ("Location",
      "With your permission, Batasari uses your location to show places near "
      "you, and shares it with a squad only when you choose to share it in "
-     "that squad's chat."),
+     "that squad's chat. A secret place you share shows where that place "
+     "is; others see it two hours after you share it, so nobody can tell "
+     "you are there at that moment."),
 
     ("How we use it",
      "To run Batasari: to show your profile and trips to other travellers, "
