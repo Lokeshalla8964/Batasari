@@ -325,6 +325,10 @@ registerModeration(app);
 const { registerVerifications } = require("./verifications.js");
 registerVerifications(app);
 
+// Find a traveller by the Batasari ID on their profile. See travellers.js.
+const { registerTravellers } = require("./travellers.js");
+registerTravellers(app);
+
 // Staff carry out account deletion requests (admin + two-step only).
 const { registerAccountDeletion } = require("./account-deletion.js");
 registerAccountDeletion(app);
