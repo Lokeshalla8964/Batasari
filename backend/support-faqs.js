@@ -562,9 +562,8 @@ const FAQS = [
       "shown on a piece of paper and take a selfie holding it. Our team " +
       "checks it matches your profile photo - usually within 1-2 days - " +
       "and the tick appears on its own. No ID documents are needed. The " +
-      "selfie is seen only by the Batasari team: an approved one is kept " +
-      "as proof of who you are and only looked at again if someone " +
-      "reports you, and one that isn't approved is deleted.",
+      "selfie is seen only by the Batasari team and deleted once they " +
+      "have checked it.",
     keywords: [
       "verified", "verify", "verification", "blue tick", "tick", "badge",
       "get verified", "trusted", ["verified", "how"],

@@ -6,7 +6,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { _deletePhotos, _saveDecision, _neededPhotos, _reportedPerson } = require("../verifications.js");
+const { _deletePhotos, _saveDecision } = require("../verifications.js");
 
 const USER = "11111111-2222-4333-8444-555555555555";
 
@@ -75,7 +75,7 @@ function fakeTable(responses, log) {
   };
 }
 
-test("decision: an approval keeps its photo and records who decided, only if still waiting", async () => {
+test("decision: saved with who decided and the photo link cleared, only if still waiting", async () => {
   const log = [];
   const db = fakeTable([{ data: [{ id: "r1" }], error: null }], log);
 
@@ -83,7 +83,7 @@ test("decision: an approval keeps its photo and records who decided, only if sti
 
   assert.equal(saved, true);
   assert.deepEqual(log, [{
-    fields: { status: "approved", note: null, reviewed_by: "staff-1" },
+    fields: { status: "approved", note: null, reviewed_by: "staff-1", selfie_path: null },
     filters: ["id=r1", "status=pending"],
   }]);
 });
@@ -108,33 +108,4 @@ test("decision: a request someone else already decided is not saved again", asyn
   const db = fakeTable([{ data: [], error: null }], []);
 
   assert.equal(await _saveDecision(db, { id: "r1" }, "approved", "", "staff-1"), false);
-});
-
-test("needed photos: a waiting request's, and each traveller's latest approved one", async () => {
-  const rows = [
-    { user_id: "u1", selfie_path: "u1/old.jpg", status: "approved", reviewed_at: "2026-09-01T00:00:00Z" },
-    { user_id: "u1", selfie_path: "u1/new.jpg", status: "approved", reviewed_at: "2026-10-01T00:00:00Z" },
-    { user_id: "u2", selfie_path: "u2/wait.jpg", status: "pending", reviewed_at: null },
-    { user_id: "u3", selfie_path: null, status: "approved", reviewed_at: "2026-10-01T00:00:00Z" },
-  ];
-  const db = {
-    from() {
-      return {
-        select() { return this; },
-        in(col, vals) { assert.deepEqual(vals, ["pending", "approved"]); return this; },
-        eq() { return this; },
-        then(resolve) { resolve({ data: rows, error: null }); },
-      };
-    },
-  };
-
-  assert.deepEqual([...(await _neededPhotos(db))].sort(), ["u1/new.jpg", "u2/wait.jpg"]);
-});
-
-test("a report names the person it is about", () => {
-  const id = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
-
-  assert.equal(_reportedPerson(`Reported person: Ravi K (${id})\nWhere: squad Goa (x)`), id);
-  assert.equal(_reportedPerson(`Post id: p\nPosted by: Sita (${id})`), id);
-  assert.equal(_reportedPerson("I can't log in"), null);
 });
