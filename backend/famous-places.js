@@ -101,8 +101,10 @@ const WORSHIP = new Set(["Temple", "Mosque", "Church", "Place of worship"]);
 const kindGroup = (kind) => (WORSHIP.has(kind) ? "worship" : kind);
 
 // Wikidata files some workplaces under "park" (HITEC City, a technology
-// park). Their descriptions give them away.
-const NOT_A_SIGHT = /business district|technology park|\bIT park|software park|special economic zone|industrial (area|estate|park)|office (building|complex)/i;
+// park), and a hospital in an old palace as a palace ("TB and Chest
+// Hospital" was among Hyderabad's sights). Their descriptions give them
+// away; hospitals belong under Emergency.
+const NOT_A_SIGHT = /business district|technology park|\bIT park|software park|special economic zone|industrial (area|estate|park)|office (building|complex)|\bhospital\b/i;
 
 // Lists hold two weeks (places do not move); a search's answer holds
 // two months.
