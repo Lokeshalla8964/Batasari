@@ -90,19 +90,36 @@ void main() {
       NearbyService.forget();
     });
 
-    test("asks for the small places too, and keeps them apart", () async {
-      Uri? asked;
+    test("the well known from the server, the small places from the map", () async {
+      final asked = <String>[];
 
       NearbyService.client = MockClient((request) async {
-        asked = request.url;
+        if (request.url.host.contains("overpass")) {
+          asked.add("map ${request.url.host}");
+
+          return http.Response(
+            jsonEncode({
+              "elements": [
+                {"type": "node", "id": 9, "lat": 17.37, "lon": 78.48, "tags": {"name": "Secret Hill Viewpoint", "tourism": "viewpoint"}},
+                {"type": "way", "id": 10, "center": {"lat": 17.365, "lon": 78.47}, "tags": {"name": "Kotha Cheruvu", "natural": "water", "water": "lake"}},
+                // Already in the famous list, and a name that says nothing.
+                {"type": "node", "id": 11, "lat": 17.3616, "lon": 78.4747, "tags": {"name": "Charminar", "tourism": "attraction"}},
+                {"type": "node", "id": 12, "lat": 17.36, "lon": 78.47, "tags": {"name": "Temple", "historic": "temple"}},
+              ],
+            }),
+            200,
+            headers: {"content-type": "application/json"},
+          );
+        }
+
+        asked.add("server ${request.url.queryParameters["category"]}");
 
         return http.Response(
           jsonEncode({
             "success": true,
-            "attribution": "Places: Wikidata and © OpenStreetMap contributors",
+            "attribution": "Places: Wikidata",
             "places": [
               {"id": "wikidata/Q1", "name": "Charminar", "kind": "Monument", "lat": 17.3616, "lng": 78.4747, "notable": true, "image": "https://x.test/c.jpg"},
-              {"id": "node/2", "name": "Secret Hill Viewpoint", "kind": "Viewpoint", "lat": 17.37, "lng": 78.48, "notable": false},
             ],
           }),
           200,
@@ -116,15 +133,43 @@ void main() {
         category: NearbyService.allSights,
       );
 
-      expect(asked!.queryParameters["category"], "sights");
-      expect(asked!.queryParameters["more"], "1");
-
-      // The server's order: the famous first, then the small ones.
-      expect(all!.places.map((p) => p.name), ["Charminar", "Secret Hill Viewpoint"]);
+      // The famous first, with its photo; then the small ones, nearest
+      // first, with names of their own.
+      expect(all!.partial, isFalse);
+      expect(all.places.map((p) => p.name), ["Charminar", "Kotha Cheruvu", "Secret Hill Viewpoint"]);
       expect(all.places.first.image, "https://x.test/c.jpg");
+      expect(all.places[1].kind, "Lake");
+      expect(asked.first, "server sights");
+      expect(asked.where((a) => a.startsWith("map")), isNotEmpty);
 
-      // A list of its own: the usual Sights are not answered from it.
-      expect(NearbyService.peek(lat: 17.3616, lng: 78.4747, category: "sights"), isNull);
+      // Kept as a list of its own.
+      expect(
+        NearbyService.peek(lat: 17.3616, lng: 78.4747, category: NearbyService.allSights)!.places.length,
+        3,
+      );
+    });
+
+    test("when the map can't be reached: the well known, marked partial, not kept", () async {
+      NearbyService.client = MockClient((request) async {
+        if (request.url.host.contains("overpass")) return http.Response("busy", 504);
+
+        return http.Response(
+          jsonEncode({
+            "success": true,
+            "places": [
+              {"id": "wikidata/Q1", "name": "Charminar", "kind": "Monument", "lat": 17.3616, "lng": 78.4747, "notable": true},
+            ],
+          }),
+          200,
+          headers: {"content-type": "application/json"},
+        );
+      });
+
+      final all = await NearbyService.fetch(lat: 17.3616, lng: 78.4747, category: NearbyService.allSights);
+
+      expect(all!.partial, isTrue);
+      expect(all.places.single.name, "Charminar");
+      expect(NearbyService.peek(lat: 17.3616, lng: 78.4747, category: NearbyService.allSights), isNull);
     });
   });
 }

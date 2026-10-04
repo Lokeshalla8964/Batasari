@@ -593,10 +593,13 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
         children: [
           Expanded(
             child: Text(
-              _allSights
-                  ? "Every place around here - the best known first, then "
-                        "the small ones locals know."
-                  : "The best-known places around here.",
+              !_allSights
+                  ? "The best-known places around here."
+                  : _result?.partial == true
+                  ? "The map couldn't list the smaller places just now - "
+                        "these are the best known. Pull down to try again."
+                  : "Every place around here - the best known first, then "
+                        "the small ones locals know.",
               style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
             ),
           ),
