@@ -224,20 +224,15 @@ grant execute on function
   public.my_partner_role()
 to authenticated, service_role;
 
--- Trigger functions are never called directly; triggers still fire.
+-- Trigger functions are never called directly, and triggers fire
+-- without EXECUTE (tested: creating a squad still runs
+-- chat_safety_notice), so nobody gets to call them.
 revoke execute on function
   public.travel_posts_guard(),
   public.chat_safety_notice(),
   public.secret_places_guard(),
   public.secret_place_reported()
-from public, anon;
-
-grant execute on function
-  public.travel_posts_guard(),
-  public.chat_safety_notice(),
-  public.secret_places_guard(),
-  public.secret_place_reported()
-to authenticated, service_role;
+from public, anon, authenticated;
 
 -- ------------------------------------------------------------
 -- P8: the old resume app's tables (empty) are closed to the app
