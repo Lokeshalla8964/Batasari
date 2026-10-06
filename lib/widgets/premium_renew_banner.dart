@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/premium/premium_checkout_screen.dart';
 import '../services/membership_service.dart';
-import '../theme/app_theme.dart';
+import 'glass/glass.dart';
 
 const _months = [
   "Jan",
@@ -77,29 +77,24 @@ class _PremiumRenewBannerState extends State<PremiumRenewBanner> {
               "have left, so you lose no days.";
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-      child: Container(
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      child: GlassSurface(
+        radius: 24,
+        soft: true,
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: AppTheme.gold.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.gold.withValues(alpha: 0.4)),
-        ),
+        fill: context.glass.goldWash,
+        borderColor: context.glass.gold.withValues(alpha: 0.45),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Icon(Icons.workspace_premium, color: AppTheme.gold),
+                Icon(Icons.workspace_premium, color: context.glass.gold),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
                     title,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.ink,
-                    ),
+                    style: GlassTheme.heading(17, color: context.glass.ink),
                   ),
                 ),
               ],
@@ -107,19 +102,17 @@ class _PremiumRenewBannerState extends State<PremiumRenewBanner> {
             const SizedBox(height: 6),
             Text(
               body,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
-                color: AppTheme.ink,
+                color: context.glass.ink,
                 height: 1.4,
               ),
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: _renew,
-                child: const Text("Renew Premium"),
-              ),
+            GlassButton(
+              onPressed: _renew,
+              expand: true,
+              child: const Text("Renew Premium"),
             ),
           ],
         ),

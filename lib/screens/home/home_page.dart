@@ -27,17 +27,12 @@ import '../profile/my_trip_screen.dart';
 import '../planner/plan_trip_screen.dart';
 import '../safety/safety_screen.dart';
 import '../profile/profile_screen.dart';
-import '../../theme/app_theme.dart';
+import '../../widgets/glass/glass.dart';
 import '../../widgets/premium_renew_banner.dart';
 import '../../data/india_places.dart';
 import '../../widgets/place_discovery.dart';
 import '../../widgets/famous_places.dart';
 import '../../services/user_location.dart';
-
-const Color _bg = Color(0xFFF7F8FC);
-const Color _ink = Color(0xFF172033);
-const Color _primary = AppTheme.primary;
-const Color _muted = Color(0xFF6B7280);
 
 class HomePage extends StatefulWidget {
   /// Switches the shell to the Explore tab. Pushing ExploreScreen as a
@@ -91,6 +86,10 @@ class _HomePageState extends State<HomePage> {
   List<Squad> mySquads = const [];
 
   String get userName => AuthService.displayName;
+
+  /// The Glass colours for light or dark - these replaced four fixed
+  /// light-only constants.
+  GlassColors get _g => context.glass;
 
   @override
   void initState() {
@@ -249,16 +248,18 @@ class _HomePageState extends State<HomePage> {
 
     final searching = query.trim().isNotEmpty;
 
-    return Container(
-      color: _bg,
-      child: ListView(
-        padding: const EdgeInsets.only(bottom: 28),
-        children: [
-          _header(),
+    final sections = searching ? _searchResults() : _feed();
 
-          if (searching) ..._searchResults() else ..._feed(),
-        ],
+    return ListView(
+      padding: EdgeInsets.only(
+        bottom: 28 + MediaQuery.paddingOf(context).bottom,
       ),
+      children: [
+        Rise(child: _header()),
+
+        for (var i = 0; i < sections.length; i++)
+          Rise(index: i + 1, child: sections[i]),
+      ],
     );
   }
 
@@ -269,12 +270,11 @@ class _HomePageState extends State<HomePage> {
   Widget _header() {
     final unread = NotificationService.unreadCount;
 
-    return Container(
-      color: Colors.white,
+    return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
+        20,
         MediaQuery.of(context).padding.top + 14,
-        16,
+        20,
         16,
       ),
       child: Column(
@@ -289,10 +289,10 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     Text(
                       getGreeting(),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: _muted,
+                        color: _g.ink2,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -304,11 +304,7 @@ class _HomePageState extends State<HomePage> {
                       valueListenable: AuthService.profileName,
                       builder: (context, _, _) => Text(
                         userName,
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: _ink,
-                        ),
+                        style: GlassTheme.heading(26, color: _g.ink),
                       ),
                     ),
                   ],
@@ -332,14 +328,14 @@ class _HomePageState extends State<HomePage> {
                         width: 40,
                         height: 40,
                         decoration: BoxDecoration(
-                          color: _bg,
+                          color: _g.glass,
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.grey.shade200),
+                          border: Border.all(color: _g.glassLine),
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.notifications_none,
                           size: 20,
-                          color: _ink,
+                          color: _g.ink,
                         ),
                       ),
 
@@ -353,9 +349,9 @@ class _HomePageState extends State<HomePage> {
                             padding: const EdgeInsets.symmetric(horizontal: 5),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFDC2626),
+                              color: _g.danger,
                               borderRadius: BorderRadius.circular(9),
-                              border: Border.all(color: Colors.white, width: 2),
+                              border: Border.all(color: _g.groundSolid, width: 2),
                             ),
                             child: Text(
                               "$unread",
@@ -383,7 +379,7 @@ class _HomePageState extends State<HomePage> {
                 child: Container(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                    border: Border.all(color: _g.glassLine, width: 1.5),
                   ),
                   // Shows the user's real photo once they set one, and
                   // falls back to their initials until then.
@@ -406,43 +402,36 @@ class _HomePageState extends State<HomePage> {
               _submittedQuery = value.trim();
               _submitted++;
             }),
-            style: const TextStyle(fontSize: 13, color: _ink),
+            style: TextStyle(fontSize: 14.5, color: _g.ink),
             decoration: InputDecoration(
               hintText: "Search places, activities or budget…",
-              hintStyle: const TextStyle(
-                fontSize: 13,
-                color: Color(0xFF9CA3AF),
-              ),
-              prefixIcon: const Icon(
-                Icons.search,
-                size: 20,
-                color: Color(0xFF9CA3AF),
-              ),
+              hintStyle: TextStyle(fontSize: 14, color: _g.ink3),
+              prefixIcon: Icon(Icons.search, size: 21, color: _g.ink3),
               suffixIcon: query.isEmpty
                   ? null
                   : IconButton(
                       icon: const Icon(Icons.close, size: 18),
-                      color: _muted,
+                      color: _g.ink2,
                       onPressed: () {
                         searchController.clear();
                         setState(() => query = "");
                       },
                     ),
               filled: true,
-              fillColor: _bg,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 13),
+              fillColor: _g.glass,
+              isDense: false,
+              contentPadding: const EdgeInsets.symmetric(vertical: 19),
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(15),
-                borderSide: BorderSide(color: Colors.grey.shade200),
+                borderRadius: BorderRadius.circular(20),
+                borderSide: BorderSide(color: _g.glassLine),
               ),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(15),
-                borderSide: BorderSide(color: Colors.grey.shade200),
+                borderRadius: BorderRadius.circular(20),
+                borderSide: BorderSide(color: _g.glassLine),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(15),
-                borderSide: const BorderSide(color: _primary),
+                borderRadius: BorderRadius.circular(20),
+                borderSide: BorderSide(color: _g.sky, width: 1.5),
               ),
             ),
           ),
@@ -485,10 +474,10 @@ class _HomePageState extends State<HomePage> {
             results.length == 1
                 ? "1 Batasari guide"
                 : "${results.length} Batasari guides",
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: _muted,
+              color: _g.ink2,
             ),
           ),
         ),
@@ -561,7 +550,7 @@ class _HomePageState extends State<HomePage> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -570,11 +559,7 @@ class _HomePageState extends State<HomePage> {
               Expanded(
                 child: Text(
                   companionsThisWeek ? "This weekend" : "Coming up",
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: _ink,
-                  ),
+                  style: GlassTheme.heading(21, color: _g.ink),
                 ),
               ),
 
@@ -591,18 +576,20 @@ class _HomePageState extends State<HomePage> {
                       "become a squad with a chat and a cost split."
                 : "The next trips people have posted. Join them and "
                       "split the cost.",
-            style: const TextStyle(fontSize: 12.5, color: _muted),
+            style: TextStyle(fontSize: 12.5, color: _g.ink2),
           ),
 
           const SizedBox(height: 12),
 
-          // 150, not 128: at 128 the card's own content (avatar row,
-          // destination, date line, price) overflowed by 14px and
-          // Flutter painted the yellow-and-black stripe over it.
+          // 168 for the card (it overflowed at 128, and Glass's title
+          // and price pill are a little taller), plus room above and
+          // below so the cards' shadows aren't clipped into hard lines.
           SizedBox(
-            height: 150,
+            height: 168 + 28,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              padding: const EdgeInsets.only(top: 6, bottom: 22),
               itemCount: companionTrips.length,
               separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
@@ -611,7 +598,7 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
 
-          const SizedBox(height: 22),
+          const SizedBox(height: 4),
         ],
       ),
     );
@@ -661,33 +648,33 @@ class _HomePageState extends State<HomePage> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             "Your squads",
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: _ink,
-            ),
+            style: GlassTheme.heading(21, color: _g.ink),
           ),
 
-          const SizedBox(height: 10),
+          const SizedBox(height: 4),
 
           SizedBox(
-            height: 78,
+            height: 78 + 28,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              padding: const EdgeInsets.only(top: 6, bottom: 22),
               itemCount: mySquads.length,
               separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
                 final squad = mySquads[index];
                 final label = when(squad);
 
-                return InkWell(
-                  borderRadius: BorderRadius.circular(16),
+                return PressScale(
+                  child: GlassCard(
+                  radius: 22,
+                  soft: true,
                   onTap: () async {
                     await SquadChatScreen.open(context, squad);
 
@@ -696,18 +683,19 @@ class _HomePageState extends State<HomePage> {
                   child: Container(
                     width: 200,
                     padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primary,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
                     child: Row(
                       children: [
-                        const CircleAvatar(
-                          radius: 18,
-                          backgroundColor: Colors.white24,
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            gradient: _g.navyGlass,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: _g.navyBorder),
+                          ),
                           child: Icon(
                             Icons.groups,
-                            color: Colors.white,
+                            color: _g.navyInk,
                             size: 20,
                           ),
                         ),
@@ -721,8 +709,8 @@ class _HomePageState extends State<HomePage> {
                                 squad.name,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
+                                style: TextStyle(
+                                  color: _g.ink,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -731,8 +719,8 @@ class _HomePageState extends State<HomePage> {
                                 label ?? (squad.destination ?? "Open chat"),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white70,
+                                style: TextStyle(
+                                  color: _g.ink2,
                                   fontSize: 12,
                                 ),
                               ),
@@ -741,6 +729,7 @@ class _HomePageState extends State<HomePage> {
                         ),
                       ],
                     ),
+                  ),
                   ),
                 );
               },
@@ -758,16 +747,14 @@ class _HomePageState extends State<HomePage> {
 
     final spotsLeft = trip.spotsTotal - trip.spotsFilled;
 
-    return GestureDetector(
+    return PressScale(
+      child: GlassCard(
+      radius: 22,
+      soft: true,
       onTap: () => _openAndRefresh(CompanionTripDetailScreen(tripId: trip.id)),
       child: Container(
         width: 210,
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -778,15 +765,15 @@ class _HomePageState extends State<HomePage> {
                 // CompanionTripCard draws a poster's avatar.
                 CircleAvatar(
                   radius: 15,
-                  backgroundColor: AppTheme.primaryWash,
+                  backgroundColor: _g.chip,
                   backgroundImage: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
                       ? NetworkImage(trip.creatorAvatarUrl!)
                       : null,
                   child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
                       ? null
-                      : const Icon(
+                      : Icon(
                           Icons.person,
-                          color: AppTheme.primary,
+                          color: _g.sky,
                           size: 16,
                         ),
                 ),
@@ -798,16 +785,16 @@ class _HomePageState extends State<HomePage> {
                     trip.creatorName ?? "A traveller",
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w700,
-                      color: _ink,
+                      color: _g.ink,
                     ),
                   ),
                 ),
 
                 if (trip.creatorVerified)
-                  const Icon(Icons.verified, size: 15, color: _primary),
+                  Icon(Icons.verified, size: 15, color: _g.sky),
               ],
             ),
 
@@ -817,11 +804,7 @@ class _HomePageState extends State<HomePage> {
               where,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: _ink,
-              ),
+              style: GlassTheme.heading(17, color: _g.ink),
             ),
 
             const SizedBox(height: 3),
@@ -829,22 +812,31 @@ class _HomePageState extends State<HomePage> {
             Text(
               "${trip.tripDate.day}/${trip.tripDate.month} · "
               "${spotsLeft > 0 ? "$spotsLeft left" : "full"}",
-              style: const TextStyle(fontSize: 11.5, color: _muted),
+              style: TextStyle(fontSize: 11.5, color: _g.ink2),
             ),
 
             const Spacer(),
 
             if (trip.costPerPerson > 0)
-              Text(
-                "About ₹${trip.costPerPerson.round()} each",
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: _primary,
+              GlassPill(
+                fill: _g.successWash,
+                borderColor: _g.success.withValues(alpha: 0.28),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 9,
+                  vertical: 4,
+                ),
+                child: Text(
+                  "About ₹${trip.costPerPerson.round()} each",
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: _g.success,
+                  ),
                 ),
               ),
           ],
         ),
+      ),
       ),
     );
   }
@@ -858,28 +850,17 @@ class _HomePageState extends State<HomePage> {
   /// before they go anywhere.
   Widget _planTripCard() {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [AppTheme.primary, AppTheme.primarySoft],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.primary.withValues(alpha: 0.22),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+      child: PressScale(
+        child: GlassSurface(
+        radius: 24,
+        gradient: _g.planGlass,
+        borderColor: const Color.fromRGBO(170, 198, 255, 0.45),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: () => _openAndRefresh(const PlanTripScreen()),
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(24),
             child: Stack(
               children: [
                 Positioned(
@@ -911,15 +892,14 @@ class _HomePageState extends State<HomePage> {
                             ),
                           ),
                           const SizedBox(width: 13),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   "Plan a trip",
-                                  style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
+                                  style: GlassTheme.heading(
+                                    19,
                                     color: Colors.white,
                                   ),
                                 ),
@@ -936,7 +916,7 @@ class _HomePageState extends State<HomePage> {
                               ],
                             ),
                           ),
-                          const Icon(Icons.chevron_right, color: Colors.white),
+                          Icon(Icons.chevron_right, color: _g.gold),
                         ],
                       ),
                     ],
@@ -947,6 +927,7 @@ class _HomePageState extends State<HomePage> {
           ),
         ),
       ),
+      ),
     );
   }
 
@@ -955,23 +936,26 @@ class _HomePageState extends State<HomePage> {
   // ============================================================
 
   Widget _quickActions() {
+    // Green Safety, blue Nearby, pink Post, navy My trips, gold Bikers.
+    final pink = _g.isDark ? const Color(0xFFF472B6) : const Color(0xFFDB2777);
+
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       child: Row(
         children: [
           _action(
             "Safety",
             Icons.shield_outlined,
-            const Color(0xFFFEE2E2),
-            const Color(0xFFDC2626),
+            _g.success.withValues(alpha: 0.16),
+            _g.success,
             () => _openAndRefresh(const SafetyScreen()),
           ),
           const SizedBox(width: 10),
           _action(
             "Nearby",
             Icons.near_me_outlined,
-            const Color(0xFFECFDF5),
-            const Color(0xFF059669),
+            _g.sky.withValues(alpha: 0.16),
+            _g.sky,
             _openNearby,
           ),
           const SizedBox(width: 10),
@@ -980,16 +964,16 @@ class _HomePageState extends State<HomePage> {
             // real post as well as the curated feed.
             "Post",
             Icons.auto_awesome_outlined,
-            const Color(0xFFFDF2F8),
-            const Color(0xFFBE185D),
+            pink.withValues(alpha: 0.16),
+            pink,
             () => _openAndRefresh(const MemeFeedScreen()),
           ),
           const SizedBox(width: 10),
           _action(
             "My trips",
             Icons.luggage_outlined,
-            const Color(0xFFFEF3C7),
-            const Color(0xFFB45309),
+            _g.brand.withValues(alpha: _g.isDark ? 0.18 : 0.12),
+            _g.brand,
             () => _openAndRefresh(const MyTripsScreen()),
           ),
           const SizedBox(width: 10),
@@ -998,8 +982,8 @@ class _HomePageState extends State<HomePage> {
             // bikers_screen.dart.
             "Bikers",
             Icons.two_wheeler_outlined,
-            const Color(0xFFEEF2FF),
-            const Color(0xFF4F46E5),
+            _g.gold.withValues(alpha: 0.20),
+            _g.isDark ? _g.gold : _g.gold2,
             () => _openAndRefresh(const BikersScreen()),
           ),
         ],
@@ -1015,37 +999,41 @@ class _HomePageState extends State<HomePage> {
     VoidCallback onTap,
   ) {
     return Expanded(
-      child: InkWell(
+      child: PressScale(
+        child: GlassCard(
+        radius: 22,
+        soft: true,
         onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
         child: Container(
           padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
           child: Column(
             children: [
               Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
+                width: 38,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: tint,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: fg.withValues(alpha: 0.18)),
+                ),
                 child: Icon(icon, size: 20, color: fg),
               ),
               const SizedBox(height: 7),
               Text(
                 label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 10.5,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: _ink,
+                  color: _g.ink,
                 ),
               ),
             ],
           ),
         ),
+      ),
       ),
     );
   }
@@ -1064,10 +1052,12 @@ class _HomePageState extends State<HomePage> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
+      padding: const EdgeInsets.fromLTRB(17, 22, 17, 0),
       child: SizedBox(
-        height: 268,
+        // Room below the card so its shadow isn't cut off.
+        height: 268 + 22,
         child: PageView.builder(
+          clipBehavior: Clip.none,
           controller: PageController(viewportFraction: 0.98),
           itemCount: recentPosts.length,
           itemBuilder: (context, index) => _meme(recentPosts[index]),
@@ -1077,38 +1067,41 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _meme(TravelMeme meme) {
-    return InkWell(
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(3, 0, 3, 22),
+      child: PressScale(
+        child: GlassSurface(
+      radius: 28,
+      soft: true,
+      child: InkWell(
       onTap: () => _openAndRefresh(const MemeFeedScreen()),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(28),
       child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
         clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(borderRadius: BorderRadius.circular(28)),
         child: Stack(
           fit: StackFit.expand,
           children: [
-            NetworkPhoto(
-              url: meme.imageUrl,
-              height: 268,
-              width: double.infinity,
-              radius: 0,
-              fallbackIcon: Icons.sentiment_very_satisfied,
+            SlowZoom(
+              child: NetworkPhoto(
+                url: meme.imageUrl,
+                height: 268,
+                width: double.infinity,
+                radius: 0,
+                fallbackIcon: Icons.sentiment_very_satisfied,
+              ),
             ),
 
             Positioned(
-              top: 11,
-              left: 11,
-              child: Container(
+              top: 12,
+              left: 12,
+              child: GlassPill(
+                blur: true,
+                fill: Colors.black.withValues(alpha: 0.32),
+                borderColor: Colors.white.withValues(alpha: 0.22),
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
                   vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.62),
-                  borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
                   meme.category,
@@ -1122,21 +1115,17 @@ class _HomePageState extends State<HomePage> {
             ),
 
             Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(14, 34, 14, 13),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0),
-                      Colors.black.withValues(alpha: 0.78),
-                    ],
-                  ),
-                ),
+              left: 10,
+              right: 10,
+              bottom: 10,
+              child: GlassSurface(
+                blur: true,
+                sigma: 16,
+                radius: 18,
+                shadow: false,
+                fill: Colors.black.withValues(alpha: 0.34),
+                borderColor: Colors.white.withValues(alpha: 0.18),
+                padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
                 child: Text(
                   meme.caption,
                   style: const TextStyle(
@@ -1150,6 +1139,9 @@ class _HomePageState extends State<HomePage> {
             ),
           ],
         ),
+      ),
+      ),
+      ),
       ),
     );
   }
@@ -1178,38 +1170,34 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   "Batasari trip guides",
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: _ink,
-                  ),
+                  style: GlassTheme.heading(21, color: _g.ink),
                 ),
                 SizedBox(height: 3),
                 // Gulbarga is in Karnataka, so not "Telangana & Andhra
                 // Pradesh" alone.
                 Text(
                   "Day-by-day guides: Telangana, Andhra Pradesh and nearby.",
-                  style: TextStyle(fontSize: 11.5, color: _muted),
+                  style: TextStyle(fontSize: 11.5, color: _g.ink2),
                 ),
               ],
             ),
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 6),
 
           SizedBox(
-            height: 232,
+            height: 232 + 28,
             child: ListView.separated(
               controller: _popularScrollController,
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.fromLTRB(20, 6, 20, 22),
               itemCount: popular.length,
               separatorBuilder: (_, _) => const SizedBox(width: 12),
               itemBuilder: (context, index) {
@@ -1238,7 +1226,7 @@ class _HomePageState extends State<HomePage> {
                   width: active ? 18 : 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: active ? _primary : _primary.withValues(alpha: 0.2),
+                    color: active ? _g.sky : _g.sky.withValues(alpha: 0.25),
                     borderRadius: BorderRadius.circular(3),
                   ),
                 );

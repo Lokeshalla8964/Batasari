@@ -6,9 +6,9 @@ import '../data/india_places.dart';
 import '../screens/explore/place_trips_screen.dart';
 import '../services/famous_places_service.dart';
 import '../services/place_service.dart';
-import '../theme/app_theme.dart';
 import 'famous_places.dart';
 import 'network_photo.dart';
+import 'glass/glass.dart';
 
 void _openPlace(BuildContext context, String place) {
   Navigator.push(
@@ -60,17 +60,13 @@ class _TrendingPlacesRowState extends State<TrendingPlacesRow> {
             children: [
               Icon(
                 trending ? Icons.trending_up : Icons.star_border,
-                size: 20,
-                color: AppTheme.primary,
+                size: 21,
+                color: context.glass.sky,
               ),
               const SizedBox(width: 6),
               Text(
                 trending ? "Trending now" : "Popular in India",
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.ink,
-                ),
+                style: GlassTheme.heading(21, color: context.glass.ink),
               ),
             ],
           ),
@@ -79,32 +75,43 @@ class _TrendingPlacesRowState extends State<TrendingPlacesRow> {
             trending
                 ? "Where people are posting trips right now."
                 : "Tap a place to see who's going, or post a trip there.",
-            style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+            style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: [
               for (final (name, count) in chips)
-                ActionChip(
-                  avatar: count == null
+                GlassChip(
+                  padding: EdgeInsets.fromLTRB(
+                    count == null ? 16 : 7,
+                    0,
+                    16,
+                    0,
+                  ),
+                  icon: count == null
                       ? null
-                      : CircleAvatar(
-                          backgroundColor: AppTheme.primary,
+                      : Container(
+                          width: 28,
+                          height: 28,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            gradient: context.glass.goldGlass,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: context.glass.goldBorder),
+                          ),
                           child: Text(
                             count,
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              color: Colors.white,
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: context.glass.goldInk,
                               fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
                   label: Text(name),
-                  backgroundColor: Colors.white,
-                  side: BorderSide(color: Colors.grey.shade300),
-                  onPressed: () => _openPlace(context, name),
+                  onTap: () => _openPlace(context, name),
                 ),
             ],
           ),
@@ -271,7 +278,7 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
       if (looking) {
         return Padding(
           padding: widget.padding,
-          child: const Row(
+          child: Row(
             children: [
               SizedBox(
                 height: 16,
@@ -281,7 +288,7 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
               SizedBox(width: 10),
               Text(
                 "Looking for more places…",
-                style: TextStyle(fontSize: 12.5, color: AppTheme.muted),
+                style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
               ),
             ],
           ),
@@ -295,26 +302,26 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
         child: Center(
           child: Column(
             children: [
-              Icon(Icons.search_off, size: 52, color: Colors.grey.shade400),
+              Icon(Icons.search_off, size: 52, color: context.glass.ink3),
               const SizedBox(height: 12),
               Text(
                 "Nothing matches \"$q\"",
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.ink,
+                  color: context.glass.ink,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 "Try the name of a city, a state or a sight, like "
                 "\"Goa\", \"Ooty\" or \"Charminar\".",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12.5,
                   height: 1.5,
-                  color: AppTheme.muted,
+                  color: context.glass.ink2,
                 ),
               ),
             ],
@@ -328,31 +335,34 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             "Places",
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: AppTheme.muted,
+              color: context.glass.ink2,
             ),
           ),
           const SizedBox(height: 8),
           // A Material, not a coloured box: a tap's ripple is drawn on
           // the nearest Material, and a box's colour would hide it.
-          Material(
-            color: Colors.white,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppTheme.line),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (var i = 0; i < places.length; i++) ...[
-                  if (i > 0) const Divider(height: 1),
-                  _tile(places[i]),
+          GlassSurface(
+            radius: 22,
+            soft: true,
+            child: Material(
+              type: MaterialType.transparency,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (var i = 0; i < places.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    _tile(places[i]),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           if (!_expanded && more > 0)
@@ -361,21 +371,21 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
               child: Text("Show $more more ${more == 1 ? "place" : "places"}"),
             ),
           if (looking)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text(
                 "Looking for more places…",
-                style: TextStyle(fontSize: 12, color: AppTheme.muted),
+                style: TextStyle(fontSize: 12, color: context.glass.ink2),
               ),
             ),
           // The photos are other people's work, credited as their
           // licences ask.
           if (places.any((p) => p.photo != null))
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 6),
               child: Text(
                 "Photos: Wikimedia Commons",
-                style: TextStyle(fontSize: 10.5, color: AppTheme.muted),
+                style: TextStyle(fontSize: 10.5, color: context.glass.ink2),
               ),
             ),
         ],
@@ -400,15 +410,15 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
             )
           : CircleAvatar(
               radius: 19,
-              backgroundColor: AppTheme.primaryWash,
-              child: Icon(_iconFor(place), size: 18, color: AppTheme.primary),
+              backgroundColor: context.glass.chip,
+              child: Icon(_iconFor(place), size: 18, color: context.glass.sky),
             ),
       title: Text(
         place.name,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w700,
-          color: AppTheme.ink,
+          color: context.glass.ink,
         ),
       ),
       subtitle: Text(
@@ -417,9 +427,9 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
             : place.subtitle,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+        style: TextStyle(fontSize: 12, color: context.glass.ink2),
       ),
-      trailing: const Icon(Icons.chevron_right, color: AppTheme.muted),
+      trailing: Icon(Icons.chevron_right, color: context.glass.ink2),
       onTap: () => _open(place),
     );
   }

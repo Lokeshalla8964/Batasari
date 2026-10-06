@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/glass_theme.dart';
+
 /// An image that always has a loading state and a fallback.
 ///
 /// Handles both remote URLs and bundled assets. That second case is
@@ -53,14 +55,15 @@ class NetworkPhoto extends StatelessWidget {
         height: height,
         width: width,
         child: image == null || image.trim().isEmpty
-            ? _placeholder()
+            ? _placeholder(context)
             : _isAsset(image)
             ? Image.asset(
                 image,
                 height: height,
                 width: width,
                 fit: fit,
-                errorBuilder: (context, error, stackTrace) => _placeholder(),
+                errorBuilder: (context, error, stackTrace) =>
+                    _placeholder(context),
               )
             : Image.network(
                 image,
@@ -75,6 +78,7 @@ class NetworkPhoto extends StatelessWidget {
                   if (progress == null) return child;
 
                   return _placeholder(
+                    context,
                     child: Center(
                       child: SizedBox(
                         height: 22,
@@ -90,25 +94,22 @@ class NetworkPhoto extends StatelessWidget {
                     ),
                   );
                 },
-                errorBuilder: (context, error, stackTrace) => _placeholder(),
+                errorBuilder: (context, error, stackTrace) =>
+                    _placeholder(context),
               ),
       ),
     );
   }
 
-  Widget _placeholder({Widget? child}) {
+  Widget _placeholder(BuildContext context, {Widget? child}) {
     return Container(
       height: height,
       width: width,
-      color: Colors.blueGrey.shade50,
+      color: context.glass.chip,
       child:
           child ??
           Center(
-            child: Icon(
-              fallbackIcon,
-              size: 40,
-              color: Colors.blueGrey.shade200,
-            ),
+            child: Icon(fallbackIcon, size: 40, color: context.glass.ink3),
           ),
     );
   }

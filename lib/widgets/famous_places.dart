@@ -12,8 +12,8 @@ import '../screens/planner/plan_trip_screen.dart';
 import '../services/famous_places_service.dart';
 import '../services/launch_service.dart';
 import '../services/user_location.dart';
-import '../theme/app_theme.dart';
 import 'network_photo.dart';
+import 'glass/glass.dart';
 
 /// Shown under every list of famous places: the photos are other
 /// people's work, credited as their licences ask.
@@ -71,23 +71,24 @@ class _HeritageTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final g = context.glass;
+
+    return GlassPill(
+      blur: true,
+      gradient: g.goldGlass,
+      borderColor: g.goldBorder,
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppTheme.gold,
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.public, size: 12, color: Colors.white),
-          SizedBox(width: 4),
+          Icon(Icons.public, size: 12, color: g.goldInk),
+          const SizedBox(width: 4),
           Text(
             "World Heritage",
             style: TextStyle(
               fontSize: 10.5,
               fontWeight: FontWeight.w800,
-              color: Colors.white,
+              color: g.goldInk,
             ),
           ),
         ],
@@ -111,127 +112,126 @@ class FamousPlaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: width,
-      height: height,
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => showFamousPlaceSheet(
-            context,
-            place,
-            distance: "${FamousPlace.kmLabel(place.distanceKm)} away",
-          ),
-          child: Ink(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.grey.shade200),
+    return PressScale(
+      child: GlassSurface(
+        width: width,
+        height: height,
+        radius: 28,
+        soft: true,
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(28),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => showFamousPlaceSheet(
+              context,
+              place,
+              distance: "${FamousPlace.kmLabel(place.distanceKm)} away",
             ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Stack(
-                  children: [
-                    NetworkPhoto(
-                      url: place.image,
-                      height: 130,
-                      width: double.infinity,
-                      radius: 0,
-                      fallbackIcon: famousKindIcon(place.kind),
-                    ),
-                    if (place.worldHeritage)
-                      const Positioned(
-                        top: 10,
-                        left: 10,
-                        child: _HeritageTag(),
+            child: Ink(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Stack(
+                    children: [
+                      NetworkPhoto(
+                        url: place.image,
+                        height: 130,
+                        width: double.infinity,
+                        radius: 0,
+                        fallbackIcon: famousKindIcon(place.kind),
                       ),
-                  ],
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          place.name,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            height: 1.25,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.ink,
-                          ),
+                      if (place.worldHeritage)
+                        const Positioned(
+                          top: 10,
+                          left: 10,
+                          child: _HeritageTag(),
                         ),
-                        const SizedBox(height: 3),
-                        // As many whole lines of "what it is" as fit
-                        // under a one- or two-line name.
-                        Expanded(
-                          child: LayoutBuilder(
-                            builder: (context, box) {
-                              final summary = place.summary;
-                              final line =
-                                  MediaQuery.textScalerOf(context).scale(12) *
-                                  1.35;
-                              final lines = (box.maxHeight / line).floor();
-
-                              if (summary == null || lines < 1) {
-                                return const SizedBox.shrink();
-                              }
-
-                              return Text(
-                                summary,
-                                maxLines: lines,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  height: 1.35,
-                                  color: AppTheme.muted,
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Icon(
-                              famousKindIcon(place.kind),
-                              size: 14,
-                              color: AppTheme.primarySoft,
+                    ],
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 10, 12, 11),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            place.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: GlassTheme.heading(
+                              17,
+                              height: 1.2,
+                              color: context.glass.ink,
                             ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                place.kind,
+                          ),
+                          const SizedBox(height: 3),
+                          // As many whole lines of "what it is" as fit
+                          // under a one- or two-line name.
+                          Expanded(
+                            child: LayoutBuilder(
+                              builder: (context, box) {
+                                final summary = place.summary;
+                                final line =
+                                    MediaQuery.textScalerOf(context).scale(12) *
+                                    1.35;
+                                final lines = (box.maxHeight / line).floor();
+
+                                if (summary == null || lines < 1) {
+                                  return const SizedBox.shrink();
+                                }
+
+                                return Text(
+                                  summary,
+                                  maxLines: lines,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    height: 1.35,
+                                    color: context.glass.ink2,
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              Icon(
+                                famousKindIcon(place.kind),
+                                size: 14,
+                                color: context.glass.sky,
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  place.kind,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: context.glass.sky,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Text(
+                                "${FamousPlace.kmLabel(place.distanceKm)} away",
                                 maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppTheme.primarySoft,
+                                  color: context.glass.ink2,
                                 ),
                               ),
-                            ),
-                            const SizedBox(width: 8),
-                            Text(
-                              "${FamousPlace.kmLabel(place.distanceKm)} away",
-                              maxLines: 1,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                color: AppTheme.muted,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -257,66 +257,68 @@ class FamousPlaceTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => showFamousPlaceSheet(context, place, distance: fromYou),
-          child: Ink(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.grey.shade200),
-            ),
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                NetworkPhoto(
-                  url: place.image,
-                  height: 72,
-                  width: 72,
-                  radius: 12,
-                  fallbackIcon: famousKindIcon(place.kind),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        place.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          height: 1.25,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.ink,
-                        ),
+      child: PressScale(
+        child: GlassSurface(
+          radius: 22,
+          soft: true,
+          child: Material(
+            type: MaterialType.transparency,
+            borderRadius: BorderRadius.circular(22),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () =>
+                  showFamousPlaceSheet(context, place, distance: fromYou),
+              child: Ink(
+                padding: const EdgeInsets.all(10),
+                child: Row(
+                  children: [
+                    NetworkPhoto(
+                      url: place.image,
+                      height: 72,
+                      width: 72,
+                      radius: 12,
+                      fallbackIcon: famousKindIcon(place.kind),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            place.name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: GlassTheme.heading(
+                              16.5,
+                              height: 1.2,
+                              color: context.glass.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            [
+                              place.worldHeritage &&
+                                      place.kind != "World Heritage Site"
+                                  ? "${place.kind} · World Heritage"
+                                  : place.kind,
+                              ?fromYou,
+                            ].join(" · "),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.35,
+                              color: context.glass.ink2,
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        [
-                          place.worldHeritage &&
-                                  place.kind != "World Heritage Site"
-                              ? "${place.kind} · World Heritage"
-                              : place.kind,
-                          ?fromYou,
-                        ].join(" · "),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          height: 1.35,
-                          color: AppTheme.muted,
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(Icons.chevron_right, color: context.glass.ink2),
+                  ],
                 ),
-                const SizedBox(width: 4),
-                const Icon(Icons.chevron_right, color: AppTheme.muted),
-              ],
+              ),
             ),
           ),
         ),
@@ -339,8 +341,9 @@ class _Placeholder extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: const Color(0xFFE9ECF2),
+        color: context.glass.chip,
         borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: context.glass.glassLine),
       ),
     );
   }
@@ -355,21 +358,18 @@ class _RetryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    return GlassSurface(
+      radius: 22,
+      soft: true,
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
       child: Row(
         children: [
-          const Icon(Icons.cloud_off_outlined, color: AppTheme.muted),
+          Icon(Icons.cloud_off_outlined, color: context.glass.ink2),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(fontSize: 13, color: AppTheme.ink),
+              style: TextStyle(fontSize: 13, color: context.glass.ink),
             ),
           ),
           TextButton(onPressed: onRetry, child: const Text("Retry")),
@@ -384,9 +384,9 @@ class _Credit extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Text(
+    return Text(
       _photoCredit,
-      style: TextStyle(fontSize: 10.5, color: AppTheme.muted),
+      style: TextStyle(fontSize: 10.5, color: context.glass.ink2),
     );
   }
 }
@@ -490,25 +490,24 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(left: 16, right: 4),
+            padding: const EdgeInsets.only(left: 20, right: 8),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         "Famous places near you",
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.ink,
-                        ),
+                        style: GlassTheme.heading(21, color: context.glass.ink),
                       ),
                       SizedBox(height: 3),
                       Text(
                         "The best-known sights around you, from forts to beaches.",
-                        style: TextStyle(fontSize: 11.5, color: AppTheme.muted),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: context.glass.ink2,
+                        ),
                       ),
                     ],
                   ),
@@ -529,7 +528,7 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
               ],
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 6),
           _body(),
         ],
       ),
@@ -541,11 +540,11 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
       case _Phase.locating:
       case _Phase.loading:
         return SizedBox(
-          height: FamousPlaceCard.height,
+          height: FamousPlaceCard.height + 28,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 22),
             itemCount: 3,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (_, _) => const _Placeholder(
@@ -557,13 +556,13 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
 
       case _Phase.needsLocation:
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
           child: _LocationCard(onAsk: () => _start(ask: true)),
         );
 
       case _Phase.failed:
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
           child: _RetryCard(
             message: _error ?? FamousPlacesService.failedMessage,
             onRetry: _load,
@@ -574,11 +573,11 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
         final places = _result?.places ?? const <FamousPlace>[];
 
         if (places.isEmpty) {
-          return const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
             child: Text(
               "No well-known sights within 120 km of you yet.",
-              style: TextStyle(fontSize: 12.5, color: AppTheme.muted),
+              style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
             ),
           );
         }
@@ -587,17 +586,17 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              height: FamousPlaceCard.height,
+              height: FamousPlaceCard.height + 28,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.fromLTRB(20, 6, 20, 22),
                 itemCount: places.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
                 itemBuilder: (_, i) => FamousPlaceCard(place: places[i]),
               ),
             ),
             const Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 0),
               child: _Credit(),
             ),
           ],
@@ -645,59 +644,52 @@ class _LocationCard extends StatelessWidget {
       _ => (null, "Turn on location", onAsk),
     };
 
-    return Container(
+    return GlassSurface(
+      radius: 24,
+      soft: true,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.primaryWash,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.primaryTint),
-      ),
       child: Row(
         children: [
           Container(
             height: 42,
             width: 42,
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: context.glass.skyWash,
               shape: BoxShape.circle,
+              border: Border.all(color: context.glass.glassLine),
             ),
-            child: const Icon(
-              Icons.location_on_outlined,
-              color: AppTheme.primary,
-            ),
+            child: Icon(Icons.location_on_outlined, color: context.glass.sky),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   "Turn on location to see famous places near you",
                   style: TextStyle(
                     fontSize: 13.5,
                     height: 1.3,
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.ink,
+                    color: context.glass.ink,
                   ),
                 ),
                 if (hint != null) ...[
                   const SizedBox(height: 4),
                   Text(
                     hint,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       height: 1.35,
-                      color: AppTheme.muted,
+                      color: context.glass.ink2,
                     ),
                   ),
                 ],
                 const SizedBox(height: 10),
-                FilledButton(
+                GlassButton(
                   onPressed: onPressed,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
-                    visualDensity: VisualDensity.compact,
-                  ),
+                  tone: GlassTone.navy,
+                  small: true,
                   child: Text(button),
                 ),
               ],
@@ -900,15 +892,15 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.travel_explore, size: 20, color: AppTheme.muted),
+              Icon(Icons.travel_explore, size: 20, color: context.glass.ink2),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   error.message,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     height: 1.4,
-                    color: AppTheme.muted,
+                    color: context.glass.ink2,
                   ),
                 ),
               ),
@@ -937,7 +929,7 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
         padding: const EdgeInsets.only(bottom: 10),
         child: Text(
           "No famous sights found around $name yet.",
-          style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+          style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
         ),
       );
     }
@@ -957,11 +949,7 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
       padding: const EdgeInsets.only(top: 4, bottom: 12),
       child: Text(
         text,
-        style: const TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w800,
-          color: AppTheme.ink,
-        ),
+        style: GlassTheme.heading(18, color: context.glass.ink),
       ),
     );
   }
@@ -983,7 +971,6 @@ Future<void> showFamousPlaceSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    backgroundColor: Colors.white,
     constraints: const BoxConstraints(maxWidth: 640),
     builder: (sheetContext) => _FamousPlaceSheet(
       place: place,
@@ -1049,7 +1036,7 @@ class _FamousPlaceSheet extends StatelessWidget {
               url: place.image,
               height: 210,
               width: double.infinity,
-              radius: 16,
+              radius: 24,
               fallbackIcon: famousKindIcon(place.kind),
             ),
             if (place.imagePage != null)
@@ -1058,7 +1045,7 @@ class _FamousPlaceSheet extends StatelessWidget {
                 child: TextButton.icon(
                   onPressed: () => LaunchService.openLink(place.imagePage),
                   style: TextButton.styleFrom(
-                    foregroundColor: AppTheme.muted,
+                    foregroundColor: context.glass.ink2,
                     visualDensity: VisualDensity.compact,
                   ),
                   icon: const Icon(Icons.open_in_new, size: 13),
@@ -1072,11 +1059,10 @@ class _FamousPlaceSheet extends StatelessWidget {
               const SizedBox(height: 12),
             Text(
               place.name,
-              style: const TextStyle(
-                fontSize: 21,
-                height: 1.2,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+              style: GlassTheme.heading(
+                24,
+                height: 1.15,
+                color: context.glass.ink,
               ),
             ),
             const SizedBox(height: 10),
@@ -1091,7 +1077,7 @@ class _FamousPlaceSheet extends StatelessWidget {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: AppTheme.primaryWash,
+                    color: context.glass.chip,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
@@ -1100,15 +1086,15 @@ class _FamousPlaceSheet extends StatelessWidget {
                       Icon(
                         famousKindIcon(place.kind),
                         size: 14,
-                        color: AppTheme.primary,
+                        color: context.glass.sky,
                       ),
                       const SizedBox(width: 5),
                       Text(
                         place.kind,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: AppTheme.primary,
+                          color: context.glass.sky,
                         ),
                       ),
                     ],
@@ -1119,17 +1105,17 @@ class _FamousPlaceSheet extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.near_me_outlined,
                         size: 14,
-                        color: AppTheme.muted,
+                        color: context.glass.ink2,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         distance!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
-                          color: AppTheme.muted,
+                          color: context.glass.ink2,
                         ),
                       ),
                     ],
@@ -1140,10 +1126,10 @@ class _FamousPlaceSheet extends StatelessWidget {
               const SizedBox(height: 14),
               Text(
                 summary,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   height: 1.5,
-                  color: AppTheme.ink,
+                  color: context.glass.ink,
                 ),
               ),
             ],
@@ -1232,24 +1218,15 @@ class _SheetButton extends StatelessWidget {
       ],
     );
 
-    final style = ButtonStyle(
-      minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
-      padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 8),
-      ),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
+    // Plan a trip is the main action - gold; the others quiet glass.
+    return GlassButton(
+      onPressed: onTap,
+      tone: filled ? GlassTone.gold : GlassTone.quiet,
+      height: 50,
+      radius: 18,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      expand: true,
+      child: child,
     );
-
-    return filled
-        ? FilledButton(
-            onPressed: onTap,
-            style: style.copyWith(
-              backgroundColor: const WidgetStatePropertyAll(AppTheme.primary),
-            ),
-            child: child,
-          )
-        : OutlinedButton(onPressed: onTap, style: style, child: child);
   }
 }
