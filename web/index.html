@@ -48,6 +48,33 @@
   <title>Batasari</title>
   <link rel="manifest" href="manifest.json">
 
+  <!-- Faster first open. The engine asks for main.dart.js only once
+       flutter_bootstrap.js has run, and for its fonts only once
+       main.dart.js has run - and draws nothing until every font is in.
+       Asking for all of them here takes those waits out. The fonts go
+       at low priority so they don't hold up the engine and main.dart.js
+       on a slow first visit.
+       The font list must match pubspec.yaml's fonts (plus the two icon
+       fonts and the engine's Roboto fallback): a stale entry is only a
+       wasted download, but a missing one is a wait. -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="preload" href="flutter_bootstrap.js" as="script" fetchpriority="high">
+  <link rel="preload" href="main.dart.js" as="script" fetchpriority="high">
+  <link rel="preload" href="assets/FontManifest.json" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="assets/assets/fonts/PlusJakartaSans-Regular.ttf" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="assets/assets/fonts/PlusJakartaSans-Medium.ttf" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="assets/assets/fonts/PlusJakartaSans-SemiBold.ttf" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="assets/assets/fonts/PlusJakartaSans-Bold.ttf" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="assets/assets/fonts/PlusJakartaSans-ExtraBold.ttf" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="assets/assets/fonts/BricolageGrotesque-Medium.ttf" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="assets/assets/fonts/BricolageGrotesque-SemiBold.ttf" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="assets/assets/fonts/BricolageGrotesque-Bold.ttf" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="assets/assets/fonts/BricolageGrotesque-ExtraBold.ttf" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="assets/fonts/MaterialIcons-Regular.otf" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="assets/packages/cupertino_icons/assets/CupertinoIcons.ttf" as="fetch" crossorigin fetchpriority="low">
+  <link rel="preload" href="https://fonts.gstatic.com/s/roboto/v32/KFOmCnqEu92Fr1Me4GZLCzYlKw.woff2" as="fetch" crossorigin fetchpriority="low">
+
   <!-- Vercel Speed Insights.
        The @vercel/speed-insights npm package is not usable here: it is a
        JS module meant to be imported by React/Next/Vue, and this app is

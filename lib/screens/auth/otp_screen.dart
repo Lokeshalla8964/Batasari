@@ -239,7 +239,7 @@ class _OtpScreenState extends State<OtpScreen> {
             RichText(
               text: TextSpan(
                 style: TextStyle(
-                  fontFamily: "Inter",
+                  fontFamily: GlassTheme.body,
                   fontSize: 13.5,
                   height: 1.5,
                   color: context.glass.ink2,
