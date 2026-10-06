@@ -291,189 +291,195 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // -------------------------------------------------
             // PROFILE CARD
             // -------------------------------------------------
-            GlassSurface(
-              radius: 28,
-              margin: const EdgeInsets.all(4),
+            Rise(
+              child: GlassSurface(
+                radius: 28,
+                margin: const EdgeInsets.all(4),
 
-              child: Padding(
-                padding: const EdgeInsets.all(20),
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
 
-                child: Column(
-                  children: [
-                    GlowPulse(
-                      color: levelColor,
-                      child: Container(
-                        padding: const EdgeInsets.all(5),
+                  child: Column(
+                    children: [
+                      GlowPulse(
+                        color: levelColor,
+                        child: Container(
+                          padding: const EdgeInsets.all(5),
 
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: levelColor, width: 4),
-                        ),
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: levelColor, width: 4),
+                          ),
 
-                        // Real photo when the user has set one, initials
-                        // otherwise. Tapping (or the camera badge) opens
-                        // the camera/gallery picker.
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            UserAvatar(
-                              radius: 50,
-                              onEdit: _changePhoto,
-                              backgroundColor: levelColor.withValues(
-                                alpha: 0.15,
-                              ),
-                              foregroundColor: levelColor,
-                            ),
-
-                            if (isUploadingPhoto)
-                              Container(
-                                width: 100,
-                                height: 100,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.black.withValues(alpha: 0.45),
+                          // Real photo when the user has set one, initials
+                          // otherwise. Tapping (or the camera badge) opens
+                          // the camera/gallery picker.
+                          child: Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              UserAvatar(
+                                radius: 50,
+                                onEdit: _changePhoto,
+                                backgroundColor: levelColor.withValues(
+                                  alpha: 0.15,
                                 ),
-                                child: const Center(
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2.5,
-                                    color: Colors.white,
+                                foregroundColor: levelColor,
+                              ),
+
+                              if (isUploadingPhoto)
+                                Container(
+                                  width: 100,
+                                  height: 100,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: Colors.black.withValues(alpha: 0.45),
+                                  ),
+                                  child: const Center(
+                                    child: CircularProgressIndicator(
+                                      strokeWidth: 2.5,
+                                      color: Colors.white,
+                                    ),
                                   ),
                                 ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    const SizedBox(height: 15),
-
-                    Text(userName, style: GlassTheme.heading(24)),
-
-                    const SizedBox(height: 8),
-
-                    InkWell(
-                      onTap: _openVerification,
-                      borderRadius: BorderRadius.circular(20),
-
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-
-                        // Green only means verified. It used to be green
-                        // for "Not verified yet" too, which read as a
-                        // success - now it's an invitation instead.
-                        decoration: BoxDecoration(
-                          color: isVerified
-                              ? context.glass.successWash
-                              : context.glass.goldWash,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: isVerified
-                                ? context.glass.success.withValues(alpha: 0.35)
-                                : context.glass.gold.withValues(alpha: 0.5),
+                            ],
                           ),
                         ),
-
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-
-                          children: [
-                            Icon(
-                              isVerified
-                                  ? Icons.verified
-                                  : Icons.verified_outlined,
-                              color: isVerified
-                                  ? context.glass.success
-                                  : context.glass.orange,
-                              size: 18,
-                            ),
-
-                            const SizedBox(width: 6),
-
-                            Text(
-                              isVerified
-                                  ? "Verified traveller"
-                                  : "Get the Verified tick",
-                              style: TextStyle(
-                                color: isVerified
-                                    ? context.glass.success
-                                    : context.glass.orange,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-
-                            if (!isVerified) ...[
-                              const SizedBox(width: 4),
-                              Icon(
-                                Icons.chevron_right,
-                                color: context.glass.orange,
-                                size: 18,
-                              ),
-                            ],
-                          ],
-                        ),
                       ),
-                    ),
 
-                    if (premium?.isPremium == true &&
-                        premium?.expiresAt != null) ...[
+                      const SizedBox(height: 15),
+
+                      Text(userName, style: GlassTheme.heading(24)),
+
                       const SizedBox(height: 8),
+
                       InkWell(
-                        onTap: _openPremium,
+                        onTap: _openVerification,
                         borderRadius: BorderRadius.circular(20),
+
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
                             vertical: 6,
                           ),
+
+                          // Green only means verified. It used to be green
+                          // for "Not verified yet" too, which read as a
+                          // success - now it's an invitation instead.
                           decoration: BoxDecoration(
-                            color: context.glass.goldWash,
+                            color: isVerified
+                                ? context.glass.successWash
+                                : context.glass.goldWash,
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              color: context.glass.gold.withValues(alpha: 0.5),
+                              color: isVerified
+                                  ? context.glass.success.withValues(
+                                      alpha: 0.35,
+                                    )
+                                  : context.glass.gold.withValues(alpha: 0.5),
                             ),
                           ),
+
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
+
                             children: [
                               Icon(
-                                Icons.workspace_premium,
-                                color: context.glass.gold,
+                                isVerified
+                                    ? Icons.verified
+                                    : Icons.verified_outlined,
+                                color: isVerified
+                                    ? context.glass.success
+                                    : context.glass.orange,
                                 size: 18,
                               ),
+
                               const SizedBox(width: 6),
+
                               Text(
-                                premium!.inGrace
-                                    ? "Premium ended ${premiumDate(premium!.expiresAt!)} - renew"
-                                    : "Premium member · until ${premiumDate(premium!.expiresAt!)}",
+                                isVerified
+                                    ? "Verified traveller"
+                                    : "Get the Verified tick",
                                 style: TextStyle(
-                                  color: context.glass.orange,
+                                  color: isVerified
+                                      ? context.glass.success
+                                      : context.glass.orange,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),
+
+                              if (!isVerified) ...[
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.chevron_right,
+                                  color: context.glass.orange,
+                                  size: 18,
+                                ),
+                              ],
                             ],
                           ),
                         ),
                       ),
+
+                      if (premium?.isPremium == true &&
+                          premium?.expiresAt != null) ...[
+                        const SizedBox(height: 8),
+                        InkWell(
+                          onTap: _openPremium,
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 6,
+                            ),
+                            decoration: BoxDecoration(
+                              color: context.glass.goldWash,
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: context.glass.gold.withValues(
+                                  alpha: 0.5,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.workspace_premium,
+                                  color: context.glass.gold,
+                                  size: 18,
+                                ),
+                                const SizedBox(width: 6),
+                                Text(
+                                  premium!.inGrace
+                                      ? "Premium ended ${premiumDate(premium!.expiresAt!)} - renew"
+                                      : "Premium member · until ${premiumDate(premium!.expiresAt!)}",
+                                  style: TextStyle(
+                                    color: context.glass.orange,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: 16),
+
+                      // Friends search it in Connect to find each other.
+                      BatasariIdRow(id: userId),
+
+                      const SizedBox(height: 16),
+
+                      GlassButton.icon(
+                        onPressed: openEditProfile,
+                        tone: GlassTone.navy,
+                        expand: true,
+                        icon: const Icon(Icons.edit),
+                        label: const Text("Edit Profile"),
+                      ),
                     ],
-
-                    const SizedBox(height: 16),
-
-                    // Friends search it in Connect to find each other.
-                    BatasariIdRow(id: userId),
-
-                    const SizedBox(height: 16),
-
-                    GlassButton.icon(
-                      onPressed: openEditProfile,
-                      tone: GlassTone.navy,
-                      expand: true,
-                      icon: const Icon(Icons.edit),
-                      label: const Text("Edit Profile"),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
@@ -483,75 +489,81 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // -------------------------------------------------
             // TRIPS & CONNECTIONS
             // -------------------------------------------------
-            Row(
-              children: [
-                Expanded(
-                  child: GlassSurface(
-                    radius: 24,
-                    soft: true,
-                    margin: const EdgeInsets.all(4),
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
+            Rise(
+              index: 1,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: GlassSurface(
+                      radius: 24,
+                      soft: true,
+                      margin: const EdgeInsets.all(4),
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
 
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.card_travel,
-                            color: context.glass.sky,
-                            size: 32,
-                          ),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.card_travel,
+                              color: context.glass.sky,
+                              size: 32,
+                            ),
 
-                          const SizedBox(height: 10),
+                            const SizedBox(height: 10),
 
-                          Text(
-                            "$tripsCompleted",
-                            style: GlassTheme.heading(22),
-                          ),
+                            Text(
+                              "$tripsCompleted",
+                              style: GlassTheme.heading(22),
+                            ),
 
-                          const SizedBox(height: 4),
+                            const SizedBox(height: 4),
 
-                          const Text(
-                            "Trips Completed",
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
+                            const Text(
+                              "Trips Completed",
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
 
-                Expanded(
-                  child: GlassSurface(
-                    radius: 24,
-                    soft: true,
-                    margin: const EdgeInsets.all(4),
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
+                  Expanded(
+                    child: GlassSurface(
+                      radius: 24,
+                      soft: true,
+                      margin: const EdgeInsets.all(4),
+                      child: Padding(
+                        padding: const EdgeInsets.all(18),
 
-                      child: Column(
-                        children: [
-                          Icon(
-                            Icons.event_available,
-                            color: context.glass.success,
-                            size: 32,
-                          ),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.event_available,
+                              color: context.glass.success,
+                              size: 32,
+                            ),
 
-                          const SizedBox(height: 10),
+                            const SizedBox(height: 10),
 
-                          Text("$upcomingTrips", style: GlassTheme.heading(22)),
+                            Text(
+                              "$upcomingTrips",
+                              style: GlassTheme.heading(22),
+                            ),
 
-                          const SizedBox(height: 4),
+                            const SizedBox(height: 4),
 
-                          const Text(
-                            "Upcoming Trips",
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
+                            const Text(
+                              "Upcoming Trips",
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
 
             const SizedBox(height: 15),

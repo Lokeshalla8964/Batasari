@@ -227,9 +227,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
             30 + MediaQuery.paddingOf(context).bottom,
           ),
           children: [
-            TravellerSearchField(
-              controller: _peopleText,
-              onChanged: (value) => setState(() => _people = value),
+            Rise(
+              child: TravellerSearchField(
+                controller: _peopleText,
+                onChanged: (value) => setState(() => _people = value),
+              ),
             ),
 
             const SizedBox(height: 16),
@@ -248,19 +250,19 @@ class _ConnectScreenState extends State<ConnectScreen> {
   /// traveller is being searched for.
   List<Widget> _trips() {
     return [
-      _hero(),
+      Rise(index: 1, child: _hero()),
 
       const SizedBox(height: 18),
 
-      _kindFilter(),
+      Rise(index: 2, child: _kindFilter()),
 
       const SizedBox(height: 12),
 
-      _filters(),
+      Rise(index: 3, child: _filters()),
 
       const SizedBox(height: 10),
 
-      _openToFilter(),
+      Rise(index: 4, child: _openToFilter()),
 
       const SizedBox(height: 18),
 

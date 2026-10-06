@@ -532,17 +532,17 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _posterCard(trip),
+          Rise(child: _posterCard(trip)),
 
           const SizedBox(height: 16),
 
-          _tripCard(trip),
+          Rise(index: 1, child: _tripCard(trip)),
 
           const SizedBox(height: 16),
 
-          if (isMine) _pendingRequestsCard(trip),
+          if (isMine) Rise(index: 2, child: _pendingRequestsCard(trip)),
 
-          if (!isMine) _joinAreaCard(trip),
+          if (!isMine) Rise(index: 2, child: _joinAreaCard(trip)),
 
           if (myRequest?.isAccepted == true) _acceptedCard(myRequest!, trip),
 

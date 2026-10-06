@@ -71,94 +71,109 @@ class CreateHubScreen extends StatelessWidget {
 
             const SizedBox(height: 20),
 
-            _HeroCard(
-              icon: Icons.travel_explore,
-              title: "Post a trip",
-              body:
-                  "Going somewhere? Post it and let travellers heading the "
-                  "same way ask to join. Accept them and you're a squad.",
-              onTap: () => _push(
-                context,
-                const CreateCompanionTripScreen(category: "Weekend Trips"),
-              ),
-            ),
-
-            const SizedBox(height: 12),
-
-            _DayPlanCard(
-              onTap: () => _push(
-                context,
-                const CreateCompanionTripScreen(
-                  category: CompanionTrip.cityPlansCategory,
+            Rise(
+              index: 1,
+              child: _HeroCard(
+                icon: Icons.travel_explore,
+                title: "Post a trip",
+                body:
+                    "Going somewhere? Post it and let travellers heading the "
+                    "same way ask to join. Accept them and you're a squad.",
+                onTap: () => _push(
+                  context,
+                  const CreateCompanionTripScreen(category: "Weekend Trips"),
                 ),
               ),
             ),
 
             const SizedBox(height: 12),
 
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _Tile(
-                      icon: Icons.groups,
-                      title: "Start a squad",
-                      body: "For friends you already travel with",
-                      onTap: () => _push(context, const CreateGroupScreen()),
-                    ),
+            Rise(
+              index: 2,
+              child: _DayPlanCard(
+                onTap: () => _push(
+                  context,
+                  const CreateCompanionTripScreen(
+                    category: CompanionTrip.cityPlansCategory,
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _Tile(
-                      icon: Icons.two_wheeler,
-                      title: "Post a ride",
-                      body: "Find riders for a weekend run",
-                      onTap: () => _push(
-                        context,
-                        const CreateCompanionTripScreen(
-                          category: kBikeRidesCategory,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
 
             const SizedBox(height: 12),
 
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: _Tile(
-                      icon: Icons.calculate_outlined,
-                      title: "Plan a trip",
-                      body: "What it will cost, per person",
-                      onTap: () => _push(context, const PlanTripScreen()),
+            Rise(
+              index: 3,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _Tile(
+                        icon: Icons.groups,
+                        title: "Start a squad",
+                        body: "For friends you already travel with",
+                        onTap: () => _push(context, const CreateGroupScreen()),
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _Tile(
-                      icon: Icons.photo_camera_outlined,
-                      title: "Share a moment",
-                      body: "A photo or a travel meme",
-                      onTap: () => _push(context, const CreatePostScreen()),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _Tile(
+                        icon: Icons.two_wheeler,
+                        title: "Post a ride",
+                        body: "Find riders for a weekend run",
+                        onTap: () => _push(
+                          context,
+                          const CreateCompanionTripScreen(
+                            category: kBikeRidesCategory,
+                          ),
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+              ),
+            ),
+
+            const SizedBox(height: 12),
+
+            Rise(
+              index: 4,
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(
+                      child: _Tile(
+                        icon: Icons.calculate_outlined,
+                        title: "Plan a trip",
+                        body: "What it will cost, per person",
+                        onTap: () => _push(context, const PlanTripScreen()),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _Tile(
+                        icon: Icons.photo_camera_outlined,
+                        title: "Share a moment",
+                        body: "A photo or a travel meme",
+                        onTap: () => _push(context, const CreatePostScreen()),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
 
             const SizedBox(height: 20),
 
-            GlassDashedButton(
-              onPressed: () => _joinWithCode(context),
-              icon: const Icon(Icons.vpn_key_outlined),
-              label: const Text("Got an invite code? Join a squad"),
+            Rise(
+              index: 5,
+              child: GlassDashedButton(
+                onPressed: () => _joinWithCode(context),
+                icon: const Icon(Icons.vpn_key_outlined),
+                label: const Text("Got an invite code? Join a squad"),
+              ),
             ),
           ],
         ),

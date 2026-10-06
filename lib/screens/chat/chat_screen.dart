@@ -189,34 +189,39 @@ class _ChatScreenState extends State<ChatScreen>
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-            child: TextField(
-              controller: _search,
-              decoration: InputDecoration(
-                hintText: "Search chats",
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: context.glass.glass,
-                contentPadding: const EdgeInsets.symmetric(vertical: 17),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  borderSide: BorderSide(color: context.glass.glassLine),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(20),
-                  borderSide: BorderSide(color: context.glass.glassLine),
+          Rise(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+              child: TextField(
+                controller: _search,
+                decoration: InputDecoration(
+                  hintText: "Search chats",
+                  prefixIcon: const Icon(Icons.search),
+                  filled: true,
+                  fillColor: context.glass.glass,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 17),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    borderSide: BorderSide(color: context.glass.glassLine),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    borderSide: BorderSide(color: context.glass.glassLine),
+                  ),
                 ),
               ),
             ),
           ),
           // The same three tabs on a glass track, driven by the same
           // controller.
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: SlidingSegment(
-              controller: _tabs,
-              labels: const ["Squads", "Discover", "Personal"],
+          Rise(
+            index: 1,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: SlidingSegment(
+                controller: _tabs,
+                labels: const ["Squads", "Discover", "Personal"],
+              ),
             ),
           ),
           const SizedBox(height: 10),

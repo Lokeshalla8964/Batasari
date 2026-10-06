@@ -574,9 +574,10 @@ class GlassColors extends ThemeExtension<GlassColors> {
   /// Danger at a whisper, for red-tinted notices.
   Color get dangerWash => danger.withValues(alpha: isDark ? 0.18 : 0.10);
 
-  /// Orange, for "Requested" and pending states.
+  /// Orange, for "Requested" and pending states - dark enough in light
+  /// mode to read at 4.5:1 on glass and on its own tint.
   Color get orange =>
-      isDark ? const Color(0xFFFFB45C) : const Color(0xFFC2620A);
+      isDark ? const Color(0xFFFFB45C) : const Color(0xFF9F4F08);
 
   Color get orangeWash =>
       const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.16 : 0.14);
