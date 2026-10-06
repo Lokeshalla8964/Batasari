@@ -200,6 +200,7 @@ class _PhotoGalleryState extends State<PhotoGallery> {
                 label:
                     "Photo ${index + 1} of ${widget.photos.length}. "
                     "Tap to view full screen",
+                onTap: () => open(index),
                 excludeSemantics: true,
                 child: GestureDetector(onTap: () => open(index), child: photo),
               );

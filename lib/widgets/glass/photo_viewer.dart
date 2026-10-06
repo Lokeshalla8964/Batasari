@@ -303,37 +303,43 @@ class _PhotoViewerState extends State<PhotoViewer>
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: ColoredBox(color: _ground.withValues(alpha: 1 - 0.7 * pull)),
-          ),
-          Positioned.fill(
-            child: Semantics(
-              image: true,
-              label: "Photo of ${widget.title}",
-              child: photos,
+      // The theme's text and ink, without painting anything.
+      child: Material(
+        type: MaterialType.transparency,
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: ColoredBox(
+                color: _ground.withValues(alpha: 1 - 0.7 * pull),
+              ),
             ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            child: IgnorePointer(
-              ignoring: chrome == 0,
-              child: Opacity(opacity: chrome, child: _topBar()),
+            Positioned.fill(
+              child: Semantics(
+                image: true,
+                label: "Photo of ${widget.title}",
+                child: photos,
+              ),
             ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: IgnorePointer(
-              ignoring: chrome == 0,
-              child: Opacity(opacity: chrome, child: _bottomBar()),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: IgnorePointer(
+                ignoring: chrome == 0,
+                child: Opacity(opacity: chrome, child: _topBar()),
+              ),
             ),
-          ),
-        ],
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                ignoring: chrome == 0,
+                child: Opacity(opacity: chrome, child: _bottomBar()),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

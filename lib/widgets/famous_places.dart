@@ -1263,6 +1263,7 @@ class _BigPhoto extends StatelessWidget {
               builder: (photoContext) => Semantics(
                 button: true,
                 label: "Photo of ${place.name}. Tap to view full screen",
+                onTap: () => _open(photoContext),
                 excludeSemantics: true,
                 child: GestureDetector(
                   onTap: () => _open(photoContext),
