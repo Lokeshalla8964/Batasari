@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'data/india_places.dart';
@@ -8,8 +10,9 @@ import 'routing/payment_route_observer.dart';
 import 'routing/url_strategy.dart';
 import 'services/nearby_service.dart';
 import 'services/supabase_config.dart';
-import 'theme/app_theme.dart';
+import 'theme/glass_theme.dart';
 import 'widgets/support_chat_bubble.dart';
+import 'widgets/glass/aurora_background.dart';
 import 'widgets/web_layout.dart';
 
 Future<void> main() async {
@@ -37,6 +40,16 @@ Future<void> main() async {
   IndiaPlaceIndex.load();
   NearbyService.restore();
 
+  // The Glass fonts' licences, shown wherever the app lists licences.
+  LicenseRegistry.addLicense(() async* {
+    for (final font in const ["BricolageGrotesque", "PlusJakartaSans"]) {
+      final text = await rootBundle.loadString(
+        "assets/fonts/licenses/$font-OFL.txt",
+      );
+      yield LicenseEntryWithLineBreaks([font], text);
+    }
+  });
+
   runApp(const Batasari());
 }
 
@@ -50,9 +63,15 @@ class Batasari extends StatelessWidget {
       title: 'Batasari',
       // On a wide browser window every page except the main tabs is
       // centred at a reading width - see web_layout.dart.
-      theme: AppTheme.light.copyWith(
+      //
+      // Glass is the only design; light or dark follows the phone.
+      theme: GlassTheme.light.copyWith(
         pageTransitionsTheme: webAwarePageTransitions(),
       ),
+      darkTheme: GlassTheme.dark.copyWith(
+        pageTransitionsTheme: webAwarePageTransitions(),
+      ),
+      themeMode: ThemeMode.system,
       navigatorKey: appNavigatorKey,
       navigatorObservers: [PaymentRouteObserver()],
 
@@ -69,12 +88,16 @@ class Batasari extends StatelessWidget {
       // PlatformDispatcher.defaultRouteName: the browser's path on the
       // web, and "/" on Android and iOS.
       onGenerateRoute: AppRoutes.onGenerateRoute,
+      // The aurora sits once behind the whole app; every page is see-
+      // through over it.
       builder: (context, child) {
-        return Stack(
-          children: [
-            child ?? const SizedBox.shrink(),
-            const SupportChatBubble(),
-          ],
+        return AuroraBackground(
+          child: Stack(
+            children: [
+              child ?? const SizedBox.shrink(),
+              const SupportChatBubble(),
+            ],
+          ),
         );
       },
     );
