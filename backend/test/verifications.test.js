@@ -109,3 +109,19 @@ test("decision: a request someone else already decided is not saved again", asyn
 
   assert.equal(await _saveDecision(db, { id: "r1" }, "approved", "", "staff-1"), false);
 });
+
+test("decision: an approval saves the gender staff confirmed; a rejection never does", async () => {
+  const log = [];
+  const db = fakeTable([
+    { data: [{ id: "r1" }], error: null },
+    { data: [{ id: "r2" }], error: null },
+  ], log);
+
+  await _saveDecision(db, { id: "r1" }, "approved", "", "staff-1", "woman");
+  await _saveDecision(db, { id: "r2" }, "rejected", "The code isn't readable", "staff-1", "man");
+
+  assert.deepEqual(log.map((l) => l.fields), [
+    { status: "approved", note: null, gender: "woman", reviewed_by: "staff-1", selfie_path: null },
+    { status: "rejected", note: "The code isn't readable", reviewed_by: "staff-1", selfie_path: null },
+  ]);
+});

@@ -3,7 +3,8 @@
 // ============================================================
 //
 // POST /api/staff/verification-decision
-//   { accessToken, requestId, status: "approved" | "rejected", note }
+//   { accessToken, requestId, status: "approved" | "rejected", note,
+//     gender: "woman" | "man" | "unspecified" }   (gender: approvals only)
 //
 // Approves or rejects a "Get verified" request, records who decided, and
 // deletes the traveller's verification photos. A selfie holding a code
@@ -28,6 +29,12 @@ const { alertOwner, verifyStaff, serviceClient, serverError } = require("./alert
 const BUCKET = "verifications";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NOTE_MAX = 300;
+
+// What staff confirm when approving: the gender the person stated,
+// checked against the selfie. Women-only and men-only trips use it
+// (profiles.verified_gender, set by apply_verification_decision);
+// "unspecified" means neither kind of trip.
+const GENDERS = ["woman", "man", "unspecified"];
 
 /// Deletes the files in [userId]'s folder, except paths in [keep] (a
 /// request still waiting). Returns how many went.
@@ -65,8 +72,12 @@ async function waitingPhotos(db, userId = null) {
 /// table has no reviewed_by column and selfie_path cannot be emptied;
 /// the decision is then saved without them, and the photo is still
 /// deleted.
-async function saveDecision(db, request, status, note, staffId) {
+async function saveDecision(db, request, status, note, staffId, gender = null) {
   const base = { status, note: status === "rejected" ? note : null };
+
+  // Saved in the same update as the approval, so the database trigger
+  // records the confirmed gender together with the tick.
+  if (status === "approved" && gender) base.gender = gender;
 
   const attempt = (fields) =>
     db
@@ -91,6 +102,7 @@ function registerVerifications(app) {
   app.post("/api/staff/verification-decision", async (req, res) => {
     const { accessToken, requestId, status } = req.body ?? {};
     const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, NOTE_MAX) : "";
+    const gender = req.body?.gender;
 
     if (!accessToken || !UUID.test(String(requestId || ""))) {
       return res.status(400).json({ success: false, message: "accessToken and requestId are required." });
@@ -103,6 +115,11 @@ function registerVerifications(app) {
     // The traveller is shown the reason, so they know what to fix.
     if (status === "rejected" && !note) {
       return res.status(400).json({ success: false, message: "Say why it was rejected - the traveller sees it." });
+    }
+
+    // Women-only and men-only trips depend on it, so it is never guessed.
+    if (status === "approved" && !GENDERS.includes(gender)) {
+      return res.status(400).json({ success: false, message: "Choose the gender you confirmed: woman, man or not stated." });
     }
 
     const db = serviceClient();
@@ -134,7 +151,7 @@ function registerVerifications(app) {
     }
 
     try {
-      const saved = await saveDecision(db, request, status, note, staff.id);
+      const saved = await saveDecision(db, request, status, note, staff.id, gender);
 
       if (!saved) {
         return res.status(409).json({ success: false, message: "Someone has already decided this request." });
