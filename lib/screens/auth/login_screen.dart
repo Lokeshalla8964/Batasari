@@ -284,11 +284,11 @@ class _LoginScreenState extends State<LoginScreen> {
 
     final hero = Container(
       width: double.infinity,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF1D4ED8), Color(0xFF0B1F4B)],
+          colors: [context.glass.sky, Color(0xFF0B1F4B)],
         ),
       ),
       child: SafeArea(
@@ -387,7 +387,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
+                color: context.glass.chip,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -649,8 +649,8 @@ class _LoginScreenState extends State<LoginScreen> {
         Container(
           width: 34,
           height: 34,
-          decoration: const BoxDecoration(
-            color: Color(0xFFEFF6FF),
+          decoration: BoxDecoration(
+            color: context.glass.skyWash,
             shape: BoxShape.circle,
           ),
           child: Icon(icon, size: 17, color: context.glass.brand),

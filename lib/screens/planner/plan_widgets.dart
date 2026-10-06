@@ -476,14 +476,14 @@ class WayOptionCard extends StatelessWidget {
                                   ? context.glass.success
                                   : context.glass.ink2,
                               bg: live
-                                  ? const Color(0xFFE6F6EE)
-                                  : const Color(0xFFF1F2F5),
+                                  ? context.glass.successWash
+                                  : context.glass.chip,
                             ),
                           if (cheapest)
-                            const _Badge(
+                            _Badge(
                               "CHEAPEST",
-                              fg: Color(0xFFB45309),
-                              bg: Color(0xFFFFF7ED),
+                              fg: context.glass.orange,
+                              bg: context.glass.orangeWash,
                             ),
                         ],
                       ),

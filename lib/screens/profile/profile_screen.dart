@@ -386,7 +386,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   : Icons.verified_outlined,
                               color: isVerified
                                   ? Colors.green
-                                  : const Color(0xFF8A5A0B),
+                                  : context.glass.orange,
                               size: 18,
                             ),
 
@@ -399,16 +399,16 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               style: TextStyle(
                                 color: isVerified
                                     ? Colors.green
-                                    : const Color(0xFF8A5A0B),
+                                    : context.glass.orange,
                                 fontWeight: FontWeight.bold,
                               ),
                             ),
 
                             if (!isVerified) ...[
                               const SizedBox(width: 4),
-                              const Icon(
+                              Icon(
                                 Icons.chevron_right,
-                                color: Color(0xFF8A5A0B),
+                                color: context.glass.orange,
                                 size: 18,
                               ),
                             ],
@@ -448,8 +448,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 premium!.inGrace
                                     ? "Premium ended ${premiumDate(premium!.expiresAt!)} - renew"
                                     : "Premium member · until ${premiumDate(premium!.expiresAt!)}",
-                                style: const TextStyle(
-                                  color: Color(0xFF8A5A0B),
+                                style: TextStyle(
+                                  color: context.glass.orange,
                                   fontWeight: FontWeight.bold,
                                 ),
                               ),

@@ -31,7 +31,7 @@ class BudgetBar extends StatelessWidget {
     final over = trip.isOverBudget;
 
     final Color colour = over
-        ? const Color(0xFFDC2626)
+        ? context.glass.danger
         : used > 0.85
         ? const Color(0xFFD97706)
         : const Color(0xFF16A34A);

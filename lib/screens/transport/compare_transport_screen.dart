@@ -449,7 +449,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w900,
-            color: best ? const Color(0xFF15803D) : context.glass.ink,
+            color: best ? context.glass.success : context.glass.ink,
           ),
         ),
 
@@ -462,12 +462,12 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
               color: Colors.green.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(6),
             ),
-            child: const Text(
+            child: Text(
               "Cheapest",
               style: TextStyle(
                 fontSize: 9.5,
                 fontWeight: FontWeight.w800,
-                color: Color(0xFF15803D),
+                color: context.glass.success,
               ),
             ),
           ),

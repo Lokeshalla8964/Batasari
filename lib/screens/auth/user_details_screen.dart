@@ -227,7 +227,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                     helperMaxLines: 2,
                     prefixIcon: const Icon(Icons.cake_outlined),
                     filled: true,
-                    fillColor: const Color(0xFFF7F8FC),
+                    fillColor: context.glass.chip,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
                       borderSide: BorderSide(color: context.glass.line),
@@ -340,7 +340,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
         labelText: label,
         prefixIcon: Icon(icon),
         filled: true,
-        fillColor: const Color(0xFFF7F8FC),
+        fillColor: context.glass.chip,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
           borderSide: BorderSide(color: context.glass.line),

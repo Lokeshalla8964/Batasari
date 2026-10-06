@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../emergency_contacts_screen.dart';
 import '../../services/launch_service.dart';
 import '../profile/safe_mode_screen.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// One place for everything safety-related.
 ///
@@ -30,9 +30,11 @@ class SafetyScreen extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF7F7),
+              color: context.glass.dangerWash,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFFECACA)),
+              border: Border.all(
+                color: context.glass.danger.withValues(alpha: 0.3),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -42,8 +44,8 @@ class SafetyScreen extends StatelessWidget {
                     Container(
                       width: 38,
                       height: 38,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFFEE2E2),
+                      decoration: BoxDecoration(
+                        color: context.glass.dangerWash,
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
@@ -111,7 +113,7 @@ class SafetyScreen extends StatelessWidget {
           _tile(
             context,
             icon: Icons.contact_phone_outlined,
-            tint: const Color(0xFFEFF6FF),
+            tint: context.glass.skyWash,
             fg: context.glass.brand,
             title: "Emergency contacts",
             body: "People we alert if something goes wrong on a trip.",
@@ -123,7 +125,7 @@ class SafetyScreen extends StatelessWidget {
           _tile(
             context,
             icon: Icons.shield_outlined,
-            tint: const Color(0xFFECFDF5),
+            tint: context.glass.successWash,
             fg: context.glass.success,
             title: "Safe mode",
             body: "Extra checks while travelling alone.",
@@ -135,13 +137,10 @@ class SafetyScreen extends StatelessWidget {
           // ------------------------------------------------------
           // THE PROMISE, STATED PLAINLY
           // ------------------------------------------------------
-          Container(
+          GlassSurface(
+            radius: 22,
+            soft: true,
             padding: const EdgeInsets.all(13),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: context.glass.line),
-            ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -181,13 +180,10 @@ class SafetyScreen extends StatelessWidget {
       onTap: () =>
           Navigator.push(context, MaterialPageRoute(builder: (_) => screen)),
       borderRadius: BorderRadius.circular(18),
-      child: Container(
+      child: GlassSurface(
+        radius: 24,
+        soft: true,
         padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: context.glass.line),
-        ),
         child: Row(
           children: [
             Container(

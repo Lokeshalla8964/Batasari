@@ -71,7 +71,7 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
   Widget _row(Map<String, dynamic> t) {
     final status = t["status"]?.toString() ?? "open";
 
-    final (fg, bg) = _statusColours(status);
+    final (fg, bg) = _statusColours(context, status);
 
     return InkWell(
       onTap: () async {
@@ -311,16 +311,16 @@ class _TicketThreadState extends State<_TicketThread> {
                         Container(
                           padding: const EdgeInsets.all(13),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFECFDF5),
+                            color: context.glass.successWash,
                             borderRadius: BorderRadius.circular(14),
                           ),
-                          child: const Text(
+                          child: Text(
                             "This ticket is closed. Write below and it "
                             "reopens for the team.",
                             style: TextStyle(
                               fontSize: 12.5,
                               height: 1.5,
-                              color: Color(0xFF166534),
+                              color: context.glass.success,
                             ),
                           ),
                         ),
@@ -398,9 +398,11 @@ class _TicketThreadState extends State<_TicketThread> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: mine ? const Color(0xFFF3F4F6) : const Color(0xFFEFF6FF),
+        color: mine ? context.glass.chip : context.glass.skyWash,
         borderRadius: BorderRadius.circular(14),
-        border: mine ? null : Border.all(color: const Color(0xFFDBEAFE)),
+        border: mine
+            ? null
+            : Border.all(color: context.glass.sky.withValues(alpha: 0.22)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -410,7 +412,7 @@ class _TicketThreadState extends State<_TicketThread> {
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w800,
-              color: mine ? context.glass.ink2 : const Color(0xFF1D4ED8),
+              color: mine ? context.glass.ink2 : context.glass.sky,
             ),
           ),
 
@@ -434,16 +436,16 @@ class _TicketThreadState extends State<_TicketThread> {
 // SHARED HELPERS
 // ============================================================
 
-(Color, Color) _statusColours(String status) {
+(Color, Color) _statusColours(BuildContext context, String status) {
   switch (status) {
     case "in_progress":
-      return (const Color(0xFFB45309), const Color(0xFFFEF3C7));
+      return (context.glass.orange, context.glass.orangeWash);
     case "resolved":
-      return (const Color(0xFF166534), const Color(0xFFECFDF5));
+      return (context.glass.success, context.glass.successWash);
     case "closed":
-      return (const Color(0xFF475569), const Color(0xFFF1F5F9));
+      return (context.glass.ink2, context.glass.chip);
     default:
-      return (const Color(0xFFDC2626), const Color(0xFFFEE2E2));
+      return (context.glass.danger, context.glass.dangerWash);
   }
 }
 

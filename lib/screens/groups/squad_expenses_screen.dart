@@ -356,9 +356,11 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF4E5),
+          color: context.glass.orangeWash,
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFF6D9A8)),
+          border: Border.all(
+            color: context.glass.orange.withValues(alpha: 0.32),
+          ),
         ),
         child: Row(
           children: [
@@ -415,9 +417,9 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
       padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
       decoration: BoxDecoration(
         color: iPay
-            ? const Color(0xFFFFF1F1)
+            ? context.glass.dangerWash
             : iGet
-            ? const Color(0xFFEFFAF4)
+            ? context.glass.successWash
             : Colors.white,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: context.glass.line),

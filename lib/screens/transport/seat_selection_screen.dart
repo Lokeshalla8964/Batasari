@@ -267,17 +267,19 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
         Container(
           padding: const EdgeInsets.all(13),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFFBEB),
+            color: context.glass.orangeWash,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFFCD34D)),
+            border: Border.all(
+              color: context.glass.orange.withValues(alpha: 0.32),
+            ),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(
+              Icon(
                 Icons.info_outline,
                 size: 17,
-                color: Color(0xFFB45309),
+                color: context.glass.orange,
               ),
               const SizedBox(width: 10),
               const Expanded(
@@ -396,9 +398,9 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
       fill = const Color(0xFFFDF2F8);
       text = const Color(0xFFBE185D);
     } else {
-      border = const Color(0xFFA7F3D0);
+      border = context.glass.success.withValues(alpha: 0.3);
       fill = Colors.white;
-      text = const Color(0xFF166534);
+      text = context.glass.success;
     }
 
     return Padding(
@@ -449,7 +451,11 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
       spacing: 14,
       runSpacing: 8,
       children: [
-        _legendChip("Available", Colors.white, const Color(0xFFA7F3D0)),
+        _legendChip(
+          "Available",
+          Colors.white,
+          context.glass.success.withValues(alpha: 0.3),
+        ),
         _legendChip("Selected", context.glass.brand, context.glass.brand),
         _legendChip("Sold", context.glass.line, context.glass.line),
         _legendChip(

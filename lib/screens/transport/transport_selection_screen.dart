@@ -684,13 +684,13 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFFEEF4FF), Colors.white],
+          colors: [context.glass.skyWash, Colors.white],
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFDCE6FA)),
+        border: Border.all(color: context.glass.sky.withValues(alpha: 0.22)),
       ),
       child: Column(
         children: [

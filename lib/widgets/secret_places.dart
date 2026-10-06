@@ -31,7 +31,7 @@ class _RiskLine extends StatelessWidget {
             style: TextStyle(
               fontSize: fontSize,
               height: 1.35,
-              color: const Color(0xFF8A5A00),
+              color: context.glass.orange,
             ),
           ),
         ),
@@ -205,7 +205,7 @@ class _SecretPlacesListState extends State<SecretPlacesList> {
                 height: 96,
                 margin: const EdgeInsets.only(bottom: 10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE9ECF2),
+                  color: context.glass.chip,
                   borderRadius: BorderRadius.circular(16),
                 ),
               )
@@ -505,7 +505,7 @@ class _SecretPlaceSheet extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF6E5),
+                color: context.glass.orangeWash,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(

@@ -40,7 +40,7 @@ Future<bool> confirmUpiPayment(
   final go = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      icon: const Icon(Icons.shield_outlined, color: Color(0xFFB45309)),
+      icon: Icon(Icons.shield_outlined, color: context.glass.orange),
       title: const Text("Before you pay"),
       content: SingleChildScrollView(
         child: Column(
@@ -66,9 +66,11 @@ Future<bool> confirmUpiPayment(
               margin: const EdgeInsets.only(top: 4),
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF7ED),
+                color: context.glass.orangeWash,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFFED7AA)),
+                border: Border.all(
+                  color: context.glass.orange.withValues(alpha: 0.32),
+                ),
               ),
               child: const Text(
                 "If you lose money to fraud or a scam after paying, "

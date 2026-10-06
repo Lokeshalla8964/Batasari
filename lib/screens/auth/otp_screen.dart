@@ -211,7 +211,7 @@ class _OtpScreenState extends State<OtpScreen> {
               width: 54,
               height: 54,
               decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
+                color: context.glass.skyWash,
                 borderRadius: BorderRadius.circular(17),
               ),
               child: Icon(

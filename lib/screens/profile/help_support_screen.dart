@@ -208,7 +208,7 @@ class HelpSupportScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        icon: const Icon(Icons.wifi_off, size: 44, color: Color(0xFFDC2626)),
+        icon: Icon(Icons.wifi_off, size: 44, color: context.glass.danger),
         title: const Text('Could not send'),
         content: const Text(
           'Your ticket was not saved, so nobody has seen it.\n\n'

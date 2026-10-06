@@ -162,7 +162,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.schedule, size: 16, color: Color(0xFF64748B)),
+              Icon(Icons.schedule, size: 16, color: context.glass.ink2),
 
               const SizedBox(width: 8),
 
@@ -177,7 +177,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ),
               ),
 
-              _chip("DAILY", const Color(0xFFF1F5F9), const Color(0xFF64748B)),
+              _chip("DAILY", context.glass.chip, context.glass.ink2),
             ],
           ),
 
@@ -216,16 +216,16 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
           color: safety && unread
-              ? const Color(0xFFFFF7F7)
+              ? context.glass.dangerWash
               : unread
-              ? const Color(0xFFF5F8FF)
+              ? context.glass.skyWash
               : Colors.white,
           borderRadius: BorderRadius.circular(18),
           border: Border.all(
             color: safety && unread
-                ? const Color(0xFFFECACA)
+                ? context.glass.danger.withValues(alpha: 0.3)
                 : unread
-                ? const Color(0xFFDBEAFE)
+                ? context.glass.sky.withValues(alpha: 0.22)
                 : context.glass.line,
           ),
         ),
@@ -312,18 +312,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       else
                         _chip(
                           "IN SUMMARY",
-                          const Color(0xFFF1F5F9),
-                          const Color(0xFF64748B),
+                          context.glass.chip,
+                          context.glass.ink2,
                           icon: Icons.schedule,
                         ),
 
                       if (safety && !NotificationService.isPremium)
-                        const Text(
+                        Text(
                           "free for everyone",
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFFB91C1C),
+                            color: context.glass.danger,
                           ),
                         ),
                     ],
@@ -339,7 +339,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 height: 8,
                 margin: const EdgeInsets.only(top: 6),
                 decoration: BoxDecoration(
-                  color: safety ? const Color(0xFFDC2626) : context.glass.sky,
+                  color: safety ? context.glass.danger : context.glass.sky,
                   shape: BoxShape.circle,
                 ),
               ),

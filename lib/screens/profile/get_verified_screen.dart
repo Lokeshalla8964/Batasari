@@ -178,7 +178,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
               margin: const EdgeInsets.only(bottom: 16),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFFDECEC),
+                color: context.glass.dangerWash,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Text(
