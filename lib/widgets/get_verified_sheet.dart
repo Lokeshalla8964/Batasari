@@ -123,6 +123,7 @@ class GetVerifiedSheet extends StatelessWidget {
                 height: 72,
                 radius: 36,
                 strong: true,
+                shadow: false,
                 child: Icon(icon, size: 36, color: tint),
               ),
             ),
