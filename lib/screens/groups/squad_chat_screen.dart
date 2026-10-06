@@ -14,7 +14,7 @@ import 'squad_info_screen.dart';
 import 'trip_recap_screen.dart';
 import '../../widgets/scam_alert.dart';
 import '../../services/block_service.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// A squad's conversation - or, for a direct squad, a one-to-one chat.
 ///
@@ -58,6 +58,15 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
   final Map<String, String> _photoLinks = {};
   final Set<String> _linksAsked = {};
   int _lastCount = 0;
+
+  /// Message ids already on screen, so only messages that arrive while
+  /// the chat is open pop in - not the ones it opened with.
+  Set<String>? _known;
+  final Set<String> _popping = {};
+
+  /// How tall the floating composer is, so the last message is never
+  /// hidden under it.
+  double _composerHeight = 72;
 
   String? get _me => SquadService.myUserId;
 
@@ -455,7 +464,10 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        flexibleSpace: const GlassBarBackground(),
         titleSpacing: 0,
         title: InkWell(
           onTap: _openInfo,
@@ -463,10 +475,10 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
             children: [
               CircleAvatar(
                 radius: 19,
-                backgroundColor: context.glass.chip,
+                backgroundColor: context.glass.skyWash,
                 child: Icon(
                   squad.isDirect ? Icons.person : Icons.groups,
-                  color: context.glass.brand,
+                  color: context.glass.sky,
                   size: 20,
                 ),
               ),
@@ -480,10 +492,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                       _title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: GlassTheme.heading(17, color: context.glass.ink),
                     ),
                     Text(
                       _subtitle,
@@ -507,7 +516,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
               onPressed: _openExpenses,
               icon: const Icon(Icons.currency_rupee),
             ),
-          PopupMenuButton<String>(
+          GlassMenu<String>(
             onSelected: (value) {
               switch (value) {
                 case "info":
@@ -538,9 +547,9 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
           ),
         ],
       ),
-      body: Column(
+      body: Stack(
         children: [
-          Expanded(
+          Positioned.fill(
             child: StreamBuilder<List<SquadMessage>>(
               stream: _messages,
               builder: (context, snapshot) {
@@ -556,6 +565,15 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                 }
 
                 final messages = snapshot.data!;
+
+                final known = _known;
+                if (known == null) {
+                  _known = {for (final m in messages) m.id};
+                } else {
+                  for (final m in messages) {
+                    if (known.add(m.id)) _popping.add(m.id);
+                  }
+                }
 
                 _loadPhotoLinks(messages);
 
@@ -575,17 +593,46 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
 
                 return ListView.builder(
                   controller: _scroll,
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-                  itemCount: messages.length,
-                  itemBuilder: (context, index) => _bubble(
-                    messages[index],
-                    index > 0 ? messages[index - 1] : null,
+                  padding: EdgeInsets.fromLTRB(
+                    12,
+                    MediaQuery.paddingOf(context).top + 12,
+                    12,
+                    _composerHeight + 8,
                   ),
+                  itemCount: messages.length,
+                  itemBuilder: (context, index) {
+                    final message = messages[index];
+
+                    // A new message pops in, once.
+                    return PopIn(
+                      key: ValueKey(message.id),
+                      play: _popping.remove(message.id),
+                      alignment: message.userId == _me
+                          ? Alignment.bottomRight
+                          : Alignment.bottomLeft,
+                      child: _bubble(
+                        message,
+                        index > 0 ? messages[index - 1] : null,
+                      ),
+                    );
+                  },
                 );
               },
             ),
           ),
-          _composer(),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SizeReporter(
+              onSize: (size) {
+                if (mounted && size.height != _composerHeight) {
+                  setState(() => _composerHeight = size.height);
+                }
+              },
+              child: _composer(),
+            ),
+          ),
         ],
       ),
     );
@@ -602,13 +649,14 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
             color: context.glass.chip,
-            borderRadius: BorderRadius.circular(20),
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: context.glass.glassLine),
           ),
           child: Text(
             "$name ${message.body}",
             style: TextStyle(
               fontSize: 12,
-              color: context.glass.brand,
+              color: context.glass.ink2,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -627,7 +675,6 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
             previous.userId != message.userId ||
             previous.kind == "system");
 
-    final bubbleColour = mine ? context.glass.brand : Colors.white;
     final textColour = mine ? Colors.white : context.glass.ink;
 
     Widget content;
@@ -640,7 +687,10 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.location_on, color: mine ? Colors.white : Colors.red),
+            Icon(
+              Icons.location_on,
+              color: mine ? Colors.white : context.glass.danger,
+            ),
             const SizedBox(width: 6),
             Flexible(
               child: Column(
@@ -656,7 +706,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                   Text(
                     "Open in Maps",
                     style: TextStyle(
-                      color: mine ? Colors.white70 : context.glass.brand,
+                      color: mine ? Colors.white70 : context.glass.sky,
                       fontSize: 12.5,
                       decoration: TextDecoration.underline,
                     ),
@@ -777,14 +827,19 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
             padding: const EdgeInsets.fromLTRB(12, 9, 12, 7),
             constraints: const BoxConstraints(maxWidth: 290),
             decoration: BoxDecoration(
-              color: bubbleColour,
+              color: mine ? null : context.glass.glass,
+              gradient: mine ? context.glass.myBubble : null,
               borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(16),
-                topRight: const Radius.circular(16),
-                bottomLeft: Radius.circular(mine ? 16 : 4),
-                bottomRight: Radius.circular(mine ? 4 : 16),
+                topLeft: const Radius.circular(18),
+                topRight: const Radius.circular(18),
+                bottomLeft: Radius.circular(mine ? 18 : 6),
+                bottomRight: Radius.circular(mine ? 6 : 18),
               ),
-              border: mine ? null : Border.all(color: context.glass.line),
+              border: Border.all(
+                color: mine
+                    ? Colors.white.withValues(alpha: 0.22)
+                    : context.glass.glassLine,
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -795,7 +850,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                   _time(message.createdAt),
                   style: TextStyle(
                     fontSize: 10.5,
-                    color: mine ? Colors.white60 : context.glass.ink2,
+                    color: mine ? Colors.white70 : context.glass.ink2,
                   ),
                 ),
               ],
@@ -807,74 +862,83 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
   }
 
   Widget _composer() {
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(6, 8, 10, 8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: context.glass.line)),
-        ),
-        child: Row(
-          children: [
-            IconButton(
-              tooltip: "Share my location",
-              onPressed: _locating ? null : _shareLocation,
-              icon: _locating
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(Icons.my_location, color: context.glass.brand),
-            ),
-            IconButton(
-              tooltip: "Send a photo",
-              onPressed: _sendingPhoto ? null : _sendPhoto,
-              icon: _sendingPhoto
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(
-                      Icons.photo_camera_outlined,
-                      color: context.glass.brand,
+    return GlassSurface(
+      strong: true,
+      blur: true,
+      sigma: 30,
+      radius: 0,
+      shadow: false,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(6, 8, 10, 8),
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: "Share my location",
+                onPressed: _locating ? null : _shareLocation,
+                icon: _locating
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(Icons.my_location, color: context.glass.sky),
+              ),
+              IconButton(
+                tooltip: "Send a photo",
+                onPressed: _sendingPhoto ? null : _sendPhoto,
+                icon: _sendingPhoto
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        Icons.photo_camera_outlined,
+                        color: context.glass.sky,
+                      ),
+              ),
+              Expanded(
+                child: TextField(
+                  controller: _input,
+                  minLines: 1,
+                  maxLines: 4,
+                  textCapitalization: TextCapitalization.sentences,
+                  onSubmitted: (_) => _send(),
+                  decoration: InputDecoration(
+                    hintText: "Message",
+                    isDense: true,
+                    filled: true,
+                    fillColor: context.glass.glass,
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 12,
                     ),
-            ),
-            Expanded(
-              child: TextField(
-                controller: _input,
-                minLines: 1,
-                maxLines: 4,
-                textCapitalization: TextCapitalization.sentences,
-                onSubmitted: (_) => _send(),
-                decoration: InputDecoration(
-                  hintText: "Message",
-                  isDense: true,
-                  filled: true,
-                  fillColor: context.glass.chip,
-                  contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 10,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
-                    borderSide: BorderSide.none,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide(color: context.glass.glassLine),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(24),
+                      borderSide: BorderSide(color: context.glass.glassLine),
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 8),
-            CircleAvatar(
-              backgroundColor: context.glass.brand,
-              child: IconButton(
-                tooltip: "Send",
-                onPressed: _sending ? null : _send,
-                icon: const Icon(Icons.send, color: Colors.white, size: 20),
+              const SizedBox(width: 8),
+              Tooltip(
+                message: "Send",
+                child: GlassButton(
+                  onPressed: _sending ? null : _send,
+                  small: true,
+                  radius: 22,
+                  padding: EdgeInsets.zero,
+                  child: const Icon(Icons.send, size: 20),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -890,20 +954,8 @@ class _Centred extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 40, color: context.glass.ink2),
-            const SizedBox(height: 10),
-            Text(
-              text,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: context.glass.ink2, height: 1.45),
-            ),
-          ],
-        ),
+      child: SingleChildScrollView(
+        child: GlassEmpty(icon: icon, body: text),
       ),
     );
   }

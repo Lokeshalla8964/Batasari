@@ -18,7 +18,7 @@ import '../../widgets/block_person.dart';
 import '../../services/trust_service.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/upi_pay_warning.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Full view of one posted trip: request-to-join for anyone else,
 /// a pending-requests inbox for the creator, and the accepted view -
@@ -148,20 +148,17 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   /// "How was the trip?" - would you travel with each of them again?
   /// Only the yeses are shown to anyone, as a count on About me.
   Widget _feedbackCard() {
-    return Container(
+    return GlassSurface(
+      radius: 22,
+      soft: true,
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.glass.line),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             "How was the trip?",
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            style: GlassTheme.heading(17, color: context.glass.ink),
           ),
           const SizedBox(height: 4),
           Text(
@@ -179,13 +176,13 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
                 ),
-                ChoiceChip(
+                GlassChip(
                   label: const Text("👍 Yes"),
                   selected: _feedback[m.userId] == true,
                   onSelected: (_) => _give(m, true),
                 ),
                 const SizedBox(width: 6),
-                ChoiceChip(
+                GlassChip(
                   label: const Text("Rather not"),
                   selected: _feedback[m.userId] == false,
                   onSelected: (_) => _give(m, false),
@@ -289,6 +286,8 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       return;
     }
 
+    PetalBurst.show(context);
+
     await _load();
   }
 
@@ -332,9 +331,9 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
     return Scaffold(
       appBar: AppBar(
         elevation: 0,
-        title: const Text(
+        title: Text(
           "Trip details",
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: GlassTheme.heading(22, color: context.glass.ink),
         ),
         actions: [
           if (trip != null)
@@ -348,7 +347,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
           // matching the row policies, which enforce the same thing
           // server-side regardless of what this menu shows.
           if (trip != null && isMine)
-            PopupMenuButton<String>(
+            GlassMenu<String>(
               tooltip: "Trip options",
               onSelected: (value) {
                 if (value == "edit") {
@@ -512,19 +511,11 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   }
 
   Widget _notFound() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.search_off, size: 52, color: context.glass.ink3),
-            const SizedBox(height: 14),
-            const Text(
-              "This trip is no longer available",
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ],
+    return const Center(
+      child: SingleChildScrollView(
+        child: GlassEmpty(
+          icon: Icons.search_off,
+          title: "This trip is no longer available",
         ),
       ),
     );
@@ -532,7 +523,12 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
 
   Widget _body(CompanionTrip trip) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(18),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        12,
+        20,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -565,8 +561,8 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
         child: Row(
           children: [
             CircleAvatar(
-              backgroundColor: context.glass.chip,
-              child: Icon(Icons.groups, color: context.glass.brand),
+              backgroundColor: context.glass.skyWash,
+              child: Icon(Icons.groups, color: context.glass.sky),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -575,7 +571,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                 children: [
                   Text(
                     "Your squad for this trip",
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                    style: GlassTheme.heading(17, color: context.glass.ink),
                   ),
                   SizedBox(height: 2),
                   Text(
@@ -585,7 +581,13 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                 ],
               ),
             ),
-            ElevatedButton(onPressed: _openSquad, child: const Text("Open")),
+            const SizedBox(width: 8),
+            GlassButton(
+              onPressed: _openSquad,
+              tone: GlassTone.navy,
+              small: true,
+              child: const Text("Open"),
+            ),
           ],
         ),
       ),
@@ -593,14 +595,11 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   }
 
   Widget _card({required Widget child}) {
-    return Container(
+    return GlassSurface(
       width: double.infinity,
+      radius: 24,
+      soft: true,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.glass.line),
-      ),
       child: child,
     );
   }
@@ -620,7 +619,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                     : null,
                 child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
                     ? null
-                    : Icon(Icons.person, color: context.glass.brand),
+                    : Icon(Icons.person, color: context.glass.sky),
               ),
 
               const SizedBox(width: 12),
@@ -633,7 +632,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                       trip.creatorName?.trim().isNotEmpty == true
                           ? trip.creatorName!
                           : "A traveller",
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                      style: GlassTheme.heading(17, color: context.glass.ink),
                     ),
                     const SizedBox(height: 4),
                     VerifiedBadgeChip(verified: trip.creatorVerified),
@@ -642,12 +641,14 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
               ),
 
               if (!isMine) ...[
-                OutlinedButton.icon(
+                GlassButton.icon(
                   onPressed: acting ? null : () => _message(trip),
+                  tone: GlassTone.navy,
+                  small: true,
                   icon: const Icon(Icons.chat_bubble_outline, size: 16),
                   label: const Text("Message"),
                 ),
-                PopupMenuButton<String>(
+                GlassMenu<String>(
                   tooltip: "More",
                   onSelected: (value) async {
                     final name = trip.creatorName?.trim().isNotEmpty == true
@@ -700,17 +701,19 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            trip.isCityPlan ? "Day plan in the city" : trip.category,
+            (trip.isCityPlan ? "Day plan in the city" : trip.category)
+                .toUpperCase(),
             style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: context.glass.brand,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.9,
+              color: context.glass.sky,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             trip.headline,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+            style: GlassTheme.heading(19, color: context.glass.ink),
           ),
           if (trip.isCityPlan) ...[
             const SizedBox(height: 6),
@@ -757,7 +760,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: context.glass.brand),
+          Icon(icon, size: 18, color: context.glass.sky),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
@@ -853,11 +856,11 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       onTap = acting ? null : _requestToJoin;
     } else if (request.isPending) {
       label = "Request sent - waiting for the poster";
-      color = Colors.orange;
+      color = context.glass.orange;
       onTap = null;
     } else if (request.isAccepted) {
       label = "You're in! See details below.";
-      color = Colors.green;
+      color = context.glass.success;
       onTap = null;
     } else {
       label = "Your request was not accepted";
@@ -869,16 +872,16 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       child: SizedBox(
         width: double.infinity,
         child: onTap != null
-            ? ElevatedButton(
+            ? GlassButton(
                 onPressed: onTap,
-                style: ElevatedButton.styleFrom(backgroundColor: color),
+                expand: true,
                 child: acting
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 18,
                         width: 18,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: context.glass.goldInk,
                         ),
                       )
                     : Text(label),
@@ -901,7 +904,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
         children: [
           Text(
             "Join requests (${pending.length})",
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+            style: GlassTheme.heading(17, color: context.glass.ink),
           ),
 
           if (pending.isEmpty) ...[
@@ -925,11 +928,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                       : null,
                   child: (request.requesterAvatarUrl?.isNotEmpty ?? false)
                       ? null
-                      : Icon(
-                          Icons.person,
-                          size: 16,
-                          color: context.glass.brand,
-                        ),
+                      : Icon(Icons.person, size: 16, color: context.glass.sky),
                 ),
                 const SizedBox(width: 10),
                 Expanded(
@@ -953,15 +952,15 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                 ),
                 IconButton(
                   onPressed: acting ? null : () => _respond(request, true),
-                  icon: const Icon(Icons.check_circle, color: Colors.green),
+                  icon: Icon(Icons.check_circle, color: context.glass.success),
                   tooltip: "Accept",
                 ),
                 IconButton(
                   onPressed: acting ? null : () => _respond(request, false),
-                  icon: const Icon(Icons.cancel, color: Colors.red),
+                  icon: Icon(Icons.cancel, color: context.glass.danger),
                   tooltip: "Decline",
                 ),
-                PopupMenuButton<String>(
+                GlassMenu<String>(
                   tooltip: "More",
                   onSelected: (value) async {
                     final name =
@@ -1021,9 +1020,9 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               "Trip confirmed",
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+              style: GlassTheme.heading(17, color: context.glass.ink),
             ),
             const SizedBox(height: 12),
             _costRow("Transport", trip.transportCost),
@@ -1129,30 +1128,30 @@ class _RevealContactState extends State<_RevealContact> {
         );
       }
 
-      return SizedBox(
-        width: double.infinity,
-        child: OutlinedButton.icon(
-          onPressed: () => LaunchService.call(phone),
-          icon: const Icon(Icons.call, color: Colors.green),
-          label: Text("Call $_name · $phone"),
-        ),
+      return GlassButton.icon(
+        onPressed: () => LaunchService.call(phone),
+        tone: GlassTone.quiet,
+        expand: true,
+        height: 50,
+        icon: Icon(Icons.call, color: context.glass.success),
+        label: Text("Call $_name · $phone"),
       );
     }
 
-    return SizedBox(
-      width: double.infinity,
-      child: OutlinedButton.icon(
-        onPressed: loading ? null : _reveal,
-        icon: loading
-            ? const SizedBox(
-                height: 16,
-                width: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              )
-            : const Icon(Icons.phone),
-        label: Text(
-          failed ? "Could not load - try again" : "Show $_name's phone number",
-        ),
+    return GlassButton.icon(
+      onPressed: loading ? null : _reveal,
+      tone: GlassTone.quiet,
+      expand: true,
+      height: 50,
+      icon: loading
+          ? const SizedBox(
+              height: 16,
+              width: 16,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : const Icon(Icons.phone),
+      label: Text(
+        failed ? "Could not load - try again" : "Show $_name's phone number",
       ),
     );
   }
@@ -1297,13 +1296,11 @@ class _PayOrganiserState extends State<_PayOrganiser> {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: SizedBox(
-        width: double.infinity,
-        child: ElevatedButton.icon(
-          onPressed: _pay,
-          icon: const Icon(Icons.currency_rupee),
-          label: Text("Pay $_first ₹${amount.round()} by UPI"),
-        ),
+      child: GlassButton.icon(
+        onPressed: _pay,
+        expand: true,
+        icon: const Icon(Icons.currency_rupee),
+        label: Text("Pay $_first ₹${amount.round()} by UPI"),
       ),
     );
   }

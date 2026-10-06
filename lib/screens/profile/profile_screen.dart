@@ -24,7 +24,7 @@ import '../../widgets/user_avatar.dart';
 import 'get_verified_screen.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/batasari_id.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -279,73 +279,75 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
 
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          16,
+          12,
+          16,
+          16 + MediaQuery.paddingOf(context).bottom,
+        ),
 
         child: Column(
           children: [
             // -------------------------------------------------
             // PROFILE CARD
             // -------------------------------------------------
-            Card(
-              elevation: 4,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
-              ),
+            GlassSurface(
+              radius: 28,
+              margin: const EdgeInsets.all(4),
 
               child: Padding(
                 padding: const EdgeInsets.all(20),
 
                 child: Column(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(5),
+                    GlowPulse(
+                      color: levelColor,
+                      child: Container(
+                        padding: const EdgeInsets.all(5),
 
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: levelColor, width: 4),
-                      ),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: levelColor, width: 4),
+                        ),
 
-                      // Real photo when the user has set one, initials
-                      // otherwise. Tapping (or the camera badge) opens
-                      // the camera/gallery picker.
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          UserAvatar(
-                            radius: 50,
-                            onEdit: _changePhoto,
-                            backgroundColor: levelColor.withValues(alpha: 0.15),
-                            foregroundColor: levelColor,
-                          ),
-
-                          if (isUploadingPhoto)
-                            Container(
-                              width: 100,
-                              height: 100,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.black.withValues(alpha: 0.45),
+                        // Real photo when the user has set one, initials
+                        // otherwise. Tapping (or the camera badge) opens
+                        // the camera/gallery picker.
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            UserAvatar(
+                              radius: 50,
+                              onEdit: _changePhoto,
+                              backgroundColor: levelColor.withValues(
+                                alpha: 0.15,
                               ),
-                              child: const Center(
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: Colors.white,
+                              foregroundColor: levelColor,
+                            ),
+
+                            if (isUploadingPhoto)
+                              Container(
+                                width: 100,
+                                height: 100,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: Colors.black.withValues(alpha: 0.45),
+                                ),
+                                child: const Center(
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2.5,
+                                    color: Colors.white,
+                                  ),
                                 ),
                               ),
-                            ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
 
                     const SizedBox(height: 15),
 
-                    Text(
-                      userName,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    Text(userName, style: GlassTheme.heading(24)),
 
                     const SizedBox(height: 8),
 
@@ -364,16 +366,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         // success - now it's an invitation instead.
                         decoration: BoxDecoration(
                           color: isVerified
-                              ? Colors.green.shade100
-                              : context.glass.gold.withValues(alpha: 0.14),
+                              ? context.glass.successWash
+                              : context.glass.goldWash,
                           borderRadius: BorderRadius.circular(20),
-                          border: isVerified
-                              ? null
-                              : Border.all(
-                                  color: context.glass.gold.withValues(
-                                    alpha: 0.5,
-                                  ),
-                                ),
+                          border: Border.all(
+                            color: isVerified
+                                ? context.glass.success.withValues(alpha: 0.35)
+                                : context.glass.gold.withValues(alpha: 0.5),
+                          ),
                         ),
 
                         child: Row(
@@ -385,7 +385,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   ? Icons.verified
                                   : Icons.verified_outlined,
                               color: isVerified
-                                  ? Colors.green
+                                  ? context.glass.success
                                   : context.glass.orange,
                               size: 18,
                             ),
@@ -398,7 +398,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                   : "Get the Verified tick",
                               style: TextStyle(
                                 color: isVerified
-                                    ? Colors.green
+                                    ? context.glass.success
                                     : context.glass.orange,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -429,7 +429,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: context.glass.gold.withValues(alpha: 0.14),
+                            color: context.glass.goldWash,
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
                               color: context.glass.gold.withValues(alpha: 0.5),
@@ -466,24 +466,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                     const SizedBox(height: 16),
 
-                    SizedBox(
-                      width: double.infinity,
-
-                      child: ElevatedButton.icon(
-                        onPressed: openEditProfile,
-
-                        icon: const Icon(Icons.edit),
-
-                        label: const Text("Edit Profile"),
-
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
+                    GlassButton.icon(
+                      onPressed: openEditProfile,
+                      tone: GlassTone.navy,
+                      expand: true,
+                      icon: const Icon(Icons.edit),
+                      label: const Text("Edit Profile"),
                     ),
                   ],
                 ),
@@ -498,7 +486,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Row(
               children: [
                 Expanded(
-                  child: Card(
+                  child: GlassSurface(
+                    radius: 24,
+                    soft: true,
+                    margin: const EdgeInsets.all(4),
                     child: Padding(
                       padding: const EdgeInsets.all(18),
 
@@ -506,7 +497,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         children: [
                           Icon(
                             Icons.card_travel,
-                            color: context.glass.brand,
+                            color: context.glass.sky,
                             size: 32,
                           ),
 
@@ -514,10 +505,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                           Text(
                             "$tripsCompleted",
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
+                            style: GlassTheme.heading(22),
                           ),
 
                           const SizedBox(height: 4),
@@ -533,27 +521,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
 
                 Expanded(
-                  child: Card(
+                  child: GlassSurface(
+                    radius: 24,
+                    soft: true,
+                    margin: const EdgeInsets.all(4),
                     child: Padding(
                       padding: const EdgeInsets.all(18),
 
                       child: Column(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.event_available,
-                            color: Colors.green,
+                            color: context.glass.success,
                             size: 32,
                           ),
 
                           const SizedBox(height: 10),
 
-                          Text(
-                            "$upcomingTrips",
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
+                          Text("$upcomingTrips", style: GlassTheme.heading(22)),
 
                           const SizedBox(height: 4),
 
@@ -574,65 +559,66 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // -------------------------------------------------
             // PERSONAL INFORMATION
             // -------------------------------------------------
-            Card(
-              elevation: 2,
+            GlassSurface(
+              radius: 24,
+              soft: true,
+              margin: const EdgeInsets.all(4),
 
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
-              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                  children: [
+                    buildTile(Icons.email_outlined, "Email", email),
 
-              child: Column(
-                children: [
-                  buildTile(Icons.email_outlined, "Email", email),
+                    const Divider(height: 1),
 
-                  const Divider(height: 1),
+                    buildTile(Icons.phone, "Phone", phone),
 
-                  buildTile(Icons.phone, "Phone", phone),
+                    const Divider(height: 1),
 
-                  const Divider(height: 1),
+                    buildTile(Icons.location_city, "Home City", city),
 
-                  buildTile(Icons.location_city, "Home City", city),
+                    const Divider(height: 1),
 
-                  const Divider(height: 1),
+                    buildTile(
+                      Icons.favorite,
+                      "Favourite Destination",
+                      favouriteDestination,
+                    ),
 
-                  buildTile(
-                    Icons.favorite,
-                    "Favourite Destination",
-                    favouriteDestination,
-                  ),
+                    const Divider(height: 1),
 
-                  const Divider(height: 1),
+                    buildTile(Icons.language, "Languages", languages),
 
-                  buildTile(Icons.language, "Languages", languages),
+                    const Divider(height: 1),
 
-                  const Divider(height: 1),
+                    buildTile(
+                      Icons.travel_explore,
+                      "Travel Interests",
+                      travelInterests,
+                    ),
 
-                  buildTile(
-                    Icons.travel_explore,
-                    "Travel Interests",
-                    travelInterests,
-                  ),
+                    const Divider(height: 1),
 
-                  const Divider(height: 1),
+                    // -------------------------------------------------
+                    // HELP & SUPPORT
+                    // -------------------------------------------------
+                    buildTile(
+                      Icons.support_agent,
+                      "Help & Support",
+                      "Ask Dari, raise a ticket, safety and payments",
 
-                  // -------------------------------------------------
-                  // HELP & SUPPORT
-                  // -------------------------------------------------
-                  buildTile(
-                    Icons.support_agent,
-                    "Help & Support",
-                    "Ask Dari, raise a ticket, safety and payments",
-
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const HelpSupportScreen(),
-                        ),
-                      );
-                    },
-                  ),
-                ],
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const HelpSupportScreen(),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
               ),
             ),
 
@@ -641,26 +627,29 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // -------------------------------------------------
             // SAFE MODE
             // -------------------------------------------------
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
-              ),
+            GlassSurface(
+              radius: 24,
+              soft: true,
+              margin: const EdgeInsets.all(4),
 
-              child: ListTile(
-                leading: const Icon(Icons.shield, color: Colors.green),
+              child: Material(
+                type: MaterialType.transparency,
+                child: ListTile(
+                  leading: Icon(Icons.shield, color: context.glass.success),
 
-                title: const Text("Safe Mode"),
+                  title: const Text("Safe Mode"),
 
-                subtitle: const Text("Travel Safety Settings"),
+                  subtitle: const Text("Travel Safety Settings"),
 
-                trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+                  trailing: const Icon(Icons.arrow_forward_ios, size: 18),
 
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SafeModeScreen()),
-                  );
-                },
+                  onTap: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const SafeModeScreen()),
+                    );
+                  },
+                ),
               ),
             ),
 
@@ -669,60 +658,62 @@ class _ProfileScreenState extends State<ProfileScreen> {
             // -------------------------------------------------
             // OTHER SETTINGS
             // -------------------------------------------------
-            Card(
-              elevation: 2,
+            GlassSurface(
+              radius: 24,
+              soft: true,
+              margin: const EdgeInsets.all(4),
 
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
-              ),
+              child: Material(
+                type: MaterialType.transparency,
+                child: Column(
+                  children: [
+                    menuTile(
+                      Icons.workspace_premium,
+                      "Batasari Premium",
+                      subtitle:
+                          premium?.isPremium == true &&
+                              premium?.expiresAt != null
+                          ? "Active until ${premiumDate(premium!.expiresAt!)}"
+                          : "Message anyone, unlimited requests and more",
+                    ),
 
-              child: Column(
-                children: [
-                  menuTile(
-                    Icons.workspace_premium,
-                    "Batasari Premium",
-                    subtitle:
-                        premium?.isPremium == true && premium?.expiresAt != null
-                        ? "Active until ${premiumDate(premium!.expiresAt!)}"
-                        : "Message anyone, unlimited requests and more",
-                  ),
+                    const Divider(height: 1),
 
-                  const Divider(height: 1),
+                    menuTile(Icons.people, "Emergency Contacts"),
 
-                  menuTile(Icons.people, "Emergency Contacts"),
+                    const Divider(height: 1),
 
-                  const Divider(height: 1),
+                    menuTile(Icons.people_alt_outlined, "Saved Travellers"),
 
-                  menuTile(Icons.people_alt_outlined, "Saved Travellers"),
+                    const Divider(height: 1),
 
-                  const Divider(height: 1),
+                    menuTile(Icons.lock, "Privacy & Security"),
 
-                  menuTile(Icons.lock, "Privacy & Security"),
+                    const Divider(height: 1),
 
-                  const Divider(height: 1),
+                    menuTile(Icons.person_add_alt_1_outlined, "Invite friends"),
 
-                  menuTile(Icons.person_add_alt_1_outlined, "Invite friends"),
+                    const Divider(height: 1),
 
-                  const Divider(height: 1),
+                    menuTile(
+                      Icons.rate_review_outlined,
+                      "Send feedback",
+                      subtitle: "Tell us what to improve or add",
+                    ),
 
-                  menuTile(
-                    Icons.rate_review_outlined,
-                    "Send feedback",
-                    subtitle: "Tell us what to improve or add",
-                  ),
+                    const Divider(height: 1),
 
-                  const Divider(height: 1),
+                    menuTile(Icons.card_travel, "My Trips"),
 
-                  menuTile(Icons.card_travel, "My Trips"),
+                    const Divider(height: 1),
 
-                  const Divider(height: 1),
+                    menuTile(Icons.settings, "Settings"),
 
-                  menuTile(Icons.settings, "Settings"),
+                    const Divider(height: 1),
 
-                  const Divider(height: 1),
-
-                  menuTile(Icons.logout, "Logout", color: Colors.red),
-                ],
+                    menuTile(Icons.logout, "Logout", color: Colors.red),
+                  ],
+                ),
               ),
             ),
 
@@ -745,9 +736,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }) {
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: context.glass.chip,
+        backgroundColor: context.glass.skyWash,
 
-        child: Icon(icon, color: context.glass.brand),
+        child: Icon(icon, color: context.glass.sky),
       ),
 
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -787,21 +778,23 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget menuTile(
     IconData icon,
     String title, {
-    Color color = Colors.black,
+    Color? color,
     String? subtitle,
   }) {
+    final ink = color ?? context.glass.ink;
+
     return ListTile(
       leading: CircleAvatar(
         backgroundColor: color == Colors.red
-            ? Colors.red.shade50
+            ? context.glass.dangerWash
             : context.glass.chip,
 
-        child: Icon(icon, color: color),
+        child: Icon(icon, color: color == null ? context.glass.sky : ink),
       ),
 
       title: Text(
         title,
-        style: TextStyle(color: color, fontWeight: FontWeight.w500),
+        style: TextStyle(color: ink, fontWeight: FontWeight.w600),
       ),
 
       subtitle: subtitle == null
