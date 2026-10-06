@@ -1020,15 +1020,19 @@ class _HomePageState extends State<HomePage> {
                   child: Icon(icon, size: 20, color: fg),
                 ),
                 const SizedBox(height: 7),
-                Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: _g.ink,
+                // Shrinks a little rather than cut the word at a large
+                // text size.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    textAlign: TextAlign.center,
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: _g.ink,
+                    ),
                   ),
                 ),
               ],
