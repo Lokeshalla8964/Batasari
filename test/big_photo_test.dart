@@ -102,6 +102,31 @@ void main() {
     expect(find.text("Directions"), findsOneWidget);
   });
 
+  testWidgets("double-tap zooms in, and again zooms out", (tester) async {
+    await _openSheet(tester, _withPhoto);
+
+    await tester.tap(
+      find.bySemanticsLabel("Photo of Charminar. Tap to view full screen"),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    Future<void> doubleTap() async {
+      final at = tester.getCenter(find.byType(InteractiveViewer));
+      await tester.tapAt(at);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.tapAt(at);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    await doubleTap();
+    expect(find.byTooltip("Zoom out"), findsOneWidget);
+
+    await doubleTap();
+    expect(find.byTooltip("Zoom in"), findsOneWidget);
+  });
+
   testWidgets("swiping a photo down closes the viewer", (tester) async {
     await _openSheet(tester, _withPhoto);
 
