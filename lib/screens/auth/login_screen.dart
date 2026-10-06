@@ -288,7 +288,7 @@ class _LoginScreenState extends State<LoginScreen> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [context.glass.sky, Color(0xFF0B1F4B)],
+          colors: [Color(0xFF2563EB), Color(0xFF0B1F4B)],
         ),
       ),
       child: SafeArea(
@@ -385,8 +385,9 @@ class _LoginScreenState extends State<LoginScreen> {
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: context.glass.chip,
-                borderRadius: BorderRadius.circular(12),
+                color: context.glass.glass,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: context.glass.glassLine),
               ),
               child: Row(
                 children: [
@@ -602,17 +603,11 @@ class _LoginScreenState extends State<LoginScreen> {
         duration: const Duration(milliseconds: 150),
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 6,
-                    offset: const Offset(0, 1),
-                  ),
-                ]
-              : null,
+          gradient: selected ? context.glass.navyGlass : null,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected ? context.glass.navyBorder : Colors.transparent,
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -620,7 +615,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Icon(
               icon,
               size: 16,
-              color: selected ? context.glass.brand : context.glass.ink3,
+              color: selected ? context.glass.navyInk : context.glass.ink2,
             ),
             const SizedBox(width: 6),
             Text(
@@ -628,7 +623,7 @@ class _LoginScreenState extends State<LoginScreen> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: selected ? context.glass.ink : context.glass.ink3,
+                color: selected ? context.glass.navyInk : context.glass.ink2,
               ),
             ),
           ],

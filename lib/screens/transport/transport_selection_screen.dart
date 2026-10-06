@@ -644,7 +644,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [context.glass.skyWash, Colors.white],
+          colors: [context.glass.skyWash, context.glass.glass],
         ),
         borderRadius: BorderRadius.circular(20),
         border: Border.all(color: context.glass.sky.withValues(alpha: 0.22)),

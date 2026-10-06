@@ -609,7 +609,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [context.glass.brand, context.glass.sky],
+                      colors: [Color(0xFF021F4D), Color(0xFF2563EB)],
                     ),
                   ),
                 ),
@@ -1130,7 +1130,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [context.glass.brand, context.glass.sky],
+          colors: [Color(0xFF021F4D), Color(0xFF2563EB)],
         ),
         boxShadow: [
           BoxShadow(

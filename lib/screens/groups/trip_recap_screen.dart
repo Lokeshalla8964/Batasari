@@ -242,7 +242,7 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [context.glass.brand, Color(0xFF17458F)],
+            colors: [Color(0xFF021F4D), Color(0xFF17458F)],
           ),
         ),
         padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),

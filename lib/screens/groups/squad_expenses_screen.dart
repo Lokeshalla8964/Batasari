@@ -308,9 +308,12 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
   Widget _summary(double total, double perHead) {
     return Container(
       padding: const EdgeInsets.all(16),
+      // Plan glass: navy in both themes, so the white figures stay
+      // readable in dark mode too.
       decoration: BoxDecoration(
-        color: context.glass.brand,
-        borderRadius: BorderRadius.circular(16),
+        gradient: context.glass.planGlass,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color.fromRGBO(170, 198, 255, 0.45)),
       ),
       child: Row(
         children: [

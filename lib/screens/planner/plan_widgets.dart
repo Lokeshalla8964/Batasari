@@ -870,7 +870,7 @@ class PlanTotalBar extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         gradient: LinearGradient(
-          colors: [context.glass.brand, context.glass.sky],
+          colors: [Color(0xFF021F4D), Color(0xFF2563EB)],
         ),
         boxShadow: [
           BoxShadow(

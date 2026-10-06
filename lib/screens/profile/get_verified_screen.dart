@@ -132,8 +132,8 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             backgroundColor: context.glass.brand,
             child: Text(
               "$n",
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: context.glass.navyInk,
                 fontSize: 12,
                 fontWeight: FontWeight.w800,
               ),
