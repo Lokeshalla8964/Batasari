@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/block_service.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// The people you've blocked, with Unblock. Real rows from user_blocks -
 /// it replaced a Blocked Users screen that listed two invented people.
@@ -52,8 +52,12 @@ class _BlockedPeopleScreenState extends State<BlockedPeopleScreen> {
           ? const Center(child: CircularProgressIndicator())
           : people.isEmpty
           ? Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
+              // The same words, on a glass card.
+              child: GlassSurface(
+                radius: 24,
+                soft: true,
+                margin: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(22),
                 child: Text(
                   "You haven't blocked anyone.\n\nTo block someone, use the "
                   "menu on their trip, their join request, or in a squad's "

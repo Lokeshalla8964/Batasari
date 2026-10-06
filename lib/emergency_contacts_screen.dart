@@ -249,31 +249,15 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : contacts.isEmpty
-          ? Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.contact_phone_outlined,
-                      size: 48,
-                      color: context.glass.ink2,
-                    ),
-                    SizedBox(height: 12),
-                    Text(
-                      "No emergency contacts yet",
-                      style: GlassTheme.heading(18),
-                    ),
-                    SizedBox(height: 8),
-                    Text(
+          ? const Center(
+              child: SingleChildScrollView(
+                child: GlassEmpty(
+                  icon: Icons.contact_phone_outlined,
+                  title: "No emergency contacts yet",
+                  body:
                       "Add the people you'd want called if something goes "
                       "wrong on a trip. They're saved on this phone, so they "
                       "work even without signal.",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: context.glass.ink2, height: 1.45),
-                    ),
-                  ],
                 ),
               ),
             )

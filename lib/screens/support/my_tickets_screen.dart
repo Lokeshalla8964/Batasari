@@ -139,42 +139,14 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
   }
 
   Widget _empty() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.confirmation_number_outlined,
-              size: 56,
-              color: context.glass.ink3,
-            ),
-
-            const SizedBox(height: 14),
-
-            Text(
-              "No tickets yet",
-              style: GlassTheme.heading(
-                16.5,
-                weight: FontWeight.w800,
-                color: context.glass.ink,
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            Text(
+    return const Center(
+      child: SingleChildScrollView(
+        child: GlassEmpty(
+          icon: Icons.confirmation_number_outlined,
+          title: "No tickets yet",
+          body:
               "If something goes wrong on a trip, raise a ticket and "
               "our team will answer here.",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.5,
-                color: context.glass.ink2,
-              ),
-            ),
-          ],
         ),
       ),
     );
