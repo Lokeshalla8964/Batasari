@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../theme/glass_theme.dart';
 import 'glass_motion.dart';
+import 'glass_perf.dart';
 
 /// The ground of the whole app: three big soft lights drifting slowly
 /// behind every screen.
@@ -31,7 +32,9 @@ class _AuroraBackgroundState extends State<AuroraBackground> {
   void didChangeDependencies() {
     super.didChangeDependencies();
 
-    if (GlassMotion.reduced(context)) {
+    // Still on the web, as under reduced motion: every moving frame
+    // re-renders the whole page there.
+    if (GlassMotion.reduced(context) || GlassPerf.lite) {
       _timer?.cancel();
       _timer = null;
       _clock.stop();

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/glass_theme.dart';
 import 'glass_motion.dart';
+import 'glass_perf.dart';
 
 /// A PopupMenuButton whose menu is frosted glass and springs open.
 ///
@@ -141,10 +142,11 @@ class _GlassMenuRoute<T> extends PopupRoute<T> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(18),
         child: BackdropFilter(
+          enabled: !GlassPerf.lite,
           filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: g.glassStrong,
+              color: GlassPerf.lite ? g.barFill : g.glassStrong,
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: g.glassLine),
             ),

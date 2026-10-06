@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 
 import '../../theme/glass_theme.dart';
+import 'glass_perf.dart';
 import 'glass_motion.dart';
 
 /// One destination of the [GlassTabBar].
@@ -101,12 +102,14 @@ class _GlassTabBarState extends State<GlassTabBar>
           child: ClipRRect(
             borderRadius: BorderRadius.circular(28),
             child: BackdropFilter(
+              // No live blur on the website; the bar is more solid there.
+              enabled: !GlassPerf.lite,
               filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
               child: Container(
                 height: 70,
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
-                  color: g.glassStrong,
+                  color: GlassPerf.lite ? g.barFill : g.glassStrong,
                   borderRadius: BorderRadius.circular(28),
                   border: Border.all(color: g.glassLine),
                 ),
@@ -235,10 +238,11 @@ class GlassBarBackground extends StatelessWidget {
 
     return ClipRect(
       child: BackdropFilter(
+        enabled: !GlassPerf.lite,
         filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: g.glassStrong,
+            color: GlassPerf.lite ? g.barFill : g.glassStrong,
             border: Border(bottom: BorderSide(color: g.glassLine)),
           ),
         ),

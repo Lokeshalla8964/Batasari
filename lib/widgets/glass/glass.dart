@@ -10,6 +10,7 @@ export 'glass_effects.dart';
 export 'glass_empty.dart';
 export 'glass_menu.dart';
 export 'glass_motion.dart';
+export 'glass_perf.dart';
 export 'glass_surface.dart';
 export 'press_scale.dart';
 export 'rise.dart';

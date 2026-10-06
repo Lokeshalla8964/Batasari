@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../theme/glass_theme.dart';
 import 'glass_motion.dart';
+import 'glass_perf.dart';
 
 /// About 28 gold and orange petals falling for two to three and a half
 /// seconds - played when a join request is sent. It sits in the
@@ -223,7 +224,8 @@ class _SlowZoomState extends State<SlowZoom>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (GlassMotion.reduced(context)) {
+    // Still on the web: a drifting photo re-renders the page every frame.
+    if (GlassMotion.reduced(context) || GlassPerf.lite) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat(reverse: true);
@@ -276,7 +278,7 @@ class _GlowPulseState extends State<GlowPulse>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (GlassMotion.reduced(context)) {
+    if (GlassMotion.reduced(context) || GlassPerf.lite) {
       _c.stop();
     } else if (!_c.isAnimating) {
       _c.repeat(reverse: true);

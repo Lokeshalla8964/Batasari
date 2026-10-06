@@ -3,6 +3,7 @@ import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 
 import '../../theme/glass_theme.dart';
+import 'glass_perf.dart';
 
 /// A pane of glass: a see-through fill, a 1 px border, a thin light
 /// along the top inside edge, and a soft shadow outside it.
@@ -76,12 +77,17 @@ class GlassSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final g = context.glass;
     final r = borderRadius ?? BorderRadius.circular(radius);
+    final liveBlur = blur && !GlassPerf.lite;
+
+    // Without the blur (the website), a pane that floats over moving
+    // content is a little more solid instead.
+    final plain = blur && !liveBlur
+        ? (strong ? g.barFill : g.glassStrong)
+        : (strong ? g.glassStrong : g.glass);
 
     Widget pane = DecoratedBox(
       decoration: BoxDecoration(
-        color: gradient == null
-            ? (fill ?? (strong ? g.glassStrong : g.glass))
-            : null,
+        color: gradient == null ? (fill ?? plain) : null,
         gradient: gradient,
         borderRadius: r,
         border: Border.all(color: borderColor ?? g.glassLine),
@@ -119,7 +125,7 @@ class GlassSurface extends StatelessWidget {
       ),
     );
 
-    if (blur) {
+    if (liveBlur) {
       final s = sigma ?? (strong ? 28.0 : 22.0);
 
       pane = BackdropFilter(
@@ -260,7 +266,7 @@ class GlassPill extends StatelessWidget {
       child: Padding(padding: padding, child: child),
     );
 
-    if (blur) {
+    if (blur && !GlassPerf.lite) {
       pill = ClipRRect(
         borderRadius: r,
         child: BackdropFilter(

@@ -565,6 +565,11 @@ class GlassColors extends ThemeExtension<GlassColors> {
     ),
   ];
 
+  /// Bars, sheets and menus where there is no live blur (the website):
+  /// nearly solid, so content scrolling under them doesn't show through
+  /// sharp.
+  Color get barFill => groundSolid.withValues(alpha: 0.94);
+
   /// The navy glass as one colour, for selected things drawn with a
   /// plain fill; text on it is [navyInk].
   Color get navyFill => navyGlass.colors.first;

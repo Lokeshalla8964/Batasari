@@ -8,6 +8,7 @@ import '../../services/launch_service.dart';
 import '../../theme/glass_theme.dart';
 import '../large_photo_url.dart';
 import 'glass_motion.dart';
+import 'glass_perf.dart';
 
 /// A place's photo - or a guide's photos - full screen: pinch or
 /// double-tap to zoom, swipe sideways between photos, swipe down or
@@ -690,13 +691,18 @@ class DarkGlass extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Darker where there is no blur behind it (the website), so the
+    // words still read on a bright photo.
+    final tint = GlassPerf.lite
+        ? const Color(0x8C000000)
+        : const Color(0x61000000);
     final shape = circle
-        ? const ShapeDecoration(
-            color: Color(0x61000000),
+        ? ShapeDecoration(
+            color: tint,
             shape: CircleBorder(side: BorderSide(color: Color(0x33FFFFFF))),
           )
         : ShapeDecoration(
-            color: const Color(0x61000000),
+            color: tint,
             shape: StadiumBorder(
               side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
             ),
@@ -707,6 +713,7 @@ class DarkGlass extends StatelessWidget {
         shape: circle ? const CircleBorder() : const StadiumBorder(),
       ),
       child: BackdropFilter(
+        enabled: !GlassPerf.lite,
         filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
         child: DecoratedBox(
           decoration: shape,
