@@ -116,9 +116,9 @@ class PrivacySecurityScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text(
               heading,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
+              style: GlassTheme.heading(
+                16,
+                weight: FontWeight.w800,
                 color: context.glass.ink,
               ),
             ),

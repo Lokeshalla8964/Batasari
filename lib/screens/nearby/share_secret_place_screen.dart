@@ -5,7 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import '../../services/photo_picker_service.dart';
 import '../../services/secret_place_service.dart';
 import '../../services/user_location.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Share a place locals know - a viewpoint, a lake, a quiet waterfall -
 /// for travellers nearby to find. Shared from where it is: the place is
@@ -195,11 +195,11 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
             maxLength: 60,
             textCapitalization: TextCapitalization.words,
             onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: "Name of the place",
               hintText: "e.g. Sunset rock above Kotha Cheruvu",
               filled: true,
-              fillColor: Colors.white,
+              fillColor: context.glass.glass,
             ),
           ),
 
@@ -211,11 +211,11 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
             maxLines: 4,
             minLines: 2,
             textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
               labelText: "A few words (optional)",
               hintText: "How to get there, the best time to go...",
               filled: true,
-              fillColor: Colors.white,
+              fillColor: context.glass.glass,
             ),
           ),
 
@@ -240,7 +240,7 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
             runSpacing: 8,
             children: [
               for (final risk in SecretRisk.values)
-                FilterChip(
+                GlassChip(
                   label: Text(risk.label),
                   selected: _risks.contains(risk),
                   onSelected: (on) => setState(
@@ -268,20 +268,15 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
 
           const SizedBox(height: 16),
 
-          FilledButton(
+          GlassButton(
             onPressed: _ready ? _share : null,
-            style: FilledButton.styleFrom(
-              backgroundColor: context.glass.brand,
-              minimumSize: const Size.fromHeight(50),
-            ),
+            expand: true,
+            height: 50,
             child: _sharing
                 ? const SizedBox(
                     height: 20,
                     width: 20,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2,
-                      color: Colors.white,
-                    ),
+                    child: CircularProgressIndicator(strokeWidth: 2),
                   )
                 : const Text("Share place"),
           ),
@@ -294,10 +289,10 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
     final photo = _photo;
 
     return Material(
-      color: Colors.white,
+      color: context.glass.glass,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: context.glass.line),
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: context.glass.glassLine),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -362,13 +357,10 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
             context.glass.success,
           );
 
-    return Container(
+    return GlassSurface(
+      radius: 22,
+      soft: true,
       padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.glass.line),
-      ),
       child: Row(
         children: [
           _locating

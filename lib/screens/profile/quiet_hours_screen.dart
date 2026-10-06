@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/glass/glass.dart';
+
 class QuietHoursScreen extends StatefulWidget {
   const QuietHoursScreen({super.key});
 
@@ -81,8 +83,9 @@ class _QuietHoursScreenState extends State<QuietHoursScreen> {
                   leading: const Icon(Icons.nightlight_round),
                   title: const Text("Start Time"),
                   subtitle: Text(startTime.format(context)),
-                  trailing: ElevatedButton(
+                  trailing: GlassButton(
                     onPressed: quietHoursEnabled ? selectStartTime : null,
+                    tone: GlassTone.navy,
                     child: const Text("Change"),
                   ),
                 ),
@@ -91,8 +94,9 @@ class _QuietHoursScreenState extends State<QuietHoursScreen> {
                   leading: const Icon(Icons.wb_sunny_outlined),
                   title: const Text("End Time"),
                   subtitle: Text(endTime.format(context)),
-                  trailing: ElevatedButton(
+                  trailing: GlassButton(
                     onPressed: quietHoursEnabled ? selectEndTime : null,
+                    tone: GlassTone.navy,
                     child: const Text("Change"),
                   ),
                 ),
@@ -152,7 +156,7 @@ class _QuietHoursScreenState extends State<QuietHoursScreen> {
 
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton.icon(
+            child: GlassButton.icon(
               onPressed: () {
                 // These settings live in setState only - they are
                 // gone when the screen closes. Saying "saved
@@ -170,9 +174,6 @@ class _QuietHoursScreenState extends State<QuietHoursScreen> {
               },
               icon: const Icon(Icons.save),
               label: const Text("Save Settings"),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-              ),
             ),
           ),
         ],

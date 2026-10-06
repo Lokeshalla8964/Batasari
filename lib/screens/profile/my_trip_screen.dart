@@ -6,7 +6,7 @@ import '../../services/companion_trip_service.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../explore/companion_trip_detail_screen.dart';
 import '../explore/create_companion_trip_screen.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Your trips: the ones you posted and the ones you asked to join.
 ///
@@ -83,11 +83,19 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: const Text("My trips"),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: "Upcoming"),
-              Tab(text: "Past"),
-            ],
+          // The same two tabs on a glass track, driven by the same
+          // DefaultTabController.
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(66),
+            child: Builder(
+              builder: (context) => Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                child: SlidingSegment(
+                  controller: DefaultTabController.of(context),
+                  labels: const ["Upcoming", "Past"],
+                ),
+              ),
+            ),
           ),
         ),
         body: !AuthService.isSignedIn
@@ -134,7 +142,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
                         "you, or ask to join someone else's."
                   : "Trips you've been on will be kept here.",
               action: upcoming
-                  ? ElevatedButton.icon(
+                  ? GlassButton.icon(
                       onPressed: _post,
                       icon: const Icon(Icons.add, size: 18),
                       label: const Text("Post a trip"),
@@ -184,9 +192,9 @@ class _Heading extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Text(
         text,
-        style: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w800,
+        style: GlassTheme.heading(
+          17,
+          weight: FontWeight.w800,
           color: context.glass.ink,
         ),
       ),
@@ -209,31 +217,7 @@ class _Message extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 48, color: context.glass.brand),
-          const SizedBox(height: 14),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: context.glass.ink,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: context.glass.ink2, height: 1.45),
-          ),
-          if (action != null) ...[const SizedBox(height: 18), action!],
-        ],
-      ),
-    );
+    // A glass card, the icon in a quiet rounded square.
+    return GlassEmpty(icon: icon, title: title, body: body, action: action);
   }
 }

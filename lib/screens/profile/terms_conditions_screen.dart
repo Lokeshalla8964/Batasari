@@ -16,10 +16,7 @@ class TermsConditionsScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              title,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            ),
+            Text(title, style: GlassTheme.heading(18)),
             const SizedBox(height: 10),
             Text(content, style: const TextStyle(fontSize: 15, height: 1.5)),
           ],

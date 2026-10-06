@@ -4,7 +4,7 @@ import '../../services/auth_service.dart';
 import '../home/home_screen.dart';
 import '../splash/splash_screen.dart';
 import '../../routing/app_routes.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Asks a brand-new account for the details the rest of the app needs.
 ///
@@ -185,9 +185,9 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 "Almost there",
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+                style: GlassTheme.heading(28, weight: FontWeight.w800),
               ),
 
               const SizedBox(height: 8),
@@ -279,32 +279,15 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
               SizedBox(
                 width: double.infinity,
                 height: 52,
-                child: ElevatedButton(
+                child: GlassButton(
                   onPressed: isSaving ? null : _save,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: context.glass.brand,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
                   child: isSaving
                       ? const SizedBox(
                           width: 20,
                           height: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.5,
-                            color: Colors.white,
-                          ),
+                          child: CircularProgressIndicator(strokeWidth: 2.5),
                         )
-                      : const Text(
-                          "Continue",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
+                      : Text("Continue"),
                 ),
               ),
 

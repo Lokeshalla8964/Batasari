@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/support_service.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// The other half of the support system.
 ///
@@ -84,13 +84,10 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
         _load();
       },
       borderRadius: BorderRadius.circular(18),
-      child: Container(
+      child: GlassSurface(
+        radius: 24,
+        soft: true,
         padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: context.glass.line),
-        ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -158,9 +155,9 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
 
             Text(
               "No tickets yet",
-              style: TextStyle(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w800,
+              style: GlassTheme.heading(
+                16.5,
+                weight: FontWeight.w800,
                 color: context.glass.ink,
               ),
             ),
@@ -281,9 +278,9 @@ class _TicketThreadState extends State<_TicketThread> {
                     children: [
                       Text(
                         widget.ticket["subject"]?.toString() ?? "",
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
+                        style: GlassTheme.heading(
+                          18,
+                          weight: FontWeight.w800,
                           color: context.glass.ink,
                         ),
                       ),
@@ -340,8 +337,8 @@ class _TicketThreadState extends State<_TicketThread> {
               10 + MediaQuery.of(context).padding.bottom,
             ),
             decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: context.glass.line)),
+              color: context.glass.glassStrong,
+              border: Border(top: BorderSide(color: context.glass.glassLine)),
             ),
             child: Row(
               children: [
@@ -362,20 +359,15 @@ class _TicketThreadState extends State<_TicketThread> {
                 SizedBox(
                   height: 48,
                   width: 48,
-                  child: ElevatedButton(
+                  child: GlassButton(
                     onPressed: sending ? null : _send,
-                    style: ElevatedButton.styleFrom(
-                      padding: EdgeInsets.zero,
-                      minimumSize: const Size(48, 48),
-                    ),
+                    padding: EdgeInsets.zero,
+                    radius: 24,
                     child: sending
                         ? const SizedBox(
                             height: 18,
                             width: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
+                            child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.arrow_upward, size: 20),
                   ),

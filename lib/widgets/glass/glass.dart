@@ -13,5 +13,6 @@ export 'glass_motion.dart';
 export 'glass_surface.dart';
 export 'press_scale.dart';
 export 'rise.dart';
+export 'size_reporter.dart';
 export 'sliding_segment.dart';
 export 'glass_tab_bar.dart';

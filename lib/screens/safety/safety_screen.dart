@@ -58,9 +58,9 @@ class SafetyScreen extends StatelessWidget {
                     Expanded(
                       child: Text(
                         "In an emergency",
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
+                        style: GlassTheme.heading(
+                          16,
+                          weight: FontWeight.w800,
                           color: context.glass.ink,
                         ),
                       ),
@@ -84,11 +84,9 @@ class SafetyScreen extends StatelessWidget {
 
                 SizedBox(
                   width: double.infinity,
-                  child: ElevatedButton.icon(
+                  child: GlassButton.icon(
                     onPressed: () => LaunchService.call("112"),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: context.glass.danger,
-                    ),
+                    tone: GlassTone.danger,
                     icon: const Icon(Icons.call, size: 18),
                     label: const Text("Call 112"),
                   ),
@@ -101,9 +99,9 @@ class SafetyScreen extends StatelessWidget {
 
           Text(
             "Before you travel",
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
+            style: GlassTheme.heading(
+              20,
+              weight: FontWeight.w800,
               color: context.glass.ink,
             ),
           ),

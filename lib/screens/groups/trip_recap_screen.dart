@@ -7,7 +7,7 @@ import 'package:flutter/rendering.dart';
 import '../../models/squad_model.dart';
 import '../../services/share_service.dart';
 import '../../services/squad_service.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// A card of the trip, made to be shared.
 ///
@@ -210,8 +210,9 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
 
                 SizedBox(
                   height: 50,
-                  child: ElevatedButton.icon(
+                  child: GlassButton.icon(
                     onPressed: _sharing ? null : () => _share(),
+                    tone: GlassTone.navy,
                     icon: _sharing
                         ? const SizedBox(
                             width: 18,
@@ -288,11 +289,11 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
               destination,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: GlassTheme.heading(
+                34,
+                weight: FontWeight.w800,
                 color: Colors.white,
-                fontSize: 34,
                 height: 1.05,
-                fontWeight: FontWeight.w800,
               ),
             ),
             if (squad.fromCity != null) ...[
@@ -383,10 +384,10 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
         children: [
           Text(
             value,
-            style: const TextStyle(
+            style: GlassTheme.heading(
+              22,
+              weight: FontWeight.w800,
               color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
             ),
           ),
           Text(

@@ -9,7 +9,7 @@ import '../../services/squad_service.dart';
 import '../premium/premium_upsell_dialog.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/count_picker.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   const CreateGroupScreen({
@@ -261,10 +261,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               // ============================================================
               // PRIVACY
               // ============================================================
-              const Text(
-                'Privacy',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
+              Text('Privacy', style: GlassTheme.heading(18)),
 
               const SizedBox(height: 8),
 
@@ -389,7 +386,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               SizedBox(
                 width: double.infinity,
                 height: 55,
-                child: ElevatedButton(
+                child: GlassButton(
                   onPressed: saving ? null : _createGroup,
                   child: saving
                       ? const SizedBox(
@@ -397,10 +394,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                           height: 22,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text(
-                          'Create Squad',
-                          style: TextStyle(fontSize: 18),
-                        ),
+                      : const Text('Create Squad'),
                 ),
               ),
             ],

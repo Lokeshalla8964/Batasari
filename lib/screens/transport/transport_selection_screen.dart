@@ -8,7 +8,7 @@ import '../../services/premium_gate.dart';
 import '../../services/transport_service.dart';
 import '../../widgets/demo_data_notice.dart';
 import 'compare_transport_screen.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 class TransportSelectionScreen extends StatefulWidget {
   // ============================================================
@@ -428,42 +428,20 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             // here went nowhere.
             // ========================================================
             if (compareMode)
-              Container(
+              GlassSurface(
+                radius: 0,
+                soft: true,
                 padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  boxShadow: [
-                    BoxShadow(
-                      blurRadius: 12,
-                      offset: const Offset(0, -3),
-                      color: Colors.black.withValues(alpha: 0.06),
-                    ),
-                  ],
-                ),
                 child: SizedBox(
                   width: double.infinity,
                   height: 55,
-                  child: ElevatedButton.icon(
+                  child: GlassButton.icon(
                     onPressed: compareSelection.length >= 2
                         ? _openCompare
                         : null,
+                    tone: GlassTone.navy,
                     icon: const Icon(Icons.compare_arrows),
-                    label: Text(
-                      "Compare (${compareSelection.length})",
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: context.glass.brand,
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: context.glass.line,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
+                    label: Text("Compare (${compareSelection.length})"),
                   ),
                 ),
               ),
@@ -498,31 +476,16 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
     if (errorMessage != null) {
       return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(25),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.error_outline, size: 50, color: Colors.red),
-
-              const SizedBox(height: 12),
-
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                child: Text(
-                  errorMessage!,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 12.5, height: 1.5),
-                ),
-              ),
-
-              const SizedBox(height: 15),
-
-              ElevatedButton(
-                onPressed: _loadTransportOptions,
-                child: const Text("Try Again"),
-              ),
-            ],
+        child: SingleChildScrollView(
+          child: GlassEmpty(
+            icon: Icons.error_outline,
+            iconColor: context.glass.danger,
+            body: errorMessage!,
+            action: GlassButton(
+              onPressed: _loadTransportOptions,
+              tone: GlassTone.navy,
+              child: const Text("Try Again"),
+            ),
           ),
         ),
       );
@@ -552,7 +515,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
               "Bus" => "buses",
               _ => "options",
             }}",
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            style: GlassTheme.heading(18, weight: FontWeight.w800),
           ),
 
           const SizedBox(height: 12),
@@ -609,7 +572,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   Widget _filterChip(String label, int count) {
     final selected = operatorFilter == label;
 
-    return ChoiceChip(
+    return GlassChip(
       label: Text(
         "$label ($count)",
         style: TextStyle(
@@ -619,12 +582,6 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
         ),
       ),
       selected: selected,
-      showCheckmark: false,
-      selectedColor: context.glass.brand,
-      backgroundColor: Colors.white,
-      side: BorderSide(
-        color: selected ? context.glass.brand : context.glass.line,
-      ),
       onSelected: (_) {
         setState(() {
           operatorFilter = label;
@@ -703,10 +660,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
               Expanded(
                 child: Text(
                   widget.fromCity,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: GlassTheme.heading(17, weight: FontWeight.w800),
                 ),
               ),
             ],
@@ -729,10 +683,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
               Expanded(
                 child: Text(
                   widget.destination,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: GlassTheme.heading(17, weight: FontWeight.w800),
                 ),
               ),
             ],
@@ -740,12 +691,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
           const SizedBox(height: 15),
 
-          Container(
+          GlassSurface(
+            radius: 18,
+            soft: true,
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(12),
-            ),
             child: Row(
               children: [
                 Icon(
@@ -802,10 +751,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             children: [
               Text(
                 widget.transportType,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: GlassTheme.heading(20, weight: FontWeight.w800),
               ),
 
               const SizedBox(height: 3),
@@ -826,14 +772,11 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   // ============================================================
 
   Widget _buildPassengerSummary() {
-    return Container(
+    return GlassSurface(
       width: double.infinity,
+      radius: 22,
+      soft: true,
       padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.glass.line),
-      ),
       child: Row(
         children: [
           Container(
@@ -973,10 +916,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                   children: [
                     Text(
                       transport.operatorName,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: GlassTheme.heading(16, weight: FontWeight.w800),
                     ),
 
                     const SizedBox(height: 4),
@@ -1106,9 +1046,9 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                 transport.price <= 0
                     ? "Price later"
                     : "₹${transport.price.round()}",
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                style: GlassTheme.heading(
+                  16,
+                  weight: FontWeight.w800,
                   color: context.glass.brand,
                 ),
               ),
@@ -1178,24 +1118,11 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             SizedBox(
               width: double.infinity,
               height: 46,
-              child: ElevatedButton.icon(
+              child: GlassButton.icon(
                 onPressed: () => _openProviderBooking(transport),
+                tone: GlassTone.navy,
                 icon: const Icon(Icons.open_in_new, size: 16),
-                label: Text(
-                  _bookLabel(transport),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: context.glass.brand,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
+                label: Text(_bookLabel(transport)),
               ),
             ),
           ],
@@ -1246,14 +1173,11 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   /// options found" and left the user staring at it with nothing to
   /// do, so it now names the likely reason and offers the way out.
   Widget _buildNoBusDataState() {
-    return Container(
+    return GlassSurface(
       width: double.infinity,
+      radius: 24,
+      soft: true,
       padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.glass.line),
-      ),
       child: Column(
         children: [
           Icon(
@@ -1266,9 +1190,9 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
           Text(
             "We don't have live bus fares",
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
+            style: GlassTheme.heading(
+              16,
+              weight: FontWeight.w800,
               color: context.glass.ink,
             ),
           ),
@@ -1293,7 +1217,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
           SizedBox(
             width: double.infinity,
             height: 46,
-            child: ElevatedButton.icon(
+            child: GlassButton.icon(
               onPressed: () {
                 BookBusSheet.show(
                   context,
@@ -1326,53 +1250,21 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
       return _buildNoBusDataState();
     }
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.glass.line),
-      ),
-      child: Column(
-        children: [
-          Icon(Icons.search_off, size: 45, color: context.glass.ink3),
-
-          const SizedBox(height: 12),
-
-          Text(
-            "No $mode on this route",
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: context.glass.ink,
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          Text(
-            "${widget.destination} may not be served by $mode from "
-            "${widget.fromCity}. Bus and train cover more routes.",
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12.5,
-              height: 1.5,
-              color: context.glass.ink2,
-            ),
-          ),
-
-          const SizedBox(height: 16),
-
-          SizedBox(
-            height: 46,
-            child: ElevatedButton.icon(
-              onPressed: () => Navigator.pop(context),
-              icon: const Icon(Icons.swap_horiz, size: 18),
-              label: const Text("Choose another way to travel"),
-            ),
-          ),
-        ],
+    return GlassEmpty(
+      margin: EdgeInsets.zero,
+      icon: Icons.search_off,
+      title: "No $mode on this route",
+      body:
+          "${widget.destination} may not be served by $mode from "
+          "${widget.fromCity}. Bus and train cover more routes.",
+      action: SizedBox(
+        height: 46,
+        child: GlassButton.icon(
+          onPressed: () => Navigator.pop(context),
+          tone: GlassTone.quiet,
+          icon: const Icon(Icons.swap_horiz, size: 18),
+          label: const Text("Choose another way to travel"),
+        ),
       ),
     );
   }

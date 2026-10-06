@@ -7,7 +7,7 @@ import 'package:flutter/rendering.dart';
 import '../../models/trip_estimate.dart';
 import '../../services/share_service.dart';
 import 'plan_widgets.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Everything the share card shows.
 class PlanShareData {
@@ -150,9 +150,9 @@ class _PlanShareSheetState extends State<PlanShareSheet> {
             const SizedBox(height: 16),
             Text(
               "Share your plan",
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
+              style: GlassTheme.heading(
+                19,
+                weight: FontWeight.w800,
                 color: context.glass.ink,
               ),
             ),
@@ -174,8 +174,9 @@ class _PlanShareSheetState extends State<PlanShareSheet> {
             const SizedBox(height: 18),
             SizedBox(
               height: 50,
-              child: ElevatedButton.icon(
+              child: GlassButton.icon(
                 onPressed: _busy ? null : () => _sharePicture(),
+                tone: GlassTone.navy,
                 icon: _busy
                     ? const SizedBox(
                         width: 18,
@@ -286,11 +287,11 @@ class PlanShareCard extends StatelessWidget {
                     "${data.from} → ${data.to}",
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      height: 1.15,
-                      fontWeight: FontWeight.w800,
+                    style: GlassTheme.heading(
+                      22,
+                      weight: FontWeight.w800,
                       color: Colors.white,
+                      height: 1.15,
                     ),
                   ),
                 ),
@@ -368,9 +369,9 @@ class PlanShareCard extends StatelessWidget {
                   children: [
                     Text(
                       formatRupees(data.perPerson),
-                      style: const TextStyle(
-                        fontSize: 30,
-                        fontWeight: FontWeight.w800,
+                      style: GlassTheme.heading(
+                        30,
+                        weight: FontWeight.w800,
                         color: Color(0xFFFBBF24),
                       ),
                     ),

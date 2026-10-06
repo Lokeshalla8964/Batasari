@@ -298,34 +298,14 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
       if (widget.otherResults) return const SizedBox.shrink();
 
       return Padding(
-        padding: widget.padding.add(const EdgeInsets.only(top: 34)),
-        child: Center(
-          child: Column(
-            children: [
-              Icon(Icons.search_off, size: 52, color: context.glass.ink3),
-              const SizedBox(height: 12),
-              Text(
-                "Nothing matches \"$q\"",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: context.glass.ink,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                "Try the name of a city, a state or a sight, like "
-                "\"Goa\", \"Ooty\" or \"Charminar\".",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.5,
-                  color: context.glass.ink2,
-                ),
-              ),
-            ],
-          ),
+        padding: widget.padding.add(const EdgeInsets.only(top: 14)),
+        child: GlassEmpty(
+          margin: EdgeInsets.zero,
+          icon: Icons.search_off,
+          title: "Nothing matches \"$q\"",
+          body:
+              "Try the name of a city, a state or a sight, like "
+              "\"Goa\", \"Ooty\" or \"Charminar\".",
         ),
       );
     }

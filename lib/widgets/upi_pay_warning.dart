@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../theme/glass_theme.dart';
+import 'glass/glass.dart';
 
 /// The warning before paying another traveller by UPI - shown every
 /// time, wherever the app opens a UPI app with someone else's ID.
@@ -91,7 +91,7 @@ Future<bool> confirmUpiPayment(
           onPressed: () => Navigator.pop(dialogContext, false),
           child: const Text("Cancel"),
         ),
-        ElevatedButton(
+        GlassButton(
           onPressed: () => Navigator.pop(dialogContext, true),
           child: Text("I trust them, pay $rupees"),
         ),

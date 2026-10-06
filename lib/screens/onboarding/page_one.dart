@@ -21,7 +21,7 @@ class PageOne extends StatelessWidget {
             Text(
               "Find Travel Partners",
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+              style: GlassTheme.heading(28),
             ),
             SizedBox(height: 15),
             Text(

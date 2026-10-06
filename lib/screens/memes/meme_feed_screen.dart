@@ -8,7 +8,7 @@ import '../../services/share_service.dart';
 import '../../widgets/network_photo.dart';
 import 'create_post_screen.dart';
 import '../../widgets/block_person.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// A scrollable feed of travel humour.
 ///
@@ -415,10 +415,11 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
         ),
       ),
 
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: GlassButton(
         onPressed: _openCreatePost,
-        backgroundColor: const Color(0xFFBE185D),
-        child: const Icon(Icons.add, color: Colors.white),
+        padding: EdgeInsets.zero,
+        radius: 20,
+        child: const Icon(Icons.add),
       ),
 
       body: _buildFeedList(),
@@ -473,9 +474,9 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
 
             const SizedBox(height: 14),
 
-            const Text(
+            Text(
               "No posts yet",
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+              style: GlassTheme.heading(17, weight: FontWeight.w800),
             ),
 
             const SizedBox(height: 8),
@@ -493,18 +494,10 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
 
             const SizedBox(height: 18),
 
-            ElevatedButton.icon(
+            GlassButton.icon(
               onPressed: _openCreatePost,
               icon: const Icon(Icons.add_a_photo_outlined, size: 18),
               label: const Text("Add the first post"),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFBE185D),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 12,
-                ),
-              ),
             ),
           ],
         ),
@@ -515,14 +508,10 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
   Widget _memeCard(TravelMeme meme) {
     final isLiked = liked.contains(meme.id);
 
-    return Container(
+    return GlassSurface(
+      radius: 24,
+      soft: true,
       margin: const EdgeInsets.only(bottom: 18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: context.glass.line),
-      ),
-      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -643,7 +632,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                     ),
 
                   if (_isMine(meme))
-                    PopupMenuButton<String>(
+                    GlassMenu<String>(
                       tooltip: "Your post",
                       icon: Icon(Icons.more_horiz, color: context.glass.ink2),
                       onSelected: (value) {
@@ -679,7 +668,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                     )
                   else if (meme.authorId != null)
                     // Someone else's post: report it, or block them.
-                    PopupMenuButton<String>(
+                    GlassMenu<String>(
                       tooltip: "More",
                       icon: Icon(Icons.more_horiz, color: context.glass.ink2),
                       onSelected: (value) {

@@ -6,7 +6,7 @@ import '../../services/companion_trip_service.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../../widgets/demo_data_notice.dart';
 import '../explore/companion_trip_detail_screen.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Side-by-side comparison of 2-5 transport options.
 ///
@@ -104,10 +104,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
         title: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Text(
-              "Compare",
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
+            Text("Compare", style: GlassTheme.heading(17)),
 
             const SizedBox(height: 2),
 
@@ -247,21 +244,10 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
         ? _cheapestIndex()
         : -1;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.glass.line),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+    return GlassSurface(
+      radius: 24,
+      soft: true,
       padding: const EdgeInsets.all(12),
-
       child: Table(
         defaultVerticalAlignment: TableCellVerticalAlignment.middle,
         columnWidths: {
@@ -446,9 +432,9 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
       children: [
         Text(
           "₹${option.price.round()}",
-          style: TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.w900,
+          style: GlassTheme.heading(
+            16,
+            weight: FontWeight.w800,
             color: best ? context.glass.success : context.glass.ink,
           ),
         ),
@@ -490,18 +476,9 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
   Widget _bookButton(int optionIndex) {
     return SizedBox(
       height: 40,
-      child: ElevatedButton(
+      child: GlassButton(
         onPressed: () => Navigator.pop(context, optionIndex),
-        style: ElevatedButton.styleFrom(
-          backgroundColor: context.glass.sky,
-          foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(11),
-          ),
-        ),
-
+        tone: GlassTone.navy,
         child: FittedBox(
           fit: BoxFit.scaleDown,
           child: Row(
@@ -511,10 +488,6 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
                 _kind == "Option"
                     ? "Choose this"
                     : "Book this ${_kind.toLowerCase()}",
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                ),
               ),
 
               const SizedBox(width: 4),

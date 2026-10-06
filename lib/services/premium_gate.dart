@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/premium/premium_checkout_screen.dart';
 import 'auth_service.dart';
-import '../theme/glass_theme.dart';
+import '../widgets/glass/glass.dart';
 
 /// One place that decides what a free account may and may not do.
 ///
@@ -111,10 +111,7 @@ class PremiumGate {
 
               Text(
                 "Premium unlocks $feature",
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: GlassTheme.heading(20, weight: FontWeight.w800),
               ),
 
               const SizedBox(height: 8),
@@ -133,7 +130,7 @@ class PremiumGate {
               SizedBox(
                 width: double.infinity,
                 height: 52,
-                child: ElevatedButton(
+                child: GlassButton(
                   onPressed: () {
                     Navigator.pop(sheetContext);
 
@@ -144,21 +141,7 @@ class PremiumGate {
                       ),
                     );
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: context.glass.brand,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text(
-                    "See Premium",
-                    style: TextStyle(
-                      fontSize: 15.5,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
+                  child: const Text("See Premium"),
                 ),
               ),
 

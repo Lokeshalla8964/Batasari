@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../services/premium_gate.dart';
 import '../../services/support_service.dart';
 import '../profile/help_support_screen.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 class _ChatMessage {
   final String text;
@@ -238,10 +238,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  "Dari",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
+                Text("Dari", style: GlassTheme.heading(16)),
                 Text(
                   "Batasari's travel assistant",
                   style: TextStyle(
@@ -294,14 +291,9 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         itemBuilder: (context, i) {
           final q = _suggestions[i];
 
-          return ActionChip(
+          return GlassChip(
             label: Text(q, style: const TextStyle(fontSize: 12.5)),
-            onPressed: () => _askSuggested(q),
-            backgroundColor: Colors.white,
-            side: BorderSide(color: context.glass.line),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
+            onTap: () => _askSuggested(q),
           );
         },
       ),
@@ -374,7 +366,10 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   Widget _buildInput() {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      color: Colors.white,
+      decoration: BoxDecoration(
+        color: context.glass.glassStrong,
+        border: Border(top: BorderSide(color: context.glass.glassLine)),
+      ),
       child: Row(
         children: [
           Expanded(
@@ -398,13 +393,12 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
           const SizedBox(width: 8),
 
-          CircleAvatar(
+          GlassButton(
+            onPressed: _isProcessing ? null : _send,
+            small: true,
             radius: 22,
-            backgroundColor: context.glass.brand,
-            child: IconButton(
-              onPressed: _isProcessing ? null : _send,
-              icon: const Icon(Icons.send, color: Colors.white, size: 19),
-            ),
+            padding: EdgeInsets.zero,
+            child: const Icon(Icons.send, size: 19),
           ),
         ],
       ),

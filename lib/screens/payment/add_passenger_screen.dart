@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/passenger_model.dart';
 import '../../services/passenger_service.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 class AddPassengerScreen extends StatefulWidget {
   /// The transport this passenger is travelling by. Decides which
@@ -277,7 +277,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
       hintText: hint,
       prefixIcon: Icon(icon),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: context.glass.glass,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -413,15 +413,11 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
 
     return Padding(
       padding: const EdgeInsets.only(top: 25),
-      child: Container(
+      child: GlassSurface(
         width: double.infinity,
+        radius: 24,
+        soft: true,
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: context.glass.line),
-        ),
-
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -543,10 +539,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          title,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-        ),
+        Text(title, style: GlassTheme.heading(18, weight: FontWeight.w800)),
 
         const SizedBox(height: 6),
 
@@ -593,7 +586,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
               spacing: 8,
               runSpacing: 8,
               children: options.map((option) {
-                return ChoiceChip(
+                return GlassChip(
                   label: Text(option, style: const TextStyle(fontSize: 12)),
                   selected: value == option,
                   onSelected: (_) {
@@ -1018,14 +1011,11 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                 // ========================================================
                 // HEADER
                 // ========================================================
-                Container(
+                GlassSurface(
                   width: double.infinity,
+                  radius: 24,
+                  soft: true,
                   padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: context.glass.line),
-                  ),
                   child: Column(
                     children: [
                       Container(
@@ -1048,10 +1038,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                         isEditing
                             ? "Update passenger details"
                             : "Add passenger details",
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                        ),
+                        style: GlassTheme.heading(20, weight: FontWeight.w800),
                       ),
 
                       const SizedBox(height: 6),
@@ -1095,9 +1082,9 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                 // ========================================================
                 // PERSONAL DETAILS
                 // ========================================================
-                const Text(
+                Text(
                   "Personal Details",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  style: GlassTheme.heading(18, weight: FontWeight.w800),
                 ),
 
                 const SizedBox(height: 6),
@@ -1162,9 +1149,9 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                 // ========================================================
                 // CONTACT DETAILS
                 // ========================================================
-                const Text(
+                Text(
                   "Contact Details",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  style: GlassTheme.heading(18, weight: FontWeight.w800),
                 ),
 
                 const SizedBox(height: 6),
@@ -1244,12 +1231,9 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                 // ========================================================
                 // SAVE FOR FUTURE
                 // ========================================================
-                Container(
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(15),
-                    border: Border.all(color: context.glass.line),
-                  ),
+                GlassSurface(
+                  radius: 22,
+                  soft: true,
                   child: CheckboxListTile(
                     value: savePassenger,
                     contentPadding: const EdgeInsets.symmetric(
@@ -1327,25 +1311,13 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                 SizedBox(
                   width: double.infinity,
                   height: 56,
-                  child: ElevatedButton.icon(
+                  child: GlassButton.icon(
                     onPressed: savePassengerDetails,
                     icon: Icon(
                       isEditing ? Icons.check : Icons.person_add_alt_1,
                     ),
                     label: Text(
                       isEditing ? "Update Passenger" : "Save Passenger",
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: context.glass.brand,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
                     ),
                   ),
                 ),

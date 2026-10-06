@@ -100,9 +100,9 @@ class PlanSection extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
+                      style: GlassTheme.heading(
+                        17,
+                        weight: FontWeight.w800,
                         color: context.glass.ink,
                       ),
                     ),
@@ -490,9 +490,9 @@ class WayOptionCard extends StatelessWidget {
                       const SizedBox(height: 5),
                       Text(
                         value ?? "—",
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w800,
+                        style: GlassTheme.heading(
+                          17,
+                          weight: FontWeight.w800,
                           color: value == null
                               ? context.glass.ink2
                               : context.glass.ink,
@@ -911,9 +911,9 @@ class PlanTotalBar extends StatelessWidget {
                             alignment: Alignment.centerLeft,
                             child: AnimatedRupees(
                               perPerson,
-                              style: const TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.w800,
+                              style: GlassTheme.heading(
+                                21,
+                                weight: FontWeight.w800,
                                 color: Colors.white,
                               ),
                             ),
@@ -1001,9 +1001,9 @@ class AmountStepper extends StatelessWidget {
             child: Text(
               formatRupees(value),
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
+              style: GlassTheme.heading(
+                16,
+                weight: FontWeight.w800,
                 color: context.glass.ink,
               ),
             ),

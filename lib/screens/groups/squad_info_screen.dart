@@ -8,7 +8,7 @@ import '../../services/support_service.dart';
 import 'squad_expenses_screen.dart';
 import 'trip_recap_screen.dart';
 import '../../widgets/block_person.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Everything about one squad: who is in it, how to get people in,
 /// and how to get out.
@@ -318,9 +318,9 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
                       child: Text(
                         _squad.name,
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
+                        style: GlassTheme.heading(
+                          21,
+                          weight: FontWeight.w800,
                           color: context.glass.ink,
                         ),
                       ),
@@ -415,10 +415,9 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
                             Expanded(
                               child: SelectableText(
                                 _squad.inviteCode,
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 4,
+                                style: GlassTheme.heading(
+                                  24,
+                                  weight: FontWeight.w800,
                                   color: context.glass.ink,
                                 ),
                               ),
@@ -433,8 +432,9 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
                         const SizedBox(height: 8),
                         SizedBox(
                           width: double.infinity,
-                          child: ElevatedButton.icon(
+                          child: GlassButton.icon(
                             onPressed: _shareInvite,
+                            tone: GlassTone.navy,
                             icon: const Icon(Icons.share, size: 18),
                             label: const Text("Share invite"),
                           ),
@@ -551,7 +551,7 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
                             ? (m.isOwner && !_squad.isDirect
                                   ? Icon(Icons.star, color: context.glass.gold)
                                   : null)
-                            : PopupMenuButton<String>(
+                            : GlassMenu<String>(
                                 tooltip: "More",
                                 icon: m.isOwner && !_squad.isDirect
                                     ? Icon(
@@ -643,15 +643,7 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
   }
 
   Widget _card(Widget child) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.glass.line),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: child,
-    );
+    return GlassSurface(radius: 22, soft: true, child: child);
   }
 }
 

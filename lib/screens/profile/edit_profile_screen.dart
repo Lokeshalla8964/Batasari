@@ -4,7 +4,7 @@ import '../../services/about_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/photo_picker_service.dart';
 import '../../widgets/user_avatar.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Edit your profile, including "About me" - the part other travellers
 /// see on your trips and join requests.
@@ -220,9 +220,9 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         children: [
           Text(
             title,
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
+            style: GlassTheme.heading(
+              17,
+              weight: FontWeight.w800,
               color: context.glass.ink,
             ),
           ),
@@ -245,7 +245,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       spacing: 8,
       children: [
         for (final (value, label) in options)
-          ChoiceChip(
+          GlassChip(
             label: Text(label),
             selected: current == value,
             onSelected: (on) => onChanged(on ? value : null),
@@ -421,25 +421,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                   SizedBox(
                     height: 54,
-                    child: ElevatedButton.icon(
+                    child: GlassButton.icon(
                       onPressed: _saving ? null : _save,
                       icon: _saving
                           ? const SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
+                              child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.save_outlined),
-                      label: const Text(
-                        "Save changes",
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      label: Text("Save changes"),
                     ),
                   ),
 

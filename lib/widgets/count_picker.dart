@@ -120,10 +120,7 @@ class _CountPickerState extends State<CountPicker> {
                   FilteringTextInputFormatter.digitsOnly,
                   LengthLimitingTextInputFormatter(3),
                 ],
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: GlassTheme.heading(18, weight: FontWeight.w800),
                 decoration: const InputDecoration(
                   border: OutlineInputBorder(),
                   isDense: true,

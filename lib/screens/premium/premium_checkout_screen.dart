@@ -7,7 +7,7 @@ import '../../widgets/premium_renew_banner.dart' show premiumDate;
 import '../../widgets/policy_links.dart';
 import '../../services/premium_gate.dart';
 import '../../services/notification_service.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Buys Batasari Premium on its own - no trip attached. Reached from
 /// the post-login upsell dialog and from the "Batasari Premium" entry
@@ -354,9 +354,9 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
 
                 Text(
                   _formatMoney(plan.price),
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
+                  style: GlassTheme.heading(
+                    17,
+                    weight: FontWeight.w800,
                     color: context.glass.ink,
                   ),
                 ),
@@ -397,12 +397,12 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
 
                   const SizedBox(height: 10),
 
-                  const Text(
+                  Text(
                     "Batasari Premium",
-                    style: TextStyle(
+                    style: GlassTheme.heading(
+                      20,
+                      weight: FontWeight.w800,
                       color: Colors.white,
-                      fontSize: 20,
-                      fontWeight: FontWeight.w800,
                     ),
                   ),
 
@@ -412,10 +412,10 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                     plan == null
                         ? "..."
                         : "${_formatMoney(plan.perMonth)} / month",
-                    style: TextStyle(
+                    style: GlassTheme.heading(
+                      26,
+                      weight: FontWeight.w800,
                       color: context.glass.gold,
-                      fontSize: 26,
-                      fontWeight: FontWeight.w900,
                     ),
                   ),
 
@@ -555,25 +555,13 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
             SizedBox(
               width: double.infinity,
               height: 56,
-              child: ElevatedButton(
+              child: GlassButton(
                 onPressed: isProcessing ? null : _pay,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: context.glass.brand,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: context.glass.ink3,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(15),
-                  ),
-                ),
                 child: isProcessing
                     ? const SizedBox(
                         width: 20,
                         height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2.5,
-                          color: Colors.white,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2.5),
                       )
                     : Text(
                         price == null
@@ -581,10 +569,6 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                             : status?.isPremium == true
                             ? "Extend Premium · ${_formatMoney(price)}"
                             : "Pay ${_formatMoney(price)}",
-                        style: const TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                        ),
                       ),
               ),
             ),

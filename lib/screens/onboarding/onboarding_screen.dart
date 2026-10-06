@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+
+import '../../widgets/glass/glass.dart';
 import '../auth/login_screen.dart';
 import '../home/home_screen.dart';
 import 'page_one.dart';
@@ -38,10 +40,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
           Padding(
             padding: const EdgeInsets.all(20),
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 55),
-              ),
+            child: GlassButton(
               onPressed: () {
                 if (currentPage < 2) {
                   _controller.nextPage(
@@ -55,10 +54,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   );
                 }
               },
-              child: Text(
-                currentPage == 2 ? "Get Started" : "Next",
-                style: const TextStyle(fontSize: 18),
-              ),
+              expand: true,
+              height: 55,
+              child: Text(currentPage == 2 ? "Get Started" : "Next"),
             ),
           ),
 

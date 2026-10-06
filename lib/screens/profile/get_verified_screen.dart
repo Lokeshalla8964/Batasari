@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../services/trust_service.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Getting the Verified tick.
 ///
@@ -109,7 +109,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
         Text(
           title,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          style: GlassTheme.heading(20, weight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
         Text(
@@ -187,9 +187,9 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
                 "Please try again.",
               ),
             ),
-          const Text(
+          Text(
             "Get the Verified tick",
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            style: GlassTheme.heading(20, weight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
           Text(
@@ -210,10 +210,9 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             child: Text(
               _code,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 2,
+              style: GlassTheme.heading(
+                26,
+                weight: FontWeight.w800,
                 color: context.glass.brand,
               ),
             ),
@@ -232,22 +231,20 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             const SizedBox(height: 12),
           ],
           if (_selfie == null)
-            ElevatedButton.icon(
+            GlassButton.icon(
               onPressed: _takeSelfie,
+              tone: GlassTone.navy,
               icon: const Icon(Icons.photo_camera_front_outlined),
               label: const Text("Take selfie"),
             )
           else ...[
-            ElevatedButton.icon(
+            GlassButton.icon(
               onPressed: _sending ? null : _send,
               icon: _sending
                   ? const SizedBox(
                       width: 16,
                       height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.send_outlined),
               label: const Text("Send for review"),

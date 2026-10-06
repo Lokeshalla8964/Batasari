@@ -7,7 +7,7 @@ import '../premium/premium_upsell_dialog.dart';
 import '../../widgets/place_search_field.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/count_picker.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Posting a "join me" trip, or editing one you already posted.
 ///
@@ -442,7 +442,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                   runSpacing: 8,
                   children: [
                     for (final a in CompanionTrip.activities)
-                      ChoiceChip(
+                      GlassChip(
                         label: Text(a),
                         selected: activity == a,
                         onSelected: (_) => setState(() => activity = a),
@@ -642,7 +642,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                           (value: "men_only", label: "Men only"),
                         ]
                         .map(
-                          (option) => ChoiceChip(
+                          (option) => GlassChip(
                             label: Text(
                               option.label,
                               style: const TextStyle(fontSize: 12.5),
@@ -650,8 +650,6 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                             selected: whoCanJoin == option.value,
                             onSelected: (_) =>
                                 setState(() => whoCanJoin = option.value),
-                            backgroundColor: Colors.white,
-                            showCheckmark: false,
                           ),
                         )
                         .toList(),
@@ -682,16 +680,13 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
               SizedBox(
                 width: double.infinity,
                 height: 54,
-                child: ElevatedButton(
+                child: GlassButton(
                   onPressed: isSaving ? null : _submit,
                   child: isSaving
                       ? const SizedBox(
                           height: 20,
                           width: 20,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2,
-                            color: Colors.white,
-                          ),
+                          child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : Text(isEditing ? "Save changes" : "Post trip"),
                 ),

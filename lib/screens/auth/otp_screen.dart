@@ -7,7 +7,7 @@ import '../../services/auth_service.dart';
 import '../home/home_screen.dart';
 import 'user_details_screen.dart';
 import '../../routing/app_routes.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Verifies a code sent by email or SMS.
 ///
@@ -195,7 +195,7 @@ class _OtpScreenState extends State<OtpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(backgroundColor: Colors.white, elevation: 0),
+      appBar: AppBar(elevation: 0),
 
       body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
@@ -227,11 +227,10 @@ class _OtpScreenState extends State<OtpScreen> {
 
             Text(
               widget.isPhone ? "Check your phone" : "Check your email",
-              style: TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.w800,
+              style: GlassTheme.heading(
+                25,
+                weight: FontWeight.w800,
                 color: context.glass.ink,
-                letterSpacing: -0.3,
               ),
             ),
 
@@ -269,10 +268,9 @@ class _OtpScreenState extends State<OtpScreen> {
               enabled: !isLoading,
               maxLength: 10,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: TextStyle(
-                fontSize: 28,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 8,
+              style: GlassTheme.heading(
+                28,
+                weight: FontWeight.w800,
                 color: context.glass.ink,
               ),
               onChanged: (value) {
@@ -287,10 +285,9 @@ class _OtpScreenState extends State<OtpScreen> {
               decoration: InputDecoration(
                 counterText: "",
                 hintText: "Code",
-                hintStyle: TextStyle(
-                  fontSize: 28,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 8,
+                hintStyle: GlassTheme.heading(
+                  28,
+                  weight: FontWeight.w800,
                   color: context.glass.line,
                 ),
                 contentPadding: const EdgeInsets.symmetric(vertical: 20),
@@ -305,16 +302,13 @@ class _OtpScreenState extends State<OtpScreen> {
             SizedBox(
               width: double.infinity,
               height: 54,
-              child: ElevatedButton(
+              child: GlassButton(
                 onPressed: isLoading ? null : _verify,
                 child: isLoading
                     ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
+                        child: CircularProgressIndicator(strokeWidth: 2),
                       )
                     : const Text("Verify and continue"),
               ),

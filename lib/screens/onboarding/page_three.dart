@@ -17,7 +17,7 @@ class PageThree extends StatelessWidget {
             Text(
               "Travel Safely",
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold),
+              style: GlassTheme.heading(28),
             ),
             SizedBox(height: 15),
             Text(

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'premium_checkout_screen.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Shown once, ever, right after a user's first login - see
 /// HomeScreen's justLoggedIn handling and PremiumUpsellService for
@@ -45,9 +45,9 @@ class PremiumUpsellDialog extends StatelessWidget {
 
             Text(
               "Travel with more people",
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
+              style: GlassTheme.heading(
+                20,
+                weight: FontWeight.w800,
                 color: context.glass.ink,
               ),
             ),
@@ -81,7 +81,7 @@ class PremiumUpsellDialog extends StatelessWidget {
 
             SizedBox(
               width: double.infinity,
-              child: ElevatedButton(
+              child: GlassButton(
                 onPressed: () {
                   Navigator.pop(context);
 
@@ -92,18 +92,7 @@ class PremiumUpsellDialog extends StatelessWidget {
                     ),
                   );
                 },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: context.glass.brand,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(0, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
-                child: const Text(
-                  "See Premium",
-                  style: TextStyle(fontWeight: FontWeight.w800),
-                ),
+                child: const Text("See Premium"),
               ),
             ),
 

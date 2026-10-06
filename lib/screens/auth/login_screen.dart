@@ -8,7 +8,7 @@ import 'user_details_screen.dart';
 import '../../widgets/policy_links.dart';
 import '../../widgets/web_layout.dart';
 import '../../routing/app_routes.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Sign in.
 ///
@@ -318,13 +318,12 @@ class _LoginScreenState extends State<LoginScreen> {
 
               const SizedBox(height: 22),
 
-              const Text(
+              Text(
                 "Batasari",
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
+                style: GlassTheme.heading(
+                  32,
+                  weight: FontWeight.w800,
                   color: Colors.white,
-                  letterSpacing: -0.6,
                 ),
               ),
 
@@ -352,11 +351,10 @@ class _LoginScreenState extends State<LoginScreen> {
         children: [
           Text(
             "Sign in or sign up",
-            style: TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.w800,
+            style: GlassTheme.heading(
+              23,
+              weight: FontWeight.w800,
               color: context.glass.ink,
-              letterSpacing: -0.3,
             ),
           ),
 
@@ -501,16 +499,13 @@ class _LoginScreenState extends State<LoginScreen> {
           SizedBox(
             width: double.infinity,
             height: 54,
-            child: ElevatedButton(
+            child: GlassButton(
               onPressed: isLoading ? null : _sendCode,
               child: isLoading
                   ? const SizedBox(
                       height: 20,
                       width: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Text("Continue"),
             ),

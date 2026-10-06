@@ -6,7 +6,7 @@ import '../../services/photo_picker_service.dart';
 import '../../services/post_service.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../services/auth_service.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Photo + caption, nothing else - matches the "freeform, not tied to
 /// a trip" scope this feature was asked for. Pops `true` on a
@@ -107,15 +107,11 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         children: [
           GestureDetector(
             onTap: _isProcessing ? null : _pickImage,
-            child: Container(
-              height: 230,
+            child: GlassSurface(
               width: double.infinity,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: context.glass.line),
-              ),
-              clipBehavior: Clip.antiAlias,
+              height: 230,
+              radius: 24,
+              soft: true,
               child: _pickedBytes == null
                   ? Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -153,7 +149,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             decoration: InputDecoration(
               hintText: "Write a caption about your trip...",
               filled: true,
-              fillColor: Colors.white,
+              fillColor: context.glass.glass,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: BorderSide(color: context.glass.line),
@@ -166,33 +162,15 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           SizedBox(
             width: double.infinity,
             height: 52,
-            child: ElevatedButton(
+            child: GlassButton(
               onPressed: (_isProcessing || !canSubmit) ? null : _submit,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFBE185D),
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: context.glass.ink3,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
               child: _isProcessing
                   ? const SizedBox(
                       width: 20,
                       height: 20,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.5,
-                        color: Colors.white,
-                      ),
+                      child: CircularProgressIndicator(strokeWidth: 2.5),
                     )
-                  : const Text(
-                      "Post",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                  : Text("Post"),
             ),
           ),
         ],

@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import '../../models/passenger_model.dart';
 import '../../models/seat_model.dart';
 import '../../services/api_config.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Pick your seats, the way every Indian bus app works.
 ///
@@ -214,25 +214,15 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
 
   Widget _errorState() {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(28),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.wifi_off, size: 48, color: context.glass.ink3),
-            const SizedBox(height: 14),
-            Text(
-              error!,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.5,
-                color: context.glass.ink2,
-              ),
-            ),
-            const SizedBox(height: 18),
-            ElevatedButton(onPressed: _load, child: const Text("Try again")),
-          ],
+      child: SingleChildScrollView(
+        child: GlassEmpty(
+          icon: Icons.wifi_off,
+          body: error!,
+          action: GlassButton(
+            onPressed: _load,
+            tone: GlassTone.navy,
+            child: const Text("Try again"),
+          ),
         ),
       ),
     );
@@ -276,11 +266,7 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                Icons.info_outline,
-                size: 17,
-                color: context.glass.orange,
-              ),
+              Icon(Icons.info_outline, size: 17, color: context.glass.orange),
               const SizedBox(width: 10),
               const Expanded(
                 child: Text(
@@ -314,13 +300,10 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
 
     final columns = seats.map((s) => s.column).toSet().toList()..sort();
 
-    return Container(
+    return GlassSurface(
+      radius: 22,
+      soft: true,
       padding: const EdgeInsets.fromLTRB(10, 12, 10, 14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.glass.line),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -506,8 +489,8 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
         12 + MediaQuery.of(context).padding.bottom,
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: context.glass.line)),
+        color: context.glass.glassStrong,
+        border: Border(top: BorderSide(color: context.glass.glassLine)),
       ),
       child: Row(
         children: [
@@ -541,7 +524,7 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
 
           SizedBox(
             height: 48,
-            child: ElevatedButton(
+            child: GlassButton(
               onPressed: ready ? _confirm : null,
               child: const Text("Continue"),
             ),

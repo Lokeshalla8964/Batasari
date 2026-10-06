@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/passenger_model.dart';
 import '../../services/passenger_service.dart';
 import '../payment/add_passenger_screen.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// The address book behind AddPassengerScreen's "Saved travellers"
 /// strip, so entries can be corrected or removed without starting a
@@ -129,7 +129,7 @@ class _SavedTravellersScreenState extends State<SavedTravellersScreen> {
         ),
       ),
 
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: GlassButton.icon(
         onPressed: _add,
         icon: const Icon(Icons.person_add_alt),
         label: const Text("Add traveller"),
@@ -155,13 +155,9 @@ class _SavedTravellersScreenState extends State<SavedTravellersScreen> {
   }
 
   Widget _card(Passenger traveller) {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.glass.line),
-      ),
-
+    return GlassSurface(
+      radius: 22,
+      soft: true,
       child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
 
@@ -194,7 +190,7 @@ class _SavedTravellersScreenState extends State<SavedTravellersScreen> {
           style: const TextStyle(fontSize: 12),
         ),
 
-        trailing: PopupMenuButton<String>(
+        trailing: GlassMenu<String>(
           onSelected: (value) {
             if (value == "edit") {
               _edit(traveller);
@@ -215,34 +211,14 @@ class _SavedTravellersScreenState extends State<SavedTravellersScreen> {
 
   Widget _empty() {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.bookmark_border, size: 54, color: context.glass.ink3),
-
-            const SizedBox(height: 14),
-
-            const Text(
-              "No saved travellers yet",
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-            ),
-
-            const SizedBox(height: 8),
-
-            Text(
+      child: SingleChildScrollView(
+        child: GlassEmpty(
+          icon: Icons.bookmark_border,
+          title: "No saved travellers yet",
+          body:
               "Tick \"Save this passenger for future trips\" while adding a "
               "passenger and they will appear here, ready to reuse on the "
               "next booking.",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.45,
-                color: context.glass.ink2,
-              ),
-            ),
-          ],
         ),
       ),
     );

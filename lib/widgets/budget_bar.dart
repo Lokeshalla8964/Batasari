@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/trip_plan_model.dart';
-import '../theme/glass_theme.dart';
+import 'glass/glass.dart';
 
 /// Shows how much of the traveller's budget a trip has used.
 ///
@@ -38,16 +38,12 @@ class BudgetBar extends StatelessWidget {
 
     final remaining = trip.budgetRemaining ?? 0;
 
-    return Container(
+    return GlassSurface(
       width: double.infinity,
+      radius: 22,
+      soft: true,
+      borderColor: over ? colour.withValues(alpha: 0.4) : context.glass.line,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: over ? colour.withValues(alpha: 0.4) : context.glass.line,
-        ),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

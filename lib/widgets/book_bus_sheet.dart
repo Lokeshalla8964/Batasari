@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/affiliate_service.dart';
 import '../services/bus_booking_service.dart';
 import '../services/launch_service.dart';
-import '../theme/glass_theme.dart';
+import 'glass/glass.dart';
 
 /// Where a traveller actually books the bus.
 ///
@@ -150,9 +150,9 @@ class _BookBusSheetState extends State<BookBusSheet> {
           children: [
             Text(
               "Book this journey",
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
+              style: GlassTheme.heading(
+                17,
+                weight: FontWeight.w800,
                 color: context.glass.ink,
               ),
             ),
@@ -260,13 +260,10 @@ class _BookBusSheetState extends State<BookBusSheet> {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(12),
-        child: Container(
+        child: GlassSurface(
+          radius: 18,
+          soft: true,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: context.glass.line),
-            borderRadius: BorderRadius.circular(12),
-          ),
           child: Row(
             children: [
               Expanded(

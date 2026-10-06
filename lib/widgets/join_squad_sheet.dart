@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/squad_service.dart';
-import '../theme/glass_theme.dart';
+import 'glass/glass.dart';
 
 /// Enter a friend's invite code and land in their squad.
 ///
@@ -85,9 +85,9 @@ class _JoinSquadSheetState extends State<JoinSquadSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             "Join a squad",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            style: GlassTheme.heading(18, weight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
           Text(
@@ -105,11 +105,7 @@ class _JoinSquadSheetState extends State<JoinSquadSheet> {
               FilteringTextInputFormatter.allow(RegExp(r"[A-Za-z0-9]")),
             ],
             onSubmitted: (_) => _join(),
-            style: const TextStyle(
-              fontSize: 26,
-              letterSpacing: 8,
-              fontWeight: FontWeight.w800,
-            ),
+            style: GlassTheme.heading(26, weight: FontWeight.w800),
             decoration: InputDecoration(
               hintText: "ABC234",
               counterText: "",
@@ -119,7 +115,7 @@ class _JoinSquadSheetState extends State<JoinSquadSheet> {
           const SizedBox(height: 16),
           SizedBox(
             height: 50,
-            child: ElevatedButton(
+            child: GlassButton(
               onPressed: _joining ? null : _join,
               child: _joining
                   ? const SizedBox(

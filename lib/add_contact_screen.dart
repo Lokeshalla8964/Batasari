@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'theme/glass_theme.dart';
+import 'widgets/glass/glass.dart';
 
 class AddContactScreen extends StatefulWidget {
   const AddContactScreen({super.key, this.initial});
@@ -207,13 +207,10 @@ class _AddContactScreenState extends State<AddContactScreen> {
               SizedBox(
                 width: double.infinity,
                 height: 55,
-                child: ElevatedButton.icon(
-                  icon: const Icon(Icons.save),
-                  label: const Text(
-                    "Save Contact",
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
+                child: GlassButton.icon(
                   onPressed: saveContact,
+                  icon: const Icon(Icons.save),
+                  label: const Text("Save Contact"),
                 ),
               ),
 

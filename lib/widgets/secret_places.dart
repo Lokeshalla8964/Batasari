@@ -5,7 +5,7 @@ import '../screens/nearby/share_secret_place_screen.dart';
 import '../services/launch_service.dart';
 import '../services/secret_place_service.dart';
 import 'network_photo.dart';
-import '../theme/glass_theme.dart';
+import 'glass/glass.dart';
 
 /// "Deep water · Slippery rocks" - shown wherever a risky place is.
 class _RiskLine extends StatelessWidget {
@@ -54,10 +54,10 @@ class SecretPlaceTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: Colors.white,
+        color: context.glass.glass,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: context.glass.line),
+          borderRadius: BorderRadius.circular(22),
+          side: BorderSide(color: context.glass.glassLine),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -275,12 +275,9 @@ class _SecretPlacesListState extends State<SecretPlacesList> {
             ),
           ),
           const SizedBox(width: 8),
-          FilledButton(
+          GlassButton(
             onPressed: _share,
-            style: FilledButton.styleFrom(
-              backgroundColor: context.glass.brand,
-              visualDensity: VisualDensity.compact,
-            ),
+            tone: GlassTone.navy,
             child: const Text("Share"),
           ),
         ],
@@ -485,9 +482,9 @@ class _SecretPlaceSheet extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             place.name,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
+            style: GlassTheme.heading(
+              20,
+              weight: FontWeight.w800,
               color: context.glass.ink,
             ),
           ),
@@ -544,14 +541,12 @@ class _SecretPlaceSheet extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: FilledButton.icon(
+                child: GlassButton.icon(
                   onPressed: () => LaunchService.directionsTo(
                     lat: place.lat,
                     lng: place.lng,
                   ),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: context.glass.brand,
-                  ),
+                  tone: GlassTone.navy,
                   icon: const Icon(Icons.directions, size: 18),
                   label: const Text("Directions"),
                 ),

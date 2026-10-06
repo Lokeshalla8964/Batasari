@@ -5,7 +5,7 @@ import '../screens/explore/companion_trip_detail_screen.dart';
 import '../screens/explore/create_companion_trip_screen.dart';
 import '../services/companion_trip_service.dart';
 import 'companion_trip_card.dart';
-import '../theme/glass_theme.dart';
+import 'glass/glass.dart';
 
 /// "Who's going to Tirupati" - on every destination's page.
 ///
@@ -90,10 +90,7 @@ class _GoingThereSectionState extends State<GoingThereSection> {
             Expanded(
               child: Text(
                 "Who's going to ${widget.destination}",
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: GlassTheme.heading(18, weight: FontWeight.w800),
               ),
             ),
             if (trips != null && trips.isNotEmpty)
@@ -148,7 +145,7 @@ class _GoingThereSectionState extends State<GoingThereSection> {
                   style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
                 ),
                 const SizedBox(height: 12),
-                ElevatedButton.icon(
+                GlassButton.icon(
                   onPressed: _post,
                   icon: const Icon(Icons.add, size: 18),
                   label: Text("Post a trip to ${widget.destination}"),

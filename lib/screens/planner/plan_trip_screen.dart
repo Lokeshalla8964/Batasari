@@ -24,7 +24,7 @@ import '../groups/create_group_screen.dart';
 import '../transport/transport_selection_screen.dart';
 import 'plan_share_sheet.dart';
 import 'plan_widgets.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Plan a trip: where, when, who - and what it will cost.
 ///
@@ -645,9 +645,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
+                      style: GlassTheme.heading(
+                        26,
+                        weight: FontWeight.w800,
                         color: Colors.white,
                       ),
                     ),
@@ -705,18 +705,18 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   Widget _savedCard(SavedPlan plan) {
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      color: context.glass.glass,
+      borderRadius: BorderRadius.circular(22),
       child: InkWell(
         onTap: () => _restore(plan),
         onLongPress: () => _forget(plan),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(22),
         child: Container(
           width: 196,
           padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: context.glass.line),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: context.glass.glassLine),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -900,20 +900,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   }
 
   Widget _tripCard() {
-    return Container(
+    return GlassSurface(
+      radius: 24,
+      soft: true,
       padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: context.glass.line),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -1030,10 +1020,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                 child: Text(
                   "$_travellers",
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: GlassTheme.heading(18, weight: FontWeight.w800),
                 ),
               ),
               IconButton.outlined(
@@ -1062,7 +1049,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           const SizedBox(height: 18),
           SizedBox(
             height: 54,
-            child: ElevatedButton.icon(
+            child: GlassButton.icon(
               onPressed: _loading ? null : _work,
               icon: const Icon(Icons.auto_awesome),
               label: Text(_shown ? "Work it out again" : "See my trip cost"),
@@ -1105,14 +1092,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
     final km = _roadKm;
 
-    return Container(
+    return GlassSurface(
+      radius: 24,
+      soft: true,
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: context.glass.line),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1189,9 +1173,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                   alignment: Alignment.centerLeft,
                   child: AnimatedRupees(
                     perPerson,
-                    style: const TextStyle(
-                      fontSize: 36,
-                      fontWeight: FontWeight.w800,
+                    style: GlassTheme.heading(
+                      36,
+                      weight: FontWeight.w800,
                       color: Colors.white,
                     ),
                   ),
@@ -1509,13 +1493,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       onChanged: (v) => _update(() => _local = v),
     );
 
-    final extras = Container(
+    final extras = GlassSurface(
+      radius: 22,
+      soft: true,
       padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.glass.line),
-      ),
       child: Row(
         children: [
           Icon(
@@ -1694,7 +1675,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         children: [
           SizedBox(
             height: 54,
-            child: ElevatedButton.icon(
+            child: GlassButton.icon(
               onPressed: _postTrip,
               icon: const Icon(Icons.campaign_outlined),
               label: const Text("Post trip"),

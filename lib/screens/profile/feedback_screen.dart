@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../services/feedback_service.dart';
 import 'help_support_screen.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Profile -> Send feedback: a rating and a few words about the app.
 ///
@@ -81,9 +81,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
         children: [
           Text(
             "How's Batasari for you?",
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
+            style: GlassTheme.heading(
+              20,
+              weight: FontWeight.w800,
               color: context.glass.ink,
             ),
           ),
@@ -160,7 +160,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
 
           SizedBox(
             height: 52,
-            child: ElevatedButton.icon(
+            child: GlassButton.icon(
               onPressed: _sending ? null : _send,
               icon: _sending
                   ? const SizedBox(

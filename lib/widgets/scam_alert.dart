@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/squad_model.dart';
-import '../theme/glass_theme.dart';
+import 'glass/glass.dart';
 
 /// The scam warning.
 ///
@@ -125,7 +125,7 @@ class ScamAlert {
         actions: [
           SizedBox(
             width: double.infinity,
-            child: ElevatedButton(
+            child: GlassButton(
               onPressed: () => Navigator.pop(context),
               child: const Text("I understand"),
             ),

@@ -281,10 +281,7 @@ class HelpSupportScreen extends StatelessWidget {
 
                   const SizedBox(height: 12),
 
-                  const Text(
-                    'How can we help you?',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                  ),
+                  Text('How can we help you?', style: GlassTheme.heading(22)),
 
                   const SizedBox(height: 8),
 
@@ -301,10 +298,7 @@ class HelpSupportScreen extends StatelessWidget {
 
           const SizedBox(height: 20),
 
-          const Text(
-            'Get Help',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
+          Text('Get Help', style: GlassTheme.heading(18)),
 
           const SizedBox(height: 10),
 

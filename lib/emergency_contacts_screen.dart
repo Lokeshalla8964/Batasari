@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'add_contact_screen.dart';
 import 'services/launch_service.dart';
-import 'theme/glass_theme.dart';
+import 'widgets/glass/glass.dart';
 
 class EmergencyContact {
   final String name;
@@ -240,7 +240,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
         centerTitle: true,
       ),
 
-      floatingActionButton: FloatingActionButton.extended(
+      floatingActionButton: GlassButton.icon(
         onPressed: addContact,
         icon: const Icon(Icons.add),
         label: const Text("Add Contact"),
@@ -263,10 +263,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
                     SizedBox(height: 12),
                     Text(
                       "No emergency contacts yet",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: GlassTheme.heading(18),
                     ),
                     SizedBox(height: 8),
                     Text(
@@ -310,10 +307,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
                                 children: [
                                   Text(
                                     contact.name,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                    ),
+                                    style: GlassTheme.heading(18),
                                   ),
                                   const SizedBox(height: 4),
                                   Text(contact.relationship),
@@ -343,14 +337,11 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
                             const SizedBox(width: 10),
 
                             Expanded(
-                              child: ElevatedButton.icon(
+                              child: GlassButton.icon(
                                 onPressed: () => _smsContact(contact),
+                                tone: GlassTone.navy,
                                 icon: const Icon(Icons.sms),
                                 label: const Text("SMS"),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: context.glass.brand,
-                                  foregroundColor: Colors.white,
-                                ),
                               ),
                             ),
                           ],

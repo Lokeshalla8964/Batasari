@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import '../../models/squad_model.dart';
 import '../../services/squad_service.dart';
 import '../../widgets/upi_pay_warning.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Split the trip's cost and settle up.
 ///
@@ -246,7 +246,7 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
       appBar: AppBar(title: const Text("Split costs")),
       floatingActionButton: _loading
           ? null
-          : FloatingActionButton.extended(
+          : GlassButton.icon(
               onPressed: _addExpense,
               icon: const Icon(Icons.add),
               label: const Text("Add expense"),
@@ -334,10 +334,10 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
       children: [
         Text(
           value,
-          style: const TextStyle(
+          style: GlassTheme.heading(
+            18,
+            weight: FontWeight.w800,
             color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
           ),
         ),
         const SizedBox(height: 2),
@@ -394,13 +394,10 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
   }
 
   Widget _note(String text) {
-    return Container(
+    return GlassSurface(
+      radius: 22,
+      soft: true,
       padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.glass.line),
-      ),
       child: Text(
         text,
         style: TextStyle(color: context.glass.ink2, fontSize: 13, height: 1.45),
@@ -453,12 +450,8 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
             ),
           ),
           if (iPay)
-            ElevatedButton(
+            GlassButton(
               onPressed: () => _pay(s),
-              style: ElevatedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                minimumSize: const Size(0, 36),
-              ),
               child: const Text("Pay by UPI"),
             ),
         ],
@@ -469,13 +462,10 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
   Widget _expenseTile(SquadExpense e) {
     final mine = e.createdBy == _me;
 
-    return Container(
+    return GlassSurface(
+      radius: 22,
+      soft: true,
       margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.glass.line),
-      ),
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: context.glass.chip,
@@ -598,9 +588,9 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             "Add an expense",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            style: GlassTheme.heading(18, weight: FontWeight.w800),
           ),
           const SizedBox(height: 14),
 
@@ -615,9 +605,9 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
             spacing: 8,
             children: [
               for (final s in _suggestions)
-                ActionChip(
+                GlassChip(
                   label: Text(s),
-                  onPressed: () => setState(() => _description.text = s),
+                  onTap: () => setState(() => _description.text = s),
                 ),
             ],
           ),
@@ -671,7 +661,7 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
 
           SizedBox(
             height: 50,
-            child: ElevatedButton(
+            child: GlassButton(
               onPressed: _saving ? null : _save,
               child: _saving
                   ? const SizedBox(

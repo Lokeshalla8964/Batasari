@@ -13,6 +13,7 @@ class GlassEmpty extends StatelessWidget {
     this.title,
     this.body,
     this.action,
+    this.iconColor,
     this.margin = const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
   });
 
@@ -20,6 +21,9 @@ class GlassEmpty extends StatelessWidget {
   final String? title;
   final String? body;
   final Widget? action;
+
+  /// The icon's own colour where it carries meaning (red for an error).
+  final Color? iconColor;
   final EdgeInsetsGeometry margin;
 
   @override
@@ -42,7 +46,7 @@ class GlassEmpty extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
               border: Border.all(color: g.glassLine),
             ),
-            child: Icon(icon, size: 30, color: g.ink3),
+            child: Icon(icon, size: 30, color: iconColor ?? g.ink3),
           ),
           if (title != null) ...[
             const SizedBox(height: 16),

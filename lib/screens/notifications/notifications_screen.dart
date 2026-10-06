@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/notification_model.dart';
 import '../../services/notification_service.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Gold, used only for things the subscription actually buys.
 const Color _gold = Color(0xFFE0921E);
@@ -63,9 +63,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       appBar: AppBar(
         elevation: 0,
         foregroundColor: context.glass.ink,
-        title: const Text(
+        title: Text(
           "Notifications",
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+          style: GlassTheme.heading(17, weight: FontWeight.w800),
         ),
         actions: [
           if (NotificationService.unreadCount > 0)
@@ -150,13 +150,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       );
     }
 
-    return Container(
+    return GlassSurface(
+      radius: 22,
+      soft: true,
       padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.glass.line),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -383,38 +380,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Widget _emptyState() {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.notifications_none, size: 56, color: context.glass.ink3),
-
-            const SizedBox(height: 14),
-
-            Text(
-              "You are all caught up",
-              style: TextStyle(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w800,
-                color: context.glass.ink,
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            Text(
+      child: SingleChildScrollView(
+        child: GlassEmpty(
+          icon: Icons.notifications_none,
+          title: "You are all caught up",
+          body:
               "Join requests, squad messages, support replies and "
               "safety alerts "
               "will show up here.",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.5,
-                color: context.glass.ink2,
-              ),
-            ),
-          ],
         ),
       ),
     );
