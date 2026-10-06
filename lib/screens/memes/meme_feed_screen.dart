@@ -415,11 +415,15 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
         ),
       ),
 
-      floatingActionButton: GlassButton(
-        onPressed: _openCreatePost,
-        padding: EdgeInsets.zero,
-        radius: 20,
-        child: const Icon(Icons.add),
+      floatingActionButton: SizedBox(
+        width: 56,
+        height: 56,
+        child: GlassButton(
+          onPressed: _openCreatePost,
+          padding: EdgeInsets.zero,
+          radius: 20,
+          child: const Icon(Icons.add, size: 26),
+        ),
       ),
 
       body: _buildFeedList(),

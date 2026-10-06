@@ -1207,21 +1207,25 @@ class _SheetButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final child = Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        Icon(icon, size: 18),
-        const SizedBox(width: 6),
-        Flexible(
-          child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-      ],
+    // Shrinks a little rather than cut a word off on a narrow phone or
+    // at a large text size.
+    final child = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 18),
+          const SizedBox(width: 6),
+          Text(label, maxLines: 1),
+        ],
+      ),
     );
 
     // Plan a trip is the main action - gold; the others quiet glass.
     return GlassButton(
       onPressed: onTap,
       tone: filled ? GlassTone.gold : GlassTone.quiet,
+      small: true,
       height: 50,
       radius: 18,
       padding: const EdgeInsets.symmetric(horizontal: 8),
