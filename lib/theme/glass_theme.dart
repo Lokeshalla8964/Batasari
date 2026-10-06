@@ -598,7 +598,7 @@ class GlassColors extends ThemeExtension<GlassColors> {
     glassHighlight: Colors.white.withValues(alpha: 0.95),
     ink: const Color(0xFF0A1633),
     ink2: const Color(0xFF4A5776),
-    ink3: const Color(0xFF5A6682),
+    ink3: const Color(0xFF56627D),
     brand: const Color(0xFF021F4D),
     sky: const Color(0xFF1D4ED8),
     gold: const Color(0xFFF7AE2B),
@@ -606,8 +606,8 @@ class GlassColors extends ThemeExtension<GlassColors> {
     goldInk: const Color(0xFF231400),
     chip: const Color.fromRGBO(10, 22, 51, 0.06),
     line: const Color.fromRGBO(10, 22, 51, 0.08),
-    success: const Color(0xFF097046),
-    successWash: const Color(0xFF097046).withValues(alpha: 0.12),
+    success: const Color(0xFF066339),
+    successWash: const Color(0xFF066339).withValues(alpha: 0.12),
     danger: const Color(0xFFDC2626),
     auroraA: const Color.fromRGBO(86, 145, 255, 0.55),
     auroraB: const Color.fromRGBO(255, 186, 90, 0.55),
@@ -644,7 +644,7 @@ class GlassColors extends ThemeExtension<GlassColors> {
     ),
     navyBorder: const Color.fromRGBO(170, 198, 255, 0.5),
     navyInk: Colors.white,
-    planGlass: _plan,
+    planGlass: _planLight,
     myBubble: const LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
@@ -653,7 +653,7 @@ class GlassColors extends ThemeExtension<GlassColors> {
         Color.fromRGBO(2, 31, 77, 0.74),
       ],
     ),
-    dangerGlass: _danger,
+    dangerGlass: _dangerLight,
     snack: Colors.white.withValues(alpha: 0.94),
   );
 
@@ -725,6 +725,18 @@ class GlassColors extends ThemeExtension<GlassColors> {
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [
+      Color.fromRGBO(2, 31, 77, 0.80),
+      Color.fromRGBO(31, 79, 168, 0.70),
+      Color.fromRGBO(58, 120, 232, 0.60),
+    ],
+  );
+
+  /// Light mode's plan glass: the same blues, deeper at the light end
+  /// so white words on it read at 4.5:1 or better.
+  static const LinearGradient _planLight = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
       Color.fromRGBO(2, 31, 77, 0.84),
       Color.fromRGBO(27, 66, 150, 0.82),
       Color.fromRGBO(33, 85, 195, 0.84),
@@ -735,7 +747,17 @@ class GlassColors extends ThemeExtension<GlassColors> {
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [
-      Color.fromRGBO(214, 40, 40, 0.90),
+      Color.fromRGBO(239, 68, 68, 0.82),
+      Color.fromRGBO(185, 28, 28, 0.74),
+    ],
+  );
+
+  /// Light mode's red glass, deeper for the same reason.
+  static const LinearGradient _dangerLight = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [
+      Color.fromRGBO(205, 35, 35, 0.92),
       Color.fromRGBO(153, 27, 27, 0.86),
     ],
   );
