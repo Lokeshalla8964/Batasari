@@ -4,6 +4,7 @@ import 'package:share_plus/share_plus.dart';
 
 import '../../services/squad_service.dart';
 import '../../theme/glass_theme.dart';
+import '../../widgets/appearance_choice.dart';
 
 /// Settings that actually do something.
 ///
@@ -144,6 +145,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
+          _section("Appearance"),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 6, 16, 6),
+            child: AppearanceChoice(),
+          ),
+
           _section("Payments"),
           ListTile(
             leading: const Icon(Icons.account_balance_wallet_outlined),

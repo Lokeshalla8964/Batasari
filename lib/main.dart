@@ -11,6 +11,7 @@ import 'routing/url_strategy.dart';
 import 'services/nearby_service.dart';
 import 'services/supabase_config.dart';
 import 'theme/glass_theme.dart';
+import 'theme/theme_choice.dart';
 import 'widgets/support_chat_bubble.dart';
 import 'widgets/glass/aurora_background.dart';
 import 'widgets/web_layout.dart';
@@ -50,6 +51,9 @@ Future<void> main() async {
     }
   });
 
+  // Light, dark or the same as the phone, as picked in Settings.
+  await ThemeChoice.load();
+
   runApp(const Batasari());
 }
 
@@ -58,20 +62,28 @@ class Batasari extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: ThemeChoice.mode,
+      builder: (context, themeMode, _) => _app(themeMode),
+    );
+  }
+
+  Widget _app(ThemeMode themeMode) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Batasari',
       // On a wide browser window every page except the main tabs is
       // centred at a reading width - see web_layout.dart.
       //
-      // Glass is the only design; light or dark follows the phone.
+      // Glass is the only design; light or dark follows the phone unless
+      // Settings > Appearance says otherwise.
       theme: GlassTheme.light.copyWith(
         pageTransitionsTheme: webAwarePageTransitions(),
       ),
       darkTheme: GlassTheme.dark.copyWith(
         pageTransitionsTheme: webAwarePageTransitions(),
       ),
-      themeMode: ThemeMode.system,
+      themeMode: themeMode,
       navigatorKey: appNavigatorKey,
       navigatorObservers: [PaymentRouteObserver()],
 
