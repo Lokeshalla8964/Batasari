@@ -48,7 +48,11 @@ class GlassTheme {
       onSecondary: g.goldInk,
       tertiary: g.sky,
       error: g.danger,
-      surface: g.groundSolid,
+      // See-through: Android's page transition paints `surface` behind
+      // the two pages while it runs, which would hide the aurora for a
+      // moment. Everything that used to fall back to it - cards,
+      // dialogs, sheets, menus, fields - has its colour set below.
+      surface: Colors.transparent,
       onSurface: g.ink,
       onSurfaceVariant: g.ink2,
       surfaceTint: Colors.transparent,
@@ -111,6 +115,7 @@ class GlassTheme {
       // The aurora behind the whole app shows through every page.
       scaffoldBackgroundColor: Colors.transparent,
       canvasColor: g.groundSolid,
+      cardColor: g.groundSolid,
       dividerColor: g.line,
       splashFactory: InkSparkle.splashFactory,
       highlightColor: g.chip,
@@ -549,6 +554,17 @@ class GlassColors extends ThemeExtension<GlassColors> {
   /// Snackbars float over moving content without a blur, so they are
   /// glassStrong made nearly opaque to stay readable.
   final Color snack;
+
+  /// The softer shadow for cards in feeds and strips: 0 8 18.
+  List<BoxShadow> get softShadow => [
+    BoxShadow(
+      offset: const Offset(0, 8),
+      blurRadius: 18,
+      color: isDark
+          ? Colors.black.withValues(alpha: 0.35)
+          : const Color(0xFF0D2350).withValues(alpha: 0.11),
+    ),
+  ];
 
   /// Gold at a whisper, for gold-tinted pills.
   Color get goldWash => gold.withValues(alpha: isDark ? 0.16 : 0.18);

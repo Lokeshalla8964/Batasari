@@ -142,7 +142,8 @@ class _SupportChatBubbleState extends State<SupportChatBubble> {
             _position ??
             Offset(
               screen.width - _size - _margin,
-              screen.height - _size - padding.bottom - 96,
+              // Clear of the floating glass tab bar (70 high, 18 up).
+              screen.height - _size - padding.bottom - 104,
             );
 
         final clamped = _clamp(current, screen, padding);

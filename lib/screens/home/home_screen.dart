@@ -11,7 +11,8 @@ import '../../services/auth_service.dart';
 import '../../services/premium_upsell_service.dart';
 import '../../widgets/user_avatar.dart';
 import '../../widgets/web_layout.dart';
-import '../../theme/app_theme.dart';
+import '../../widgets/glass/glass.dart';
+import '../../widgets/glass/glass_tab_bar.dart';
 import '../../services/update_notifier.dart';
 import '../auth/user_details_screen.dart';
 
@@ -173,79 +174,74 @@ class _HomeScreenState extends State<HomeScreen> {
   PreferredSizeWidget _webHeader() {
     return PreferredSize(
       preferredSize: const Size.fromHeight(68),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(bottom: BorderSide(color: AppTheme.line)),
-        ),
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: WebLayout.wideWidth),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Row(
-                children: [
-                  InkWell(
-                    onTap: () => _select(0),
-                    borderRadius: BorderRadius.circular(10),
-                    child: Padding(
-                      padding: const EdgeInsets.all(6),
-                      child: Row(
-                        children: [
-                          Image.asset(
-                            "assets/brand/logo_trimmed.png",
-                            height: 30,
-                            filterQuality: FilterQuality.high,
-                          ),
-                          const SizedBox(width: 10),
-                          const Text(
-                            "Batasari",
-                            style: TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.primary,
-                              letterSpacing: -0.3,
+      child: Stack(
+        children: [
+          const Positioned.fill(child: GlassBarBackground()),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: WebLayout.wideWidth),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Row(
+                  children: [
+                    InkWell(
+                      onTap: () => _select(0),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Row(
+                          children: [
+                            Image.asset(
+                              "assets/brand/logo_trimmed.png",
+                              height: 30,
+                              filterQuality: FilterQuality.high,
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const Spacer(),
-                  for (var i = 0; i < _tabs.length; i++)
-                    WebNavItem(
-                      label: _tabs[i].label,
-                      icon: _tabs[i].icon,
-                      selected: i == _selectedIndex,
-                      onTap: () => _select(i),
-                    ),
-                  const SizedBox(width: 16),
-                  if (AuthService.isSignedIn)
-                    Tooltip(
-                      message: "Your profile",
-                      child: InkWell(
-                        onTap: _openProfile,
-                        customBorder: const CircleBorder(),
-                        child: const UserAvatar(radius: 18),
-                      ),
-                    )
-                  else
-                    ElevatedButton(
-                      onPressed: () =>
-                          Navigator.pushNamed(context, AppRoutes.login),
-                      style: ElevatedButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 14,
+                            const SizedBox(width: 10),
+                            Text(
+                              "Batasari",
+                              style: GlassTheme.heading(
+                                22,
+                                weight: FontWeight.w800,
+                                color: context.glass.brand,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      child: const Text("Sign in"),
                     ),
-                ],
+                    const Spacer(),
+                    for (var i = 0; i < _tabs.length; i++)
+                      WebNavItem(
+                        label: _tabs[i].label,
+                        icon: _tabs[i].icon,
+                        selected: i == _selectedIndex,
+                        onTap: () => _select(i),
+                      ),
+                    const SizedBox(width: 16),
+                    if (AuthService.isSignedIn)
+                      Tooltip(
+                        message: "Your profile",
+                        child: InkWell(
+                          onTap: _openProfile,
+                          customBorder: const CircleBorder(),
+                          child: const UserAvatar(radius: 18),
+                        ),
+                      )
+                    else
+                      GlassButton(
+                        onPressed: () =>
+                            Navigator.pushNamed(context, AppRoutes.login),
+                        tone: GlassTone.navy,
+                        small: true,
+                        padding: const EdgeInsets.symmetric(horizontal: 20),
+                        child: const Text("Sign in"),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -285,7 +281,8 @@ class _HomeScreenState extends State<HomeScreen> {
       },
 
       child: Scaffold(
-        backgroundColor: const Color(0xFFF5F7FA),
+        // The tabs scroll under the floating glass tab bar.
+        extendBody: !wide,
 
         appBar: wide
             ? _webHeader()
@@ -293,16 +290,17 @@ class _HomeScreenState extends State<HomeScreen> {
             ? null
             : AppBar(
                 elevation: 0,
-                backgroundColor: Colors.white,
-                foregroundColor: Colors.black,
+                backgroundColor: Colors.transparent,
+                foregroundColor: context.glass.ink,
+                flexibleSpace: const GlassBarBackground(),
                 centerTitle: true,
 
-                title: const Text(
+                title: Text(
                   "Batasari",
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.primary,
+                  style: GlassTheme.heading(
+                    24,
+                    weight: FontWeight.w800,
+                    color: context.glass.brand,
                   ),
                 ),
 
@@ -327,13 +325,15 @@ class _HomeScreenState extends State<HomeScreen> {
         // ======================================================
         body: AnimatedSwitcher(
           duration: const Duration(milliseconds: 300),
-          child: wide
-              ? WebWidth(
-                  key: ValueKey(_selectedIndex),
-                  maxWidth: _webWidths[_selectedIndex],
-                  child: _pages[_selectedIndex],
-                )
-              : _pages[_selectedIndex],
+          child: RiseScope(
+            key: ValueKey(_selectedIndex),
+            child: wide
+                ? WebWidth(
+                    maxWidth: _webWidths[_selectedIndex],
+                    child: _pages[_selectedIndex],
+                  )
+                : _pages[_selectedIndex],
+          ),
         ),
 
         // ======================================================
@@ -341,43 +341,33 @@ class _HomeScreenState extends State<HomeScreen> {
         // ======================================================
         bottomNavigationBar: wide
             ? null
-            : NavigationBar(
-                height: 70,
+            : GlassTabBar(
                 selectedIndex: _selectedIndex,
-
-                backgroundColor: Colors.white,
-                indicatorColor: AppTheme.primaryTint,
-
                 onDestinationSelected: _select,
-
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.home_outlined),
-                    selectedIcon: Icon(Icons.home),
+                items: const [
+                  GlassTabItem(
+                    icon: Icons.home_outlined,
+                    selectedIcon: Icons.home,
                     label: "Home",
                   ),
-
-                  NavigationDestination(
-                    icon: Icon(Icons.explore_outlined),
-                    selectedIcon: Icon(Icons.explore),
+                  GlassTabItem(
+                    icon: Icons.explore_outlined,
+                    selectedIcon: Icons.explore,
                     label: "Explore",
                   ),
-
-                  NavigationDestination(
-                    icon: Icon(Icons.people_outline),
-                    selectedIcon: Icon(Icons.people),
+                  GlassTabItem(
+                    icon: Icons.people_outline,
+                    selectedIcon: Icons.people,
                     label: "Connect",
                   ),
-
-                  NavigationDestination(
-                    icon: Icon(Icons.add_circle_outline),
-                    selectedIcon: Icon(Icons.add_circle),
+                  GlassTabItem(
+                    icon: Icons.add_circle_outline,
+                    selectedIcon: Icons.add_circle,
                     label: "Create",
                   ),
-
-                  NavigationDestination(
-                    icon: Icon(Icons.chat_bubble_outline),
-                    selectedIcon: Icon(Icons.chat),
+                  GlassTabItem(
+                    icon: Icons.chat_bubble_outline,
+                    selectedIcon: Icons.chat,
                     label: "Chat",
                   ),
                 ],

@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../routing/app_routes.dart';
-import '../theme/app_theme.dart';
+import '../theme/glass_theme.dart';
 
 /// How the app lays itself out as a website on a wide browser window.
 ///
@@ -75,6 +75,10 @@ class WebWidth extends StatelessWidget {
 class WebPageTransitionsBuilder extends PageTransitionsBuilder {
   const WebPageTransitionsBuilder();
 
+  /// Glass: a page opens by fading in and rising 10 px over 600 ms.
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 600);
+
   /// Routes that lay themselves out for the full window - the tabs,
   /// which have their own website header, and the splash screen.
   static bool _fullWidth(PageRoute<dynamic> route) {
@@ -94,9 +98,31 @@ class WebPageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
+    // Pages are see-through over the aurora, so the page being covered
+    // fades out as the new one fades in and rises - otherwise the two
+    // would show through each other.
+    final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final opening = CurvedAnimation(parent: animation, curve: Curves.easeOut);
+    final covered = CurvedAnimation(
+      parent: secondaryAnimation,
+      curve: const Interval(0, 0.4, curve: Curves.easeOut),
+    );
+
     final faded = FadeTransition(
-      opacity: CurvedAnimation(parent: animation, curve: Curves.easeOut),
-      child: child,
+      opacity: opening,
+      child: FadeTransition(
+        opacity: ReverseAnimation(covered),
+        child: reduced
+            ? child
+            : AnimatedBuilder(
+                animation: opening,
+                builder: (context, page) => Transform.translate(
+                  offset: Offset(0, 10 * (1 - opening.value)),
+                  child: page,
+                ),
+                child: child,
+              ),
+      ),
     );
 
     if (!WebLayout.isWide(context) || _fullWidth(route)) return faded;
@@ -112,41 +138,40 @@ class WebPageTransitionsBuilder extends PageTransitionsBuilder {
       final size = MediaQuery.sizeOf(context);
       final height = (size.height - 96).clamp(420.0, 760.0);
 
-      return ColoredBox(
-        color: AppTheme.primaryWash,
-        child: Center(
-          child: SizedBox(
-            width: WebLayout.formWidth,
-            height: height,
-            child: Material(
-              elevation: 8,
-              shadowColor: const Color(0x3302204D),
-              borderRadius: BorderRadius.circular(24),
-              clipBehavior: Clip.antiAlias,
-              child: MediaQuery(
-                data: MediaQuery.of(
-                  context,
-                ).copyWith(size: Size(WebLayout.formWidth, height)),
-                child: faded,
-              ),
+      final g = context.glass;
+
+      return Center(
+        child: SizedBox(
+          width: WebLayout.formWidth,
+          height: height,
+          child: Material(
+            color: g.groundSolid,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(28),
+              side: BorderSide(color: g.glassLine),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(size: Size(WebLayout.formWidth, height)),
+              child: faded,
             ),
           ),
         ),
       );
     }
 
-    return ColoredBox(
-      color: AppTheme.background,
-      child: WebWidth(
-        maxWidth: WebLayout.pageWidth,
-        child: DecoratedBox(
-          decoration: const BoxDecoration(
-            border: Border.symmetric(
-              vertical: BorderSide(color: AppTheme.line),
-            ),
+    return WebWidth(
+      maxWidth: WebLayout.pageWidth,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.symmetric(
+            vertical: BorderSide(color: context.glass.line),
           ),
-          child: faded,
         ),
+        child: faded,
       ),
     );
   }
@@ -182,20 +207,36 @@ class WebNavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final g = context.glass;
+
+    // The selected item sits on a navy glass pill, as the phone's tab
+    // bar does.
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
-      child: TextButton.icon(
-        onPressed: onTap,
-        icon: Icon(icon, size: 19),
-        label: Text(label),
-        style: TextButton.styleFrom(
-          foregroundColor: selected ? AppTheme.primary : AppTheme.ink,
-          backgroundColor: selected ? AppTheme.primaryWash : null,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(10),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: selected ? g.navyGlass : null,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? g.navyBorder : Colors.transparent,
           ),
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
+        child: TextButton.icon(
+          onPressed: onTap,
+          icon: Icon(icon, size: 19),
+          label: Text(label),
+          style: TextButton.styleFrom(
+            foregroundColor: selected ? g.navyInk : g.ink,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+            textStyle: TextStyle(
+              fontFamily: GlassTheme.body,
+              fontSize: 15,
+              fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            ),
+          ),
         ),
       ),
     );

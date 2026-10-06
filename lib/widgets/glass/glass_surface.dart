@@ -24,6 +24,7 @@ class GlassSurface extends StatelessWidget {
     this.blur = false,
     this.sigma,
     this.shadow = true,
+    this.soft = false,
     this.fill,
     this.gradient,
     this.borderColor,
@@ -53,6 +54,9 @@ class GlassSurface extends StatelessWidget {
   final double? sigma;
 
   final bool shadow;
+
+  /// The softer feed-card shadow (0 8 18) instead of the full one.
+  final bool soft;
 
   /// A tinted fill instead of glass or glassStrong.
   final Color? fill;
@@ -130,7 +134,7 @@ class GlassSurface extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: r,
           boxShadow: [
-            for (final s in g.shadow)
+            for (final s in (soft ? g.softShadow : g.shadow))
               BoxShadow(
                 color: s.color,
                 offset: s.offset,
@@ -168,6 +172,7 @@ class GlassCard extends StatelessWidget {
     this.gradient,
     this.borderColor,
     this.shadow = true,
+    this.soft = false,
     this.clip = true,
   });
 
@@ -183,6 +188,7 @@ class GlassCard extends StatelessWidget {
   final Gradient? gradient;
   final Color? borderColor;
   final bool shadow;
+  final bool soft;
   final bool clip;
 
   @override
@@ -209,6 +215,7 @@ class GlassCard extends StatelessWidget {
       gradient: gradient,
       borderColor: borderColor,
       shadow: shadow,
+      soft: soft,
       child: content,
     );
   }
