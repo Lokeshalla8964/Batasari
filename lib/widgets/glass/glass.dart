@@ -16,3 +16,4 @@ export 'rise.dart';
 export 'size_reporter.dart';
 export 'sliding_segment.dart';
 export 'glass_tab_bar.dart';
+export 'photo_viewer.dart';
