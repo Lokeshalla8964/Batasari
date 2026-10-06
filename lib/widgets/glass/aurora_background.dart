@@ -113,7 +113,11 @@ class _AuroraPainter extends CustomPainter {
     // gradient's stops give the same soft edge without a blur.
     final paint = Paint()
       ..shader = RadialGradient(
-        colors: [colour, colour.withValues(alpha: colour.a * 0.55), colour.withValues(alpha: 0)],
+        colors: [
+          colour,
+          colour.withValues(alpha: colour.a * 0.55),
+          colour.withValues(alpha: 0),
+        ],
         stops: const [0.0, 0.55, 1.0],
       ).createShader(Rect.fromCircle(center: at, radius: radius + 64));
 

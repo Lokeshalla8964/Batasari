@@ -80,8 +80,8 @@ class GlassMenu<T> extends StatelessWidget {
           )
         : IconButton(
             icon: icon ?? Icon(Icons.adaptive.more, color: iconColor),
-            tooltip: tooltip ??
-                MaterialLocalizations.of(context).showMenuTooltip,
+            tooltip:
+                tooltip ?? MaterialLocalizations.of(context).showMenuTooltip,
             padding: padding ?? const EdgeInsets.all(8),
             onPressed: enabled ? () => _open(context) : null,
           );
@@ -180,10 +180,7 @@ class _GlassMenuRoute<T> extends PopupRoute<T> {
           opacity: Curves.easeOut.transform(v.clamp(0.0, 1.0)),
           child: Transform.scale(
             scale: scale,
-            alignment: Alignment(
-              alignRight ? 1 : -1,
-              below ? -1 : 1,
-            ),
+            alignment: Alignment(alignRight ? 1 : -1, below ? -1 : 1),
             child: child,
           ),
         );
@@ -220,9 +217,9 @@ class _MenuLayout extends SingleChildLayoutDelegate {
 
   @override
   BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
-      BoxConstraints.loose(constraints.biggest).deflate(
-        const EdgeInsets.all(8),
-      );
+      BoxConstraints.loose(
+        constraints.biggest,
+      ).deflate(const EdgeInsets.all(8));
 
   @override
   Offset getPositionForChild(Size size, Size child) {
@@ -230,12 +227,17 @@ class _MenuLayout extends SingleChildLayoutDelegate {
     var y = below ? anchor.bottom + 4 : anchor.top - child.height - 4;
 
     x = x.clamp(8.0, size.width - child.width - 8);
-    y = y.clamp(padding.top + 8, size.height - child.height - padding.bottom - 8);
+    y = y.clamp(
+      padding.top + 8,
+      size.height - child.height - padding.bottom - 8,
+    );
 
     return Offset(x, y);
   }
 
   @override
   bool shouldRelayout(_MenuLayout old) =>
-      old.anchor != anchor || old.below != below || old.alignRight != alignRight;
+      old.anchor != anchor ||
+      old.below != below ||
+      old.alignRight != alignRight;
 }

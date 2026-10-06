@@ -3,10 +3,10 @@ import 'package:flutter/material.dart';
 import '../../services/launch_service.dart';
 import '../../services/traveller_search_service.dart';
 import '../../services/support_service.dart';
-import '../../theme/app_theme.dart';
 import 'privacy_policy_screen.dart';
 import 'terms_conditions_screen.dart';
 import 'blocked_people_screen.dart';
+import '../../theme/glass_theme.dart';
 
 /// Privacy & Security: how a member's details are actually protected,
 /// the policies, and a way to have the account deleted.
@@ -39,7 +39,7 @@ class PrivacySecurityScreen extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: AppTheme.danger),
+            style: TextButton.styleFrom(foregroundColor: context.glass.danger),
             child: const Text("Request deletion"),
           ),
         ],
@@ -69,13 +69,13 @@ class PrivacySecurityScreen extends StatelessWidget {
     );
   }
 
-  Widget _fact(IconData icon, String title, String body) {
+  Widget _fact(BuildContext context, IconData icon, String title, String body) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: AppTheme.primary, size: 22),
+          Icon(icon, color: context.glass.brand, size: 22),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
@@ -83,17 +83,17 @@ class PrivacySecurityScreen extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.ink,
+                    color: context.glass.ink,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
                   body,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
-                    color: AppTheme.muted,
+                    color: context.glass.ink2,
                     height: 1.4,
                   ),
                 ),
@@ -105,7 +105,7 @@ class PrivacySecurityScreen extends StatelessWidget {
     );
   }
 
-  Widget _card(String heading, List<Widget> children) {
+  Widget _card(BuildContext context, String heading, List<Widget> children) {
     return Card(
       margin: const EdgeInsets.only(bottom: 20),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
@@ -116,10 +116,10 @@ class PrivacySecurityScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
             child: Text(
               heading,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+                color: context.glass.ink,
               ),
             ),
           ),
@@ -132,7 +132,6 @@ class PrivacySecurityScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
       appBar: AppBar(
         title: const Text("Privacy & Security"),
         centerTitle: true,
@@ -140,8 +139,9 @@ class PrivacySecurityScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          _card("How your details are protected", [
+          _card(context, "How your details are protected", [
             _fact(
+              context,
               Icons.lock_outline,
               "No password to steal",
               "You sign in with a one-time code sent to your email or "
@@ -149,6 +149,7 @@ class PrivacySecurityScreen extends StatelessWidget {
                   "bank details.",
             ),
             _fact(
+              context,
               Icons.phone_locked_outlined,
               "Your number stays private",
               "Other travellers see your phone number only after a "
@@ -156,6 +157,7 @@ class PrivacySecurityScreen extends StatelessWidget {
                   "while just browsing.",
             ),
             _fact(
+              context,
               Icons.alternate_email,
               "Your email is never shown",
               "Other travellers see your name, photo, verified tick and "
@@ -163,6 +165,7 @@ class PrivacySecurityScreen extends StatelessWidget {
                   "and never your date of birth - only your age.",
             ),
             _fact(
+              context,
               Icons.location_on_outlined,
               "Location only when you share it",
               "Nearby uses your location to find places around you. It "
@@ -172,7 +175,7 @@ class PrivacySecurityScreen extends StatelessWidget {
             const SizedBox(height: 8),
           ]),
 
-          _card("People", [
+          _card(context, "People", [
             const _FindMeByName(),
             const Divider(height: 1),
             ListTile(
@@ -187,9 +190,9 @@ class PrivacySecurityScreen extends StatelessWidget {
             ),
           ]),
 
-          _card("Your data", [
+          _card(context, "Your data", [
             ListTile(
-              leading: const Icon(Icons.delete_outline, color: AppTheme.danger),
+              leading: Icon(Icons.delete_outline, color: context.glass.danger),
               title: const Text("Delete my account"),
               subtitle: const Text("Removes your account and your data"),
               trailing: const Icon(Icons.arrow_forward_ios, size: 18),
@@ -197,7 +200,7 @@ class PrivacySecurityScreen extends StatelessWidget {
             ),
           ]),
 
-          _card("Policies", [
+          _card(context, "Policies", [
             ListTile(
               leading: const Icon(Icons.description_outlined),
               title: const Text("Privacy Policy"),

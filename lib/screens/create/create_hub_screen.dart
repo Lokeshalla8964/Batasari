@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/squad_service.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/join_squad_sheet.dart';
 import '../bikers/bikers_screen.dart' show kBikeRidesCategory;
 import '../explore/create_companion_trip_screen.dart';
@@ -11,6 +10,7 @@ import '../groups/create_group_screen.dart';
 import '../groups/squad_chat_screen.dart';
 import '../memes/create_post_screen.dart';
 import '../planner/plan_trip_screen.dart';
+import '../../theme/glass_theme.dart';
 
 /// The Create tab: every way to start something in Batasari.
 ///
@@ -43,27 +43,26 @@ class CreateHubScreen extends StatelessWidget {
     final name = AuthService.displayName.split(" ").first;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
           children: [
             Text(
               "Where to next, $name?",
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 24,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+                color: context.glass.ink,
                 letterSpacing: -0.3,
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               "Start a trip on your own terms - with people you know, or "
               "people you're about to.",
               style: TextStyle(
                 fontSize: 13.5,
-                color: AppTheme.muted,
+                color: context.glass.ink2,
                 height: 1.4,
               ),
             ),
@@ -158,7 +157,7 @@ class CreateHubScreen extends StatelessWidget {
               onPressed: () => _joinWithCode(context),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(50),
-                side: const BorderSide(color: AppTheme.line),
+                side: BorderSide(color: context.glass.line),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
@@ -197,10 +196,10 @@ class _HeroCard extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            gradient: const LinearGradient(
+            gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [AppTheme.primary, AppTheme.primarySoft],
+              colors: [context.glass.brand, context.glass.sky],
             ),
           ),
           child: Column(
@@ -265,7 +264,7 @@ class _DayPlanCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: AppTheme.gold.withValues(alpha: 0.10),
+      color: context.glass.gold.withValues(alpha: 0.10),
       borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: onTap,
@@ -274,24 +273,26 @@ class _DayPlanCard extends StatelessWidget {
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppTheme.gold.withValues(alpha: 0.35)),
+            border: Border.all(
+              color: context.glass.gold.withValues(alpha: 0.35),
+            ),
           ),
           child: Row(
             children: [
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppTheme.gold.withValues(alpha: 0.18),
+                  color: context.glass.gold.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.location_city_outlined,
-                  color: AppTheme.gold,
+                  color: context.glass.gold,
                   size: 26,
                 ),
               ),
               const SizedBox(width: 14),
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -300,7 +301,7 @@ class _DayPlanCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: AppTheme.ink,
+                        color: context.glass.ink,
                       ),
                     ),
                     SizedBox(height: 4),
@@ -309,14 +310,14 @@ class _DayPlanCard extends StatelessWidget {
                       "nearby. Split what you spend.",
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: AppTheme.muted,
+                        color: context.glass.ink2,
                         height: 1.4,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_forward, color: AppTheme.ink),
+              Icon(Icons.arrow_forward, color: context.glass.ink),
             ],
           ),
         ),
@@ -351,7 +352,7 @@ class _Tile extends StatelessWidget {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppTheme.line),
+            border: Border.all(color: context.glass.line),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -359,26 +360,26 @@ class _Tile extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryWash,
+                  color: context.glass.chip,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, color: AppTheme.primary, size: 22),
+                child: Icon(icon, color: context.glass.brand, size: 22),
               ),
               const SizedBox(height: 14),
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.ink,
+                  color: context.glass.ink,
                 ),
               ),
               const SizedBox(height: 3),
               Text(
                 body,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
-                  color: AppTheme.muted,
+                  color: context.glass.ink2,
                   height: 1.35,
                 ),
               ),

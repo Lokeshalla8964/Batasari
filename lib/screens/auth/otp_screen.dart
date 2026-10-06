@@ -4,10 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../services/auth_service.dart';
-import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
 import 'user_details_screen.dart';
 import '../../routing/app_routes.dart';
+import '../../theme/glass_theme.dart';
 
 /// Verifies a code sent by email or SMS.
 ///
@@ -195,8 +195,6 @@ class _OtpScreenState extends State<OtpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-
       appBar: AppBar(backgroundColor: Colors.white, elevation: 0),
 
       body: SingleChildScrollView(
@@ -220,7 +218,7 @@ class _OtpScreenState extends State<OtpScreen> {
                 widget.isPhone
                     ? Icons.sms_outlined
                     : Icons.mark_email_unread_outlined,
-                color: AppTheme.primary,
+                color: context.glass.brand,
                 size: 27,
               ),
             ),
@@ -229,10 +227,10 @@ class _OtpScreenState extends State<OtpScreen> {
 
             Text(
               widget.isPhone ? "Check your phone" : "Check your email",
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 25,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+                color: context.glass.ink,
                 letterSpacing: -0.3,
               ),
             ),
@@ -241,19 +239,19 @@ class _OtpScreenState extends State<OtpScreen> {
 
             RichText(
               text: TextSpan(
-                style: const TextStyle(
+                style: TextStyle(
                   fontFamily: "Inter",
                   fontSize: 13.5,
                   height: 1.5,
-                  color: AppTheme.muted,
+                  color: context.glass.ink2,
                 ),
                 children: [
                   const TextSpan(text: "We sent a code to "),
                   TextSpan(
                     text: widget.destination,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      color: AppTheme.ink,
+                      color: context.glass.ink,
                     ),
                   ),
                   const TextSpan(text: ". It expires in an hour."),
@@ -271,11 +269,11 @@ class _OtpScreenState extends State<OtpScreen> {
               enabled: !isLoading,
               maxLength: 10,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 28,
                 fontWeight: FontWeight.w800,
                 letterSpacing: 8,
-                color: AppTheme.ink,
+                color: context.glass.ink,
               ),
               onChanged: (value) {
                 if (error != null) {
@@ -293,7 +291,7 @@ class _OtpScreenState extends State<OtpScreen> {
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 8,
-                  color: Colors.grey.shade300,
+                  color: context.glass.line,
                 ),
                 contentPadding: const EdgeInsets.symmetric(vertical: 20),
                 errorText: error,
@@ -328,10 +326,7 @@ class _OtpScreenState extends State<OtpScreen> {
               child: cooldown > 0
                   ? Text(
                       "Resend code in ${cooldown}s",
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppTheme.muted,
-                      ),
+                      style: TextStyle(fontSize: 13, color: context.glass.ink2),
                     )
                   : TextButton(
                       onPressed: _resend,
@@ -345,7 +340,7 @@ class _OtpScreenState extends State<OtpScreen> {
               Center(
                 child: Text(
                   "Not in your inbox? Check spam.",
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: context.glass.ink3),
                 ),
               ),
           ],

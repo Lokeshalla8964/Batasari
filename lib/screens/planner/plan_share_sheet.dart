@@ -6,8 +6,8 @@ import 'package:flutter/rendering.dart';
 
 import '../../models/trip_estimate.dart';
 import '../../services/share_service.dart';
-import '../../theme/app_theme.dart';
 import 'plan_widgets.dart';
+import '../../theme/glass_theme.dart';
 
 /// Everything the share card shows.
 class PlanShareData {
@@ -58,7 +58,6 @@ class PlanShareSheet extends StatefulWidget {
     return showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.background,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -143,24 +142,24 @@ class _PlanShareSheetState extends State<PlanShareSheet> {
                 width: 44,
                 height: 5,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: context.glass.line,
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
             ),
             const SizedBox(height: 16),
-            const Text(
+            Text(
               "Share your plan",
               style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+                color: context.glass.ink,
               ),
             ),
             const SizedBox(height: 4),
-            const Text(
+            Text(
               "Send it to the group - or post it and see who wants in.",
-              style: TextStyle(fontSize: 13, color: AppTheme.muted),
+              style: TextStyle(fontSize: 13, color: context.glass.ink2),
             ),
             const SizedBox(height: 16),
             Center(
@@ -228,10 +227,10 @@ class PlanShareCard extends StatelessWidget {
       width: width,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AppTheme.primary, AppTheme.primarySoft],
+          colors: [context.glass.brand, context.glass.sky],
         ),
       ),
       clipBehavior: Clip.antiAlias,
@@ -246,7 +245,7 @@ class PlanShareCard extends StatelessWidget {
                 if (data.coverAsset != null)
                   Image.asset(data.coverAsset!, fit: BoxFit.cover)
                 else
-                  const ColoredBox(color: AppTheme.primarySoft),
+                  ColoredBox(color: context.glass.sky),
                 const DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(

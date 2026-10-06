@@ -2,12 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/notification_model.dart';
 import '../../services/notification_service.dart';
-import '../../theme/app_theme.dart';
-
-const Color _bg = Color(0xFFF7F8FC);
-const Color _ink = Color(0xFF172033);
-const Color _primary = AppTheme.primary;
-const Color _muted = Color(0xFF6B7280);
+import '../../theme/glass_theme.dart';
 
 /// Gold, used only for things the subscription actually buys.
 const Color _gold = Color(0xFFE0921E);
@@ -63,13 +58,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     final items = NotificationService.all;
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: Colors.transparent,
 
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
         elevation: 0,
-        foregroundColor: _ink,
+        foregroundColor: context.glass.ink,
         title: const Text(
           "Notifications",
           style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
@@ -78,10 +71,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
           if (NotificationService.unreadCount > 0)
             TextButton(
               onPressed: _markAll,
-              child: const Text(
+              child: Text(
                 "Mark all read",
                 style: TextStyle(
-                  color: _primary,
+                  color: context.glass.sky,
                   fontWeight: FontWeight.w800,
                   fontSize: 12.5,
                 ),
@@ -115,7 +108,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       return Container(
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
-          color: const Color(0xFF111827),
+          color: context.glass.ink,
           borderRadius: BorderRadius.circular(16),
         ),
         child: Row(
@@ -132,7 +125,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
             const SizedBox(width: 10),
 
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -147,7 +140,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                   SizedBox(height: 2),
                   Text(
                     "Founding member",
-                    style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 11.5),
+                    style: TextStyle(color: context.glass.ink3, fontSize: 11.5),
                   ),
                 ],
               ),
@@ -162,7 +155,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.glass.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -173,13 +166,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
               const SizedBox(width: 8),
 
-              const Expanded(
+              Expanded(
                 child: Text(
                   "Free plan",
                   style: TextStyle(
                     fontWeight: FontWeight.w800,
                     fontSize: 13,
-                    color: _ink,
+                    color: context.glass.ink,
                   ),
                 ),
               ),
@@ -194,7 +187,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             "Trip and squad updates arrive together in your "
             "${NotificationService.summaryTime} summary. "
             "Safety alerts always reach you instantly.",
-            style: const TextStyle(fontSize: 12.5, height: 1.5, color: _muted),
+            style: TextStyle(
+              fontSize: 12.5,
+              height: 1.5,
+              color: context.glass.ink2,
+            ),
           ),
         ],
       ),
@@ -229,7 +226,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 ? const Color(0xFFFECACA)
                 : unread
                 ? const Color(0xFFDBEAFE)
-                : Colors.grey.shade200,
+                : context.glass.line,
           ),
         ),
         child: Row(
@@ -262,7 +259,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                             fontWeight: unread
                                 ? FontWeight.w800
                                 : FontWeight.w700,
-                            color: unread ? _ink : const Color(0xFF374151),
+                            color: unread
+                                ? context.glass.ink
+                                : context.glass.ink2,
                           ),
                         ),
                       ),
@@ -276,7 +275,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                         instant
                             ? n.relativeTime
                             : NotificationService.summaryTime,
-                        style: const TextStyle(fontSize: 11.5, color: _muted),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: context.glass.ink2,
+                        ),
                       ),
                     ],
                   ),
@@ -285,10 +287,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
                   Text(
                     n.body,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       height: 1.5,
-                      color: _muted,
+                      color: context.glass.ink2,
                     ),
                   ),
 
@@ -337,7 +339,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 height: 8,
                 margin: const EdgeInsets.only(top: 6),
                 decoration: BoxDecoration(
-                  color: safety ? const Color(0xFFDC2626) : _primary,
+                  color: safety ? const Color(0xFFDC2626) : context.glass.sky,
                   shape: BoxShape.circle,
                 ),
               ),
@@ -386,31 +388,31 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.notifications_none,
-              size: 56,
-              color: Colors.grey.shade400,
-            ),
+            Icon(Icons.notifications_none, size: 56, color: context.glass.ink3),
 
             const SizedBox(height: 14),
 
-            const Text(
+            Text(
               "You are all caught up",
               style: TextStyle(
                 fontSize: 16.5,
                 fontWeight: FontWeight.w800,
-                color: _ink,
+                color: context.glass.ink,
               ),
             ),
 
             const SizedBox(height: 8),
 
-            const Text(
+            Text(
               "Join requests, squad messages, support replies and "
               "safety alerts "
               "will show up here.",
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, height: 1.5, color: _muted),
+              style: TextStyle(
+                fontSize: 12.5,
+                height: 1.5,
+                color: context.glass.ink2,
+              ),
             ),
           ],
         ),

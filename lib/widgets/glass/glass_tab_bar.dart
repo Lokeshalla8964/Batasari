@@ -194,7 +194,11 @@ class _Item extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(selected ? item.selectedIcon : item.icon, color: ink, size: 23),
+            Icon(
+              selected ? item.selectedIcon : item.icon,
+              color: ink,
+              size: 23,
+            ),
             const SizedBox(height: 3),
             FittedBox(
               fit: BoxFit.scaleDown,

@@ -13,12 +13,12 @@ import '../../services/squad_service.dart';
 import '../groups/squad_chat_screen.dart';
 import '../../widgets/verified_badge_chip.dart';
 import 'create_companion_trip_screen.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/traveller_about.dart';
 import '../../widgets/block_person.dart';
 import '../../services/trust_service.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/upi_pay_warning.dart';
+import '../../theme/glass_theme.dart';
 
 /// Full view of one posted trip: request-to-join for anyone else,
 /// a pending-requests inbox for the creator, and the accepted view -
@@ -154,7 +154,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.glass.line),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -167,7 +167,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
           Text(
             "Would you travel with them again? Only the yeses are shown - "
             "as a count on their profile.",
-            style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
           ),
           for (final m in _coTravellers) ...[
             const Divider(height: 22),
@@ -330,11 +330,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
-
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
         elevation: 0,
         title: const Text(
           "Trip details",
@@ -522,7 +518,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.search_off, size: 52, color: Colors.grey.shade400),
+            Icon(Icons.search_off, size: 52, color: context.glass.ink3),
             const SizedBox(height: 14),
             const Text(
               "This trip is no longer available",
@@ -568,12 +564,12 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       child: _card(
         child: Row(
           children: [
-            const CircleAvatar(
-              backgroundColor: AppTheme.primaryWash,
-              child: Icon(Icons.groups, color: AppTheme.primary),
+            CircleAvatar(
+              backgroundColor: context.glass.chip,
+              child: Icon(Icons.groups, color: context.glass.brand),
             ),
             const SizedBox(width: 12),
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -584,7 +580,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                   SizedBox(height: 2),
                   Text(
                     "Chat, share locations and split the cost.",
-                    style: TextStyle(fontSize: 12.5, color: AppTheme.muted),
+                    style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
                   ),
                 ],
               ),
@@ -603,7 +599,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.glass.line),
       ),
       child: child,
     );
@@ -618,13 +614,13 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
             children: [
               CircleAvatar(
                 radius: 22,
-                backgroundColor: AppTheme.primaryWash,
+                backgroundColor: context.glass.chip,
                 backgroundImage: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
                     ? NetworkImage(trip.creatorAvatarUrl!)
                     : null,
                 child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
                     ? null
-                    : const Icon(Icons.person, color: AppTheme.primary),
+                    : Icon(Icons.person, color: context.glass.brand),
               ),
 
               const SizedBox(width: 12),
@@ -705,10 +701,10 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
         children: [
           Text(
             trip.isCityPlan ? "Day plan in the city" : trip.category,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
               fontWeight: FontWeight.w700,
-              color: AppTheme.primary,
+              color: context.glass.brand,
             ),
           ),
           const SizedBox(height: 6),
@@ -724,7 +720,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                   "Meet at ${trip.destination!.trim()}",
                 if (trip.startTime != null) trip.startTime!,
               ].join(" · "),
-              style: TextStyle(fontSize: 13.5, color: Colors.grey.shade700),
+              style: TextStyle(fontSize: 13.5, color: context.glass.ink2),
             ),
           ],
           const SizedBox(height: 12),
@@ -761,12 +757,12 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: AppTheme.primary),
+          Icon(icon, size: 18, color: context.glass.brand),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
-              style: TextStyle(fontSize: 13.5, color: Colors.grey.shade800),
+              style: TextStyle(fontSize: 13.5, color: context.glass.ink),
             ),
           ),
         ],
@@ -849,11 +845,11 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
 
     if (trip.isFull && request == null) {
       label = "This trip is full";
-      color = Colors.grey;
+      color = context.glass.ink3;
       onTap = null;
     } else if (request == null) {
       label = "Request to Join";
-      color = AppTheme.primary;
+      color = context.glass.brand;
       onTap = acting ? null : _requestToJoin;
     } else if (request.isPending) {
       label = "Request sent - waiting for the poster";
@@ -865,7 +861,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       onTap = null;
     } else {
       label = "Your request was not accepted";
-      color = Colors.grey;
+      color = context.glass.ink3;
       onTap = null;
     }
 
@@ -912,7 +908,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
             const SizedBox(height: 8),
             Text(
               "Nobody has asked to join yet.",
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+              style: TextStyle(color: context.glass.ink2, fontSize: 13),
             ),
           ],
 
@@ -922,17 +918,17 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
               children: [
                 CircleAvatar(
                   radius: 16,
-                  backgroundColor: AppTheme.primaryWash,
+                  backgroundColor: context.glass.chip,
                   backgroundImage:
                       (request.requesterAvatarUrl?.isNotEmpty ?? false)
                       ? NetworkImage(request.requesterAvatarUrl!)
                       : null,
                   child: (request.requesterAvatarUrl?.isNotEmpty ?? false)
                       ? null
-                      : const Icon(
+                      : Icon(
                           Icons.person,
                           size: 16,
-                          color: AppTheme.primary,
+                          color: context.glass.brand,
                         ),
                 ),
                 const SizedBox(width: 10),
@@ -1043,7 +1039,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
               "Each person books their own tickets - Batasari doesn't "
               "sell them. Record what you pay in the squad's Split costs "
               "and it works out who owes whom.",
-              style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 11.5, color: context.glass.ink2),
             ),
             const SizedBox(height: 16),
             _PayOrganiser(trip: trip),
@@ -1129,7 +1125,7 @@ class _RevealContactState extends State<_RevealContact> {
         return Text(
           "${_name[0].toUpperCase()}${_name.substring(1)} hasn't added a "
           "phone number. Use Message to talk in the app.",
-          style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+          style: TextStyle(fontSize: 13, color: context.glass.ink2),
         );
       }
 
@@ -1269,12 +1265,12 @@ class _PayOrganiserState extends State<_PayOrganiser> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, size: 16, color: Colors.grey.shade600),
+          Icon(Icons.info_outline, size: 16, color: context.glass.ink2),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+              style: TextStyle(fontSize: 12, color: context.glass.ink2),
             ),
           ),
         ],

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../models/trip_estimate.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/glass_theme.dart';
 
 /// The pieces Plan a trip is built from. Kept apart from the screen so
 /// the screen reads as the plan itself: inputs, then each section.
@@ -88,10 +88,10 @@ class PlanSection extends StatelessWidget {
                 width: 34,
                 height: 34,
                 decoration: BoxDecoration(
-                  color: AppTheme.primaryWash,
+                  color: context.glass.chip,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: Icon(icon, size: 19, color: AppTheme.primary),
+                child: Icon(icon, size: 19, color: context.glass.brand),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -100,18 +100,18 @@ class PlanSection extends StatelessWidget {
                   children: [
                     Text(
                       title,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
-                        color: AppTheme.ink,
+                        color: context.glass.ink,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12.5,
-                        color: AppTheme.muted,
+                        color: context.glass.ink2,
                         height: 1.35,
                       ),
                     ),
@@ -159,13 +159,13 @@ class PlanChip extends StatelessWidget {
       fg = Colors.white;
       border = Colors.white.withValues(alpha: 0.22);
     } else if (selected) {
-      bg = AppTheme.primary;
+      bg = context.glass.brand;
       fg = Colors.white;
-      border = AppTheme.primary;
+      border = context.glass.brand;
     } else {
       bg = Colors.white;
-      fg = AppTheme.ink;
-      border = AppTheme.line;
+      fg = context.glass.ink;
+      border = context.glass.line;
     }
 
     return Material(
@@ -231,9 +231,9 @@ class PlanSegments<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: AppTheme.background,
+        color: context.glass.chip,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.line),
+        border: Border.all(color: context.glass.line),
       ),
       child: Row(
         children: [
@@ -241,7 +241,7 @@ class PlanSegments<T> extends StatelessWidget {
             Expanded(
               child: Material(
                 color: value == selected
-                    ? AppTheme.primary
+                    ? context.glass.brand
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(10),
                 child: InkWell(
@@ -263,7 +263,7 @@ class PlanSegments<T> extends StatelessWidget {
                               size: 15,
                               color: value == selected
                                   ? Colors.white
-                                  : AppTheme.ink,
+                                  : context.glass.ink,
                             ),
                             const SizedBox(width: 4),
                           ],
@@ -274,7 +274,7 @@ class PlanSegments<T> extends StatelessWidget {
                               fontWeight: FontWeight.w700,
                               color: value == selected
                                   ? Colors.white
-                                  : AppTheme.ink,
+                                  : context.glass.ink,
                             ),
                           ),
                         ],
@@ -335,7 +335,7 @@ class _StyleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? AppTheme.primary : Colors.white,
+      color: selected ? context.glass.brand : Colors.white,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
@@ -346,7 +346,7 @@ class _StyleTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
-              color: selected ? AppTheme.primary : AppTheme.line,
+              color: selected ? context.glass.brand : context.glass.line,
             ),
           ),
           child: Column(
@@ -354,7 +354,7 @@ class _StyleTile extends StatelessWidget {
               Icon(
                 styleIcon(style),
                 size: 22,
-                color: selected ? Colors.white : AppTheme.primary,
+                color: selected ? Colors.white : context.glass.brand,
               ),
               const SizedBox(height: 6),
               FittedBox(
@@ -364,7 +364,7 @@ class _StyleTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: selected ? Colors.white : AppTheme.ink,
+                    color: selected ? Colors.white : context.glass.ink,
                   ),
                 ),
               ),
@@ -376,7 +376,7 @@ class _StyleTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10.5,
                   height: 1.25,
-                  color: selected ? Colors.white70 : AppTheme.muted,
+                  color: selected ? Colors.white70 : context.glass.ink2,
                 ),
               ),
             ],
@@ -420,7 +420,7 @@ class WayOptionCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: selected ? AppTheme.primaryWash : Colors.white,
+        color: selected ? context.glass.chip : Colors.white,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: onTap,
@@ -431,7 +431,7 @@ class WayOptionCard extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: selected ? AppTheme.primary : AppTheme.line,
+                color: selected ? context.glass.brand : context.glass.line,
                 width: selected ? 1.6 : 1,
               ),
             ),
@@ -441,12 +441,12 @@ class WayOptionCard extends StatelessWidget {
                 CircleAvatar(
                   radius: 20,
                   backgroundColor: selected
-                      ? AppTheme.primary
-                      : AppTheme.primaryWash,
+                      ? context.glass.brand
+                      : context.glass.chip,
                   child: Icon(
                     wayIcon(way),
                     size: 20,
-                    color: selected ? Colors.white : AppTheme.primary,
+                    color: selected ? Colors.white : context.glass.brand,
                   ),
                 ),
                 const SizedBox(width: 13),
@@ -461,10 +461,10 @@ class WayOptionCard extends StatelessWidget {
                         children: [
                           Text(
                             way.label,
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w700,
-                              color: AppTheme.ink,
+                              color: context.glass.ink,
                             ),
                           ),
                           // No badge on an empty card: there's no fare
@@ -472,7 +472,9 @@ class WayOptionCard extends StatelessWidget {
                           if (value != null)
                             _Badge(
                               live ? "LIVE" : "ESTIMATE",
-                              fg: live ? AppTheme.success : AppTheme.muted,
+                              fg: live
+                                  ? context.glass.success
+                                  : context.glass.ink2,
                               bg: live
                                   ? const Color(0xFFE6F6EE)
                                   : const Color(0xFFF1F2F5),
@@ -491,15 +493,17 @@ class WayOptionCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
-                          color: value == null ? AppTheme.muted : AppTheme.ink,
+                          color: value == null
+                              ? context.glass.ink2
+                              : context.glass.ink,
                         ),
                       ),
                       const SizedBox(height: 3),
                       Text(
                         note,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
-                          color: AppTheme.muted,
+                          color: context.glass.ink2,
                           height: 1.35,
                         ),
                       ),
@@ -526,9 +530,11 @@ class WayOptionCard extends StatelessWidget {
                           selected
                               ? Icons.radio_button_checked
                               : Icons.radio_button_off,
-                          color: selected ? AppTheme.primary : AppTheme.muted,
+                          color: selected
+                              ? context.glass.brand
+                              : context.glass.ink2,
                         )
-                      : const Icon(Icons.chevron_right, color: AppTheme.muted),
+                      : Icon(Icons.chevron_right, color: context.glass.ink2),
                 ),
               ],
             ),
@@ -624,7 +630,7 @@ class _TierTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? AppTheme.primaryWash : Colors.white,
+      color: selected ? context.glass.chip : Colors.white,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -635,7 +641,7 @@ class _TierTile extends StatelessWidget {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected ? AppTheme.primary : AppTheme.line,
+              color: selected ? context.glass.brand : context.glass.line,
               width: selected ? 1.6 : 1,
             ),
           ),
@@ -648,7 +654,7 @@ class _TierTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w800,
-                    color: selected ? AppTheme.primary : AppTheme.ink,
+                    color: selected ? context.glass.brand : context.glass.ink,
                   ),
                 ),
               ),
@@ -659,7 +665,7 @@ class _TierTile extends StatelessWidget {
                   label,
                   style: TextStyle(
                     fontSize: 11.5,
-                    color: selected ? AppTheme.primary : AppTheme.muted,
+                    color: selected ? context.glass.brand : context.glass.ink2,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
@@ -698,7 +704,7 @@ class TickRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: selected ? AppTheme.primaryWash : Colors.white,
+        color: selected ? context.glass.chip : Colors.white,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: () => onChanged(!selected),
@@ -708,7 +714,7 @@ class TickRow extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: selected ? AppTheme.primary : AppTheme.line,
+                color: selected ? context.glass.brand : context.glass.line,
                 width: selected ? 1.4 : 1,
               ),
             ),
@@ -718,7 +724,7 @@ class TickRow extends StatelessWidget {
                   value: selected,
                   onChanged: (v) => onChanged(v ?? false),
                 ),
-                Icon(icon, size: 20, color: AppTheme.primary),
+                Icon(icon, size: 20, color: context.glass.brand),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
@@ -726,18 +732,18 @@ class TickRow extends StatelessWidget {
                     children: [
                       Text(
                         title,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
-                          color: AppTheme.ink,
+                          color: context.glass.ink,
                         ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         note,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppTheme.muted,
+                          color: context.glass.ink2,
                           height: 1.3,
                         ),
                       ),
@@ -750,7 +756,9 @@ class TickRow extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: amount == "Free" ? AppTheme.success : AppTheme.ink,
+                    color: amount == "Free"
+                        ? context.glass.success
+                        : context.glass.ink,
                   ),
                 ),
               ],
@@ -861,8 +869,8 @@ class PlanTotalBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [AppTheme.primary, AppTheme.primarySoft],
+        gradient: LinearGradient(
+          colors: [context.glass.brand, context.glass.sky],
         ),
         boxShadow: [
           BoxShadow(
@@ -993,10 +1001,10 @@ class AmountStepper extends StatelessWidget {
             child: Text(
               formatRupees(value),
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+                color: context.glass.ink,
               ),
             ),
           ),

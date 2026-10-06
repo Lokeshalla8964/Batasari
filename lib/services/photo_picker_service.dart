@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import '../theme/app_theme.dart';
+import '../theme/glass_theme.dart';
 
 /// One picked image: the bytes to upload and the original filename,
 /// which callers use only to work out the file extension.
@@ -74,7 +74,6 @@ class PhotoPickerService {
   static Future<ImageSource?> _chooseSource(BuildContext context) {
     return showModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -88,7 +87,7 @@ class PhotoPickerService {
               width: 45,
               height: 5,
               decoration: BoxDecoration(
-                color: Colors.grey.shade300,
+                color: context.glass.line,
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
@@ -96,9 +95,9 @@ class PhotoPickerService {
             const SizedBox(height: 12),
 
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.photo_camera_outlined,
-                color: AppTheme.primary,
+                color: context.glass.brand,
               ),
               title: const Text(
                 "Take a photo",
@@ -108,9 +107,9 @@ class PhotoPickerService {
             ),
 
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.photo_library_outlined,
-                color: AppTheme.primary,
+                color: context.glass.brand,
               ),
               title: const Text(
                 "Choose from gallery",

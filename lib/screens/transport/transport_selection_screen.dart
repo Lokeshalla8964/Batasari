@@ -8,7 +8,7 @@ import '../../services/premium_gate.dart';
 import '../../services/transport_service.dart';
 import '../../widgets/demo_data_notice.dart';
 import 'compare_transport_screen.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/glass_theme.dart';
 
 class TransportSelectionScreen extends StatefulWidget {
   // ============================================================
@@ -395,11 +395,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
-
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
         elevation: 0,
         centerTitle: true,
         title: Text(
@@ -460,9 +456,9 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
+                      backgroundColor: context.glass.brand,
                       foregroundColor: Colors.white,
-                      disabledBackgroundColor: Colors.grey.shade300,
+                      disabledBackgroundColor: context.glass.line,
                       elevation: 0,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(15),
@@ -619,15 +615,15 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
         style: TextStyle(
           fontSize: 12.5,
           fontWeight: FontWeight.w700,
-          color: selected ? Colors.white : Colors.grey.shade700,
+          color: selected ? Colors.white : context.glass.ink2,
         ),
       ),
       selected: selected,
       showCheckmark: false,
-      selectedColor: AppTheme.primary,
+      selectedColor: context.glass.brand,
       backgroundColor: Colors.white,
       side: BorderSide(
-        color: selected ? AppTheme.primary : Colors.grey.shade300,
+        color: selected ? context.glass.brand : context.glass.line,
       ),
       onSelected: (_) {
         setState(() {
@@ -646,16 +642,16 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
-        color: Colors.grey.shade50,
+        color: context.glass.chip,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.glass.line),
       ),
       child: Column(
         children: [
           Icon(
             Icons.filter_alt_off_outlined,
             size: 34,
-            color: Colors.grey.shade400,
+            color: context.glass.ink3,
           ),
 
           const SizedBox(height: 10),
@@ -672,7 +668,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
           Text(
             "Tap All to see everything Batasari has for this route.",
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
           ),
         ],
       ),
@@ -700,7 +696,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
         children: [
           Row(
             children: [
-              const Icon(Icons.my_location, color: AppTheme.primary),
+              Icon(Icons.my_location, color: context.glass.brand),
 
               const SizedBox(width: 10),
 
@@ -720,11 +716,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             padding: const EdgeInsets.only(left: 11),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Container(
-                width: 1,
-                height: 18,
-                color: AppTheme.primaryTint,
-              ),
+              child: Container(width: 1, height: 18, color: context.glass.chip),
             ),
           ),
 
@@ -756,10 +748,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.calendar_month_outlined,
                   size: 18,
-                  color: AppTheme.primary,
+                  color: context.glass.brand,
                 ),
 
                 const SizedBox(width: 8),
@@ -793,12 +785,12 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: AppTheme.primary.withValues(alpha: 0.08),
+            color: context.glass.brand.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Icon(
             _transportIcon(widget.transportType),
-            color: AppTheme.primary,
+            color: context.glass.brand,
           ),
         ),
 
@@ -820,7 +812,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
               Text(
                 "Book opens ${widget.transportType == "Train" ? "IRCTC" : "the booking site"} - Batasari doesn't sell tickets.",
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 12, color: context.glass.ink2),
               ),
             ],
           ),
@@ -840,7 +832,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.glass.line),
       ),
       child: Row(
         children: [
@@ -872,7 +864,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                       ? "Fares are per person"
                       : "$passengerCount travellers - each card shows the "
                             "total for everyone",
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12, color: context.glass.ink2),
                 ),
               ],
             ),
@@ -921,7 +913,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
               right: 10,
               child: Icon(
                 selected ? Icons.check_circle : Icons.circle_outlined,
-                color: selected ? AppTheme.primary : Colors.grey.shade400,
+                color: selected ? context.glass.brand : context.glass.ink3,
                 size: 24,
               ),
             ),
@@ -943,11 +935,11 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: selected
-            ? AppTheme.primary.withValues(alpha: 0.05)
+            ? context.glass.brand.withValues(alpha: 0.05)
             : Colors.white,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: selected ? AppTheme.primary : Colors.grey.shade200,
+          color: selected ? context.glass.brand : context.glass.line,
           width: selected ? 1.5 : 1,
         ),
       ),
@@ -963,13 +955,13 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                 height: 48,
                 decoration: BoxDecoration(
                   color: selected
-                      ? AppTheme.primary
-                      : AppTheme.primary.withValues(alpha: 0.08),
+                      ? context.glass.brand
+                      : context.glass.brand.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(
                   _transportIcon(widget.transportType),
-                  color: selected ? Colors.white : AppTheme.primary,
+                  color: selected ? Colors.white : context.glass.brand,
                 ),
               ),
 
@@ -995,7 +987,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                           transport.seatLabel,
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey.shade600,
+                            color: context.glass.ink2,
                           ),
                         ),
 
@@ -1009,7 +1001,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                           decoration: BoxDecoration(
                             color: transport.isGovernment
                                 ? Colors.green.withValues(alpha: 0.09)
-                                : AppTheme.primary.withValues(alpha: 0.08),
+                                : context.glass.brand.withValues(alpha: 0.08),
                             borderRadius: BorderRadius.circular(6),
                           ),
                           child: Text(
@@ -1019,7 +1011,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                               fontWeight: FontWeight.w700,
                               color: transport.isGovernment
                                   ? Colors.green
-                                  : AppTheme.primary,
+                                  : context.glass.brand,
                             ),
                           ),
                         ),
@@ -1074,7 +1066,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                 ),
               ),
 
-              const Icon(Icons.arrow_forward, size: 18, color: Colors.grey),
+              Icon(Icons.arrow_forward, size: 18, color: context.glass.ink3),
 
               Expanded(
                 child: _timeColumn(
@@ -1095,14 +1087,18 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
           // ==================================================
           Row(
             children: [
-              const Icon(Icons.schedule_outlined, size: 17, color: Colors.grey),
+              Icon(
+                Icons.schedule_outlined,
+                size: 17,
+                color: context.glass.ink3,
+              ),
 
               const SizedBox(width: 6),
 
               Expanded(
                 child: Text(
                   transport.duration,
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12, color: context.glass.ink2),
                 ),
               ),
 
@@ -1110,10 +1106,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                 transport.price <= 0
                     ? "Price later"
                     : "₹${transport.price.round()}",
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.primary,
+                  color: context.glass.brand,
                 ),
               ),
             ],
@@ -1130,7 +1126,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
               transport.routeNote!,
               style: TextStyle(
                 fontSize: 11.5,
-                color: Colors.grey.shade600,
+                color: context.glass.ink2,
                 height: 1.4,
               ),
             ),
@@ -1146,7 +1142,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: Colors.grey.shade50,
+                color: context.glass.chip,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Row(
@@ -1193,7 +1189,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                   ),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primary,
+                  backgroundColor: context.glass.brand,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
@@ -1216,10 +1212,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          label,
-          style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
-        ),
+        Text(label, style: TextStyle(fontSize: 10, color: context.glass.ink2)),
 
         const SizedBox(height: 3),
 
@@ -1235,7 +1228,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             place,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade700),
+            style: TextStyle(fontSize: 11, color: context.glass.ink2),
           ),
         ],
       ],
@@ -1259,24 +1252,24 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppTheme.line),
+        border: Border.all(color: context.glass.line),
       ),
       child: Column(
         children: [
-          const Icon(
+          Icon(
             Icons.directions_bus_outlined,
             size: 42,
-            color: AppTheme.primary,
+            color: context.glass.brand,
           ),
 
           const SizedBox(height: 12),
 
-          const Text(
+          Text(
             "We don't have live bus fares",
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
+              color: context.glass.ink,
             ),
           ),
 
@@ -1288,10 +1281,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             "have the real ones for ${widget.fromCity} to "
             "${widget.destination}.",
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
               height: 1.5,
-              color: AppTheme.muted,
+              color: context.glass.ink2,
             ),
           ),
 
@@ -1339,20 +1332,20 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.glass.line),
       ),
       child: Column(
         children: [
-          Icon(Icons.search_off, size: 45, color: Colors.grey.shade400),
+          Icon(Icons.search_off, size: 45, color: context.glass.ink3),
 
           const SizedBox(height: 12),
 
           Text(
             "No $mode on this route",
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.w800,
-              color: Color(0xFF172033),
+              color: context.glass.ink,
             ),
           ),
 
@@ -1362,10 +1355,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             "${widget.destination} may not be served by $mode from "
             "${widget.fromCity}. Bus and train cover more routes.",
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12.5,
               height: 1.5,
-              color: Color(0xFF6B7280),
+              color: context.glass.ink2,
             ),
           ),
 

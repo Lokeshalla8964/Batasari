@@ -7,7 +7,7 @@ import 'package:flutter/rendering.dart';
 import '../../models/squad_model.dart';
 import '../../services/share_service.dart';
 import '../../services/squad_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/glass_theme.dart';
 
 /// A card of the trip, made to be shared.
 ///
@@ -163,7 +163,6 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text("Trip recap")),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -175,7 +174,7 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
                     margin: const EdgeInsets.only(bottom: 14),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryWash,
+                      color: context.glass.chip,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Text(
@@ -237,12 +236,12 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
       width: 300,
       height: 533,
       child: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           borderRadius: BorderRadius.all(Radius.circular(24)),
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFF02204D), Color(0xFF17458F)],
+            colors: [context.glass.brand, Color(0xFF17458F)],
           ),
         ),
         padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
@@ -333,20 +332,17 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
                   Container(
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0xFF02204D),
-                        width: 2,
-                      ),
+                      border: Border.all(color: context.glass.brand, width: 2),
                     ),
                     child: CircleAvatar(
                       radius: 16,
                       backgroundColor: Colors.white,
                       child: Text(
                         m.initials,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
-                          color: Color(0xFF02204D),
+                          color: context.glass.brand,
                         ),
                       ),
                     ),

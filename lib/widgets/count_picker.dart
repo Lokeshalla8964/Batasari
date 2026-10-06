@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-
-import '../theme/app_theme.dart';
+import '../theme/glass_theme.dart';
 
 /// Pick a number with − and +, or type it: "How many can join?".
 ///
@@ -84,7 +83,7 @@ class _CountPickerState extends State<CountPicker> {
       child: IconButton.outlined(
         onPressed: onTap,
         icon: Icon(icon),
-        color: AppTheme.primary,
+        color: context.glass.brand,
       ),
     );
   }
@@ -99,7 +98,7 @@ class _CountPickerState extends State<CountPicker> {
           style: TextStyle(
             fontSize: 12.5,
             fontWeight: FontWeight.w700,
-            color: Colors.grey.shade700,
+            color: context.glass.ink2,
           ),
         ),
         const SizedBox(height: 8),
@@ -144,7 +143,7 @@ class _CountPickerState extends State<CountPicker> {
           const SizedBox(height: 6),
           Text(
             widget.helperText!,
-            style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 11.5, color: context.glass.ink2),
           ),
         ],
       ],

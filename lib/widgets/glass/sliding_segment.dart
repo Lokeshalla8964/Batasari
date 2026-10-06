@@ -46,8 +46,8 @@ class _SlidingSegmentState extends State<SlidingSegment>
     widget.controller.addListener(_changed);
     _slide.addListener(() {
       setState(() {
-        _pos = _from +
-            (_to - _from) * GlassMotion.spring.transform(_slide.value);
+        _pos =
+            _from + (_to - _from) * GlassMotion.spring.transform(_slide.value);
       });
     });
   }

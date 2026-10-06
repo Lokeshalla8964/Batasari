@@ -71,19 +71,30 @@ class GlassButton extends StatelessWidget {
     final enabled = onPressed != null;
     final r = BorderRadius.circular(radius ?? (small ? 14 : 18));
 
-    final (Gradient? gradient, Color? fill, Color border, Color ink, Color? glow) =
-        switch (tone) {
-          GlassTone.gold => (g.goldGlass, null, g.goldBorder, g.goldInk, g.goldGlow),
-          GlassTone.navy => (g.navyGlass, null, g.navyBorder, g.navyInk, null),
-          GlassTone.danger => (
-            g.dangerGlass,
-            null,
-            const Color.fromRGBO(255, 190, 190, 0.6),
-            Colors.white,
-            const Color.fromRGBO(220, 38, 38, 0.30),
-          ),
-          GlassTone.quiet => (null, g.glass, g.glassLine, g.ink, null),
-        };
+    final (
+      Gradient? gradient,
+      Color? fill,
+      Color border,
+      Color ink,
+      Color? glow,
+    ) = switch (tone) {
+      GlassTone.gold => (
+        g.goldGlass,
+        null,
+        g.goldBorder,
+        g.goldInk,
+        g.goldGlow,
+      ),
+      GlassTone.navy => (g.navyGlass, null, g.navyBorder, g.navyInk, null),
+      GlassTone.danger => (
+        g.dangerGlass,
+        null,
+        const Color.fromRGBO(255, 190, 190, 0.6),
+        Colors.white,
+        const Color.fromRGBO(220, 38, 38, 0.30),
+      ),
+      GlassTone.quiet => (null, g.glass, g.glassLine, g.ink, null),
+    };
 
     final label = DefaultTextStyle.merge(
       style: TextStyle(
@@ -127,13 +138,10 @@ class GlassButton extends StatelessWidget {
                   minWidth: 44,
                 ),
                 child: Padding(
-                  padding: padding ??
+                  padding:
+                      padding ??
                       EdgeInsets.symmetric(horizontal: small ? 16 : 22),
-                  child: Center(
-                    widthFactor: 1,
-                    heightFactor: 1,
-                    child: label,
-                  ),
+                  child: Center(widthFactor: 1, heightFactor: 1, child: label),
                 ),
               ),
             ),

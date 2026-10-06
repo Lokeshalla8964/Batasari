@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/block_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/glass_theme.dart';
 
 /// The people you've blocked, with Unblock. Real rows from user_blocks -
 /// it replaced a Blocked Users screen that listed two invented people.
@@ -47,12 +47,11 @@ class _BlockedPeopleScreenState extends State<BlockedPeopleScreen> {
     final people = _people;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
       appBar: AppBar(title: const Text("Blocked people"), centerTitle: true),
       body: people == null
           ? const Center(child: CircularProgressIndicator())
           : people.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
                 child: Text(
@@ -60,7 +59,7 @@ class _BlockedPeopleScreenState extends State<BlockedPeopleScreen> {
                   "menu on their trip, their join request, or in a squad's "
                   "member list.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppTheme.muted, height: 1.5),
+                  style: TextStyle(color: context.glass.ink2, height: 1.5),
                 ),
               ),
             )
@@ -74,13 +73,13 @@ class _BlockedPeopleScreenState extends State<BlockedPeopleScreen> {
                 return Card(
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: AppTheme.primaryWash,
+                      backgroundColor: context.glass.chip,
                       backgroundImage: (p.avatarUrl?.isNotEmpty ?? false)
                           ? NetworkImage(p.avatarUrl!)
                           : null,
                       child: (p.avatarUrl?.isNotEmpty ?? false)
                           ? null
-                          : const Icon(Icons.person, color: AppTheme.primary),
+                          : Icon(Icons.person, color: context.glass.brand),
                     ),
                     title: Text(p.name),
                     trailing: TextButton(

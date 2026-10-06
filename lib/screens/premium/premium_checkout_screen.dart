@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../services/membership_service.dart';
 import '../../services/payment_service.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/premium_renew_banner.dart' show premiumDate;
 import '../../widgets/policy_links.dart';
 import '../../services/premium_gate.dart';
 import '../../services/notification_service.dart';
+import '../../theme/glass_theme.dart';
 
 /// Buys Batasari Premium on its own - no trip attached. Reached from
 /// the post-login upsell dialog and from the "Batasari Premium" entry
@@ -64,21 +64,21 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
         margin: const EdgeInsets.only(bottom: 16),
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppTheme.gold.withValues(alpha: 0.12),
+          color: context.glass.gold.withValues(alpha: 0.12),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppTheme.gold.withValues(alpha: 0.4)),
+          border: Border.all(color: context.glass.gold.withValues(alpha: 0.4)),
         ),
         child: Row(
           children: [
-            const Icon(Icons.workspace_premium, color: AppTheme.gold),
+            Icon(Icons.workspace_premium, color: context.glass.gold),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 "You're a Premium member until ${premiumDate(s.expiresAt!)}. "
                 "Buying again adds to that.",
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
-                  color: AppTheme.ink,
+                  color: context.glass.ink,
                   height: 1.4,
                   fontWeight: FontWeight.w600,
                 ),
@@ -95,8 +95,8 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: ended
-            ? AppTheme.gold.withValues(alpha: 0.10)
-            : AppTheme.primaryWash,
+            ? context.glass.gold.withValues(alpha: 0.10)
+            : context.glass.chip,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Text(
@@ -106,7 +106,7 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                   "then or your account goes back to free."
             : "Your Premium ends on ${premiumDate(s.expiresAt!)}. "
                   "Renewing now adds to that - you lose no days.",
-        style: const TextStyle(fontSize: 13, color: AppTheme.ink, height: 1.4),
+        style: TextStyle(fontSize: 13, color: context.glass.ink, height: 1.4),
       ),
     );
   }
@@ -216,14 +216,14 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
       margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.gold.withValues(alpha: 0.10),
+        color: context.glass.gold.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.gold.withValues(alpha: 0.35)),
+        border: Border.all(color: context.glass.gold.withValues(alpha: 0.35)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.star, color: AppTheme.gold, size: 20),
+          Icon(Icons.star, color: context.glass.gold, size: 20),
 
           const SizedBox(width: 10),
 
@@ -231,12 +231,12 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   "Founding member price",
                   style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
-                    color: AppTheme.ink,
+                    color: context.glass.ink,
                   ),
                 ),
 
@@ -249,7 +249,7 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                   style: TextStyle(
                     fontSize: 12,
                     height: 1.4,
-                    color: Colors.grey.shade700,
+                    color: context.glass.ink2,
                   ),
                 ),
               ],
@@ -270,11 +270,11 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: selected
-              ? AppTheme.primary.withValues(alpha: 0.05)
+              ? context.glass.brand.withValues(alpha: 0.05)
               : Colors.white,
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: selected ? AppTheme.primary : Colors.grey.shade300,
+            color: selected ? context.glass.brand : context.glass.line,
             width: selected ? 1.6 : 1,
           ),
         ),
@@ -282,7 +282,7 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
           children: [
             Icon(
               selected ? Icons.radio_button_checked : Icons.radio_button_off,
-              color: selected ? AppTheme.primary : Colors.grey,
+              color: selected ? context.glass.brand : context.glass.ink3,
               size: 22,
             ),
 
@@ -296,10 +296,10 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                     children: [
                       Text(
                         plan.label,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 15,
                           fontWeight: FontWeight.w800,
-                          color: AppTheme.ink,
+                          color: context.glass.ink,
                         ),
                       ),
 
@@ -333,7 +333,7 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                   Text(
                     "${_formatMoney(plan.perMonth)}/month"
                     "${plan.hasDiscount ? " · save ${_formatMoney(plan.savings)}" : ""}",
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                    style: TextStyle(fontSize: 12, color: context.glass.ink2),
                   ),
                 ],
               ),
@@ -347,17 +347,17 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                     _formatMoney(plan.undiscounted),
                     style: TextStyle(
                       fontSize: 11.5,
-                      color: Colors.grey.shade500,
+                      color: context.glass.ink3,
                       decoration: TextDecoration.lineThrough,
                     ),
                   ),
 
                 Text(
                   _formatMoney(plan.price),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w900,
-                    color: AppTheme.ink,
+                    color: context.glass.ink,
                   ),
                 ),
               ],
@@ -374,7 +374,6 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
     final price = plan?.price;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text("Batasari Premium")),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
@@ -385,14 +384,14 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: const Color(0xFF111827),
+                color: context.glass.ink,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Column(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.workspace_premium,
-                    color: AppTheme.gold,
+                    color: context.glass.gold,
                     size: 34,
                   ),
 
@@ -413,8 +412,8 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                     plan == null
                         ? "..."
                         : "${_formatMoney(plan.perMonth)} / month",
-                    style: const TextStyle(
-                      color: AppTheme.gold,
+                    style: TextStyle(
+                      color: context.glass.gold,
                       fontSize: 26,
                       fontWeight: FontWeight.w900,
                     ),
@@ -469,7 +468,7 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                         style: TextStyle(
                           fontSize: 12.5,
                           height: 1.4,
-                          color: Colors.grey.shade700,
+                          color: context.glass.ink2,
                         ),
                       ),
                     ),
@@ -484,12 +483,12 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
 
               if (offer!.isIntro) _introBanner(offer!),
 
-              const Text(
+              Text(
                 "Choose a plan",
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.ink,
+                  color: context.glass.ink,
                 ),
               ),
 
@@ -541,7 +540,7 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                 "feature stay free for everyone.",
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.grey.shade600,
+                  color: context.glass.ink2,
                   height: 1.4,
                 ),
               ),
@@ -559,9 +558,9 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
               child: ElevatedButton(
                 onPressed: isProcessing ? null : _pay,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primary,
+                  backgroundColor: context.glass.brand,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor: Colors.grey.shade400,
+                  disabledBackgroundColor: context.glass.ink3,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(15),
@@ -618,10 +617,10 @@ class _BenefitRow extends StatelessWidget {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: AppTheme.primary.withValues(alpha: 0.08),
+              color: context.glass.brand.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: AppTheme.primary, size: 20),
+            child: Icon(icon, color: context.glass.brand, size: 20),
           ),
 
           const SizedBox(width: 12),
@@ -632,10 +631,10 @@ class _BenefitRow extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: AppTheme.ink,
+                    color: context.glass.ink,
                   ),
                 ),
 
@@ -646,7 +645,7 @@ class _BenefitRow extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     height: 1.4,
-                    color: Colors.grey.shade600,
+                    color: context.glass.ink2,
                   ),
                 ),
               ],

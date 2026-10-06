@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../services/share_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/glass_theme.dart';
 
 /// The words sent when someone shares their Batasari ID.
 String batasariIdInvite(String id) =>
@@ -31,12 +31,12 @@ class BatasariIdRow extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
       decoration: BoxDecoration(
-        color: AppTheme.primaryWash,
+        color: context.glass.chip,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         children: [
-          const Icon(Icons.badge_outlined, size: 18, color: AppTheme.primary),
+          Icon(Icons.badge_outlined, size: 18, color: context.glass.brand),
           const SizedBox(width: 8),
           Expanded(
             child: FittedBox(
@@ -45,16 +45,16 @@ class BatasariIdRow extends StatelessWidget {
               child: Text.rich(
                 TextSpan(
                   children: [
-                    const TextSpan(
+                    TextSpan(
                       text: "Batasari ID: ",
-                      style: TextStyle(color: AppTheme.muted),
+                      style: TextStyle(color: context.glass.ink2),
                     ),
                     TextSpan(
                       text: id,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontWeight: FontWeight.w800,
                         letterSpacing: 1,
-                        color: AppTheme.ink,
+                        color: context.glass.ink,
                       ),
                     ),
                   ],
@@ -67,14 +67,14 @@ class BatasariIdRow extends StatelessWidget {
             tooltip: "Copy",
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.copy_rounded, size: 20),
-            color: AppTheme.primary,
+            color: context.glass.brand,
             onPressed: () => _copy(context),
           ),
           IconButton(
             tooltip: "Share",
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.share_outlined, size: 20),
-            color: AppTheme.primary,
+            color: context.glass.brand,
             onPressed: () => ShareService.shareText(batasariIdInvite(id)),
           ),
         ],

@@ -87,6 +87,9 @@ class GlassSurface extends StatelessWidget {
         border: Border.all(color: borderColor ?? g.glassLine),
       ),
       child: Stack(
+        // The child gets the surface's own constraints, as it would
+        // inside the Container this replaces.
+        fit: StackFit.passthrough,
         children: [
           if (padding != null)
             Padding(padding: padding!, child: child)

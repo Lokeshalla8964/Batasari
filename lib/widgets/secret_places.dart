@@ -4,8 +4,8 @@ import '../screens/nearby/live_nearby_screen.dart';
 import '../screens/nearby/share_secret_place_screen.dart';
 import '../services/launch_service.dart';
 import '../services/secret_place_service.dart';
-import '../theme/app_theme.dart';
 import 'network_photo.dart';
+import '../theme/glass_theme.dart';
 
 /// "Deep water · Slippery rocks" - shown wherever a risky place is.
 class _RiskLine extends StatelessWidget {
@@ -22,7 +22,7 @@ class _RiskLine extends StatelessWidget {
         Icon(
           Icons.warning_amber_rounded,
           size: fontSize + 3,
-          color: AppTheme.gold,
+          color: context.glass.gold,
         ),
         const SizedBox(width: 4),
         Expanded(
@@ -57,7 +57,7 @@ class SecretPlaceTile extends StatelessWidget {
         color: Colors.white,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: const BorderSide(color: AppTheme.line),
+          side: BorderSide(color: context.glass.line),
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -83,11 +83,11 @@ class SecretPlaceTile extends StatelessWidget {
                         place.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           height: 1.25,
                           fontWeight: FontWeight.w800,
-                          color: AppTheme.ink,
+                          color: context.glass.ink,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -96,18 +96,18 @@ class SecretPlaceTile extends StatelessWidget {
                           if (place.distanceM > 0) place.distanceLabel,
                           "by ${place.authorName}",
                         ].join(" · "),
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: AppTheme.muted,
+                          color: context.glass.ink2,
                         ),
                       ),
                       if (place.hidden && place.isMine) ...[
                         const SizedBox(height: 4),
-                        const Text(
+                        Text(
                           "Hidden after reports - our team will look",
                           style: TextStyle(
                             fontSize: 11.5,
-                            color: AppTheme.danger,
+                            color: context.glass.danger,
                           ),
                         ),
                       ] else if (place.risks.isNotEmpty) ...[
@@ -117,7 +117,7 @@ class SecretPlaceTile extends StatelessWidget {
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: AppTheme.muted),
+                Icon(Icons.chevron_right, color: context.glass.ink2),
               ],
             ),
           ),
@@ -214,22 +214,22 @@ class _SecretPlacesListState extends State<SecretPlacesList> {
               padding: const EdgeInsets.only(top: 30),
               child: Column(
                 children: [
-                  const Text(
+                  Text(
                     "Couldn't load secret places.",
-                    style: TextStyle(color: AppTheme.muted),
+                    style: TextStyle(color: context.glass.ink2),
                   ),
                   TextButton(onPressed: _load, child: const Text("Try again")),
                 ],
               ),
             )
           else if (places!.isEmpty)
-            const Padding(
+            Padding(
               padding: EdgeInsets.fromLTRB(16, 30, 16, 0),
               child: Text(
                 "No secret places shared around here yet. Know one? Share it "
                 "from the spot - you'll be the first.",
                 textAlign: TextAlign.center,
-                style: TextStyle(color: AppTheme.muted, height: 1.45),
+                style: TextStyle(color: context.glass.ink2, height: 1.45),
               ),
             )
           else ...[
@@ -237,10 +237,10 @@ class _SecretPlacesListState extends State<SecretPlacesList> {
               places.length == 1
                   ? "1 place shared by travellers"
                   : "${places.length} places shared by travellers",
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: AppTheme.muted,
+                color: context.glass.ink2,
               ),
             ),
             const SizedBox(height: 8),
@@ -255,26 +255,30 @@ class _SecretPlacesListState extends State<SecretPlacesList> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.primaryWash,
+        color: context.glass.chip,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.primaryTint),
+        border: Border.all(color: context.glass.chip),
       ),
       child: Row(
         children: [
-          const Icon(Icons.diamond_outlined, color: AppTheme.primary, size: 28),
+          Icon(Icons.diamond_outlined, color: context.glass.brand, size: 28),
           const SizedBox(width: 12),
-          const Expanded(
+          Expanded(
             child: Text(
               "Places locals know, shared by travellers. Know one? Share it "
               "while you're there.",
-              style: TextStyle(fontSize: 13, height: 1.4, color: AppTheme.ink),
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.4,
+                color: context.glass.ink,
+              ),
             ),
           ),
           const SizedBox(width: 8),
           FilledButton(
             onPressed: _share,
             style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.primary,
+              backgroundColor: context.glass.brand,
               visualDensity: VisualDensity.compact,
             ),
             child: const Text("Share"),
@@ -341,10 +345,10 @@ class _SecretPlacesNearState extends State<SecretPlacesNear> {
             Expanded(
               child: Text(
                 "Secret places near ${widget.placeName}",
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.ink,
+                  color: context.glass.ink,
                 ),
               ),
             ),
@@ -386,7 +390,6 @@ Future<void> showSecretPlaceSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    backgroundColor: Colors.white,
     constraints: const BoxConstraints(maxWidth: 640),
     builder: (sheetContext) =>
         _SecretPlaceSheet(place: place, onChanged: onChanged),
@@ -442,9 +445,9 @@ class _SecretPlaceSheet extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text(
+            child: Text(
               "Delete",
-              style: TextStyle(color: AppTheme.danger),
+              style: TextStyle(color: context.glass.danger),
             ),
           ),
         ],
@@ -482,10 +485,10 @@ class _SecretPlaceSheet extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             place.name,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
+              color: context.glass.ink,
             ),
           ),
           const SizedBox(height: 4),
@@ -494,7 +497,7 @@ class _SecretPlaceSheet extends StatelessWidget {
               if (place.distanceM > 0) "${place.distanceLabel} away",
               place.sharedLabel,
             ].join(" · "),
-            style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+            style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
           ),
 
           if (place.risks.isNotEmpty) ...[
@@ -510,13 +513,13 @@ class _SecretPlaceSheet extends StatelessWidget {
                 children: [
                   _RiskLine(place.risks, fontSize: 13),
                   const SizedBox(height: 6),
-                  const Text(
+                  Text(
                     "Go with others, check the conditions before you set out, "
                     "and turn back if it looks unsafe.",
                     style: TextStyle(
                       fontSize: 12.5,
                       height: 1.4,
-                      color: AppTheme.ink,
+                      color: context.glass.ink,
                     ),
                   ),
                 ],
@@ -528,10 +531,10 @@ class _SecretPlaceSheet extends StatelessWidget {
             const SizedBox(height: 12),
             Text(
               place.about,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 height: 1.5,
-                color: AppTheme.ink,
+                color: context.glass.ink,
               ),
             ),
           ],
@@ -547,7 +550,7 @@ class _SecretPlaceSheet extends StatelessWidget {
                     lng: place.lng,
                   ),
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
+                    backgroundColor: context.glass.brand,
                   ),
                   icon: const Icon(Icons.directions, size: 18),
                   label: const Text("Directions"),
@@ -557,14 +560,14 @@ class _SecretPlaceSheet extends StatelessWidget {
               if (place.isMine)
                 OutlinedButton.icon(
                   onPressed: () => _delete(context),
-                  icon: const Icon(
+                  icon: Icon(
                     Icons.delete_outline,
                     size: 18,
-                    color: AppTheme.danger,
+                    color: context.glass.danger,
                   ),
-                  label: const Text(
+                  label: Text(
                     "Delete",
-                    style: TextStyle(color: AppTheme.danger),
+                    style: TextStyle(color: context.glass.danger),
                   ),
                 )
               else

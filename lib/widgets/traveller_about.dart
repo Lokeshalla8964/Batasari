@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/about_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/glass_theme.dart';
 
 /// Someone's "About me" - their bio and a row of short facts (age,
 /// work, home city, languages, travel style). Shown under the organiser
@@ -55,22 +55,22 @@ class _TravellerAboutViewState extends State<TravellerAboutView> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
       decoration: BoxDecoration(
-        color: AppTheme.primaryWash,
+        color: context.glass.chip,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: AppTheme.primary),
+          Icon(icon, size: 14, color: context.glass.brand),
           const SizedBox(width: 5),
           Flexible(
             child: Text(
               text,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.ink,
+                color: context.glass.ink,
               ),
             ),
           ),
@@ -93,7 +93,7 @@ class _TravellerAboutViewState extends State<TravellerAboutView> {
         padding: const EdgeInsets.only(top: 8),
         child: Text(
           note,
-          style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+          style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
         ),
       );
     }
@@ -130,11 +130,11 @@ class _TravellerAboutViewState extends State<TravellerAboutView> {
               "“${a.bio!}”",
               maxLines: widget.compact ? 2 : 4,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
                 height: 1.4,
                 fontStyle: FontStyle.italic,
-                color: AppTheme.ink,
+                color: context.glass.ink,
               ),
             ),
             const SizedBox(height: 8),
@@ -145,7 +145,7 @@ class _TravellerAboutViewState extends State<TravellerAboutView> {
             const SizedBox(height: 8),
             Text(
               "Into: ${a.travelInterests!}",
-              style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+              style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
             ),
           ],
         ],

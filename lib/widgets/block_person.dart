@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../services/block_service.dart';
 import '../services/support_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/glass_theme.dart';
 
 /// Asks "Block [name]?" and blocks them. True when they were blocked.
 ///
@@ -29,7 +29,7 @@ Future<bool> confirmAndBlock(
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),
-          style: TextButton.styleFrom(foregroundColor: AppTheme.danger),
+          style: TextButton.styleFrom(foregroundColor: context.glass.danger),
           child: const Text("Block"),
         ),
       ],

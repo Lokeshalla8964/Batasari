@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/support_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/glass_theme.dart';
 
 /// The other half of the support system.
 ///
@@ -89,7 +89,7 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppTheme.line),
+          border: Border.all(color: context.glass.line),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,10 +100,10 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
                 children: [
                   Text(
                     t["subject"]?.toString() ?? "Support ticket",
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      color: AppTheme.ink,
+                      color: context.glass.ink,
                     ),
                   ),
 
@@ -112,7 +112,7 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
                   Text(
                     "${t["category"] ?? "General"} · "
                     "${_when(t["created_at"])}",
-                    style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+                    style: TextStyle(fontSize: 12, color: context.glass.ink2),
                   ),
                 ],
               ),
@@ -151,30 +151,30 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
             Icon(
               Icons.confirmation_number_outlined,
               size: 56,
-              color: Colors.grey.shade400,
+              color: context.glass.ink3,
             ),
 
             const SizedBox(height: 14),
 
-            const Text(
+            Text(
               "No tickets yet",
               style: TextStyle(
                 fontSize: 16.5,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+                color: context.glass.ink,
               ),
             ),
 
             const SizedBox(height: 8),
 
-            const Text(
+            Text(
               "If something goes wrong on a trip, raise a ticket and "
               "our team will answer here.",
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12.5,
                 height: 1.5,
-                color: AppTheme.muted,
+                color: context.glass.ink2,
               ),
             ),
           ],
@@ -281,10 +281,10 @@ class _TicketThreadState extends State<_TicketThread> {
                     children: [
                       Text(
                         widget.ticket["subject"]?.toString() ?? "",
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
-                          color: AppTheme.ink,
+                          color: context.glass.ink,
                         ),
                       ),
 
@@ -339,9 +339,9 @@ class _TicketThreadState extends State<_TicketThread> {
               12,
               10 + MediaQuery.of(context).padding.bottom,
             ),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: Colors.white,
-              border: Border(top: BorderSide(color: AppTheme.line)),
+              border: Border(top: BorderSide(color: context.glass.line)),
             ),
             child: Row(
               children: [
@@ -410,7 +410,7 @@ class _TicketThreadState extends State<_TicketThread> {
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w800,
-              color: mine ? AppTheme.muted : const Color(0xFF1D4ED8),
+              color: mine ? context.glass.ink2 : const Color(0xFF1D4ED8),
             ),
           ),
 
@@ -418,10 +418,10 @@ class _TicketThreadState extends State<_TicketThread> {
 
           Text(
             body,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
               height: 1.55,
-              color: AppTheme.ink,
+              color: context.glass.ink,
             ),
           ),
         ],

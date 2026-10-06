@@ -4,10 +4,10 @@ import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../premium/premium_upsell_dialog.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/place_search_field.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/count_picker.dart';
+import '../../theme/glass_theme.dart';
 
 /// Posting a "join me" trip, or editing one you already posted.
 ///
@@ -381,11 +381,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
-
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
         elevation: 0,
         title: Text(
           isEditing
@@ -410,10 +406,10 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
             children: [
               Text(
                 isCityPlan ? "Day plan in your city" : widget.category,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: AppTheme.primary,
+                  color: context.glass.brand,
                 ),
               ),
 
@@ -430,7 +426,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                           "join this."
                     : "Other travellers looking at ${widget.category} will "
                           "see this and can request to join.",
-                style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
               ),
 
               const SizedBox(height: 20),
@@ -598,7 +594,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                 "Shown to travellers as a per-person estimate once "
                 "companions join. Nobody pays through the app for this - "
                 "everyone still books and pays their own way.",
-                style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 11.5, color: context.glass.ink2),
               ),
 
               const SizedBox(height: 20),
@@ -631,7 +627,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: Colors.grey.shade700,
+                  color: context.glass.ink2,
                 ),
               ),
 
@@ -669,7 +665,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                 style: TextStyle(
                   fontSize: 11.5,
                   height: 1.4,
-                  color: Colors.grey.shade600,
+                  color: context.glass.ink2,
                 ),
               ),
 

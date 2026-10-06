@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'add_contact_screen.dart';
 import 'services/launch_service.dart';
-import 'theme/app_theme.dart';
+import 'theme/glass_theme.dart';
 
 class EmergencyContact {
   final String name;
@@ -231,8 +231,6 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
-
       appBar: AppBar(
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
@@ -251,7 +249,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : contacts.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
                 child: Column(
@@ -260,7 +258,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
                     Icon(
                       Icons.contact_phone_outlined,
                       size: 48,
-                      color: AppTheme.muted,
+                      color: context.glass.ink2,
                     ),
                     SizedBox(height: 12),
                     Text(
@@ -276,7 +274,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
                       "wrong on a trip. They're saved on this phone, so they "
                       "work even without signal.",
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: AppTheme.muted, height: 1.45),
+                      style: TextStyle(color: context.glass.ink2, height: 1.45),
                     ),
                   ],
                 ),
@@ -350,7 +348,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
                                 icon: const Icon(Icons.sms),
                                 label: const Text("SMS"),
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppTheme.primary,
+                                  backgroundColor: context.glass.brand,
                                   foregroundColor: Colors.white,
                                 ),
                               ),

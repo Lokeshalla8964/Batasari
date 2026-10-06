@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../services/trust_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/glass_theme.dart';
 
 /// Getting the Verified tick.
 ///
@@ -115,7 +115,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
         Text(
           body,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppTheme.muted, height: 1.5),
+          style: TextStyle(color: context.glass.ink2, height: 1.5),
         ),
       ],
     );
@@ -129,7 +129,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
         children: [
           CircleAvatar(
             radius: 13,
-            backgroundColor: AppTheme.primary,
+            backgroundColor: context.glass.brand,
             child: Text(
               "$n",
               style: const TextStyle(
@@ -157,14 +157,14 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
     } else if (widget.alreadyVerified || latest?.status == "approved") {
       body = _state(
         Icons.verified,
-        AppTheme.success,
+        context.glass.success,
         "You're verified",
         "Other travellers see the Verified tick next to your name.",
       );
     } else if (latest?.status == "pending") {
       body = _state(
         Icons.hourglass_top,
-        AppTheme.gold,
+        context.glass.gold,
         "We're checking your photo",
         "Our team compares it with your profile photo - usually within "
             "1-2 days. The tick appears on its own once it's approved.",
@@ -192,10 +192,10 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             "It shows other travellers you're a real person - the one in "
             "your profile photo. No ID documents needed.",
-            style: TextStyle(color: AppTheme.muted, height: 1.45),
+            style: TextStyle(color: context.glass.ink2, height: 1.45),
           ),
           const SizedBox(height: 20),
           _step(1, "Make sure your profile photo clearly shows your face."),
@@ -204,17 +204,17 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             margin: const EdgeInsets.only(left: 38, bottom: 14),
             padding: const EdgeInsets.symmetric(vertical: 14),
             decoration: BoxDecoration(
-              color: AppTheme.primaryWash,
+              color: context.glass.chip,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
               _code,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 26,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 2,
-                color: AppTheme.primary,
+                color: context.glass.brand,
               ),
             ),
           ),
@@ -228,7 +228,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             const SizedBox(height: 12),
           ],
           if (_error != null) ...[
-            Text(_error!, style: const TextStyle(color: AppTheme.danger)),
+            Text(_error!, style: TextStyle(color: context.glass.danger)),
             const SizedBox(height: 12),
           ],
           if (_selfie == null)
@@ -259,11 +259,11 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             ),
           ],
           const SizedBox(height: 16),
-          const Text(
+          Text(
             "Your selfie is only seen by the Batasari team, only for this "
             "check.",
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: AppTheme.muted),
+            style: TextStyle(fontSize: 12, color: context.glass.ink2),
           ),
         ],
       );

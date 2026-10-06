@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../emergency_contacts_screen.dart';
 import '../../services/launch_service.dart';
-import '../../theme/app_theme.dart';
 import '../profile/safe_mode_screen.dart';
+import '../../theme/glass_theme.dart';
 
 /// One place for everything safety-related.
 ///
@@ -46,20 +46,20 @@ class SafetyScreen extends StatelessWidget {
                         color: Color(0xFFFEE2E2),
                         shape: BoxShape.circle,
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.emergency_outlined,
                         size: 20,
-                        color: AppTheme.danger,
+                        color: context.glass.danger,
                       ),
                     ),
                     const SizedBox(width: 12),
-                    const Expanded(
+                    Expanded(
                       child: Text(
                         "In an emergency",
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.w800,
-                          color: AppTheme.ink,
+                          color: context.glass.ink,
                         ),
                       ),
                     ),
@@ -68,13 +68,13 @@ class SafetyScreen extends StatelessWidget {
 
                 const SizedBox(height: 10),
 
-                const Text(
+                Text(
                   "112 reaches police, fire and ambulance anywhere in "
                   "India. It works without balance and without a SIM.",
                   style: TextStyle(
                     fontSize: 12.5,
                     height: 1.5,
-                    color: AppTheme.muted,
+                    color: context.glass.ink2,
                   ),
                 ),
 
@@ -85,7 +85,7 @@ class SafetyScreen extends StatelessWidget {
                   child: ElevatedButton.icon(
                     onPressed: () => LaunchService.call("112"),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.danger,
+                      backgroundColor: context.glass.danger,
                     ),
                     icon: const Icon(Icons.call, size: 18),
                     label: const Text("Call 112"),
@@ -97,12 +97,12 @@ class SafetyScreen extends StatelessWidget {
 
           const SizedBox(height: 18),
 
-          const Text(
+          Text(
             "Before you travel",
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
+              color: context.glass.ink,
             ),
           ),
 
@@ -112,7 +112,7 @@ class SafetyScreen extends StatelessWidget {
             context,
             icon: Icons.contact_phone_outlined,
             tint: const Color(0xFFEFF6FF),
-            fg: AppTheme.primary,
+            fg: context.glass.brand,
             title: "Emergency contacts",
             body: "People we alert if something goes wrong on a trip.",
             screen: const EmergencyContactsScreen(),
@@ -124,7 +124,7 @@ class SafetyScreen extends StatelessWidget {
             context,
             icon: Icons.shield_outlined,
             tint: const Color(0xFFECFDF5),
-            fg: AppTheme.success,
+            fg: context.glass.success,
             title: "Safe mode",
             body: "Extra checks while travelling alone.",
             screen: const SafeModeScreen(),
@@ -140,14 +140,14 @@ class SafetyScreen extends StatelessWidget {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppTheme.line),
+              border: Border.all(color: context.glass.line),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.info_outline, size: 17, color: AppTheme.muted),
+                Icon(Icons.info_outline, size: 17, color: context.glass.ink2),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
                     "Safety alerts are never delayed and never behind a "
                     "subscription. Cancelled buses, closed roads and "
@@ -156,7 +156,7 @@ class SafetyScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 12,
                       height: 1.5,
-                      color: AppTheme.muted,
+                      color: context.glass.ink2,
                     ),
                   ),
                 ),
@@ -186,7 +186,7 @@ class SafetyScreen extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppTheme.line),
+          border: Border.all(color: context.glass.line),
         ),
         child: Row(
           children: [
@@ -205,26 +205,26 @@ class SafetyScreen extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      color: AppTheme.ink,
+                      color: context.glass.ink,
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     body,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       height: 1.4,
-                      color: AppTheme.muted,
+                      color: context.glass.ink2,
                     ),
                   ),
                 ],
               ),
             ),
 
-            const Icon(Icons.chevron_right, size: 20, color: Color(0xFF9CA3AF)),
+            Icon(Icons.chevron_right, size: 20, color: context.glass.ink3),
           ],
         ),
       ),

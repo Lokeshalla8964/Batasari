@@ -38,42 +38,42 @@ class GlassTheme {
   static ThemeData _build(GlassColors g, Brightness brightness) {
     final dark = brightness == Brightness.dark;
 
-    final scheme = ColorScheme.fromSeed(
-      seedColor: const Color(0xFF021F4D),
-      brightness: brightness,
-    ).copyWith(
-      primary: g.brand,
-      onPrimary: dark ? const Color(0xFF06112A) : Colors.white,
-      secondary: g.gold,
-      onSecondary: g.goldInk,
-      tertiary: g.sky,
-      error: g.danger,
-      // See-through: Android's page transition paints `surface` behind
-      // the two pages while it runs, which would hide the aurora for a
-      // moment. Everything that used to fall back to it - cards,
-      // dialogs, sheets, menus, fields - has its colour set below.
-      surface: Colors.transparent,
-      onSurface: g.ink,
-      onSurfaceVariant: g.ink2,
-      surfaceTint: Colors.transparent,
-      surfaceContainerLowest: g.groundSolid,
-      surfaceContainerLow: g.groundSolid,
-      surfaceContainer: g.groundSolid,
-      surfaceContainerHigh: g.groundSolid,
-      surfaceContainerHighest: g.groundSolid,
-      outline: g.glassLine,
-      outlineVariant: g.line,
-      inverseSurface: g.ink,
-      onInverseSurface: g.ground,
-    );
-
-    TextStyle jakarta(double size, FontWeight weight, Color color) =>
-        TextStyle(
-          fontFamily: body,
-          fontSize: size,
-          fontWeight: weight,
-          color: color,
+    final scheme =
+        ColorScheme.fromSeed(
+          seedColor: const Color(0xFF021F4D),
+          brightness: brightness,
+        ).copyWith(
+          primary: g.brand,
+          onPrimary: dark ? const Color(0xFF06112A) : Colors.white,
+          secondary: g.gold,
+          onSecondary: g.goldInk,
+          tertiary: g.sky,
+          error: g.danger,
+          // See-through: Android's page transition paints `surface` behind
+          // the two pages while it runs, which would hide the aurora for a
+          // moment. Everything that used to fall back to it - cards,
+          // dialogs, sheets, menus, fields - has its colour set below.
+          surface: Colors.transparent,
+          onSurface: g.ink,
+          onSurfaceVariant: g.ink2,
+          surfaceTint: Colors.transparent,
+          surfaceContainerLowest: g.groundSolid,
+          surfaceContainerLow: g.groundSolid,
+          surfaceContainer: g.groundSolid,
+          surfaceContainerHigh: g.groundSolid,
+          surfaceContainerHighest: g.groundSolid,
+          outline: g.glassLine,
+          outlineVariant: g.line,
+          inverseSurface: g.ink,
+          onInverseSurface: g.ground,
         );
+
+    TextStyle jakarta(double size, FontWeight weight, Color color) => TextStyle(
+      fontFamily: body,
+      fontSize: size,
+      fontWeight: weight,
+      color: color,
+    );
 
     final textTheme = TextTheme(
       displayLarge: heading(40, color: g.ink),
@@ -124,7 +124,13 @@ class GlassTheme {
       iconTheme: IconThemeData(color: g.ink),
 
       appBarTheme: AppBarTheme(
-        backgroundColor: Colors.transparent,
+        // Clear over the aurora; frosted once the page scrolls under it,
+        // so content doesn't stop at an invisible line.
+        backgroundColor: WidgetStateColor.resolveWith(
+          (states) => states.contains(WidgetState.scrolledUnder)
+              ? g.glassStrong
+              : Colors.transparent,
+        ),
         surfaceTintColor: Colors.transparent,
         foregroundColor: g.ink,
         elevation: 0,
@@ -289,9 +295,7 @@ class GlassTheme {
         ),
         titleTextStyle: heading(21, color: g.ink),
         contentTextStyle: jakarta(14.5, FontWeight.w500, g.ink2),
-        barrierColor: dark
-            ? const Color(0x99000000)
-            : const Color(0x590A1633),
+        barrierColor: dark ? const Color(0x99000000) : const Color(0x590A1633),
       ),
 
       bottomSheetTheme: BottomSheetThemeData(
@@ -353,13 +357,11 @@ class GlassTheme {
 
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.selected)
-              ? Colors.white
-              : g.ink3,
+          (states) =>
+              states.contains(WidgetState.selected) ? Colors.white : g.ink3,
         ),
         trackColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              states.contains(WidgetState.selected) ? g.sky : g.chip,
+          (states) => states.contains(WidgetState.selected) ? g.sky : g.chip,
         ),
         trackOutlineColor: WidgetStateProperty.resolveWith(
           (states) => states.contains(WidgetState.selected)
@@ -370,8 +372,9 @@ class GlassTheme {
 
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
-          (states) =>
-              states.contains(WidgetState.selected) ? g.sky : Colors.transparent,
+          (states) => states.contains(WidgetState.selected)
+              ? g.sky
+              : Colors.transparent,
         ),
         checkColor: const WidgetStatePropertyAll(Colors.white),
         side: BorderSide(color: g.ink3, width: 1.5),
@@ -397,9 +400,7 @@ class GlassTheme {
         surfaceTintColor: Colors.transparent,
         headerBackgroundColor: navyFill,
         headerForegroundColor: g.navyInk,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
         rangePickerBackgroundColor: g.groundSolid,
         rangePickerSurfaceTintColor: Colors.transparent,
         rangeSelectionBackgroundColor: g.chip,
@@ -407,9 +408,7 @@ class GlassTheme {
 
       timePickerTheme: TimePickerThemeData(
         backgroundColor: g.groundSolid,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(28),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       ),
 
       dropdownMenuTheme: DropdownMenuThemeData(
@@ -576,7 +575,8 @@ class GlassColors extends ThemeExtension<GlassColors> {
   Color get dangerWash => danger.withValues(alpha: isDark ? 0.18 : 0.10);
 
   /// Orange, for "Requested" and pending states.
-  Color get orange => isDark ? const Color(0xFFFFB45C) : const Color(0xFFC2620A);
+  Color get orange =>
+      isDark ? const Color(0xFFFFB45C) : const Color(0xFFC2620A);
 
   Color get orangeWash =>
       const Color(0xFFF59E0B).withValues(alpha: isDark ? 0.16 : 0.14);

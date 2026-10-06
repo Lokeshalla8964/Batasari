@@ -19,9 +19,8 @@ class PetalBurst {
 
     late OverlayEntry entry;
     entry = OverlayEntry(
-      builder: (_) => IgnorePointer(
-        child: _Petals(onDone: () => entry.remove()),
-      ),
+      builder: (_) =>
+          IgnorePointer(child: _Petals(onDone: () => entry.remove())),
     );
     overlay.insert(entry);
   }
@@ -112,7 +111,8 @@ class _PetalPainter extends CustomPainter {
       if (t <= 0 || t >= 1) continue;
 
       final y = -20 + (size.height + 40) * t;
-      final x = size.width * (p.x + p.drift * t) +
+      final x =
+          size.width * (p.x + p.drift * t) +
           math.sin(t * math.pi * 3 + p.x * 10) * 14;
       final fade = t > 0.8 ? (1 - t) / 0.2 : 1.0;
 
@@ -120,7 +120,11 @@ class _PetalPainter extends CustomPainter {
       canvas.translate(x, y);
       canvas.rotate(p.spin * t);
       canvas.drawOval(
-        Rect.fromCenter(center: Offset.zero, width: p.size, height: p.size * 0.6),
+        Rect.fromCenter(
+          center: Offset.zero,
+          width: p.size,
+          height: p.size * 0.6,
+        ),
         Paint()..color = (p.gold ? gold : orange).withValues(alpha: 0.9 * fade),
       );
       canvas.restore();

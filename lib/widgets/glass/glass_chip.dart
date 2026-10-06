@@ -64,8 +64,7 @@ class GlassChip extends StatelessWidget {
               onTap: tap,
               borderRadius: r,
               child: Padding(
-                padding:
-                    padding ?? const EdgeInsets.symmetric(horizontal: 16),
+                padding: padding ?? const EdgeInsets.symmetric(horizontal: 16),
                 child: DefaultTextStyle.merge(
                   style: TextStyle(
                     fontFamily: GlassTheme.body,

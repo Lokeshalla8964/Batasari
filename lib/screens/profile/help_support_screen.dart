@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../services/auth_service.dart';
 import '../../services/support_service.dart';
 import '../support/my_tickets_screen.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/glass_theme.dart';
 
 class HelpSupportScreen extends StatelessWidget {
   const HelpSupportScreen({super.key});
@@ -181,7 +181,7 @@ class HelpSupportScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        icon: const Icon(Icons.lock_outline, size: 44, color: AppTheme.primary),
+        icon: Icon(Icons.lock_outline, size: 44, color: context.glass.brand),
         title: const Text('Sign in first'),
         content: const Text(
           'A ticket has to belong to an account so we can reply to you.',
@@ -292,7 +292,7 @@ class HelpSupportScreen extends StatelessWidget {
                     'We are here to help with trips, squads, payments, '
                     'accounts and other travel-related issues.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, color: Colors.grey.shade700),
+                    style: TextStyle(fontSize: 14, color: context.glass.ink2),
                   ),
                 ],
               ),

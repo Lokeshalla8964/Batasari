@@ -8,6 +8,7 @@ import '../../services/share_service.dart';
 import '../../widgets/network_photo.dart';
 import 'create_post_screen.dart';
 import '../../widgets/block_person.dart';
+import '../../theme/glass_theme.dart';
 
 /// A scrollable feed of travel humour.
 ///
@@ -405,11 +406,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
-
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
         elevation: 0,
         centerTitle: true,
         title: const Text(
@@ -471,7 +468,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
             Icon(
               Icons.photo_camera_outlined,
               size: 52,
-              color: Colors.grey.shade400,
+              color: context.glass.ink3,
             ),
 
             const SizedBox(height: 14),
@@ -490,7 +487,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
               style: TextStyle(
                 fontSize: 13,
                 height: 1.5,
-                color: Colors.grey.shade600,
+                color: context.glass.ink2,
               ),
             ),
 
@@ -523,7 +520,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.glass.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -571,11 +568,11 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
               children: [
                 Text(
                   meme.caption,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 15,
                     height: 1.5,
                     fontWeight: FontWeight.w600,
-                    color: Color(0xFF172033),
+                    color: context.glass.ink,
                   ),
                 ),
 
@@ -585,10 +582,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                   Text(
                     "Posted by ${meme.authorName}"
                     "${meme.createdAt != null ? " · ${_ago(meme.createdAt)}" : ""}",
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: Colors.grey.shade600,
-                    ),
+                    style: TextStyle(fontSize: 11.5, color: context.glass.ink2),
                   ),
                 ],
               ],
@@ -603,7 +597,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                   onPressed: () => toggleLike(meme),
                   icon: Icon(
                     isLiked ? Icons.favorite : Icons.favorite_border,
-                    color: isLiked ? Colors.red : Colors.grey.shade600,
+                    color: isLiked ? Colors.red : context.glass.ink2,
                     size: 22,
                   ),
                 ),
@@ -615,7 +609,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: isLiked ? Colors.red : Colors.grey.shade600,
+                    color: isLiked ? Colors.red : context.glass.ink2,
                   ),
                 ),
 
@@ -636,7 +630,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                     onPressed: () => _share(meme),
                     icon: Icon(
                       Icons.share_outlined,
-                      color: Colors.grey.shade700,
+                      color: context.glass.ink2,
                       size: 21,
                     ),
                   ),
@@ -651,7 +645,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                   if (_isMine(meme))
                     PopupMenuButton<String>(
                       tooltip: "Your post",
-                      icon: Icon(Icons.more_horiz, color: Colors.grey.shade700),
+                      icon: Icon(Icons.more_horiz, color: context.glass.ink2),
                       onSelected: (value) {
                         if (value == "edit") _editCaption(meme);
                         if (value == "delete") _deletePost(meme);
@@ -687,7 +681,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                     // Someone else's post: report it, or block them.
                     PopupMenuButton<String>(
                       tooltip: "More",
-                      icon: Icon(Icons.more_horiz, color: Colors.grey.shade700),
+                      icon: Icon(Icons.more_horiz, color: context.glass.ink2),
                       onSelected: (value) {
                         if (value == "report") _report(meme);
                         if (value == "block") _block(meme);

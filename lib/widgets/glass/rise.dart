@@ -9,9 +9,8 @@ class RiseScope extends StatefulWidget {
 
   final Widget child;
 
-  static DateTime? openedAt(BuildContext context) => context
-      .dependOnInheritedWidgetOfExactType<_RiseOpened>()
-      ?.openedAt;
+  static DateTime? openedAt(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_RiseOpened>()?.openedAt;
 
   @override
   State<RiseScope> createState() => _RiseScopeState();
@@ -76,11 +75,12 @@ class _RiseState extends State<Rise> with SingleTickerProviderStateMixin {
       }
     }
 
-    final late = opened != null &&
-        DateTime.now().difference(opened) > _window;
+    final late = opened != null && DateTime.now().difference(opened) > _window;
 
     final reduced = GlassMotion.reduced(context);
-    final delay = reduced ? Duration.zero : GlassMotion.riseStagger * widget.index;
+    final delay = reduced
+        ? Duration.zero
+        : GlassMotion.riseStagger * widget.index;
     final run = reduced ? GlassMotion.reducedFade : GlassMotion.riseIn;
     final total = delay + run;
 

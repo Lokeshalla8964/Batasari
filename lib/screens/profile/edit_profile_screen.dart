@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../services/about_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/photo_picker_service.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/user_avatar.dart';
+import '../../theme/glass_theme.dart';
 
 /// Edit your profile, including "About me" - the part other travellers
 /// see on your trips and join requests.
@@ -220,16 +220,16 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         children: [
           Text(
             title,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
+              color: context.glass.ink,
             ),
           ),
           const SizedBox(height: 3),
           Text(
             subtitle,
-            style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+            style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
           ),
         ],
       ),

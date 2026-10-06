@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'theme/app_theme.dart';
+import 'theme/glass_theme.dart';
 
 class AddContactScreen extends StatefulWidget {
   const AddContactScreen({super.key, this.initial});
@@ -65,11 +65,11 @@ class _AddContactScreenState extends State<AddContactScreen> {
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey.shade300),
+        borderSide: BorderSide(color: context.glass.line),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
+        borderSide: BorderSide(color: context.glass.brand, width: 1.5),
       ),
     );
   }

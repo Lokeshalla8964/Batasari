@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/india_places.dart';
 import '../services/place_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/glass_theme.dart';
 
 /// A place field that suggests places across India as you type - "Go"
 /// → Goa, Gokarna - with the state and what kind of place it is.
@@ -172,10 +172,10 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
                         padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
                         child: Text(
                           header,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
-                            color: AppTheme.muted,
+                            color: context.glass.ink2,
                             letterSpacing: 0.3,
                           ),
                         ),
@@ -183,7 +183,7 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
                     for (final o in list)
                       ListTile(
                         dense: true,
-                        leading: Icon(o.icon, color: AppTheme.primary),
+                        leading: Icon(o.icon, color: context.glass.brand),
                         title: Text(
                           o.name,
                           style: const TextStyle(fontWeight: FontWeight.w600),

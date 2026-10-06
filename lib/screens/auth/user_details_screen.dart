@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../services/auth_service.dart';
-import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
 import '../splash/splash_screen.dart';
 import '../../routing/app_routes.dart';
+import '../../theme/glass_theme.dart';
 
 /// Asks a brand-new account for the details the rest of the app needs.
 ///
@@ -178,8 +178,6 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
 
   Widget _page(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 40, 24, 28),
@@ -201,7 +199,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                 style: TextStyle(
                   fontSize: 13.5,
                   height: 1.5,
-                  color: Colors.grey.shade600,
+                  color: context.glass.ink2,
                 ),
               ),
 
@@ -232,7 +230,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                     fillColor: const Color(0xFFF7F8FC),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
+                      borderSide: BorderSide(color: context.glass.line),
                     ),
                   ),
                   child: Text(
@@ -242,8 +240,8 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                     style: TextStyle(
                       fontSize: 15,
                       color: dateOfBirth == null
-                          ? Colors.grey.shade600
-                          : Colors.black87,
+                          ? context.glass.ink2
+                          : context.glass.ink,
                     ),
                   ),
                 ),
@@ -284,7 +282,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                 child: ElevatedButton(
                   onPressed: isSaving ? null : _save,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
+                    backgroundColor: context.glass.brand,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -345,7 +343,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
         fillColor: const Color(0xFFF7F8FC),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Colors.grey.shade300),
+          borderSide: BorderSide(color: context.glass.line),
         ),
       ),
     );

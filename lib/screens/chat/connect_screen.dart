@@ -6,10 +6,10 @@ import '../../services/premium_gate.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../explore/companion_trip_detail_screen.dart';
 import '../../widgets/scam_alert.dart';
-import '../../theme/app_theme.dart';
 import '../explore/create_companion_trip_screen.dart';
 import '../../widgets/place_search_field.dart';
 import '../../widgets/traveller_search.dart';
+import '../../theme/glass_theme.dart';
 
 /// Every open companion trip, across all four categories.
 ///
@@ -120,18 +120,18 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 avatar: Icon(
                   k.icon,
                   size: 17,
-                  color: _kind == k.value ? Colors.white : AppTheme.primary,
+                  color: _kind == k.value ? Colors.white : context.glass.brand,
                 ),
                 label: Text(k.label),
                 selected: _kind == k.value,
                 showCheckmark: false,
-                selectedColor: AppTheme.primary,
+                selectedColor: context.glass.brand,
                 labelStyle: TextStyle(
-                  color: _kind == k.value ? Colors.white : AppTheme.ink,
+                  color: _kind == k.value ? Colors.white : context.glass.ink,
                   fontWeight: FontWeight.w600,
                 ),
                 backgroundColor: Colors.white,
-                side: BorderSide(color: Colors.grey.shade300),
+                side: BorderSide(color: context.glass.line),
                 onSelected: (_) => setState(() => _kind = k.value),
               ),
             ),
@@ -213,16 +213,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
-
       appBar: AppBar(
         title: const Text(
           "Connect",
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         centerTitle: true,
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
         elevation: 0,
       ),
 
@@ -385,11 +381,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
-        borderSide: BorderSide(color: Colors.grey.shade300),
+        borderSide: BorderSide(color: context.glass.line),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
-        borderSide: BorderSide(color: Colors.grey.shade300),
+        borderSide: BorderSide(color: context.glass.line),
       ),
     );
 
@@ -472,7 +468,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
           _load();
         },
         backgroundColor: Colors.white,
-        side: BorderSide(color: Colors.grey.shade300),
+        side: BorderSide(color: context.glass.line),
         showCheckmark: false,
       ),
     );
@@ -487,7 +483,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       padding: const EdgeInsets.only(top: 30),
       child: Column(
         children: [
-          Icon(Icons.groups_outlined, size: 52, color: Colors.grey.shade400),
+          Icon(Icons.groups_outlined, size: 52, color: context.glass.ink3),
 
           const SizedBox(height: 14),
 
@@ -515,7 +511,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
             style: TextStyle(
               fontSize: 12.5,
               height: 1.5,
-              color: Colors.grey.shade600,
+              color: context.glass.ink2,
             ),
           ),
           const SizedBox(height: 16),

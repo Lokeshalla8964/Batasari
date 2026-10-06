@@ -21,10 +21,10 @@ import '../../widgets/premium_renew_banner.dart' show premiumDate;
 import '../../services/photo_picker_service.dart';
 import '../../services/trip_store.dart';
 import '../../widgets/user_avatar.dart';
-import '../../theme/app_theme.dart';
 import 'get_verified_screen.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/batasari_id.dart';
+import '../../theme/glass_theme.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -96,11 +96,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       case "Bronze Explorer":
         return const Color(0xFFCD7F32);
       case "Silver Explorer":
-        return Colors.grey;
+        return context.glass.ink3;
       case "Gold Explorer":
         return Colors.amber;
       default:
-        return AppTheme.primary;
+        return context.glass.brand;
     }
   }
 
@@ -272,8 +272,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xffF7F9FC),
-
       appBar: AppBar(
         title: const Text("My Profile"),
         centerTitle: true,
@@ -367,12 +365,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         decoration: BoxDecoration(
                           color: isVerified
                               ? Colors.green.shade100
-                              : AppTheme.gold.withValues(alpha: 0.14),
+                              : context.glass.gold.withValues(alpha: 0.14),
                           borderRadius: BorderRadius.circular(20),
                           border: isVerified
                               ? null
                               : Border.all(
-                                  color: AppTheme.gold.withValues(alpha: 0.5),
+                                  color: context.glass.gold.withValues(
+                                    alpha: 0.5,
+                                  ),
                                 ),
                         ),
 
@@ -429,18 +429,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             vertical: 6,
                           ),
                           decoration: BoxDecoration(
-                            color: AppTheme.gold.withValues(alpha: 0.14),
+                            color: context.glass.gold.withValues(alpha: 0.14),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              color: AppTheme.gold.withValues(alpha: 0.5),
+                              color: context.glass.gold.withValues(alpha: 0.5),
                             ),
                           ),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(
+                              Icon(
                                 Icons.workspace_premium,
-                                color: AppTheme.gold,
+                                color: context.glass.gold,
                                 size: 18,
                               ),
                               const SizedBox(width: 6),
@@ -504,9 +504,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                       child: Column(
                         children: [
-                          const Icon(
+                          Icon(
                             Icons.card_travel,
-                            color: AppTheme.primary,
+                            color: context.glass.brand,
                             size: 32,
                           ),
 
@@ -745,9 +745,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }) {
     return ListTile(
       leading: CircleAvatar(
-        backgroundColor: AppTheme.primaryWash,
+        backgroundColor: context.glass.chip,
 
-        child: Icon(icon, color: AppTheme.primary),
+        child: Icon(icon, color: context.glass.brand),
       ),
 
       title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
@@ -755,7 +755,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       subtitle: subtitle.trim().isEmpty
           ? Text(
               "Not added - tap to add",
-              style: TextStyle(color: Colors.grey.shade500),
+              style: TextStyle(color: context.glass.ink3),
             )
           : Text(subtitle),
 
@@ -794,7 +794,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       leading: CircleAvatar(
         backgroundColor: color == Colors.red
             ? Colors.red.shade50
-            : Colors.grey.shade100,
+            : context.glass.chip,
 
         child: Icon(icon, color: color),
       ),

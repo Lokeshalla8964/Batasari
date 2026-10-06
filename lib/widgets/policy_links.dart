@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/launch_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/glass_theme.dart';
 
 /// "Terms · Privacy · Refunds · Contact" - links to the policy pages
 /// served next to the web app (web/terms.html and the rest).
@@ -30,7 +30,7 @@ class PolicyLinks extends StatelessWidget {
 
     for (final page in pages) {
       if (links.isNotEmpty) {
-        links.add(Text("·", style: TextStyle(color: Colors.grey.shade500)));
+        links.add(Text("·", style: TextStyle(color: context.glass.ink3)));
       }
 
       links.add(
@@ -41,9 +41,9 @@ class PolicyLinks extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             child: Text(
               _labels[page] ?? page,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12,
-                color: AppTheme.primary,
+                color: context.glass.brand,
                 fontWeight: FontWeight.w600,
               ),
             ),

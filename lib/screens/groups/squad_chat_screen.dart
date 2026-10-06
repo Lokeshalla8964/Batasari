@@ -9,12 +9,12 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/squad_model.dart';
 import '../../routing/route_names.dart';
 import '../../services/squad_service.dart';
-import '../../theme/app_theme.dart';
 import 'squad_expenses_screen.dart';
 import 'squad_info_screen.dart';
 import 'trip_recap_screen.dart';
 import '../../widgets/scam_alert.dart';
 import '../../services/block_service.dart';
+import '../../theme/glass_theme.dart';
 
 /// A squad's conversation - or, for a direct squad, a one-to-one chat.
 ///
@@ -239,17 +239,17 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.photo_camera_outlined,
-                color: AppTheme.primary,
+                color: context.glass.brand,
               ),
               title: const Text("Take a photo"),
               onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
             ),
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.photo_library_outlined,
-                color: AppTheme.primary,
+                color: context.glass.brand,
               ),
               title: const Text("Choose from gallery"),
               onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
@@ -455,7 +455,6 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(
         titleSpacing: 0,
         title: InkWell(
@@ -464,10 +463,10 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
             children: [
               CircleAvatar(
                 radius: 19,
-                backgroundColor: AppTheme.primaryWash,
+                backgroundColor: context.glass.chip,
                 child: Icon(
                   squad.isDirect ? Icons.person : Icons.groups,
-                  color: AppTheme.primary,
+                  color: context.glass.brand,
                   size: 20,
                 ),
               ),
@@ -490,9 +489,9 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                       _subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
-                        color: AppTheme.muted,
+                        color: context.glass.ink2,
                       ),
                     ),
                   ],
@@ -602,14 +601,14 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
           margin: const EdgeInsets.symmetric(vertical: 8),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: AppTheme.primaryWash,
+            color: context.glass.chip,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
             "$name ${message.body}",
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: AppTheme.primary,
+              color: context.glass.brand,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -628,8 +627,8 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
             previous.userId != message.userId ||
             previous.kind == "system");
 
-    final bubbleColour = mine ? AppTheme.primary : Colors.white;
-    final textColour = mine ? Colors.white : AppTheme.ink;
+    final bubbleColour = mine ? context.glass.brand : Colors.white;
+    final textColour = mine ? Colors.white : context.glass.ink;
 
     Widget content;
 
@@ -657,7 +656,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                   Text(
                     "Open in Maps",
                     style: TextStyle(
-                      color: mine ? Colors.white70 : AppTheme.primary,
+                      color: mine ? Colors.white70 : context.glass.brand,
                       fontSize: 12.5,
                       decoration: TextDecoration.underline,
                     ),
@@ -684,11 +683,11 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                 height: 260,
                 child: link == null
                     ? Container(
-                        color: mine ? Colors.white24 : AppTheme.background,
+                        color: mine ? Colors.white24 : context.glass.chip,
                         child: Icon(
                           Icons.photo_outlined,
                           size: 40,
-                          color: mine ? Colors.white70 : AppTheme.muted,
+                          color: mine ? Colors.white70 : context.glass.ink2,
                         ),
                       )
                     : Image.network(
@@ -700,7 +699,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                             : Container(
                                 color: mine
                                     ? Colors.white24
-                                    : AppTheme.background,
+                                    : context.glass.chip,
                                 alignment: Alignment.center,
                                 child: const SizedBox(
                                   width: 22,
@@ -711,13 +710,13 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                                 ),
                               ),
                         errorBuilder: (context, error, stack) => Container(
-                          color: mine ? Colors.white24 : AppTheme.background,
+                          color: mine ? Colors.white24 : context.glass.chip,
                           alignment: Alignment.center,
                           child: Text(
                             "Photo unavailable",
                             style: TextStyle(
                               fontSize: 12,
-                              color: mine ? Colors.white70 : AppTheme.muted,
+                              color: mine ? Colors.white70 : context.glass.ink2,
                             ),
                           ),
                         ),
@@ -756,18 +755,18 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                 children: [
                   Text(
                     name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.primarySoft,
+                      color: context.glass.sky,
                     ),
                   ),
                   if (author?.isPremium == true) ...[
                     const SizedBox(width: 4),
-                    const Icon(
+                    Icon(
                       Icons.workspace_premium,
                       size: 13,
-                      color: AppTheme.gold,
+                      color: context.glass.gold,
                     ),
                   ],
                 ],
@@ -785,7 +784,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                 bottomLeft: Radius.circular(mine ? 16 : 4),
                 bottomRight: Radius.circular(mine ? 4 : 16),
               ),
-              border: mine ? null : Border.all(color: AppTheme.line),
+              border: mine ? null : Border.all(color: context.glass.line),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -796,7 +795,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                   _time(message.createdAt),
                   style: TextStyle(
                     fontSize: 10.5,
-                    color: mine ? Colors.white60 : AppTheme.muted,
+                    color: mine ? Colors.white60 : context.glass.ink2,
                   ),
                 ),
               ],
@@ -812,9 +811,9 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(6, 8, 10, 8),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: Colors.white,
-          border: Border(top: BorderSide(color: AppTheme.line)),
+          border: Border(top: BorderSide(color: context.glass.line)),
         ),
         child: Row(
           children: [
@@ -827,7 +826,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.my_location, color: AppTheme.primary),
+                  : Icon(Icons.my_location, color: context.glass.brand),
             ),
             IconButton(
               tooltip: "Send a photo",
@@ -838,9 +837,9 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(
+                  : Icon(
                       Icons.photo_camera_outlined,
-                      color: AppTheme.primary,
+                      color: context.glass.brand,
                     ),
             ),
             Expanded(
@@ -854,7 +853,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                   hintText: "Message",
                   isDense: true,
                   filled: true,
-                  fillColor: AppTheme.background,
+                  fillColor: context.glass.chip,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 10,
@@ -868,7 +867,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
             ),
             const SizedBox(width: 8),
             CircleAvatar(
-              backgroundColor: AppTheme.primary,
+              backgroundColor: context.glass.brand,
               child: IconButton(
                 tooltip: "Send",
                 onPressed: _sending ? null : _send,
@@ -896,12 +895,12 @@ class _Centred extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 40, color: AppTheme.muted),
+            Icon(icon, size: 40, color: context.glass.ink2),
             const SizedBox(height: 10),
             Text(
               text,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.muted, height: 1.45),
+              style: TextStyle(color: context.glass.ink2, height: 1.45),
             ),
           ],
         ),

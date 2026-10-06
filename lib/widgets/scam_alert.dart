@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/squad_model.dart';
-import '../theme/app_theme.dart';
+import '../theme/glass_theme.dart';
 
 /// The scam warning.
 ///
@@ -72,11 +72,7 @@ class ScamAlert {
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
-        icon: const Icon(
-          Icons.shield_outlined,
-          color: AppTheme.primary,
-          size: 36,
-        ),
+        icon: Icon(Icons.shield_outlined, color: context.glass.brand, size: 36),
         title: Text(title, textAlign: TextAlign.center),
         content: SingleChildScrollView(
           child: Column(
@@ -85,7 +81,7 @@ class ScamAlert {
             children: [
               Text(
                 lead,
-                style: const TextStyle(color: AppTheme.ink, height: 1.4),
+                style: TextStyle(color: context.glass.ink, height: 1.4),
               ),
               const SizedBox(height: 14),
               const _Point(
@@ -153,14 +149,14 @@ class _Point extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 20, color: AppTheme.danger),
+          Icon(icon, size: 20, color: context.glass.danger),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13.5,
-                color: AppTheme.ink,
+                color: context.glass.ink,
                 height: 1.4,
               ),
             ),

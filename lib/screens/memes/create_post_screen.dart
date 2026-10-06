@@ -6,6 +6,7 @@ import '../../services/photo_picker_service.dart';
 import '../../services/post_service.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../services/auth_service.dart';
+import '../../theme/glass_theme.dart';
 
 /// Photo + caption, nothing else - matches the "freeform, not tied to
 /// a trip" scope this feature was asked for. Pops `true` on a
@@ -94,10 +95,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         _pickedBytes != null && _captionController.text.trim().isNotEmpty;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
         elevation: 0,
         title: const Text(
           "New post",
@@ -115,7 +113,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Colors.grey.shade300),
+                border: Border.all(color: context.glass.line),
               ),
               clipBehavior: Clip.antiAlias,
               child: _pickedBytes == null
@@ -125,12 +123,12 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                         Icon(
                           Icons.add_photo_alternate_outlined,
                           size: 40,
-                          color: Colors.grey.shade500,
+                          color: context.glass.ink3,
                         ),
                         const SizedBox(height: 8),
                         Text(
                           "Tap to add a photo",
-                          style: TextStyle(color: Colors.grey.shade600),
+                          style: TextStyle(color: context.glass.ink2),
                         ),
                       ],
                     )
@@ -158,7 +156,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               fillColor: Colors.white,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: Colors.grey.shade300),
+                borderSide: BorderSide(color: context.glass.line),
               ),
             ),
           ),
@@ -173,7 +171,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFBE185D),
                 foregroundColor: Colors.white,
-                disabledBackgroundColor: Colors.grey.shade400,
+                disabledBackgroundColor: context.glass.ink3,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),

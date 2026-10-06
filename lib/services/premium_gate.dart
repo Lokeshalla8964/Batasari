@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/premium/premium_checkout_screen.dart';
 import 'auth_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/glass_theme.dart';
 
 /// One place that decides what a free account may and may not do.
 ///
@@ -70,7 +70,6 @@ class PremiumGate {
   }) {
     return showModalBottomSheet<void>(
       context: context,
-      backgroundColor: Colors.white,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
@@ -87,7 +86,7 @@ class PremiumGate {
                   width: 45,
                   height: 5,
                   decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
+                    color: context.glass.line,
                     borderRadius: BorderRadius.circular(10),
                   ),
                 ),
@@ -125,7 +124,7 @@ class PremiumGate {
                 style: TextStyle(
                   fontSize: 14,
                   height: 1.55,
-                  color: Colors.grey.shade700,
+                  color: context.glass.ink2,
                 ),
               ),
 
@@ -146,7 +145,7 @@ class PremiumGate {
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
+                    backgroundColor: context.glass.brand,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(

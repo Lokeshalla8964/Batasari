@@ -5,7 +5,7 @@ import 'package:geolocator/geolocator.dart';
 import '../../services/photo_picker_service.dart';
 import '../../services/secret_place_service.dart';
 import '../../services/user_location.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/glass_theme.dart';
 
 /// Share a place locals know - a viewpoint, a lake, a quiet waterfall -
 /// for travellers nearby to find. Shared from where it is: the place is
@@ -174,15 +174,14 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text("Share a secret place")),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
-          const Text(
+          Text(
             "A place locals know - a viewpoint, a lake, a quiet waterfall. "
             "Travellers nearby will see it two hours after you share it.",
-            style: TextStyle(color: AppTheme.muted, height: 1.45),
+            style: TextStyle(color: context.glass.ink2, height: 1.45),
           ),
 
           const SizedBox(height: 16),
@@ -222,14 +221,17 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
 
           const SizedBox(height: 16),
 
-          const Text(
+          Text(
             "Anything to watch out for?",
-            style: TextStyle(fontWeight: FontWeight.w800, color: AppTheme.ink),
+            style: TextStyle(
+              fontWeight: FontWeight.w800,
+              color: context.glass.ink,
+            ),
           ),
           const SizedBox(height: 4),
-          const Text(
+          Text(
             "Travellers will see these as a warning.",
-            style: TextStyle(fontSize: 12.5, color: AppTheme.muted),
+            style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
           ),
           const SizedBox(height: 8),
 
@@ -260,7 +262,7 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
             const SizedBox(height: 12),
             Text(
               _error!,
-              style: const TextStyle(color: AppTheme.danger, height: 1.4),
+              style: TextStyle(color: context.glass.danger, height: 1.4),
             ),
           ],
 
@@ -269,7 +271,7 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
           FilledButton(
             onPressed: _ready ? _share : null,
             style: FilledButton.styleFrom(
-              backgroundColor: AppTheme.primary,
+              backgroundColor: context.glass.brand,
               minimumSize: const Size.fromHeight(50),
             ),
             child: _sharing
@@ -295,7 +297,7 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
       color: Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: const BorderSide(color: AppTheme.line),
+        side: BorderSide(color: context.glass.line),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -304,20 +306,20 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
           height: 190,
           width: double.infinity,
           child: photo == null
-              ? const Column(
+              ? Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(
                       Icons.add_a_photo_outlined,
                       size: 34,
-                      color: AppTheme.primary,
+                      color: context.glass.brand,
                     ),
                     SizedBox(height: 8),
                     Text(
                       "Add a photo you took here",
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
-                        color: AppTheme.ink,
+                        color: context.glass.ink,
                       ),
                     ),
                   ],
@@ -349,15 +351,15 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
         ? (
             Icons.my_location,
             "Finding exactly where you are...",
-            AppTheme.muted,
+            context.glass.ink2,
           )
         : _locationProblem != null
-        ? (Icons.location_off_outlined, _locationProblem!, AppTheme.danger)
+        ? (Icons.location_off_outlined, _locationProblem!, context.glass.danger)
         : (
             Icons.location_on,
             "Pinned where you are now (within ${fix!.accuracy.round()} m). "
                 "Share it while you're at the place.",
-            AppTheme.success,
+            context.glass.success,
           );
 
     return Container(
@@ -365,7 +367,7 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.line),
+        border: Border.all(color: context.glass.line),
       ),
       child: Row(
         children: [
@@ -383,7 +385,7 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
               style: TextStyle(
                 fontSize: 13,
                 height: 1.4,
-                color: color == AppTheme.muted ? AppTheme.ink : color,
+                color: color == context.glass.ink2 ? context.glass.ink : color,
               ),
             ),
           ),
@@ -398,7 +400,7 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(4, 8, 12, 12),
       decoration: BoxDecoration(
-        color: AppTheme.primaryWash,
+        color: context.glass.chip,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Column(
@@ -419,7 +421,7 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
               ),
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.only(left: 12),
             child: Text(
               "Leave out phone numbers and links. A place several travellers "
@@ -428,7 +430,7 @@ class _ShareSecretPlaceScreenState extends State<ShareSecretPlaceScreen> {
               style: TextStyle(
                 fontSize: 12.5,
                 height: 1.45,
-                color: AppTheme.muted,
+                color: context.glass.ink2,
               ),
             ),
           ),

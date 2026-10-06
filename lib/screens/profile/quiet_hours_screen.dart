@@ -42,7 +42,6 @@ class _QuietHoursScreenState extends State<QuietHoursScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
       appBar: AppBar(title: const Text("Quiet Hours"), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.all(16),

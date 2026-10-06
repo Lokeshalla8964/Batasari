@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../services/feedback_service.dart';
-import '../../theme/app_theme.dart';
 import 'help_support_screen.dart';
+import '../../theme/glass_theme.dart';
 
 /// Profile -> Send feedback: a rating and a few words about the app.
 ///
@@ -75,28 +75,27 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(title: const Text("Send feedback")),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
         children: [
-          const Text(
+          Text(
             "How's Batasari for you?",
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
+              color: context.glass.ink,
             ),
           ),
 
           const SizedBox(height: 6),
 
-          const Text(
+          Text(
             "Ideas, things you like, things that annoy you - it all helps "
             "us decide what to build next.",
             style: TextStyle(
               fontSize: 13.5,
-              color: AppTheme.muted,
+              color: context.glass.ink2,
               height: 1.45,
             ),
           ),
@@ -118,7 +117,7 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                         : Icons.star_outline_rounded,
                     color: (_rating ?? 0) >= i
                         ? const Color(0xFFF5A524)
-                        : Colors.grey.shade400,
+                        : context.glass.ink3,
                   ),
                 ),
             ],
@@ -134,7 +133,9 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
-                  color: _rating == null ? AppTheme.muted : AppTheme.ink,
+                  color: _rating == null
+                      ? context.glass.ink2
+                      : context.glass.ink,
                 ),
               ),
             ),
@@ -177,28 +178,24 @@ class _FeedbackScreenState extends State<FeedbackScreen> {
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppTheme.primaryWash,
+              color: context.glass.chip,
               borderRadius: BorderRadius.circular(14),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(
-                  Icons.support_agent,
-                  color: AppTheme.primary,
-                  size: 20,
-                ),
+                Icon(Icons.support_agent, color: context.glass.brand, size: 20),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         "Something broken, or need an answer? Raise a ticket "
                         "in Help & Support - the team replies there.",
                         style: TextStyle(
                           fontSize: 12.5,
-                          color: AppTheme.ink,
+                          color: context.glass.ink,
                           height: 1.45,
                         ),
                       ),

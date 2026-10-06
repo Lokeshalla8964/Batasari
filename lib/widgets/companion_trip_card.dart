@@ -4,7 +4,7 @@ import '../models/companion_trip_model.dart';
 import '../services/auth_service.dart';
 import '../services/companion_trip_service.dart';
 import 'verified_badge_chip.dart';
-import '../theme/app_theme.dart';
+import '../theme/glass_theme.dart';
 
 /// One posted trip in a "Find Companions" list.
 ///
@@ -106,7 +106,7 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: context.glass.line),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -118,15 +118,15 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
               children: [
                 CircleAvatar(
                   radius: 18,
-                  backgroundColor: AppTheme.primaryWash,
+                  backgroundColor: context.glass.chip,
                   backgroundImage: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
                       ? NetworkImage(trip.creatorAvatarUrl!)
                       : null,
                   child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
                       ? null
-                      : const Icon(
+                      : Icon(
                           Icons.person,
-                          color: AppTheme.primary,
+                          color: context.glass.brand,
                           size: 18,
                         ),
                 ),
@@ -176,15 +176,11 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
 
             Row(
               children: [
-                Icon(
-                  Icons.calendar_today,
-                  size: 13,
-                  color: Colors.grey.shade600,
-                ),
+                Icon(Icons.calendar_today, size: 13, color: context.glass.ink2),
                 const SizedBox(width: 5),
                 Text(
                   _dateLine,
-                  style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
                 ),
               ],
             ),
@@ -196,15 +192,11 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
             // ------------------------------------------------------
             Row(
               children: [
-                Icon(
-                  Icons.people_outline,
-                  size: 16,
-                  color: Colors.grey.shade600,
-                ),
+                Icon(Icons.people_outline, size: 16, color: context.glass.ink2),
                 const SizedBox(width: 5),
                 Text(
                   "${trip.spotsFilled + 1}/${trip.spotsTotal + 1} going",
-                  style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
                 ),
 
                 const Spacer(),
@@ -228,17 +220,17 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
     }
 
     if (isMine) {
-      return _pill("Your trip", AppTheme.primary);
+      return _pill("Your trip", context.glass.brand);
     }
 
     if (widget.trip.isFull) {
-      return _pill("Full", Colors.grey);
+      return _pill("Full", context.glass.ink3);
     }
 
     final request = myRequest;
 
     if (request == null) {
-      return _pill("Request to Join", AppTheme.primary, filled: true);
+      return _pill("Request to Join", context.glass.brand, filled: true);
     }
 
     if (request.isPending) {
@@ -249,7 +241,7 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
       return _pill("Joined ✓", Colors.green);
     }
 
-    return _pill("Not accepted", Colors.grey);
+    return _pill("Not accepted", context.glass.ink3);
   }
 
   /// Takes a plain Color, not a MaterialColor.

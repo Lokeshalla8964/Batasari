@@ -351,7 +351,10 @@ class _HomePageState extends State<HomePage> {
                             decoration: BoxDecoration(
                               color: _g.danger,
                               borderRadius: BorderRadius.circular(9),
-                              border: Border.all(color: _g.groundSolid, width: 2),
+                              border: Border.all(
+                                color: _g.groundSolid,
+                                width: 2,
+                              ),
                             ),
                             child: Text(
                               "$unread",
@@ -487,7 +490,10 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             children: [
               for (final d in results)
-                DestinationCard(destination: d, onTap: () => _openDestination(d)),
+                DestinationCard(
+                  destination: d,
+                  onTap: () => _openDestination(d),
+                ),
             ],
           ),
         ),
@@ -652,10 +658,7 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            "Your squads",
-            style: GlassTheme.heading(21, color: _g.ink),
-          ),
+          Text("Your squads", style: GlassTheme.heading(21, color: _g.ink)),
 
           const SizedBox(height: 4),
 
@@ -673,63 +676,63 @@ class _HomePageState extends State<HomePage> {
 
                 return PressScale(
                   child: GlassCard(
-                  radius: 22,
-                  soft: true,
-                  onTap: () async {
-                    await SquadChatScreen.open(context, squad);
+                    radius: 22,
+                    soft: true,
+                    onTap: () async {
+                      await SquadChatScreen.open(context, squad);
 
-                    if (mounted) _load();
-                  },
-                  child: Container(
-                    width: 200,
-                    padding: const EdgeInsets.all(12),
-                    child: Row(
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            gradient: _g.navyGlass,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: _g.navyBorder),
+                      if (mounted) _load();
+                    },
+                    child: Container(
+                      width: 200,
+                      padding: const EdgeInsets.all(12),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              gradient: _g.navyGlass,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: _g.navyBorder),
+                            ),
+                            child: Icon(
+                              Icons.groups,
+                              color: _g.navyInk,
+                              size: 20,
+                            ),
                           ),
-                          child: Icon(
-                            Icons.groups,
-                            color: _g.navyInk,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                squad.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: _g.ink,
-                                  fontWeight: FontWeight.w700,
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  squad.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: _g.ink,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                label ?? (squad.destination ?? "Open chat"),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: _g.ink2,
-                                  fontSize: 12,
+                                const SizedBox(height: 2),
+                                Text(
+                                  label ?? (squad.destination ?? "Open chat"),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: _g.ink2,
+                                    fontSize: 12,
+                                  ),
                                 ),
-                              ),
-                            ],
+                              ],
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
                   ),
                 );
               },
@@ -749,94 +752,92 @@ class _HomePageState extends State<HomePage> {
 
     return PressScale(
       child: GlassCard(
-      radius: 22,
-      soft: true,
-      onTap: () => _openAndRefresh(CompanionTripDetailScreen(tripId: trip.id)),
-      child: Container(
-        width: 210,
-        padding: const EdgeInsets.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                // UserAvatar renders the signed-in user specifically,
-                // so it cannot show somebody else - this matches how
-                // CompanionTripCard draws a poster's avatar.
-                CircleAvatar(
-                  radius: 15,
-                  backgroundColor: _g.chip,
-                  backgroundImage: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
-                      ? NetworkImage(trip.creatorAvatarUrl!)
-                      : null,
-                  child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
-                      ? null
-                      : Icon(
-                          Icons.person,
-                          color: _g.sky,
-                          size: 16,
-                        ),
-                ),
+        radius: 22,
+        soft: true,
+        onTap: () =>
+            _openAndRefresh(CompanionTripDetailScreen(tripId: trip.id)),
+        child: Container(
+          width: 210,
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  // UserAvatar renders the signed-in user specifically,
+                  // so it cannot show somebody else - this matches how
+                  // CompanionTripCard draws a poster's avatar.
+                  CircleAvatar(
+                    radius: 15,
+                    backgroundColor: _g.chip,
+                    backgroundImage:
+                        (trip.creatorAvatarUrl?.isNotEmpty ?? false)
+                        ? NetworkImage(trip.creatorAvatarUrl!)
+                        : null,
+                    child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
+                        ? null
+                        : Icon(Icons.person, color: _g.sky, size: 16),
+                  ),
 
-                const SizedBox(width: 8),
+                  const SizedBox(width: 8),
 
-                Expanded(
+                  Expanded(
+                    child: Text(
+                      trip.creatorName ?? "A traveller",
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: _g.ink,
+                      ),
+                    ),
+                  ),
+
+                  if (trip.creatorVerified)
+                    Icon(Icons.verified, size: 15, color: _g.sky),
+                ],
+              ),
+
+              const SizedBox(height: 10),
+
+              Text(
+                where,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GlassTheme.heading(17, color: _g.ink),
+              ),
+
+              const SizedBox(height: 3),
+
+              Text(
+                "${trip.tripDate.day}/${trip.tripDate.month} · "
+                "${spotsLeft > 0 ? "$spotsLeft left" : "full"}",
+                style: TextStyle(fontSize: 11.5, color: _g.ink2),
+              ),
+
+              const Spacer(),
+
+              if (trip.costPerPerson > 0)
+                GlassPill(
+                  fill: _g.successWash,
+                  borderColor: _g.success.withValues(alpha: 0.28),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 9,
+                    vertical: 4,
+                  ),
                   child: Text(
-                    trip.creatorName ?? "A traveller",
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                    "About ₹${trip.costPerPerson.round()} each",
                     style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: _g.ink,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                      color: _g.success,
                     ),
                   ),
                 ),
-
-                if (trip.creatorVerified)
-                  Icon(Icons.verified, size: 15, color: _g.sky),
-              ],
-            ),
-
-            const SizedBox(height: 10),
-
-            Text(
-              where,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GlassTheme.heading(17, color: _g.ink),
-            ),
-
-            const SizedBox(height: 3),
-
-            Text(
-              "${trip.tripDate.day}/${trip.tripDate.month} · "
-              "${spotsLeft > 0 ? "$spotsLeft left" : "full"}",
-              style: TextStyle(fontSize: 11.5, color: _g.ink2),
-            ),
-
-            const Spacer(),
-
-            if (trip.costPerPerson > 0)
-              GlassPill(
-                fill: _g.successWash,
-                borderColor: _g.success.withValues(alpha: 0.28),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 4,
-                ),
-                child: Text(
-                  "About ₹${trip.costPerPerson.round()} each",
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                    color: _g.success,
-                  ),
-                ),
-              ),
-          ],
+            ],
+          ),
         ),
-      ),
       ),
     );
   }
@@ -853,80 +854,80 @@ class _HomePageState extends State<HomePage> {
       padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
       child: PressScale(
         child: GlassSurface(
-        radius: 24,
-        gradient: _g.planGlass,
-        borderColor: const Color.fromRGBO(170, 198, 255, 0.45),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => _openAndRefresh(const PlanTripScreen()),
-            borderRadius: BorderRadius.circular(24),
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -18,
-                  top: -14,
-                  child: Icon(
-                    Icons.travel_explore,
-                    size: 120,
-                    color: Colors.white.withValues(alpha: 0.07),
+          radius: 24,
+          gradient: _g.planGlass,
+          borderColor: const Color.fromRGBO(170, 198, 255, 0.45),
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => _openAndRefresh(const PlanTripScreen()),
+              borderRadius: BorderRadius.circular(24),
+              child: Stack(
+                children: [
+                  Positioned(
+                    right: -18,
+                    top: -14,
+                    child: Icon(
+                      Icons.travel_explore,
+                      size: 120,
+                      color: Colors.white.withValues(alpha: 0.07),
+                    ),
                   ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              shape: BoxShape.circle,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.14),
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.calculate_outlined,
+                                color: Colors.white,
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.calculate_outlined,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(width: 13),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  "Plan a trip",
-                                  style: GlassTheme.heading(
-                                    19,
-                                    color: Colors.white,
+                            const SizedBox(width: 13),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    "Plan a trip",
+                                    style: GlassTheme.heading(
+                                      19,
+                                      color: Colors.white,
+                                    ),
                                   ),
-                                ),
-                                SizedBox(height: 3),
-                                Text(
-                                  "What will it cost? Travel, stay and food - "
-                                  "per person, in seconds.",
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    height: 1.35,
-                                    color: Colors.white70,
+                                  SizedBox(height: 3),
+                                  Text(
+                                    "What will it cost? Travel, stay and food - "
+                                    "per person, in seconds.",
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      height: 1.35,
+                                      color: Colors.white70,
+                                    ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          Icon(Icons.chevron_right, color: _g.gold),
-                        ],
-                      ),
-                    ],
+                            Icon(Icons.chevron_right, color: _g.gold),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -1001,39 +1002,39 @@ class _HomePageState extends State<HomePage> {
     return Expanded(
       child: PressScale(
         child: GlassCard(
-        radius: 22,
-        soft: true,
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
-          child: Column(
-            children: [
-              Container(
-                width: 38,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: tint,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: fg.withValues(alpha: 0.18)),
+          radius: 22,
+          soft: true,
+          onTap: onTap,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
+            child: Column(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: tint,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: fg.withValues(alpha: 0.18)),
+                  ),
+                  child: Icon(icon, size: 20, color: fg),
                 ),
-                child: Icon(icon, size: 20, color: fg),
-              ),
-              const SizedBox(height: 7),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: _g.ink,
+                const SizedBox(height: 7),
+                Text(
+                  label,
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: _g.ink,
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
-      ),
       ),
     );
   }
@@ -1071,77 +1072,79 @@ class _HomePageState extends State<HomePage> {
       padding: const EdgeInsets.fromLTRB(3, 0, 3, 22),
       child: PressScale(
         child: GlassSurface(
-      radius: 28,
-      soft: true,
-      child: InkWell(
-      onTap: () => _openAndRefresh(const MemeFeedScreen()),
-      borderRadius: BorderRadius.circular(28),
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(borderRadius: BorderRadius.circular(28)),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            SlowZoom(
-              child: NetworkPhoto(
-                url: meme.imageUrl,
-                height: 268,
-                width: double.infinity,
-                radius: 0,
-                fallbackIcon: Icons.sentiment_very_satisfied,
+          radius: 28,
+          soft: true,
+          child: InkWell(
+            onTap: () => _openAndRefresh(const MemeFeedScreen()),
+            borderRadius: BorderRadius.circular(28),
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
               ),
-            ),
-
-            Positioned(
-              top: 12,
-              left: 12,
-              child: GlassPill(
-                blur: true,
-                fill: Colors.black.withValues(alpha: 0.32),
-                borderColor: Colors.white.withValues(alpha: 0.22),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                child: Text(
-                  meme.category,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  SlowZoom(
+                    child: NetworkPhoto(
+                      url: meme.imageUrl,
+                      height: 268,
+                      width: double.infinity,
+                      radius: 0,
+                      fallbackIcon: Icons.sentiment_very_satisfied,
+                    ),
                   ),
-                ),
-              ),
-            ),
 
-            Positioned(
-              left: 10,
-              right: 10,
-              bottom: 10,
-              child: GlassSurface(
-                blur: true,
-                sigma: 16,
-                radius: 18,
-                shadow: false,
-                fill: Colors.black.withValues(alpha: 0.34),
-                borderColor: Colors.white.withValues(alpha: 0.18),
-                padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
-                child: Text(
-                  meme.caption,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14.5,
-                    height: 1.42,
-                    fontWeight: FontWeight.w700,
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: GlassPill(
+                      blur: true,
+                      fill: Colors.black.withValues(alpha: 0.32),
+                      borderColor: Colors.white.withValues(alpha: 0.22),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      child: Text(
+                        meme.category,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
                   ),
-                ),
+
+                  Positioned(
+                    left: 10,
+                    right: 10,
+                    bottom: 10,
+                    child: GlassSurface(
+                      blur: true,
+                      sigma: 16,
+                      radius: 18,
+                      shadow: false,
+                      fill: Colors.black.withValues(alpha: 0.34),
+                      borderColor: Colors.white.withValues(alpha: 0.18),
+                      padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
+                      child: Text(
+                        meme.caption,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 14.5,
+                          height: 1.42,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
+          ),
         ),
-      ),
-      ),
-      ),
       ),
     );
   }

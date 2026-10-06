@@ -6,13 +6,13 @@ import '../../services/companion_trip_service.dart';
 import '../../services/premium_gate.dart';
 import '../../services/squad_service.dart';
 import '../../services/traveller_search_service.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/block_person.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../../widgets/network_photo.dart';
 import '../../widgets/traveller_about.dart';
 import '../explore/companion_trip_detail_screen.dart';
 import '../groups/squad_chat_screen.dart';
+import '../../theme/glass_theme.dart';
 
 /// Another traveller's profile, opened from a Connect search: who they
 /// are, their open trips, and a way to message - or block, or report.
@@ -113,7 +113,6 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
     final trips = _trips;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
       appBar: AppBar(
         title: Text(t.name, overflow: TextOverflow.ellipsis),
         centerTitle: true,
@@ -136,7 +135,7 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: AppTheme.line),
+              border: Border.all(color: context.glass.line),
             ),
             child: Column(
               children: [
@@ -149,10 +148,10 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
                       child: Text(
                         t.name,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 22,
                           fontWeight: FontWeight.w800,
-                          color: AppTheme.ink,
+                          color: context.glass.ink,
                         ),
                       ),
                     ),
@@ -167,16 +166,16 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.home_outlined,
                         size: 16,
-                        color: AppTheme.muted,
+                        color: context.glass.ink2,
                       ),
                       const SizedBox(width: 4),
                       Flexible(
                         child: Text(
                           t.homeCity!,
-                          style: const TextStyle(color: AppTheme.muted),
+                          style: TextStyle(color: context.glass.ink2),
                         ),
                       ),
                     ],
@@ -186,10 +185,10 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
                   const SizedBox(height: 6),
                   Text(
                     "Batasari ID: ${t.batasariId}",
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12.5,
                       letterSpacing: 0.5,
-                      color: AppTheme.muted,
+                      color: context.glass.ink2,
                     ),
                   ),
                 ],
@@ -204,7 +203,7 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
                     child: FilledButton.icon(
                       onPressed: _opening ? null : _message,
                       style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
+                        backgroundColor: context.glass.brand,
                         padding: const EdgeInsets.symmetric(vertical: 13),
                       ),
                       icon: _opening
@@ -227,10 +226,10 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
           const SizedBox(height: 22),
           Text(
             t.isYou ? "Your open trips" : "Their open trips",
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
+              color: context.glass.ink,
             ),
           ),
           const SizedBox(height: 12),
@@ -244,7 +243,7 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
               t.isYou
                   ? "You have no open trips right now."
                   : "${t.name.split(" ").first} has no open trips right now.",
-              style: const TextStyle(color: AppTheme.muted),
+              style: TextStyle(color: context.glass.ink2),
             )
           else
             for (final trip in trips)
@@ -286,8 +285,8 @@ class TravellerPhoto extends StatelessWidget {
 
     return CircleAvatar(
       radius: radius,
-      backgroundColor: AppTheme.primaryTint,
-      foregroundColor: AppTheme.primary,
+      backgroundColor: context.glass.chip,
+      foregroundColor: context.glass.brand,
       child: Text(
         traveller.initials.isEmpty ? "?" : traveller.initials,
         style: TextStyle(fontSize: radius * 0.7, fontWeight: FontWeight.w800),
