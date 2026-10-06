@@ -126,6 +126,9 @@ class GlassButton extends StatelessWidget {
         border: Border.all(color: border),
       ),
       child: Stack(
+        // A full-width button is full-width to the touch too, with its
+        // label in the middle.
+        fit: StackFit.passthrough,
         children: [
           Material(
             type: MaterialType.transparency,
