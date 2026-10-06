@@ -9,7 +9,7 @@ import '../../models/squad_model.dart';
 import '../../services/squad_service.dart';
 import '../groups/create_group_screen.dart';
 import '../groups/squad_chat_screen.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// The companion-trip category this tab reads and writes.
 ///
@@ -60,20 +60,21 @@ class _BikersScreenState extends State<BikersScreen>
       appBar: AppBar(
         elevation: 0,
         centerTitle: true,
-        title: const Text(
+        title: Text(
           "Bikers",
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: GlassTheme.heading(22, color: context.glass.ink),
         ),
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: context.glass.brand,
-          unselectedLabelColor: context.glass.ink3,
-          indicatorColor: context.glass.brand,
-          tabs: const [
-            Tab(text: "Rides"),
-            Tab(text: "Clubs"),
-            Tab(text: "Rentals"),
-          ],
+        // The same three tabs on a glass track, driven by the same
+        // controller.
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(66),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+            child: SlidingSegment(
+              controller: _tabController,
+              labels: const ["Rides", "Clubs", "Rentals"],
+            ),
+          ),
         ),
       ),
 
@@ -161,7 +162,12 @@ class _RidesTabState extends State<_RidesTab> {
           RefreshIndicator(
             onRefresh: _load,
             child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                90 + MediaQuery.paddingOf(context).bottom,
+              ),
               itemCount: rides!.length,
               itemBuilder: (context, index) {
                 final ride = rides![index];
@@ -175,9 +181,9 @@ class _RidesTabState extends State<_RidesTab> {
           ),
 
         Positioned(
-          right: 16,
-          bottom: 16,
-          child: FloatingActionButton.extended(
+          right: 20,
+          bottom: 16 + MediaQuery.paddingOf(context).bottom,
+          child: GlassButton.icon(
             onPressed: _openCreate,
             icon: const Icon(Icons.add),
             label: const Text("Post a ride"),
@@ -260,43 +266,55 @@ class _ClubsTabState extends State<_ClubsTab> {
           RefreshIndicator(
             onRefresh: _load,
             child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+              padding: EdgeInsets.fromLTRB(
+                20,
+                16,
+                20,
+                90 + MediaQuery.paddingOf(context).bottom,
+              ),
               itemCount: _clubs.length,
               itemBuilder: (context, index) {
                 final club = _clubs[index];
 
-                return Card(
-                  elevation: 0,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: context.glass.line),
-                  ),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
-                    ),
-                    leading: CircleAvatar(
-                      backgroundColor: context.glass.chip,
-                      child: Icon(Icons.groups, color: context.glass.brand),
-                    ),
-                    title: Text(
-                      club.name,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      [
-                        if (club.destination != null) club.destination!,
-                        club.isPublic ? "Public" : "Private",
-                      ].join(" · "),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: context.glass.ink2,
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: PressScale(
+                    child: GlassSurface(
+                      radius: 22,
+                      soft: true,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 6,
+                          ),
+                          leading: CircleAvatar(
+                            backgroundColor: context.glass.skyWash,
+                            child: Icon(Icons.groups, color: context.glass.sky),
+                          ),
+                          title: Text(
+                            club.name,
+                            style: GlassTheme.heading(
+                              17,
+                              color: context.glass.ink,
+                            ),
+                          ),
+                          subtitle: Text(
+                            [
+                              if (club.destination != null) club.destination!,
+                              club.isPublic ? "Public" : "Private",
+                            ].join(" · "),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: context.glass.ink2,
+                            ),
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _openClub(club),
+                        ),
                       ),
                     ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _openClub(club),
                   ),
                 );
               },
@@ -304,10 +322,9 @@ class _ClubsTabState extends State<_ClubsTab> {
           ),
 
         Positioned(
-          right: 16,
-          bottom: 16,
-          child: FloatingActionButton.extended(
-            heroTag: "bikers_create_club",
+          right: 20,
+          bottom: 16 + MediaQuery.paddingOf(context).bottom,
+          child: GlassButton.icon(
             onPressed: _openCreate,
             icon: const Icon(Icons.add),
             label: const Text("Create a club"),
@@ -335,19 +352,23 @@ class _RentalsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        16,
+        20,
+        30 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
-        Container(
+        GlassSurface(
+          radius: 18,
+          shadow: false,
+          fill: context.glass.orangeWash,
+          borderColor: context.glass.orange.withValues(alpha: 0.32),
           padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: Colors.orange.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.orange.withValues(alpha: 0.18)),
-          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.info_outline, color: Colors.orange, size: 20),
+              Icon(Icons.info_outline, color: context.glass.orange, size: 20),
 
               const SizedBox(width: 9),
 
@@ -358,9 +379,9 @@ class _RentalsTab extends StatelessWidget {
                   "approved - better to show nothing than a list of bikes "
                   "you cannot actually book.",
                   style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.4,
-                    color: context.glass.ink2,
+                    fontSize: 12,
+                    height: 1.45,
+                    color: context.glass.ink,
                   ),
                 ),
               ),
@@ -368,7 +389,7 @@ class _RentalsTab extends StatelessWidget {
           ),
         ),
 
-        const SizedBox(height: 40),
+        const SizedBox(height: 12),
 
         const _EmptyState(
           icon: Icons.two_wheeler,
@@ -410,35 +431,18 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 52, color: context.glass.ink3),
-
-        const SizedBox(height: 14),
-
-        Text(
-          title,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-
-        const SizedBox(height: 6),
-
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40),
-          child: Text(
-            body,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.45,
-              color: context.glass.ink2,
-            ),
-          ),
-        ),
-      ],
+    // A glass card, the icon in a quiet rounded square.
+    final content = GlassEmpty(
+      icon: icon,
+      title: title,
+      body: body,
+      margin: shrink
+          ? const EdgeInsets.symmetric(vertical: 12)
+          : const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
     );
 
-    return shrink ? content : Center(child: content);
+    return shrink
+        ? content
+        : Center(child: SingleChildScrollView(child: content));
   }
 }

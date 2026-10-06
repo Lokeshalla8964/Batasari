@@ -12,7 +12,7 @@ import '../../widgets/network_photo.dart';
 import '../../widgets/traveller_about.dart';
 import '../explore/companion_trip_detail_screen.dart';
 import '../groups/squad_chat_screen.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Another traveller's profile, opened from a Connect search: who they
 /// are, their open trips, and a way to message - or block, or report.
@@ -118,7 +118,7 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
         centerTitle: true,
         actions: [
           if (!t.isYou)
-            PopupMenuButton<String>(
+            GlassMenu<String>(
               onSelected: _menu,
               itemBuilder: (_) => const [
                 PopupMenuItem(value: "report", child: Text("Report")),
@@ -128,15 +128,16 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          24 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
-          Container(
+          GlassSurface(
+            radius: 28,
             padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: context.glass.line),
-            ),
             child: Column(
               children: [
                 TravellerPhoto(traveller: t, radius: 46),
@@ -148,16 +149,16 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
                       child: Text(
                         t.name,
                         textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: context.glass.ink,
-                        ),
+                        style: GlassTheme.heading(24, color: context.glass.ink),
                       ),
                     ),
                     if (t.verified) ...[
                       const SizedBox(width: 6),
-                      const Icon(Icons.verified, color: Colors.green, size: 22),
+                      Icon(
+                        Icons.verified,
+                        color: context.glass.success,
+                        size: 22,
+                      ),
                     ],
                   ],
                 ),
@@ -198,26 +199,22 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
                 ),
                 if (!t.isYou) ...[
                   const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _opening ? null : _message,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: context.glass.brand,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
-                      ),
-                      icon: _opening
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.chat_bubble_outline),
-                      label: const Text("Message"),
-                    ),
+                  GlassButton.icon(
+                    onPressed: _opening ? null : _message,
+                    tone: GlassTone.navy,
+                    expand: true,
+                    height: 50,
+                    icon: _opening
+                        ? SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: context.glass.navyInk,
+                            ),
+                          )
+                        : const Icon(Icons.chat_bubble_outline),
+                    label: const Text("Message"),
                   ),
                 ],
               ],
@@ -226,11 +223,7 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
           const SizedBox(height: 22),
           Text(
             t.isYou ? "Your open trips" : "Their open trips",
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: context.glass.ink,
-            ),
+            style: GlassTheme.heading(21, color: context.glass.ink),
           ),
           const SizedBox(height: 12),
           if (trips == null)

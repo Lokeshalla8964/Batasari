@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../routing/app_routes.dart';
 import '../screens/profile/traveller_profile_screen.dart';
 import '../services/traveller_search_service.dart';
-import '../theme/glass_theme.dart';
+import 'glass/glass.dart';
 
 /// The box at the top of Connect: "Search travellers by name or
 /// Batasari ID". The parent owns the text, so it can swap the trips list
@@ -40,15 +40,15 @@ class TravellerSearchField extends StatelessWidget {
                 },
               ),
         filled: true,
-        fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(vertical: 14),
+        fillColor: context.glass.glass,
+        contentPadding: const EdgeInsets.symmetric(vertical: 17),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide(color: context.glass.line),
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: context.glass.glassLine),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide(color: context.glass.line),
+          borderRadius: BorderRadius.circular(20),
+          borderSide: BorderSide(color: context.glass.glassLine),
         ),
       ),
     );
@@ -156,8 +156,9 @@ class _TravellerSearchResultsState extends State<TravellerSearchResults> {
               height: 68,
               margin: const EdgeInsets.only(bottom: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFFE9ECF2),
-                borderRadius: BorderRadius.circular(16),
+                color: context.glass.chip,
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: context.glass.glassLine),
               ),
             ),
         ],
@@ -196,7 +197,7 @@ class _TravellerSearchResultsState extends State<TravellerSearchResults> {
       children: [
         Text(
           found.length == 1 ? "1 traveller" : "${found.length} travellers",
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+          style: GlassTheme.heading(21, color: context.glass.ink),
         ),
         const SizedBox(height: 12),
         for (final t in found) TravellerTile(traveller: t),
@@ -217,57 +218,68 @@ class TravellerTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => TravellerProfileScreen(traveller: t),
-            ),
-          ),
-          child: Ink(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: context.glass.line),
-            ),
-            child: Row(
-              children: [
-                TravellerPhoto(traveller: t),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
+      child: PressScale(
+        child: GlassSurface(
+          radius: 22,
+          soft: true,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => TravellerProfileScreen(traveller: t),
+                ),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    TravellerPhoto(traveller: t),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Flexible(
-                            child: Text(
-                              t.name,
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  t.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: GlassTheme.heading(
+                                    17,
+                                    color: context.glass.ink,
+                                  ),
+                                ),
+                              ),
+                              if (t.verified) ...[
+                                const SizedBox(width: 4),
+                                Icon(
+                                  Icons.verified,
+                                  size: 17,
+                                  color: context.glass.success,
+                                ),
+                              ],
+                              if (t.isYou) ...[
+                                const SizedBox(width: 6),
+                                Text(
+                                  "(you)",
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: context.glass.ink2,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          if (t.homeCity != null) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              t.homeCity!,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: context.glass.ink,
-                              ),
-                            ),
-                          ),
-                          if (t.verified) ...[
-                            const SizedBox(width: 4),
-                            const Icon(
-                              Icons.verified,
-                              size: 17,
-                              color: Colors.green,
-                            ),
-                          ],
-                          if (t.isYou) ...[
-                            const SizedBox(width: 6),
-                            Text(
-                              "(you)",
                               style: TextStyle(
                                 fontSize: 12.5,
                                 color: context.glass.ink2,
@@ -276,23 +288,11 @@ class TravellerTile extends StatelessWidget {
                           ],
                         ],
                       ),
-                      if (t.homeCity != null) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          t.homeCity!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            color: context.glass.ink2,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                    ),
+                    Icon(Icons.chevron_right, color: context.glass.ink2),
+                  ],
                 ),
-                Icon(Icons.chevron_right, color: context.glass.ink2),
-              ],
+              ),
             ),
           ),
         ),
@@ -310,12 +310,27 @@ class _Note extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 24),
+    final g = context.glass;
+
+    return GlassSurface(
+      width: double.infinity,
+      radius: 24,
+      soft: true,
+      margin: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.fromLTRB(20, 22, 20, 16),
       child: Column(
         children: [
-          Icon(icon, size: 44, color: context.glass.ink3),
-          const SizedBox(height: 10),
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              color: g.chip,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: g.glassLine),
+            ),
+            child: Icon(icon, size: 26, color: g.ink3),
+          ),
+          const SizedBox(height: 12),
           Text(
             text,
             textAlign: TextAlign.center,

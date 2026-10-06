@@ -4,7 +4,7 @@ import '../models/companion_trip_model.dart';
 import '../services/auth_service.dart';
 import '../services/companion_trip_service.dart';
 import 'verified_badge_chip.dart';
-import '../theme/glass_theme.dart';
+import 'glass/glass.dart';
 
 /// One posted trip in a "Find Companions" list.
 ///
@@ -98,113 +98,126 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
   Widget build(BuildContext context) {
     final trip = widget.trip;
 
-    return GestureDetector(
-      onTap: widget.onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: context.glass.line),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ------------------------------------------------------
-            // WHO POSTED IT
-            // ------------------------------------------------------
-            Row(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: PressScale(
+        child: GestureDetector(
+          onTap: widget.onTap,
+          child: GlassSurface(
+            radius: 24,
+            soft: true,
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: context.glass.chip,
-                  backgroundImage: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
-                      ? NetworkImage(trip.creatorAvatarUrl!)
-                      : null,
-                  child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
-                      ? null
-                      : Icon(
-                          Icons.person,
-                          color: context.glass.brand,
-                          size: 18,
-                        ),
-                ),
+                // ------------------------------------------------------
+                // WHO POSTED IT
+                // ------------------------------------------------------
+                Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: context.glass.chip,
+                      backgroundImage:
+                          (trip.creatorAvatarUrl?.isNotEmpty ?? false)
+                          ? NetworkImage(trip.creatorAvatarUrl!)
+                          : null,
+                      child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
+                          ? null
+                          : Icon(
+                              Icons.person,
+                              color: context.glass.brand,
+                              size: 18,
+                            ),
+                    ),
 
-                const SizedBox(width: 10),
+                    const SizedBox(width: 10),
 
-                Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          trip.creatorName?.trim().isNotEmpty == true
-                              ? trip.creatorName!
-                              : "A traveller",
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13.5,
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              trip.creatorName?.trim().isNotEmpty == true
+                                  ? trip.creatorName!
+                                  : "A traveller",
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 13.5,
+                              ),
+                            ),
                           ),
-                        ),
+
+                          if (trip.creatorVerified) ...[
+                            const SizedBox(width: 6),
+                            const VerifiedBadgeChip(verified: true),
+                          ],
+                        ],
                       ),
-
-                      if (trip.creatorVerified) ...[
-                        const SizedBox(width: 6),
-                        const VerifiedBadgeChip(verified: true),
-                      ],
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
 
-            const SizedBox(height: 12),
+                const SizedBox(height: 12),
 
-            // ------------------------------------------------------
-            // TRIP
-            // ------------------------------------------------------
-            Text(
-              _placeLine,
-              style: const TextStyle(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-
-            const SizedBox(height: 4),
-
-            Row(
-              children: [
-                Icon(Icons.calendar_today, size: 13, color: context.glass.ink2),
-                const SizedBox(width: 5),
+                // ------------------------------------------------------
+                // TRIP
+                // ------------------------------------------------------
                 Text(
-                  _dateLine,
-                  style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
+                  _placeLine,
+                  style: GlassTheme.heading(18, color: context.glass.ink),
+                ),
+
+                const SizedBox(height: 4),
+
+                Row(
+                  children: [
+                    Icon(
+                      Icons.calendar_today,
+                      size: 13,
+                      color: context.glass.ink2,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      _dateLine,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.glass.ink2,
+                      ),
+                    ),
+                  ],
+                ),
+
+                const SizedBox(height: 14),
+
+                // ------------------------------------------------------
+                // SPOTS + ACTION
+                // ------------------------------------------------------
+                Row(
+                  children: [
+                    Icon(
+                      Icons.people_outline,
+                      size: 16,
+                      color: context.glass.ink2,
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      "${trip.spotsFilled + 1}/${trip.spotsTotal + 1} going",
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.glass.ink2,
+                      ),
+                    ),
+
+                    const Spacer(),
+
+                    _actionChip(),
+                  ],
                 ),
               ],
             ),
-
-            const SizedBox(height: 14),
-
-            // ------------------------------------------------------
-            // SPOTS + ACTION
-            // ------------------------------------------------------
-            Row(
-              children: [
-                Icon(Icons.people_outline, size: 16, color: context.glass.ink2),
-                const SizedBox(width: 5),
-                Text(
-                  "${trip.spotsFilled + 1}/${trip.spotsTotal + 1} going",
-                  style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
-                ),
-
-                const Spacer(),
-
-                _actionChip(),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -219,29 +232,31 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
       );
     }
 
+    final g = context.glass;
+
     if (isMine) {
-      return _pill("Your trip", context.glass.brand);
+      return _pill("Your trip", g.sky);
     }
 
     if (widget.trip.isFull) {
-      return _pill("Full", context.glass.ink3);
+      return _pill("Full", g.ink2, quiet: true);
     }
 
     final request = myRequest;
 
     if (request == null) {
-      return _pill("Request to Join", context.glass.brand, filled: true);
+      return _pill("Request to Join", g.goldInk, gold: true);
     }
 
     if (request.isPending) {
-      return _pill("Requested", Colors.orange);
+      return _pill("Requested", g.orange);
     }
 
     if (request.isAccepted) {
-      return _pill("Joined ✓", Colors.green);
+      return _pill("Joined ✓", g.success);
     }
 
-    return _pill("Not accepted", context.glass.ink3);
+    return _pill("Not accepted", g.ink2, quiet: true);
   }
 
   /// Takes a plain Color, not a MaterialColor.
@@ -252,19 +267,33 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
   /// with no Material swatch behind it. The tint is derived here
   /// instead, which is also why the unfilled pill now keeps the colour
   /// itself for its label rather than a darker step of it.
-  Widget _pill(String label, Color color, {bool filled = false}) {
-    return Container(
+  Widget _pill(
+    String label,
+    Color color, {
+    bool gold = false,
+    bool quiet = false,
+  }) {
+    final g = context.glass;
+
+    return GlassPill(
+      gradient: gold ? g.goldGlass : null,
+      fill: gold
+          ? null
+          : quiet
+          ? g.chip
+          : color.withValues(alpha: g.isDark ? 0.16 : 0.12),
+      borderColor: gold
+          ? g.goldBorder
+          : quiet
+          ? g.glassLine
+          : color.withValues(alpha: 0.28),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: filled ? color : color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(20),
-      ),
       child: Text(
         label,
         style: TextStyle(
           fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          color: filled ? Colors.white : color,
+          fontWeight: gold ? FontWeight.w800 : FontWeight.w700,
+          color: color,
         ),
       ),
     );

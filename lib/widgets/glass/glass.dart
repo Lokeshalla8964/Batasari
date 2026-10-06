@@ -5,6 +5,7 @@ export '../../theme/glass_theme.dart';
 export 'aurora_background.dart';
 export 'glass_button.dart';
 export 'glass_chip.dart';
+export 'glass_dashed_button.dart';
 export 'glass_effects.dart';
 export 'glass_empty.dart';
 export 'glass_menu.dart';

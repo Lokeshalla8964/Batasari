@@ -20,6 +20,7 @@ class GlassChip extends StatelessWidget {
     this.height = 44,
     this.padding,
     this.fill,
+    this.selectedGradient,
   });
 
   final Widget label;
@@ -34,11 +35,16 @@ class GlassChip extends StatelessWidget {
   /// A tinted fill for an unselected chip.
   final Color? fill;
 
+  /// A tinted glass for the selected state instead of navy - the red
+  /// Emergency chip.
+  final LinearGradient? selectedGradient;
+
   @override
   Widget build(BuildContext context) {
     final g = context.glass;
     final r = BorderRadius.circular(999);
-    final ink = selected ? g.navyInk : g.ink;
+    final tinted = selected && selectedGradient != null;
+    final ink = tinted ? Colors.white : (selected ? g.navyInk : g.ink);
 
     final VoidCallback? tap = onSelected != null
         ? () => onSelected!(!selected)
@@ -53,10 +59,16 @@ class GlassChip extends StatelessWidget {
           duration: const Duration(milliseconds: 220),
           height: height,
           decoration: BoxDecoration(
-            gradient: selected ? g.navyGlass : null,
+            gradient: selected ? (selectedGradient ?? g.navyGlass) : null,
             color: selected ? null : (fill ?? g.glass),
             borderRadius: r,
-            border: Border.all(color: selected ? g.navyBorder : g.glassLine),
+            border: Border.all(
+              color: tinted
+                  ? Colors.white.withValues(alpha: 0.35)
+                  : selected
+                  ? g.navyBorder
+                  : g.glassLine,
+            ),
           ),
           child: Material(
             type: MaterialType.transparency,

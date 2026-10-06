@@ -10,14 +10,14 @@ class GlassEmpty extends StatelessWidget {
   const GlassEmpty({
     super.key,
     required this.icon,
-    required this.title,
+    this.title,
     this.body,
     this.action,
     this.margin = const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
   });
 
   final IconData icon;
-  final String title;
+  final String? title;
   final String? body;
   final Widget? action;
   final EdgeInsetsGeometry margin;
@@ -44,14 +44,16 @@ class GlassEmpty extends StatelessWidget {
             ),
             child: Icon(icon, size: 30, color: g.ink3),
           ),
-          const SizedBox(height: 16),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: GlassTheme.heading(19, color: g.ink),
-          ),
+          if (title != null) ...[
+            const SizedBox(height: 16),
+            Text(
+              title!,
+              textAlign: TextAlign.center,
+              style: GlassTheme.heading(19, color: g.ink),
+            ),
+          ],
           if (body != null) ...[
-            const SizedBox(height: 8),
+            SizedBox(height: title != null ? 8 : 14),
             Text(
               body!,
               textAlign: TextAlign.center,

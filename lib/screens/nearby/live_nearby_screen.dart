@@ -11,7 +11,7 @@ import '../../services/user_location.dart';
 import '../../widgets/famous_places.dart';
 import '../../widgets/network_photo.dart';
 import '../../widgets/secret_places.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Real places around a point - sights, food, stays, emergency help.
 ///
@@ -403,34 +403,31 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
       body: Column(
         children: [
           SizedBox(
-            height: 56,
+            height: 62,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 10),
               children: [
                 for (final c in [..._categories, if (_secretAvailable) _secret])
                   Padding(
                     padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      avatar: Icon(
+                    child: GlassChip(
+                      icon: Icon(
                         c.icon,
                         size: 18,
                         color: _category == c.key
-                            ? Colors.white
-                            : context.glass.brand,
+                            ? (c.key == "emergency"
+                                  ? Colors.white
+                                  : context.glass.navyInk)
+                            : (c.key == "emergency"
+                                  ? context.glass.danger
+                                  : context.glass.sky),
                       ),
                       label: Text(c.label),
                       selected: _category == c.key,
-                      selectedColor: c.key == "emergency"
-                          ? context.glass.danger
-                          : context.glass.brand,
-                      labelStyle: TextStyle(
-                        color: _category == c.key
-                            ? Colors.white
-                            : context.glass.ink,
-                        fontWeight: FontWeight.w600,
-                      ),
-                      showCheckmark: false,
+                      selectedGradient: c.key == "emergency"
+                          ? context.glass.dangerGlass
+                          : null,
                       onSelected: (_) => _select(c.key),
                     ),
                   ),
@@ -439,27 +436,34 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
           ),
 
           if (_category == "emergency")
-            Container(
+            GlassSurface(
               width: double.infinity,
-              margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFF1F1),
-                borderRadius: BorderRadius.circular(12),
-              ),
+              radius: 18,
+              shadow: false,
+              fill: context.glass.dangerWash,
+              borderColor: context.glass.danger.withValues(alpha: 0.3),
+              margin: const EdgeInsets.fromLTRB(20, 2, 20, 6),
+              padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
               child: Row(
                 children: [
                   Icon(Icons.call, color: context.glass.danger, size: 20),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       "In an emergency, call 112 first - police, fire and "
                       "ambulance, anywhere in India.",
-                      style: TextStyle(fontSize: 12.5, height: 1.4),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.4,
+                        color: context.glass.ink,
+                      ),
                     ),
                   ),
-                  TextButton(
+                  const SizedBox(width: 8),
+                  GlassButton(
                     onPressed: () => LaunchService.call("112"),
+                    tone: GlassTone.danger,
+                    small: true,
                     child: const Text("Call 112"),
                   ),
                 ],
@@ -504,14 +508,15 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
       // The shape of the list to come, so the screen never sits empty.
       return ListView.builder(
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 24),
         itemCount: 7,
         itemBuilder: (_, _) => Container(
-          height: 66,
-          margin: const EdgeInsets.only(bottom: 8),
+          height: 70,
+          margin: const EdgeInsets.only(bottom: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFFE9ECF2),
-            borderRadius: BorderRadius.circular(14),
+            color: context.glass.chip,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: context.glass.glassLine),
           ),
         ),
       );
@@ -519,20 +524,15 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
 
     if (_error != null) {
       return ListView(
-        padding: const EdgeInsets.all(32),
+        padding: const EdgeInsets.fromLTRB(0, 28, 0, 32),
         children: [
-          const SizedBox(height: 60),
-          Icon(Icons.map_outlined, size: 44, color: context.glass.ink2),
-          const SizedBox(height: 12),
-          Text(
-            _error!,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: context.glass.ink2, height: 1.45),
-          ),
-          const SizedBox(height: 14),
-          Center(
-            child: OutlinedButton(
+          GlassEmpty(
+            icon: Icons.map_outlined,
+            body: _error!,
+            action: GlassButton(
               onPressed: _lat == null ? _start : () => _show(force: true),
+              tone: GlassTone.quiet,
+              small: true,
               child: const Text("Try again"),
             ),
           ),
@@ -542,16 +542,13 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
 
     if (places.isEmpty) {
       return ListView(
-        padding: const EdgeInsets.all(32),
-        children: [
-          SizedBox(height: 60),
-          Icon(Icons.explore_off_outlined, size: 44, color: context.glass.ink2),
-          SizedBox(height: 12),
-          Text(
-            "Nothing of this kind is mapped around here yet. Try another "
-            "category.",
-            textAlign: TextAlign.center,
-            style: TextStyle(color: context.glass.ink2, height: 1.45),
+        padding: const EdgeInsets.fromLTRB(0, 28, 0, 32),
+        children: const [
+          GlassEmpty(
+            icon: Icons.explore_off_outlined,
+            body:
+                "Nothing of this kind is mapped around here yet. Try another "
+                "category.",
           ),
         ],
       );
@@ -560,7 +557,12 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
     final sights = _category == "sights";
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        6,
+        20,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: places.length + (sights ? 3 : 1),
       itemBuilder: (context, index) {
         // Sights: a line saying which list this is, at the top.
@@ -621,14 +623,16 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
 
     return Padding(
       padding: const EdgeInsets.only(top: 14),
-      child: OutlinedButton.icon(
+      child: GlassButton.icon(
         onPressed: () => _showAll(true),
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size.fromHeight(48),
-          backgroundColor: Colors.white,
-        ),
+        tone: GlassTone.quiet,
+        expand: true,
+        height: 50,
         icon: const Icon(Icons.travel_explore, size: 18),
-        label: const Text("See all places around here, small ones too"),
+        label: const Text(
+          "See all places around here, small ones too",
+          textAlign: TextAlign.center,
+        ),
       ),
     );
   }
@@ -639,21 +643,23 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
     final image = p.image;
 
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: context.glass.line),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          // A sight opens up close; food, stays and help have their
-          // call and directions buttons.
-          onTap: sight ? () => _openSight(p) : null,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
-            child: _tileRow(p, emergency: emergency, image: image),
+      padding: const EdgeInsets.only(bottom: 10),
+      child: PressScale(
+        enabled: sight,
+        child: GlassSurface(
+          radius: 22,
+          soft: true,
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(
+              // A sight opens up close; food, stays and help have their
+              // call and directions buttons.
+              onTap: sight ? () => _openSight(p) : null,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
+                child: _tileRow(p, emergency: emergency, image: image),
+              ),
+            ),
           ),
         ),
       ),
@@ -666,21 +672,28 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
         if (image != null)
           NetworkPhoto(
             url: image,
-            height: 48,
-            width: 48,
-            radius: 12,
+            height: 46,
+            width: 46,
+            radius: 14,
             fallbackIcon: _iconFor(p.kind),
           )
         else
-          CircleAvatar(
-            radius: 21,
-            backgroundColor: emergency
-                ? const Color(0xFFFFF1F1)
-                : context.glass.chip,
+          Container(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              color: emergency ? context.glass.dangerWash : context.glass.chip,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: emergency
+                    ? context.glass.danger.withValues(alpha: 0.25)
+                    : context.glass.glassLine,
+              ),
+            ),
             child: Icon(
               _iconFor(p.kind),
               size: 21,
-              color: emergency ? context.glass.danger : context.glass.brand,
+              color: emergency ? context.glass.danger : context.glass.sky,
             ),
           ),
         const SizedBox(width: 12),
@@ -695,10 +708,7 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
                       p.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: context.glass.ink,
-                      ),
+                      style: GlassTheme.heading(16, color: context.glass.ink),
                     ),
                   ),
                   if (p.notable) ...[
@@ -727,13 +737,13 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
             onPressed: () => LaunchService.call(p.dialable),
             icon: Icon(
               Icons.call_outlined,
-              color: emergency ? context.glass.danger : context.glass.brand,
+              color: emergency ? context.glass.danger : context.glass.sky,
             ),
           ),
         IconButton(
           tooltip: "Directions",
           onPressed: () => LaunchService.directionsTo(lat: p.lat, lng: p.lng),
-          icon: Icon(Icons.directions, color: context.glass.brand),
+          icon: Icon(Icons.directions, color: context.glass.sky),
         ),
       ],
     );

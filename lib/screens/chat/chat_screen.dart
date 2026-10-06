@@ -7,7 +7,7 @@ import '../../widgets/join_squad_sheet.dart';
 import '../groups/create_group_screen.dart';
 import '../groups/squad_chat_screen.dart';
 import '../notifications/notifications_screen.dart';
-import '../../theme/glass_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Every conversation the traveller is part of.
 ///
@@ -147,9 +147,9 @@ class _ChatScreenState extends State<ChatScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           "Chats",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 26),
+          style: GlassTheme.heading(26, color: context.glass.ink),
         ),
         actions: [
           IconButton(
@@ -160,7 +160,7 @@ class _ChatScreenState extends State<ChatScreen>
             ),
             icon: const Icon(Icons.notifications_none),
           ),
-          PopupMenuButton<String>(
+          GlassMenu<String>(
             onSelected: (value) {
               if (value == "join") _joinWithCode();
               if (value == "create") _create();
@@ -172,51 +172,51 @@ class _ChatScreenState extends State<ChatScreen>
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _create,
-        icon: const Icon(Icons.group_add),
-        label: const Text("Create squad"),
+      floatingActionButton: Padding(
+        // Lifted above the floating tab bar, which this page runs on
+        // under; the safe area below it is already allowed for.
+        padding: EdgeInsets.only(
+          bottom:
+              (MediaQuery.paddingOf(context).bottom -
+                      MediaQuery.viewPaddingOf(context).bottom)
+                  .clamp(0.0, double.infinity),
+        ),
+        child: GlassButton.icon(
+          onPressed: _create,
+          icon: const Icon(Icons.group_add),
+          label: const Text("Create squad"),
+        ),
       ),
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(15, 12, 15, 10),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
             child: TextField(
               controller: _search,
               decoration: InputDecoration(
                 hintText: "Search chats",
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
+                fillColor: context.glass.glass,
+                contentPadding: const EdgeInsets.symmetric(vertical: 17),
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(30),
-                  borderSide: BorderSide.none,
+                  borderRadius: BorderRadius.circular(20),
+                  borderSide: BorderSide(color: context.glass.glassLine),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  borderSide: BorderSide(color: context.glass.glassLine),
                 ),
               ),
             ),
           ),
+          // The same three tabs on a glass track, driven by the same
+          // controller.
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 15),
-            child: Container(
-              decoration: BoxDecoration(
-                color: context.glass.line,
-                borderRadius: BorderRadius.circular(30),
-              ),
-              child: TabBar(
-                controller: _tabs,
-                indicatorSize: TabBarIndicatorSize.tab,
-                dividerColor: Colors.transparent,
-                indicator: BoxDecoration(
-                  color: context.glass.brand,
-                  borderRadius: BorderRadius.circular(30),
-                ),
-                labelColor: Colors.white,
-                unselectedLabelColor: context.glass.ink,
-                tabs: const [
-                  Tab(text: "Squads"),
-                  Tab(text: "Discover"),
-                  Tab(text: "Personal"),
-                ],
-              ),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: SlidingSegment(
+              controller: _tabs,
+              labels: const ["Squads", "Discover", "Personal"],
             ),
           ),
           const SizedBox(height: 10),
@@ -257,7 +257,10 @@ class _ChatScreenState extends State<ChatScreen>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
-        padding: const EdgeInsets.only(bottom: 90),
+        padding: EdgeInsets.only(
+          top: 4,
+          bottom: 90 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: squads.length,
         itemBuilder: (_, i) => _squadTile(squads[i], mine: true),
       ),
@@ -283,7 +286,10 @@ class _ChatScreenState extends State<ChatScreen>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
-        padding: const EdgeInsets.only(bottom: 90),
+        padding: EdgeInsets.only(
+          top: 4,
+          bottom: 90 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: squads.length,
         itemBuilder: (_, i) =>
             _squadTile(squads[i], mine: myIds.contains(squads[i].id)),
@@ -310,7 +316,10 @@ class _ChatScreenState extends State<ChatScreen>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView.builder(
-        padding: const EdgeInsets.only(bottom: 90),
+        padding: EdgeInsets.only(
+          top: 4,
+          bottom: 90 + MediaQuery.paddingOf(context).bottom,
+        ),
         itemCount: directs.length,
         itemBuilder: (_, i) {
           final s = directs[i];
@@ -319,11 +328,11 @@ class _ChatScreenState extends State<ChatScreen>
           return _tile(
             leading: CircleAvatar(
               radius: 24,
-              backgroundColor: context.glass.chip,
+              backgroundColor: context.glass.skyWash,
               child: Text(
                 name.isEmpty ? "?" : name[0].toUpperCase(),
                 style: TextStyle(
-                  color: context.glass.brand,
+                  color: context.glass.sky,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -372,12 +381,10 @@ class _ChatScreenState extends State<ChatScreen>
 
     if (!mine) {
       trailing = s.isOpenToJoin
-          ? ElevatedButton(
+          ? GlassButton(
               onPressed: () => _joinOpen(s),
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(0, 34),
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-              ),
+              tone: GlassTone.navy,
+              small: true,
               child: const Text("Join"),
             )
           : Tooltip(
@@ -389,10 +396,10 @@ class _ChatScreenState extends State<ChatScreen>
     return _tile(
       leading: CircleAvatar(
         radius: 24,
-        backgroundColor: context.glass.chip,
+        backgroundColor: context.glass.skyWash,
         child: Icon(
           s.isPublic ? Icons.groups : Icons.lock,
-          color: context.glass.brand,
+          color: context.glass.sky,
         ),
       ),
       title: s.name,
@@ -411,32 +418,43 @@ class _ChatScreenState extends State<ChatScreen>
     Widget? trailing,
     VoidCallback? onTap,
   }) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.glass.line),
-      ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        leading: leading,
-        title: Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        subtitle: subtitle.isEmpty
-            ? null
-            : Text(
-                subtitle,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 5),
+      child: PressScale(
+        enabled: onTap != null,
+        child: GlassSurface(
+          radius: 22,
+          soft: true,
+          child: Material(
+            type: MaterialType.transparency,
+            child: ListTile(
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 12,
+                vertical: 4,
+              ),
+              leading: leading,
+              title: Text(
+                title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
+                style: GlassTheme.heading(17, color: context.glass.ink),
               ),
-        trailing: trailing,
-        onTap: onTap,
+              subtitle: subtitle.isEmpty
+                  ? null
+                  : Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: context.glass.ink2,
+                      ),
+                    ),
+              trailing: trailing,
+              onTap: onTap,
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -450,34 +468,12 @@ class _ChatScreenState extends State<ChatScreen>
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
+        padding: EdgeInsets.only(
+          top: 28,
+          bottom: 90 + MediaQuery.paddingOf(context).bottom,
+        ),
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(32, 60, 32, 32),
-            child: Column(
-              children: [
-                Icon(icon, size: 50, color: context.glass.ink3),
-                const SizedBox(height: 14),
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  body,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.5,
-                    color: context.glass.ink2,
-                  ),
-                ),
-                if (action != null) ...[const SizedBox(height: 10), action],
-              ],
-            ),
-          ),
+          GlassEmpty(icon: icon, title: title, body: body, action: action),
         ],
       ),
     );
