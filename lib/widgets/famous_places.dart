@@ -966,11 +966,20 @@ Future<void> showFamousPlaceSheet(
   FamousPlace place, {
   String? distance,
 }) {
+  final photo = place.image;
+  final hasPhoto = photo != null && photo.trim().isNotEmpty;
+
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
+    // A big photo carries its own grab handle; without one the sheet
+    // shows it as before.
+    showDragHandle: !hasPhoto,
+    clipBehavior: Clip.antiAlias,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
+    ),
     constraints: const BoxConstraints(maxWidth: 640),
     builder: (sheetContext) => _FamousPlaceSheet(
       place: place,
@@ -1021,169 +1030,326 @@ class _FamousPlaceSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final summary = place.summary;
+    final photo = place.image;
+    final hasPhoto = photo != null && photo.trim().isNotEmpty;
 
     return ConstrainedBox(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * 0.88,
       ),
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+        padding: const EdgeInsets.only(bottom: 20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            NetworkPhoto(
-              url: place.image,
-              height: 210,
-              width: double.infinity,
-              radius: 24,
-              fallbackIcon: famousKindIcon(place.kind),
-            ),
-            if (place.imagePage != null)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () => LaunchService.openLink(place.imagePage),
-                  style: TextButton.styleFrom(
-                    foregroundColor: context.glass.ink2,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: const Icon(Icons.open_in_new, size: 13),
-                  label: const Text(
-                    "Photo: Wikimedia Commons",
-                    style: TextStyle(fontSize: 11.5),
-                  ),
-                ),
-              )
+            // About half the screen, edge to edge; tap for full screen.
+            // No photo: today's small box, and no full screen.
+            if (hasPhoto)
+              _BigPhoto(place: place, photo: photo)
             else
-              const SizedBox(height: 12),
-            Text(
-              place.name,
-              style: GlassTheme.heading(
-                24,
-                height: 1.15,
-                color: context.glass.ink,
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: NetworkPhoto(
+                  url: place.image,
+                  height: 210,
+                  width: double.infinity,
+                  radius: 24,
+                  fallbackIcon: famousKindIcon(place.kind),
+                ),
+              ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (place.imagePage != null)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: () =>
+                            LaunchService.openLink(place.imagePage),
+                        style: TextButton.styleFrom(
+                          foregroundColor: context.glass.ink2,
+                          visualDensity: VisualDensity.compact,
+                        ),
+                        icon: const Icon(Icons.open_in_new, size: 13),
+                        label: const Text(
+                          "Photo: Wikimedia Commons",
+                          style: TextStyle(fontSize: 11.5),
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox(height: 12),
+                  Text(
+                    place.name,
+                    style: GlassTheme.heading(
+                      24,
+                      height: 1.15,
+                      color: context.glass.ink,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: context.glass.chip,
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              famousKindIcon(place.kind),
+                              size: 14,
+                              color: context.glass.sky,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              place.kind,
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: context.glass.sky,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (place.worldHeritage) const _HeritageTag(),
+                      if (distance != null)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.near_me_outlined,
+                              size: 14,
+                              color: context.glass.ink2,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              distance!,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: context.glass.ink2,
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                  if (summary != null) ...[
+                    const SizedBox(height: 14),
+                    Text(
+                      summary,
+                      style: TextStyle(
+                        fontSize: 14,
+                        height: 1.5,
+                        color: context.glass.ink,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SheetButton(
+                          icon: Icons.directions_outlined,
+                          label: "Directions",
+                          onTap: () => LaunchService.directionsTo(
+                            lat: place.lat,
+                            lng: place.lng,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _SheetButton(
+                          icon: Icons.menu_book_outlined,
+                          label: "Read more",
+                          onTap: place.wikipedia == null
+                              ? null
+                              : () => LaunchService.openLink(place.wikipedia),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _SheetButton(
+                          icon: Icons.group_add_outlined,
+                          label: "Find people going",
+                          onTap: () => _then(
+                            context,
+                            CreateCompanionTripScreen(
+                              category: "Weekend Trips",
+                              initialDestination: place.name,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _SheetButton(
+                          icon: Icons.calculate_outlined,
+                          label: "Plan a trip",
+                          filled: true,
+                          onTap: () => _plan(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The sheet's photo, about half the screen: a grab handle, a close
+/// button and "Tap to view full screen" on it, a soft shade at the
+/// bottom so the label reads on bright skies, and a very slow zoom.
+class _BigPhoto extends StatelessWidget {
+  const _BigPhoto({required this.place, required this.photo});
+
+  final FamousPlace place;
+  final String photo;
+
+  void _open(BuildContext context) {
+    final box = context.findRenderObject() as RenderBox?;
+
+    PhotoViewer.open(
+      context,
+      photos: [photo],
+      title: place.name,
+      creditUrl: place.imagePage,
+      from: box == null || !box.hasSize
+          ? null
+          : box.localToGlobal(Offset.zero) & box.size,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final height = (MediaQuery.sizeOf(context).height * 0.5).clamp(
+      300.0,
+      460.0,
+    );
+
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Builder(
+              builder: (photoContext) => Semantics(
+                button: true,
+                label: "Photo of ${place.name}. Tap to view full screen",
+                excludeSemantics: true,
+                child: GestureDetector(
+                  onTap: () => _open(photoContext),
+                  child: SlowZoom(
+                    child: NetworkPhoto(
+                      url: photo,
+                      height: height,
+                      width: double.infinity,
+                      radius: 0,
+                      fallbackIcon: famousKindIcon(place.kind),
+                    ),
                   ),
+                ),
+              ),
+            ),
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 130,
+              child: IgnorePointer(
+                child: DecoratedBox(
                   decoration: BoxDecoration(
-                    color: context.glass.chip,
-                    borderRadius: BorderRadius.circular(20),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x00000000), Color(0x8C000000)],
+                    ),
                   ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 10,
+              left: 0,
+              right: 0,
+              child: IgnorePointer(
+                child: Center(
+                  child: Container(
+                    width: 40,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.9),
+                      borderRadius: BorderRadius.circular(3),
+                      boxShadow: const [
+                        BoxShadow(color: Color(0x40000000), blurRadius: 6),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 12,
+              right: 12,
+              child: DarkGlass(
+                circle: true,
+                child: IconButton(
+                  tooltip: "Close",
+                  onPressed: () => Navigator.pop(context),
+                  icon: const Icon(Icons.close, color: Colors.white, size: 20),
+                ),
+              ),
+            ),
+            const Positioned(
+              left: 14,
+              bottom: 14,
+              child: IgnorePointer(
+                child: DarkGlass(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        famousKindIcon(place.kind),
-                        size: 14,
-                        color: context.glass.sky,
-                      ),
-                      const SizedBox(width: 5),
+                      Icon(Icons.fullscreen, size: 18, color: Colors.white),
+                      SizedBox(width: 6),
                       Text(
-                        place.kind,
+                        "Tap to view full screen",
                         style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: context.glass.sky,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (place.worldHeritage) const _HeritageTag(),
-                if (distance != null)
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.near_me_outlined,
-                        size: 14,
-                        color: context.glass.ink2,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        distance!,
-                        style: TextStyle(
+                          color: Colors.white,
                           fontSize: 12.5,
-                          color: context.glass.ink2,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
                   ),
-              ],
-            ),
-            if (summary != null) ...[
-              const SizedBox(height: 14),
-              Text(
-                summary,
-                style: TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
-                  color: context.glass.ink,
                 ),
               ),
-            ],
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: _SheetButton(
-                    icon: Icons.directions_outlined,
-                    label: "Directions",
-                    onTap: () => LaunchService.directionsTo(
-                      lat: place.lat,
-                      lng: place.lng,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _SheetButton(
-                    icon: Icons.menu_book_outlined,
-                    label: "Read more",
-                    onTap: place.wikipedia == null
-                        ? null
-                        : () => LaunchService.openLink(place.wikipedia),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _SheetButton(
-                    icon: Icons.group_add_outlined,
-                    label: "Find people going",
-                    onTap: () => _then(
-                      context,
-                      CreateCompanionTripScreen(
-                        category: "Weekend Trips",
-                        initialDestination: place.name,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: _SheetButton(
-                    icon: Icons.calculate_outlined,
-                    label: "Plan a trip",
-                    filled: true,
-                    onTap: () => _plan(context),
-                  ),
-                ),
-              ],
             ),
           ],
         ),
