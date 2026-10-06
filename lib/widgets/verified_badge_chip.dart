@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/glass_theme.dart';
+
 /// A small "Verified" badge for someone else's card - a companion
 /// trip post, a join request, anywhere a stranger's trust signal
 /// needs to show compactly.
@@ -30,19 +32,23 @@ class VerifiedBadgeChip extends StatelessWidget {
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      // The green tint, in light and dark.
       decoration: BoxDecoration(
-        color: Colors.green.shade100,
+        color: context.glass.successWash,
         borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: context.glass.success.withValues(alpha: 0.35),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.verified, color: Colors.green, size: iconSize),
+          Icon(Icons.verified, color: context.glass.success, size: iconSize),
           const SizedBox(width: 4),
           Text(
             "Verified",
             style: TextStyle(
-              color: Colors.green,
+              color: context.glass.success,
               fontWeight: FontWeight.bold,
               fontSize: fontSize,
             ),

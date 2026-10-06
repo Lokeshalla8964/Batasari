@@ -301,11 +301,13 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   }
 
   Widget _bubble(_ChatMessage message) {
-    final Color background = message.isEscalationNotice
-        ? Colors.amber.shade50
+    // Mine in the blue bubble glass, Dari's in glass, the hand-over
+    // notice in an amber tint - as in squad chat.
+    final Color? background = message.isEscalationNotice
+        ? context.glass.orangeWash
         : message.isMe
-        ? context.glass.brand
-        : Colors.white;
+        ? null
+        : context.glass.glass;
 
     final Color textColor = message.isMe && !message.isEscalationNotice
         ? Colors.white
@@ -317,22 +319,22 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
       constraints: const BoxConstraints(maxWidth: 300),
       decoration: BoxDecoration(
         color: background,
-        border: message.isEscalationNotice
-            ? Border.all(color: Colors.amber.shade200)
+        gradient: message.isMe && !message.isEscalationNotice
+            ? context.glass.myBubble
             : null,
+        border: Border.all(
+          color: message.isEscalationNotice
+              ? context.glass.orange.withValues(alpha: 0.32)
+              : message.isMe
+              ? Colors.white.withValues(alpha: 0.22)
+              : context.glass.glassLine,
+        ),
         borderRadius: BorderRadius.only(
           topLeft: const Radius.circular(18),
           topRight: const Radius.circular(18),
           bottomLeft: Radius.circular(message.isMe ? 18 : 4),
           bottomRight: Radius.circular(message.isMe ? 4 : 18),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.10),
-            blurRadius: 5,
-            offset: const Offset(0, 2),
-          ),
-        ],
       ),
       child: Text(
         message.text,
