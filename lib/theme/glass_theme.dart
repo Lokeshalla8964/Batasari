@@ -598,16 +598,16 @@ class GlassColors extends ThemeExtension<GlassColors> {
     glassHighlight: Colors.white.withValues(alpha: 0.95),
     ink: const Color(0xFF0A1633),
     ink2: const Color(0xFF4A5776),
-    ink3: const Color(0xFF6E7A96),
+    ink3: const Color(0xFF5A6682),
     brand: const Color(0xFF021F4D),
-    sky: const Color(0xFF2563EB),
+    sky: const Color(0xFF1D4ED8),
     gold: const Color(0xFFF7AE2B),
     gold2: const Color(0xFFEA8A0A),
     goldInk: const Color(0xFF231400),
     chip: const Color.fromRGBO(10, 22, 51, 0.06),
     line: const Color.fromRGBO(10, 22, 51, 0.08),
-    success: const Color(0xFF0E8A55),
-    successWash: const Color(0xFF0E8A55).withValues(alpha: 0.12),
+    success: const Color(0xFF097046),
+    successWash: const Color(0xFF097046).withValues(alpha: 0.12),
     danger: const Color(0xFFDC2626),
     auroraA: const Color.fromRGBO(86, 145, 255, 0.55),
     auroraB: const Color.fromRGBO(255, 186, 90, 0.55),
@@ -638,8 +638,8 @@ class GlassColors extends ThemeExtension<GlassColors> {
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
       colors: [
-        Color.fromRGBO(2, 31, 77, 0.80),
-        Color.fromRGBO(37, 99, 235, 0.64),
+        Color.fromRGBO(2, 31, 77, 0.82),
+        Color.fromRGBO(29, 78, 216, 0.82),
       ],
     ),
     navyBorder: const Color.fromRGBO(170, 198, 255, 0.5),
@@ -725,9 +725,9 @@ class GlassColors extends ThemeExtension<GlassColors> {
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [
-      Color.fromRGBO(2, 31, 77, 0.80),
-      Color.fromRGBO(31, 79, 168, 0.70),
-      Color.fromRGBO(58, 120, 232, 0.60),
+      Color.fromRGBO(2, 31, 77, 0.84),
+      Color.fromRGBO(27, 66, 150, 0.82),
+      Color.fromRGBO(33, 85, 195, 0.84),
     ],
   );
 
@@ -735,8 +735,8 @@ class GlassColors extends ThemeExtension<GlassColors> {
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [
-      Color.fromRGBO(239, 68, 68, 0.82),
-      Color.fromRGBO(185, 28, 28, 0.74),
+      Color.fromRGBO(214, 40, 40, 0.90),
+      Color.fromRGBO(153, 27, 27, 0.86),
     ],
   );
 
