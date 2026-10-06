@@ -54,6 +54,12 @@ class DestinationDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // About half the screen; it still collapses into the pinned bar.
+    final photoHeight = (MediaQuery.sizeOf(context).height * 0.5).clamp(
+      300.0,
+      460.0,
+    );
+
     return Scaffold(
       body: CustomScrollView(
         slivers: [
@@ -61,14 +67,22 @@ class DestinationDetailsScreen extends StatelessWidget {
           // HERO GALLERY
           // ======================================================
           SliverAppBar(
-            expandedHeight: 270,
+            expandedHeight: photoHeight,
             pinned: true,
             backgroundColor: context.glass.groundSolid.withValues(alpha: 0.94),
             flexibleSpace: FlexibleSpaceBar(
               background: PhotoGallery(
                 photos: destination.galleryImages,
-                height: 270,
+                height: photoHeight,
                 fallbackIcon: Icons.landscape,
+                // Full screen, starting at the photo showing. This page
+                // shows no photo credit, so the viewer shows none.
+                onOpen: (index) => PhotoViewer.open(
+                  context,
+                  photos: destination.galleryImages,
+                  title: destination.name,
+                  initialIndex: index,
+                ),
               ),
             ),
           ),

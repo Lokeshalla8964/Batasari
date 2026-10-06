@@ -124,11 +124,17 @@ class PhotoGallery extends StatefulWidget {
   final double height;
   final IconData fallbackIcon;
 
+  /// Called with the photo that was tapped, to open it full screen.
+  /// The photo showing is then a Hero (tag: the photo) for the viewer
+  /// to grow from.
+  final ValueChanged<int>? onOpen;
+
   const PhotoGallery({
     super.key,
     required this.photos,
     this.height = 240,
     this.fallbackIcon = Icons.image_outlined,
+    this.onOpen,
   });
 
   @override
@@ -172,12 +178,30 @@ class _PhotoGalleryState extends State<PhotoGallery> {
               });
             },
             itemBuilder: (context, index) {
-              return NetworkPhoto(
+              Widget photo = NetworkPhoto(
                 url: widget.photos[index],
                 height: widget.height,
                 width: double.infinity,
                 radius: 0,
                 fallbackIcon: widget.fallbackIcon,
+              );
+
+              final open = widget.onOpen;
+              if (open == null) return photo;
+
+              // Only the photo showing is a Hero, so the pages either
+              // side never share its tag.
+              if (index == _current) {
+                photo = Hero(tag: widget.photos[index], child: photo);
+              }
+
+              return Semantics(
+                button: true,
+                label:
+                    "Photo ${index + 1} of ${widget.photos.length}. "
+                    "Tap to view full screen",
+                excludeSemantics: true,
+                child: GestureDetector(onTap: () => open(index), child: photo),
               );
             },
           ),
