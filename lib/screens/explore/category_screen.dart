@@ -9,6 +9,7 @@ import 'companion_trip_detail_screen.dart';
 import 'create_companion_trip_screen.dart';
 import 'destination_details_screen.dart';
 import '../../theme/app_theme.dart';
+import '../../services/verified_gate.dart';
 
 /// Now stateful (was stateless): a second tab, "Find Companions",
 /// needs a TabController alongside the original destination list,
@@ -157,6 +158,8 @@ class _CompanionsTabState extends State<_CompanionsTab> {
   }
 
   Future<void> _openCreate() async {
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
     final posted = await Navigator.push<bool>(
       context,
       MaterialPageRoute(

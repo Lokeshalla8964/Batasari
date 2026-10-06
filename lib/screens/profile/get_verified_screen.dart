@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../services/trust_service.dart';
+import '../../services/verified_gate.dart';
 import '../../theme/app_theme.dart';
 
 /// Getting the Verified tick.
@@ -34,10 +35,32 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
   bool _sending = false;
   String? _error;
 
+  /// "woman", "man" or "unspecified" - asked before the selfie.
+  String? _gender;
+
+  static const List<(String, String)> _genders = [
+    ("woman", "Woman"),
+    ("man", "Man"),
+    ("unspecified", "Prefer not to say"),
+  ];
+
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    // Whatever happened here, the app's reminders follow it.
+    VerifiedGate.refresh();
+    super.dispose();
+  }
+
+  bool _genderChosen() {
+    if (_gender != null) return true;
+    setState(() => _error = "Choose your gender first.");
+    return false;
   }
 
   Future<void> _load() async {
@@ -50,6 +73,8 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
   }
 
   Future<void> _takeSelfie() async {
+    if (!_genderChosen()) return;
+
     try {
       final file = await ImagePicker().pickImage(
         // A browser has no camera picker; it offers a file instead.
@@ -75,7 +100,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
 
   Future<void> _send() async {
     final selfie = _selfie;
-    if (selfie == null) return;
+    if (selfie == null || !_genderChosen()) return;
 
     setState(() {
       _sending = true;
@@ -85,6 +110,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
     final problem = await TrustService.requestVerification(
       selfie: selfie,
       code: _code,
+      gender: _gender,
     );
 
     if (!mounted) return;
@@ -98,6 +124,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
 
     _selfie = null;
     await _load();
+    VerifiedGate.refresh();
   }
 
   Widget _state(IconData icon, Color color, String title, String body) {
@@ -196,6 +223,34 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             "It shows other travellers you're a real person - the one in "
             "your profile photo. No ID documents needed.",
             style: TextStyle(color: AppTheme.muted, height: 1.45),
+          ),
+          const SizedBox(height: 20),
+          const Text(
+            "Your gender",
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (value, label) in _genders)
+                ChoiceChip(
+                  label: Text(label),
+                  selected: _gender == value,
+                  onSelected: (_) => setState(() {
+                    _gender = value;
+                    if (_error == "Choose your gender first.") _error = null;
+                  }),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            "Only used for women-only and men-only trips. Our team checks "
+            "it against your selfie. To change it later you'll need to "
+            "verify again.",
+            style: TextStyle(fontSize: 12, height: 1.45, color: AppTheme.muted),
           ),
           const SizedBox(height: 20),
           _step(1, "Make sure your profile photo clearly shows your face."),

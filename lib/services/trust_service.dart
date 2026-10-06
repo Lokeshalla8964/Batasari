@@ -32,10 +32,10 @@ class TrustService {
   // ---------------------------------------------------------- verified
 
   static Future<VerificationRequest?> latestRequest() async {
-    final me = _client.auth.currentUser?.id;
-    if (me == null) return null;
-
     try {
+      final me = _client.auth.currentUser?.id;
+      if (me == null) return null;
+
       final row = await _client
           .from("verification_requests")
           .select("status, note, created_at")
@@ -60,9 +60,13 @@ class TrustService {
 
   /// Uploads the selfie and asks staff to check it. Null on success, or
   /// a sentence to show.
+  ///
+  /// [gender] is "woman", "man" or "unspecified" - only used for
+  /// women-only and men-only trips; staff confirm it against the selfie.
   static Future<String?> requestVerification({
     required Uint8List selfie,
     required String code,
+    String? gender,
   }) async {
     final me = _client.auth.currentUser?.id;
     if (me == null) return "Sign in first.";
@@ -82,6 +86,7 @@ class TrustService {
         "user_id": me,
         "code": code,
         "selfie_path": path,
+        "gender": ?gender,
       });
 
       return null;

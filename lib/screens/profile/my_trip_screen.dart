@@ -7,6 +7,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../explore/companion_trip_detail_screen.dart';
 import '../explore/create_companion_trip_screen.dart';
+import '../../services/verified_gate.dart';
 
 /// Your trips: the ones you posted and the ones you asked to join.
 ///
@@ -58,6 +59,8 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
   }
 
   Future<void> _post() async {
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
     await Navigator.push(
       context,
       MaterialPageRoute(

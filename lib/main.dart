@@ -8,6 +8,7 @@ import 'routing/payment_route_observer.dart';
 import 'routing/url_strategy.dart';
 import 'services/nearby_service.dart';
 import 'services/supabase_config.dart';
+import 'services/verified_gate.dart';
 import 'theme/app_theme.dart';
 import 'widgets/support_chat_bubble.dart';
 import 'widgets/web_layout.dart';
@@ -36,6 +37,13 @@ Future<void> main() async {
   // as before until its kept lists are read.
   IndiaPlaceIndex.load();
   NearbyService.restore();
+
+  // Verified to connect: follows sign-in, resume and "You're verified".
+  try {
+    VerifiedGate.start();
+  } catch (e) {
+    debugPrint("VerifiedGate.start: $e");
+  }
 
   runApp(const Batasari());
 }

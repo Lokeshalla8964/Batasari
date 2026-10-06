@@ -10,6 +10,7 @@ import '../../services/squad_service.dart';
 import '../groups/create_group_screen.dart';
 import '../groups/squad_chat_screen.dart';
 import '../../theme/app_theme.dart';
+import '../../services/verified_gate.dart';
 
 /// The companion-trip category this tab reads and writes.
 ///
@@ -120,6 +121,8 @@ class _RidesTabState extends State<_RidesTab> {
   }
 
   Future<void> _openCreate() async {
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
     final posted = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
@@ -232,6 +235,8 @@ class _ClubsTabState extends State<_ClubsTab> {
   }
 
   Future<void> _openCreate() async {
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const CreateGroupScreen()),

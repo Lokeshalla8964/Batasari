@@ -17,7 +17,9 @@ import '../../theme/app_theme.dart';
 import '../../widgets/traveller_about.dart';
 import '../../widgets/block_person.dart';
 import '../../services/trust_service.dart';
+import '../../services/verified_gate.dart';
 import '../../widgets/sign_in_required.dart';
+import '../../widgets/get_verified_sheet.dart';
 import '../../widgets/upi_pay_warning.dart';
 
 /// Full view of one posted trip: request-to-join for anyone else,
@@ -64,7 +66,19 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   @override
   void initState() {
     super.initState();
+    VerifiedGate.status.addListener(_onVerifiedChange);
+    VerifiedGate.current();
     _load();
+  }
+
+  @override
+  void dispose() {
+    VerifiedGate.status.removeListener(_onVerifiedChange);
+    super.dispose();
+  }
+
+  void _onVerifiedChange() {
+    if (mounted) setState(() {});
   }
 
   Future<void> _load() async {
@@ -213,6 +227,8 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       return;
     }
 
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
     final allowed = await PremiumGate.require(
       context,
       feature: "private messages",
@@ -236,10 +252,14 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       if (direct != null) {
         await SquadChatScreen.open(context, direct);
       }
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
 
       setState(() => acting = false);
+
+      if (await VerifiedGate.handleConnectError(context, e) || !mounted) {
+        return;
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Could not open a conversation.")),
@@ -258,6 +278,8 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   }
 
   Future<void> _requestToJoin() async {
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
     setState(() => acting = true);
 
     final error = await CompanionTripService.requestToJoin(widget.tripId);
@@ -267,6 +289,14 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
     setState(() => acting = false);
 
     if (error != null) {
+      if (await VerifiedGate.handleConnectError(
+            context,
+            CompanionTripService.lastError,
+          ) ||
+          !mounted) {
+        return;
+      }
+
       final atLimit = CompanionTripService.isRequestLimit(error);
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -305,6 +335,15 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
     setState(() => acting = false);
 
     if (!ok) {
+      // Accepting adds them to the trip's squad, which needs their tick.
+      if (await VerifiedGate.handleConnectError(
+            context,
+            CompanionTripService.lastError,
+          ) ||
+          !mounted) {
+        return;
+      }
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -841,6 +880,9 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   }
 
   Widget _joinAreaCard(CompanionTrip trip) {
+    final gated = _verifiedJoinArea(trip);
+    if (gated != null) return gated;
+
     final request = myRequest;
 
     String label;
@@ -892,6 +934,47 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                 textAlign: TextAlign.center,
                 style: TextStyle(color: color, fontWeight: FontWeight.w700),
               ),
+      ),
+    );
+  }
+
+  /// Verified to connect: without the tick, the join area leads to it
+  /// instead of failing on Request to Join; with it, a women-only or
+  /// men-only trip says so when the confirmed gender doesn't match.
+  /// Null when Request to Join applies as before.
+  Widget? _verifiedJoinArea(CompanionTrip trip) {
+    final status = VerifiedGate.status.value;
+
+    if (status == null || myRequest != null || trip.isFull) return null;
+
+    if (!status.isVerified) {
+      return _card(
+        child: SizedBox(
+          width: double.infinity,
+          child: ElevatedButton(
+            onPressed: () => GetVerifiedSheet.show(context, status),
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.primary),
+            child: const Text("Get verified to join"),
+          ),
+        ),
+      );
+    }
+
+    final onlyFor = VerifiedGate.onlyFor(trip.whoCanJoin, status);
+
+    if (onlyFor == null) return null;
+
+    return _card(
+      child: SizedBox(
+        width: double.infinity,
+        child: Text(
+          onlyFor,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.grey,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
       ),
     );
   }

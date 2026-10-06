@@ -33,6 +33,7 @@ import '../../data/india_places.dart';
 import '../../widgets/place_discovery.dart';
 import '../../widgets/famous_places.dart';
 import '../../services/user_location.dart';
+import '../../widgets/verify_banner.dart';
 
 const Color _bg = Color(0xFFF7F8FC);
 const Color _ink = Color(0xFF172033);
@@ -446,6 +447,8 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
+
+          const VerifyBanner(margin: EdgeInsets.only(top: 12)),
         ],
       ),
     );

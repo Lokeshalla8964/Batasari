@@ -15,6 +15,8 @@ import 'squad_info_screen.dart';
 import 'trip_recap_screen.dart';
 import '../../widgets/scam_alert.dart';
 import '../../services/block_service.dart';
+import '../../services/verified_gate.dart';
+import '../../widgets/verified_chat_gate.dart';
 
 /// A squad's conversation - or, for a direct squad, a one-to-one chat.
 ///
@@ -140,12 +142,17 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
 
     if (text.isEmpty || _sending) return;
 
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
     setState(() => _sending = true);
 
     try {
       await SquadService.send(squad.id, text);
       _input.clear();
-    } catch (_) {
+    } catch (e) {
+      if (!mounted || await VerifiedGate.handleConnectError(context, e)) {
+        return;
+      }
       _snack("Could not send. Check your connection and try again.");
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -219,7 +226,10 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
       );
     } on TimeoutException {
       _snack("Could not get a location fix. Try again in the open.");
-    } catch (_) {
+    } catch (e) {
+      if (!mounted || await VerifiedGate.handleConnectError(context, e)) {
+        return;
+      }
       _snack("Could not share your location.");
     } finally {
       if (mounted) setState(() => _locating = false);
@@ -230,6 +240,8 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
   /// then send it to the chat.
   Future<void> _sendPhoto() async {
     if (_sendingPhoto) return;
+
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
 
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
@@ -586,7 +598,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
               },
             ),
           ),
-          _composer(),
+          VerifiedChatGate(child: _composer()),
         ],
       ),
     );

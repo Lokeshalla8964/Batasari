@@ -10,6 +10,8 @@ import '../../theme/app_theme.dart';
 import '../explore/create_companion_trip_screen.dart';
 import '../../widgets/place_search_field.dart';
 import '../../widgets/traveller_search.dart';
+import '../../services/verified_gate.dart';
+import '../../widgets/verify_banner.dart';
 
 /// Every open companion trip, across all four categories.
 ///
@@ -141,6 +143,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
   }
 
   Future<void> _postDayPlan() async {
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -231,6 +235,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
           children: [
+            const VerifyBanner(margin: EdgeInsets.only(bottom: 14)),
+
             TravellerSearchField(
               controller: _peopleText,
               onChanged: (value) => setState(() => _people = value),
