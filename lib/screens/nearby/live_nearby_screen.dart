@@ -701,21 +701,27 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                children: [
-                  Flexible(
-                    child: Text(
-                      p.name,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: GlassTheme.heading(16, color: context.glass.ink),
-                    ),
-                  ),
-                  if (p.notable) ...[
-                    const SizedBox(width: 5),
-                    Icon(Icons.star, size: 14, color: context.glass.gold),
+              // The star follows the last word, however the name wraps.
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(text: p.name),
+                    if (p.notable) ...[
+                      const WidgetSpan(child: SizedBox(width: 5)),
+                      WidgetSpan(
+                        alignment: PlaceholderAlignment.middle,
+                        child: Icon(
+                          Icons.star,
+                          size: 14,
+                          color: context.glass.gold,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: GlassTheme.heading(16, color: context.glass.ink),
               ),
               const SizedBox(height: 3),
               Text(

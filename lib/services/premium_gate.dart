@@ -98,12 +98,15 @@ class PremiumGate {
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF4E5),
-                  borderRadius: BorderRadius.circular(13),
+                  color: context.glass.goldWash,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: context.glass.gold.withValues(alpha: 0.35),
+                  ),
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.workspace_premium,
-                  color: Color(0xFFDB8A3A),
+                  color: context.glass.gold2,
                 ),
               ),
 
