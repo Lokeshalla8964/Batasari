@@ -384,8 +384,11 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
-                color: context.glass.ink,
-                borderRadius: BorderRadius.circular(20),
+                gradient: context.glass.planGlass,
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(
+                  color: const Color.fromRGBO(170, 198, 255, 0.45),
+                ),
               ),
               child: Column(
                 children: [

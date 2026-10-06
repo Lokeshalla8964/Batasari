@@ -565,6 +565,10 @@ class GlassColors extends ThemeExtension<GlassColors> {
     ),
   ];
 
+  /// The navy glass as one colour, for selected things drawn with a
+  /// plain fill; text on it is [navyInk].
+  Color get navyFill => navyGlass.colors.first;
+
   /// Gold at a whisper, for gold-tinted pills.
   Color get goldWash => gold.withValues(alpha: isDark ? 0.16 : 0.18);
 

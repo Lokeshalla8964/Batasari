@@ -108,8 +108,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       return Container(
         padding: const EdgeInsets.all(13),
         decoration: BoxDecoration(
-          color: context.glass.ink,
-          borderRadius: BorderRadius.circular(16),
+          gradient: context.glass.planGlass,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: const Color.fromRGBO(170, 198, 255, 0.45)),
         ),
         child: Row(
           children: [

@@ -420,9 +420,9 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
             ? context.glass.dangerWash
             : iGet
             ? context.glass.successWash
-            : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.glass.line),
+            : context.glass.glass,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: context.glass.glassLine),
       ),
       child: Row(
         children: [

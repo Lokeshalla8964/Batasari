@@ -159,13 +159,13 @@ class PlanChip extends StatelessWidget {
       fg = Colors.white;
       border = Colors.white.withValues(alpha: 0.22);
     } else if (selected) {
-      bg = context.glass.brand;
-      fg = Colors.white;
-      border = context.glass.brand;
+      bg = context.glass.navyFill;
+      fg = context.glass.navyInk;
+      border = context.glass.navyBorder;
     } else {
-      bg = Colors.white;
+      bg = context.glass.glass;
       fg = context.glass.ink;
-      border = context.glass.line;
+      border = context.glass.glassLine;
     }
 
     return Material(
@@ -231,9 +231,9 @@ class PlanSegments<T> extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: context.glass.chip,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.glass.line),
+        color: context.glass.glass,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: context.glass.glassLine),
       ),
       child: Row(
         children: [
@@ -241,12 +241,12 @@ class PlanSegments<T> extends StatelessWidget {
             Expanded(
               child: Material(
                 color: value == selected
-                    ? context.glass.brand
+                    ? context.glass.navyFill
                     : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(14),
                 child: InkWell(
                   onTap: () => onSelect(value),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(14),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
                       vertical: 11,
@@ -262,7 +262,7 @@ class PlanSegments<T> extends StatelessWidget {
                               icon,
                               size: 15,
                               color: value == selected
-                                  ? Colors.white
+                                  ? context.glass.navyInk
                                   : context.glass.ink,
                             ),
                             const SizedBox(width: 4),
@@ -273,7 +273,7 @@ class PlanSegments<T> extends StatelessWidget {
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: value == selected
-                                  ? Colors.white
+                                  ? context.glass.navyInk
                                   : context.glass.ink,
                             ),
                           ),
@@ -335,18 +335,20 @@ class _StyleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? context.glass.brand : Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      color: selected ? context.glass.navyFill : context.glass.glass,
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(18),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.fromLTRB(10, 12, 10, 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected ? context.glass.brand : context.glass.line,
+              color: selected
+                  ? context.glass.navyBorder
+                  : context.glass.glassLine,
             ),
           ),
           child: Column(
@@ -354,7 +356,7 @@ class _StyleTile extends StatelessWidget {
               Icon(
                 styleIcon(style),
                 size: 22,
-                color: selected ? Colors.white : context.glass.brand,
+                color: selected ? context.glass.navyInk : context.glass.sky,
               ),
               const SizedBox(height: 6),
               FittedBox(
@@ -364,7 +366,7 @@ class _StyleTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: selected ? Colors.white : context.glass.ink,
+                    color: selected ? context.glass.navyInk : context.glass.ink,
                   ),
                 ),
               ),
@@ -376,7 +378,9 @@ class _StyleTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10.5,
                   height: 1.25,
-                  color: selected ? Colors.white70 : context.glass.ink2,
+                  color: selected
+                      ? context.glass.navyInk.withValues(alpha: 0.78)
+                      : context.glass.ink2,
                 ),
               ),
             ],
@@ -420,18 +424,18 @@ class WayOptionCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: selected ? context.glass.chip : Colors.white,
-        borderRadius: BorderRadius.circular(16),
+        color: selected ? context.glass.skyWash : context.glass.glass,
+        borderRadius: BorderRadius.circular(22),
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(22),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
             padding: const EdgeInsets.fromLTRB(14, 14, 12, 10),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
+              borderRadius: BorderRadius.circular(22),
               border: Border.all(
-                color: selected ? context.glass.brand : context.glass.line,
+                color: selected ? context.glass.sky : context.glass.glassLine,
                 width: selected ? 1.6 : 1,
               ),
             ),
@@ -441,12 +445,12 @@ class WayOptionCard extends StatelessWidget {
                 CircleAvatar(
                   radius: 20,
                   backgroundColor: selected
-                      ? context.glass.brand
+                      ? context.glass.navyFill
                       : context.glass.chip,
                   child: Icon(
                     wayIcon(way),
                     size: 20,
-                    color: selected ? Colors.white : context.glass.brand,
+                    color: selected ? context.glass.navyInk : context.glass.sky,
                   ),
                 ),
                 const SizedBox(width: 13),
@@ -630,18 +634,18 @@ class _TierTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? context.glass.chip : Colors.white,
-      borderRadius: BorderRadius.circular(14),
+      color: selected ? context.glass.skyWash : context.glass.glass,
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(18),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
           padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 4),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: selected ? context.glass.brand : context.glass.line,
+              color: selected ? context.glass.sky : context.glass.glassLine,
               width: selected ? 1.6 : 1,
             ),
           ),
@@ -654,7 +658,7 @@ class _TierTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w800,
-                    color: selected ? context.glass.brand : context.glass.ink,
+                    color: selected ? context.glass.sky : context.glass.ink,
                   ),
                 ),
               ),
@@ -665,7 +669,7 @@ class _TierTile extends StatelessWidget {
                   label,
                   style: TextStyle(
                     fontSize: 11.5,
-                    color: selected ? context.glass.brand : context.glass.ink2,
+                    color: selected ? context.glass.sky : context.glass.ink2,
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
@@ -704,17 +708,17 @@ class TickRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: selected ? context.glass.chip : Colors.white,
-        borderRadius: BorderRadius.circular(14),
+        color: selected ? context.glass.skyWash : context.glass.glass,
+        borderRadius: BorderRadius.circular(18),
         child: InkWell(
           onTap: () => onChanged(!selected),
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(18),
           child: Container(
             padding: const EdgeInsets.fromLTRB(4, 8, 14, 8),
             decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                color: selected ? context.glass.brand : context.glass.line,
+                color: selected ? context.glass.sky : context.glass.glassLine,
                 width: selected ? 1.4 : 1,
               ),
             ),
@@ -724,7 +728,7 @@ class TickRow extends StatelessWidget {
                   value: selected,
                   onChanged: (v) => onChanged(v ?? false),
                 ),
-                Icon(icon, size: 20, color: context.glass.brand),
+                Icon(icon, size: 20, color: context.glass.sky),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
