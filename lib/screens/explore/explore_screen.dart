@@ -11,11 +11,11 @@ import '../../widgets/network_photo.dart';
 import 'category_screen.dart';
 import 'companion_trip_detail_screen.dart';
 import 'destination_details_screen.dart';
-import '../../theme/app_theme.dart';
 import '../../data/india_places.dart';
 import '../../widgets/place_discovery.dart';
 import '../../widgets/famous_places.dart';
 import '../../services/user_location.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Categories a user can browse.
 ///
@@ -249,21 +249,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
-
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
         elevation: 0,
         centerTitle: true,
-        title: const Text(
+        title: Text(
           "Explore",
-          style: TextStyle(fontWeight: FontWeight.w800),
+          style: GlassTheme.heading(22, color: context.glass.ink),
         ),
       ),
 
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
+        padding: EdgeInsets.fromLTRB(
+          20,
+          16,
+          20,
+          30 + MediaQuery.paddingOf(context).bottom,
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -286,7 +287,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 hintText: "Search places, activities or budget...",
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: context.glass.glass,
+                isDense: false,
+                contentPadding: const EdgeInsets.symmetric(vertical: 19),
                 suffixIcon: isSearching
                     ? IconButton(
                         icon: const Icon(Icons.close),
@@ -299,19 +302,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       )
                     : null,
                 border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(20),
+                  borderSide: BorderSide(color: context.glass.glassLine),
                 ),
                 enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(color: Colors.grey.shade300),
+                  borderRadius: BorderRadius.circular(20),
+                  borderSide: BorderSide(color: context.glass.glassLine),
                 ),
               ),
             ),
 
             const SizedBox(height: 20),
 
-            if (isSearching) _searchResults() else _browse(),
+            Rise(index: 1, child: isSearching ? _searchResults() : _browse()),
           ],
         ),
       ),
@@ -350,7 +353,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
           Text(
             "${found.length} Batasari ${found.length == 1 ? "guide" : "guides"}",
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            style: GlassTheme.heading(18, color: context.glass.ink),
           ),
 
           const SizedBox(height: 14),
@@ -398,60 +401,57 @@ class _ExploreScreenState extends State<ExploreScreen> {
         const TrendingPlacesRow(padding: EdgeInsets.only(bottom: 26)),
 
         if (upcomingTrips != null && upcomingTrips!.isNotEmpty) ...[
-          const Text(
+          Text(
             "Leaving soon",
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+            style: GlassTheme.heading(21, color: context.glass.ink),
           ),
           const SizedBox(height: 4),
           Text(
             "Trips people have posted. Ask to join one.",
-            style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
           ),
           const SizedBox(height: 12),
           SizedBox(
-            height: 112,
+            height: 112 + 28,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              clipBehavior: Clip.none,
+              padding: const EdgeInsets.only(top: 6, bottom: 22),
               itemCount: upcomingTrips!.length.clamp(0, 10),
               separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, index) => _tripChip(upcomingTrips![index]),
             ),
           ),
-          const SizedBox(height: 26),
+          const SizedBox(height: 4),
         ],
 
         // ================================================
         // PICK A VIBE
         // ================================================
-        const Text(
+        Text(
           "Pick a vibe",
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          style: GlassTheme.heading(21, color: context.glass.ink),
         ),
         const SizedBox(height: 12),
         SizedBox(
-          height: 40,
+          height: 44,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
             itemCount: _vibes.length,
             separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (context, i) {
               final v = _vibes[i];
               final on = i == _vibe;
 
-              return ChoiceChip(
-                avatar: Icon(
+              return GlassChip(
+                icon: Icon(
                   v.icon,
                   size: 17,
-                  color: on ? Colors.white : AppTheme.primary,
+                  color: on ? context.glass.navyInk : context.glass.sky,
                 ),
                 label: Text(v.label),
                 selected: on,
-                showCheckmark: false,
-                selectedColor: AppTheme.primary,
-                labelStyle: TextStyle(
-                  color: on ? Colors.white : AppTheme.ink,
-                  fontWeight: FontWeight.w600,
-                ),
                 onSelected: (_) => setState(() => _vibe = i),
               );
             },
@@ -464,9 +464,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
         // ================================================
         // CATEGORIES
         // ================================================
-        const Text(
+        Text(
           "Browse by category",
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          style: GlassTheme.heading(21, color: context.glass.ink),
         ),
 
         const SizedBox(height: 14),
@@ -516,9 +516,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
       children: [
         const SizedBox(height: 26),
 
-        const Text(
+        Text(
           "Private packages",
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          style: GlassTheme.heading(21, color: context.glass.ink),
         ),
 
         const SizedBox(height: 4),
@@ -528,29 +528,34 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ? "Tour operators who plan the whole trip for you."
               : "Tour operators on Batasari who plan the whole trip - "
                     "travel, stay and sightseeing together.",
-          style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+          style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
         ),
 
         const SizedBox(height: 14),
 
         if (found.isEmpty)
-          Container(
+          GlassSurface(
             width: double.infinity,
+            radius: 24,
+            soft: true,
             padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.grey.shade200),
-            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
-                    Icon(
-                      Icons.card_travel_outlined,
-                      size: 20,
-                      color: Colors.indigo.shade400,
+                    Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: context.glass.chip,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(
+                        Icons.card_travel_outlined,
+                        size: 20,
+                        color: context.glass.sky,
+                      ),
                     ),
                     const SizedBox(width: 9),
                     const Text(
@@ -572,7 +577,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.45,
-                    color: Colors.grey.shade600,
+                    color: context.glass.ink2,
                   ),
                 ),
               ],
@@ -593,24 +598,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
         operator.destinations!,
     ].join(" · ");
 
-    return Container(
+    return GlassSurface(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
+      radius: 22,
+      soft: true,
       child: Row(
         children: [
           CircleAvatar(
             radius: 21,
-            backgroundColor: Colors.indigo.shade50,
-            child: Icon(
-              Icons.card_travel,
-              size: 20,
-              color: Colors.indigo.shade400,
-            ),
+            backgroundColor: context.glass.chip,
+            child: Icon(Icons.card_travel, size: 20, color: context.glass.sky),
           ),
 
           const SizedBox(width: 12),
@@ -631,10 +629,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   const SizedBox(height: 3),
                   Text(
                     where,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Colors.grey.shade600,
-                    ),
+                    style: TextStyle(fontSize: 12.5, color: context.glass.ink2),
                   ),
                 ],
               ],
@@ -671,69 +666,63 @@ class _ExploreScreenState extends State<ExploreScreen> {
         : trip.destination!;
     final spots = trip.spotsTotal - trip.spotsFilled;
 
-    return InkWell(
-      onTap: () => _openTrip(trip),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        width: 200,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.line),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  trip.category == "Bike Rides"
-                      ? Icons.two_wheeler
-                      : Icons.directions_walk,
-                  size: 16,
-                  color: AppTheme.primary,
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  "${trip.tripDate.day} ${months[trip.tripDate.month - 1]}",
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.primary,
+    return PressScale(
+      child: GlassCard(
+        radius: 22,
+        soft: true,
+        onTap: () => _openTrip(trip),
+        child: Container(
+          width: 200,
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    trip.category == "Bike Rides"
+                        ? Icons.two_wheeler
+                        : Icons.directions_walk,
+                    size: 16,
+                    color: context.glass.sky,
                   ),
+                  const SizedBox(width: 6),
+                  Text(
+                    "${trip.tripDate.day} ${months[trip.tripDate.month - 1]}",
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: context.glass.sky,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              Text(
+                where,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: GlassTheme.heading(17, color: context.glass.ink),
+              ),
+              Text(
+                "from ${trip.city}",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: context.glass.ink2),
+              ),
+              const Spacer(),
+              Text(
+                spots > 0
+                    ? "$spots ${spots == 1 ? "spot" : "spots"} left"
+                    : "Full",
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: spots > 0 ? context.glass.success : context.glass.ink2,
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              where,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
               ),
-            ),
-            Text(
-              "from ${trip.city}",
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: AppTheme.muted),
-            ),
-            const Spacer(),
-            Text(
-              spots > 0
-                  ? "$spots ${spots == 1 ? "spot" : "spots"} left"
-                  : "Full",
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: spots > 0 ? AppTheme.success : AppTheme.muted,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -751,7 +740,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         child: Text(
           "No Batasari guide matches that near you yet. Search any place "
           "above to see its famous sights.",
-          style: TextStyle(height: 1.4, color: Colors.grey.shade600),
+          style: TextStyle(height: 1.4, color: context.glass.ink2),
         ),
       );
     }
@@ -778,89 +767,93 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Widget _vibeTile(Destination d) {
     final going = _goingTo(d);
 
-    return InkWell(
-      onTap: () => openDestination(d),
-      borderRadius: BorderRadius.circular(18),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            NetworkPhoto(url: d.coverImage, radius: 0),
-            const DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0xCC02204D)],
-                  stops: [0.45, 1],
-                ),
-              ),
-            ),
-            if (going > 0)
-              Positioned(
-                top: 10,
-                left: 10,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
+    return PressScale(
+      child: GlassSurface(
+        radius: 28,
+        soft: true,
+        child: InkWell(
+          onTap: () => openDestination(d),
+          borderRadius: BorderRadius.circular(28),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                NetworkPhoto(url: d.coverImage, radius: 0),
+                const DecoratedBox(
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Color(0xCC02204D)],
+                      stops: [0.45, 1],
+                    ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.people,
-                        size: 13,
-                        color: AppTheme.primary,
+                ),
+                if (going > 0)
+                  Positioned(
+                    top: 10,
+                    left: 10,
+                    child: GlassPill(
+                      blur: true,
+                      fill: Colors.white.withValues(alpha: 0.62),
+                      borderColor: Colors.white.withValues(alpha: 0.85),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
                       ),
-                      const SizedBox(width: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.people,
+                            size: 13,
+                            color: Color(0xFF021F4D),
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            "$going going",
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: Color(0xFF021F4D),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 12,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        "$going going",
+                        d.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: GlassTheme.heading(
+                          17,
+                          color: Colors.white,
+                          height: 1.15,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        [?d.fromYouLabel, d.budget].join("\n"),
                         style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.primary,
+                          color: Colors.white70,
+                          fontSize: 11.5,
                         ),
                       ),
                     ],
                   ),
                 ),
-              ),
-            Positioned(
-              left: 12,
-              right: 12,
-              bottom: 12,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    d.name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      height: 1.15,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    [?d.fromYouLabel, d.budget].join("\n"),
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 11.5,
-                    ),
-                  ),
-                ],
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -871,75 +864,80 @@ class _ExploreScreenState extends State<ExploreScreen> {
     List<Destination> matches,
     Destination hero,
   ) {
-    return GestureDetector(
-      onTap: () => openCategory(category.name),
-      child: Container(
-        height: 110,
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Row(
-          children: [
-            // A destination in the category doubles as the tile
-            // artwork, so tiles never need their own assets.
-            NetworkPhoto(
-              url: hero.coverImage,
-              height: 110,
-              width: 120,
-              radius: 0,
-              fallbackIcon: category.icon,
-            ),
+    return PressScale(
+      child: GestureDetector(
+        onTap: () => openCategory(category.name),
+        child: GlassSurface(
+          height: 110,
+          margin: const EdgeInsets.only(bottom: 12),
+          radius: 24,
+          soft: true,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(24),
+            child: Row(
+              children: [
+                // A destination in the category doubles as the tile
+                // artwork, so tiles never need their own assets.
+                NetworkPhoto(
+                  url: hero.coverImage,
+                  height: 110,
+                  width: 120,
+                  radius: 0,
+                  fallbackIcon: category.icon,
+                ),
 
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Row(
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(category.icon, size: 18, color: AppTheme.primary),
-
-                        const SizedBox(width: 8),
-
-                        Expanded(
-                          child: Text(
-                            category.name,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
+                        Row(
+                          children: [
+                            Icon(
+                              category.icon,
+                              size: 18,
+                              color: context.glass.sky,
                             ),
+
+                            const SizedBox(width: 8),
+
+                            Expanded(
+                              child: Text(
+                                category.name,
+                                style: GlassTheme.heading(
+                                  17,
+                                  color: context.glass.ink,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+
+                        const SizedBox(height: 6),
+
+                        Text(
+                          "${matches.length} "
+                          "${matches.length == 1 ? "place" : "places"} · "
+                          "from ${_fromBudget(matches)}",
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: context.glass.ink2,
                           ),
                         ),
                       ],
                     ),
-
-                    const SizedBox(height: 6),
-
-                    Text(
-                      "${matches.length} "
-                      "${matches.length == 1 ? "place" : "places"} · "
-                      "from ${_fromBudget(matches)}",
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-            ),
 
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Icon(Icons.chevron_right, color: Colors.grey.shade400),
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Icon(Icons.chevron_right, color: context.glass.ink3),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );

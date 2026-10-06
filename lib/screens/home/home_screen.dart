@@ -12,7 +12,6 @@ import '../../services/premium_upsell_service.dart';
 import '../../widgets/user_avatar.dart';
 import '../../widgets/web_layout.dart';
 import '../../widgets/glass/glass.dart';
-import '../../widgets/glass/glass_tab_bar.dart';
 import '../../services/update_notifier.dart';
 import '../auth/user_details_screen.dart';
 

@@ -8,7 +8,7 @@ import '../../widgets/companion_trip_card.dart';
 import 'companion_trip_detail_screen.dart';
 import 'create_companion_trip_screen.dart';
 import 'destination_details_screen.dart';
-import '../../theme/app_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Now stateful (was stateless): a second tab, "Find Companions",
 /// needs a TabController alongside the original destination list,
@@ -41,26 +41,24 @@ class _CategoryScreenState extends State<CategoryScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
-
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
         elevation: 0,
         centerTitle: true,
         title: Text(
           widget.categoryName,
-          style: const TextStyle(fontWeight: FontWeight.w800),
+          style: GlassTheme.heading(22, color: context.glass.ink),
         ),
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: AppTheme.primary,
-          unselectedLabelColor: Colors.grey,
-          indicatorColor: AppTheme.primary,
-          tabs: const [
-            Tab(text: "Destinations"),
-            Tab(text: "Find Companions"),
-          ],
+        // The same two tabs on a glass track, driven by the same
+        // controller.
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(66),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+            child: SlidingSegment(
+              controller: _tabController,
+              labels: const ["Destinations", "Find Companions"],
+            ),
+          ),
         ),
       ),
 
@@ -95,6 +93,7 @@ class _DestinationsTab extends StatelessWidget {
 
     if (matches.isEmpty) {
       return _emptyState(
+        context,
         icon: Icons.travel_explore_outlined,
         title: "Nothing here yet",
         body:
@@ -104,7 +103,12 @@ class _DestinationsTab extends StatelessWidget {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: EdgeInsets.fromLTRB(
+        20,
+        16,
+        20,
+        16 + MediaQuery.paddingOf(context).bottom,
+      ),
       itemCount: matches.length,
       itemBuilder: (context, index) {
         final destination = matches[index];
@@ -192,6 +196,7 @@ class _CompanionsTabState extends State<_CompanionsTab> {
           const Center(child: CircularProgressIndicator())
         else if (trips!.isEmpty)
           _emptyState(
+            context,
             icon: Icons.groups_outlined,
             title: "No open trips yet",
             body:
@@ -200,7 +205,12 @@ class _CompanionsTabState extends State<_CompanionsTab> {
           )
         else
           ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              16,
+              20,
+              90 + MediaQuery.paddingOf(context).bottom,
+            ),
             itemCount: trips!.length,
             itemBuilder: (context, index) {
               final trip = trips![index];
@@ -213,9 +223,9 @@ class _CompanionsTabState extends State<_CompanionsTab> {
           ),
 
         Positioned(
-          right: 16,
-          bottom: 16,
-          child: FloatingActionButton.extended(
+          right: 20,
+          bottom: 16 + MediaQuery.paddingOf(context).bottom,
+          child: GlassButton.icon(
             onPressed: _openCreate,
             icon: const Icon(Icons.add),
             label: const Text("Post a trip"),
@@ -229,35 +239,15 @@ class _CompanionsTabState extends State<_CompanionsTab> {
 /// Shared by both tabs - same visual language as the original
 /// destinations-only empty state, generalised to take its copy as
 /// parameters instead of being destination-specific.
-Widget _emptyState({
+Widget _emptyState(
+  BuildContext context, {
   required IconData icon,
   required String title,
   required String body,
 }) {
   return Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 60, color: Colors.grey.shade400),
-          const SizedBox(height: 14),
-          Text(
-            title,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.5,
-              color: Colors.grey.shade600,
-            ),
-          ),
-        ],
-      ),
+    child: SingleChildScrollView(
+      child: GlassEmpty(icon: icon, title: title, body: body),
     ),
   );
 }

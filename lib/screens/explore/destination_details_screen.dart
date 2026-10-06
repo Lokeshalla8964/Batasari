@@ -8,7 +8,7 @@ import '../../widgets/going_there_section.dart';
 import '../nearby/live_nearby_screen.dart';
 import '../../widgets/network_photo.dart';
 import '../planner/plan_trip_screen.dart';
-import '../../theme/app_theme.dart';
+import '../../widgets/glass/glass.dart';
 
 /// Full page for one destination.
 ///
@@ -55,8 +55,6 @@ class DestinationDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
-
       body: CustomScrollView(
         slivers: [
           // ======================================================
@@ -65,8 +63,7 @@ class DestinationDetailsScreen extends StatelessWidget {
           SliverAppBar(
             expandedHeight: 270,
             pinned: true,
-            backgroundColor: Colors.white,
-            surfaceTintColor: Colors.white,
+            backgroundColor: context.glass.groundSolid.withValues(alpha: 0.94),
             flexibleSpace: FlexibleSpaceBar(
               background: PhotoGallery(
                 photos: destination.galleryImages,
@@ -91,10 +88,9 @@ class DestinationDetailsScreen extends StatelessWidget {
                       Expanded(
                         child: Text(
                           destination.name,
-                          style: const TextStyle(
-                            fontSize: 25,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF172033),
+                          style: GlassTheme.heading(
+                            26,
+                            color: context.glass.ink,
                           ),
                         ),
                       ),
@@ -110,21 +106,19 @@ class DestinationDetailsScreen extends StatelessWidget {
                     spacing: 7,
                     runSpacing: 7,
                     children: destination.categories.map((c) {
-                      return Container(
+                      return GlassPill(
+                        fill: context.glass.skyWash,
+                        borderColor: context.glass.sky.withValues(alpha: 0.25),
                         padding: const EdgeInsets.symmetric(
                           horizontal: 11,
                           vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryWash,
-                          borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
                           c,
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
-                            color: AppTheme.primary,
+                            color: context.glass.sky,
                           ),
                         ),
                       );
@@ -136,29 +130,33 @@ class DestinationDetailsScreen extends StatelessWidget {
                   // ================================================
                   // FACTS
                   // ================================================
-                  Container(
+                  GlassSurface(
+                    radius: 24,
+                    soft: true,
                     padding: const EdgeInsets.symmetric(vertical: 16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.grey.shade200),
-                    ),
                     child: Row(
                       children: [
-                        _fact(Icons.schedule, "Duration", destination.duration),
-                        _divider(),
+                        _fact(
+                          context,
+                          Icons.schedule,
+                          "Duration",
+                          destination.duration,
+                        ),
+                        _divider(context),
                         // From the traveller; left out until their
                         // location is known rather than showing the
                         // distance from Hyderabad to everyone.
                         if (destination.kmFromYou case final km?) ...[
                           _fact(
+                            context,
                             Icons.location_on_outlined,
                             "From you",
                             km < 10 ? "Under 10 km" : "$km km",
                           ),
-                          _divider(),
+                          _divider(context),
                         ],
                         _fact(
+                          context,
                           Icons.account_balance_wallet_outlined,
                           "Budget",
                           destination.budget,
@@ -172,9 +170,9 @@ class DestinationDetailsScreen extends StatelessWidget {
                   // ================================================
                   // ABOUT
                   // ================================================
-                  const Text(
+                  Text(
                     "About",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                    style: GlassTheme.heading(21, color: context.glass.ink),
                   ),
 
                   const SizedBox(height: 8),
@@ -186,28 +184,19 @@ class DestinationDetailsScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13.5,
                       height: 1.6,
-                      color: Colors.grey.shade700,
+                      color: context.glass.ink2,
                     ),
                   ),
 
                   const SizedBox(height: 14),
 
-                  SizedBox(
-                    width: double.infinity,
-                    height: 46,
-                    child: OutlinedButton.icon(
-                      onPressed: () => _openMap(context),
-                      icon: const Icon(Icons.map_outlined, size: 19),
-                      label: const Text(
-                        "View on Google Maps",
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                      ),
-                    ),
+                  GlassButton.icon(
+                    onPressed: () => _openMap(context),
+                    tone: GlassTone.quiet,
+                    expand: true,
+                    height: 50,
+                    icon: const Icon(Icons.map_outlined, size: 19),
+                    label: const Text("View on Google Maps"),
                   ),
 
                   // ================================================
@@ -228,11 +217,11 @@ class DestinationDetailsScreen extends StatelessWidget {
 
                     Row(
                       children: [
-                        const Text(
+                        Text(
                           "Places to visit",
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
+                          style: GlassTheme.heading(
+                            21,
+                            color: context.glass.ink,
                           ),
                         ),
 
@@ -244,7 +233,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: AppTheme.primaryWash,
+                            color: context.glass.chip,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -252,7 +241,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
-                              color: AppTheme.primary,
+                              color: context.glass.sky,
                             ),
                           ),
                         ),
@@ -274,7 +263,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                   if (coordinatesFor(destination.name) != null) ...[
                     const SizedBox(height: 10),
 
-                    OutlinedButton.icon(
+                    GlassButton.icon(
                       onPressed: () {
                         final c = coordinatesFor(destination.name)!;
 
@@ -289,15 +278,13 @@ class DestinationDetailsScreen extends StatelessWidget {
                           ),
                         );
                       },
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                      ),
+                      tone: GlassTone.quiet,
+                      expand: true,
+                      height: 50,
                       icon: const Icon(Icons.map_outlined),
                       label: const Text(
                         "More places, food, stays & hospitals nearby",
+                        textAlign: TextAlign.center,
                       ),
                     ),
                   ],
@@ -307,28 +294,11 @@ class DestinationDetailsScreen extends StatelessWidget {
                   // ================================================
                   // PLAN
                   // ================================================
-                  SizedBox(
-                    width: double.infinity,
-                    height: 54,
-                    child: ElevatedButton.icon(
-                      onPressed: () => _planTrip(context),
-                      icon: const Icon(Icons.map),
-                      label: const Text(
-                        "Plan a trip here",
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
-                    ),
+                  GlassButton.icon(
+                    onPressed: () => _planTrip(context),
+                    expand: true,
+                    icon: const Icon(Icons.map),
+                    label: const Text("Plan a trip here"),
                   ),
                 ],
               ),
@@ -343,17 +313,22 @@ class DestinationDetailsScreen extends StatelessWidget {
   // PIECES
   // ============================================================
 
-  Widget _fact(IconData icon, String label, String value) {
+  Widget _fact(
+    BuildContext context,
+    IconData icon,
+    String label,
+    String value,
+  ) {
     return Expanded(
       child: Column(
         children: [
-          Icon(icon, size: 19, color: AppTheme.primary),
+          Icon(icon, size: 19, color: context.glass.sky),
 
           const SizedBox(height: 6),
 
           Text(
             label,
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 11, color: context.glass.ink2),
           ),
 
           const SizedBox(height: 3),
@@ -368,86 +343,86 @@ class DestinationDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _divider() {
-    return Container(height: 42, width: 1, color: Colors.grey.shade200);
+  Widget _divider(BuildContext context) {
+    return Container(height: 42, width: 1, color: context.glass.line);
   }
 
   Widget _placeRow(BuildContext context, NearbyPlace place) {
-    return Container(
+    return GlassSurface(
       margin: const EdgeInsets.only(bottom: 11),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Row(
-        children: [
-          NetworkPhoto(
-            url: place.coverImage,
-            height: 92,
-            width: 92,
-            radius: 0,
-            fallbackIcon: place.icon,
-          ),
+      radius: 22,
+      soft: true,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: Row(
+          children: [
+            NetworkPhoto(
+              url: place.coverImage,
+              height: 92,
+              width: 92,
+              radius: 0,
+              fallbackIcon: place.icon,
+            ),
 
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    place.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      place.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: GlassTheme.heading(17, color: context.glass.ink),
                     ),
-                  ),
 
-                  const SizedBox(height: 4),
+                    const SizedBox(height: 4),
 
-                  Text(
-                    "${place.type} · ${place.distance}",
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: Colors.grey.shade600,
+                    Text(
+                      "${place.type} · ${place.distance}",
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: context.glass.ink2,
+                      ),
                     ),
-                  ),
 
-                  const SizedBox(height: 6),
+                    const SizedBox(height: 6),
 
-                  Text(
-                    place.isPaid
-                        ? (place.price != null
-                              ? "₹${place.price} per person"
-                              : "Entry fee applies")
-                        : "Free entry",
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: place.isPaid
-                          ? Colors.orange.shade800
-                          : Colors.green.shade700,
+                    Text(
+                      place.isPaid
+                          ? (place.price != null
+                                ? "₹${place.price} per person"
+                                : "Entry fee applies")
+                          : "Free entry",
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: place.isPaid
+                            ? context.glass.orange
+                            : context.glass.success,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
 
-          IconButton(
-            tooltip: "Open in Maps",
-            onPressed: () => _openMap(
-              context,
-              place: place.address.isNotEmpty ? place.address : place.name,
+            IconButton(
+              tooltip: "Open in Maps",
+              onPressed: () => _openMap(
+                context,
+                place: place.address.isNotEmpty ? place.address : place.name,
+              ),
+              icon: Icon(
+                Icons.map_outlined,
+                size: 20,
+                color: context.glass.sky,
+              ),
             ),
-            icon: Icon(Icons.map_outlined, size: 20, color: AppTheme.primary),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
