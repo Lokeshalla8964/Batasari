@@ -1119,10 +1119,11 @@ class _RevealContactState extends State<_RevealContact> {
       final phone = contact!.posterPhone?.trim() ?? "";
 
       // Used to show nothing at all here: the button vanished and no
-      // number appeared, which looked broken.
+      // number appeared, which looked broken. Only a number proven by an
+      // SMS code is ever shared (get_accepted_companion_contact).
       if (phone.isEmpty) {
         return Text(
-          "${_name[0].toUpperCase()}${_name.substring(1)} hasn't added a "
+          "${_name[0].toUpperCase()}${_name.substring(1)} has no verified "
           "phone number. Use Message to talk in the app.",
           style: TextStyle(fontSize: 13, color: context.glass.ink2),
         );

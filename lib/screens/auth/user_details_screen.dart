@@ -41,6 +41,10 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
 
   DateTime? dateOfBirth;
 
+  /// Already saved: it can't be changed from the app any more (the
+  /// database refuses), so it shows without a date picker.
+  bool dateOfBirthSaved = false;
+
   bool isSaving = false;
   String? error;
 
@@ -63,7 +67,9 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
       if (nameController.text.isEmpty) nameController.text = text("full_name");
       if (cityController.text.isEmpty) cityController.text = text("home_city");
       if (phoneController.text.isEmpty) phoneController.text = text("phone");
-      dateOfBirth ??= DateTime.tryParse(text("date_of_birth"));
+      final saved = DateTime.tryParse(text("date_of_birth"));
+      dateOfBirth ??= saved;
+      dateOfBirthSaved = saved != null;
     });
   }
 
@@ -216,14 +222,16 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
               const SizedBox(height: 14),
 
               InkWell(
-                onTap: _pickDateOfBirth,
+                onTap: dateOfBirthSaved ? null : _pickDateOfBirth,
                 borderRadius: BorderRadius.circular(14),
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: "Date of birth",
-                    helperText:
-                        "You must be 18 or older. Only your age is shown "
-                        "to others, never the date.",
+                    helperText: dateOfBirthSaved
+                        ? "Saved - it can't be changed. Ask support if "
+                              "it's wrong. Only your age is shown to others."
+                        : "You must be 18 or older. Only your age is shown "
+                              "to others, never the date.",
                     helperMaxLines: 2,
                     prefixIcon: const Icon(Icons.cake_outlined),
                     filled: true,
