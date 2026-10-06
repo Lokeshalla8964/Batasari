@@ -25,6 +25,7 @@ import '../transport/transport_selection_screen.dart';
 import 'plan_share_sheet.dart';
 import 'plan_widgets.dart';
 import '../../widgets/glass/glass.dart';
+import '../../services/verified_gate.dart';
 
 /// Plan a trip: where, when, who - and what it will cost.
 ///
@@ -1824,7 +1825,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     );
   }
 
-  void _postTrip() {
+  Future<void> _postTrip() async {
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
     final est = _estimate;
     final travel = _way == null ? 0.0 : (est.wayPerPerson(_way!) ?? 0);
     final stay = (_stay == null || est.nights == 0)

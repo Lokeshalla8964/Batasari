@@ -6,6 +6,7 @@ import '../screens/explore/create_companion_trip_screen.dart';
 import '../services/companion_trip_service.dart';
 import 'companion_trip_card.dart';
 import 'glass/glass.dart';
+import '../services/verified_gate.dart';
 
 /// "Who's going to Tirupati" - on every destination's page.
 ///
@@ -65,6 +66,8 @@ class _GoingThereSectionState extends State<GoingThereSection> {
   }
 
   Future<void> _post() async {
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
     await Navigator.push(
       context,
       MaterialPageRoute(

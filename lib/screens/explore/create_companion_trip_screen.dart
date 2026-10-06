@@ -8,6 +8,7 @@ import '../../widgets/place_search_field.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/count_picker.dart';
 import '../../widgets/glass/glass.dart';
+import '../../services/verified_gate.dart';
 
 /// Posting a "join me" trip, or editing one you already posted.
 ///
@@ -357,6 +358,15 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
     setState(() => isSaving = false);
 
     if (!ok) {
+      if (!isEditing &&
+          await VerifiedGate.handleConnectError(
+            context,
+            CompanionTripService.lastError,
+          )) {
+        return;
+      }
+      if (!mounted) return;
+
       setState(
         () => error = isEditing
             ? "Could not save your changes. Please try again."

@@ -12,6 +12,7 @@ import 'services/nearby_service.dart';
 import 'services/supabase_config.dart';
 import 'theme/glass_theme.dart';
 import 'theme/theme_choice.dart';
+import 'services/verified_gate.dart';
 import 'widgets/support_chat_bubble.dart';
 import 'widgets/glass/aurora_background.dart';
 import 'widgets/web_layout.dart';
@@ -53,6 +54,13 @@ Future<void> main() async {
 
   // Light, dark or the same as the phone, as picked in Settings.
   await ThemeChoice.load();
+
+  // Verified to connect: follows sign-in, resume and "You're verified".
+  try {
+    VerifiedGate.start();
+  } catch (e) {
+    debugPrint("VerifiedGate.start: $e");
+  }
 
   runApp(const Batasari());
 }

@@ -8,6 +8,7 @@ import '../groups/create_group_screen.dart';
 import '../groups/squad_chat_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../../widgets/glass/glass.dart';
+import '../../services/verified_gate.dart';
 
 /// Every conversation the traveller is part of.
 ///
@@ -99,6 +100,8 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Future<void> _create() async {
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
     await Navigator.push(
       context,
       MaterialPageRoute(builder: (_) => const CreateGroupScreen()),
@@ -108,6 +111,8 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Future<void> _joinWithCode() async {
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
     final id = await JoinSquadSheet.show(context);
 
     if (id == null || !mounted) return;
@@ -123,12 +128,17 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Future<void> _joinOpen(Squad squad) async {
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
     try {
       await SquadService.joinOpen(squad.id);
       await _load();
 
       if (mounted) _open(squad);
     } on PostgrestException catch (e) {
+      if (!mounted || await VerifiedGate.handleConnectError(context, e)) {
+        return;
+      }
       _snack(e.message);
     } catch (_) {
       _snack("Could not join. Try again.");

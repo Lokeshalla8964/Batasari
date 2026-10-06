@@ -25,6 +25,7 @@ import 'get_verified_screen.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/batasari_id.dart';
 import '../../widgets/glass/glass.dart';
+import '../../services/verified_gate.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -153,6 +154,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       languages = value("languages");
       travelInterests = value("travel_interests");
       isVerified = row?["is_verified"] == true;
+      VerifiedGate.noteProfile(row);
       premium = status;
       _trips = trips;
       isLoading = false;

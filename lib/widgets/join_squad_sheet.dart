@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/squad_service.dart';
 import 'glass/glass.dart';
+import '../services/verified_gate.dart';
 
 /// Enter a friend's invite code and land in their squad.
 ///
@@ -57,6 +58,13 @@ class _JoinSquadSheetState extends State<JoinSquadSheet> {
 
       if (mounted) Navigator.pop(context, id);
     } on PostgrestException catch (e) {
+      if (!mounted) return;
+      if (await VerifiedGate.handleConnectError(context, e)) {
+        if (mounted) setState(() => _joining = false);
+        return;
+      }
+      if (!mounted) return;
+
       // The database's own wording is written for people: "That invite
       // code does not match a group.", "This group is full (10 of 10
       // members)." Showing it beats a generic failure.

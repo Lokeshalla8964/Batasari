@@ -11,6 +11,7 @@ import '../groups/squad_chat_screen.dart';
 import '../memes/create_post_screen.dart';
 import '../planner/plan_trip_screen.dart';
 import '../../widgets/glass/glass.dart';
+import '../../services/verified_gate.dart';
 
 /// The Create tab: every way to start something in Batasari.
 ///
@@ -23,6 +24,10 @@ class CreateHubScreen extends StatelessWidget {
   const CreateHubScreen({super.key});
 
   Future<void> _joinWithCode(BuildContext context) async {
+    if (!await VerifiedGate.ensureVerified(context) || !context.mounted) {
+      return;
+    }
+
     final id = await JoinSquadSheet.show(context);
 
     if (id == null || !context.mounted) return;
@@ -36,6 +41,16 @@ class CreateHubScreen extends StatelessWidget {
 
   void _push(BuildContext context, Widget screen) {
     Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
+  }
+
+  /// Posting a trip, ride or day plan and starting a squad need the
+  /// Verified tick; planning and sharing a moment don't.
+  Future<void> _pushVerified(BuildContext context, Widget screen) async {
+    if (!await VerifiedGate.ensureVerified(context) || !context.mounted) {
+      return;
+    }
+
+    _push(context, screen);
   }
 
   @override
@@ -79,7 +94,7 @@ class CreateHubScreen extends StatelessWidget {
                 body:
                     "Going somewhere? Post it and let travellers heading the "
                     "same way ask to join. Accept them and you're a squad.",
-                onTap: () => _push(
+                onTap: () => _pushVerified(
                   context,
                   const CreateCompanionTripScreen(category: "Weekend Trips"),
                 ),
@@ -91,7 +106,7 @@ class CreateHubScreen extends StatelessWidget {
             Rise(
               index: 2,
               child: _DayPlanCard(
-                onTap: () => _push(
+                onTap: () => _pushVerified(
                   context,
                   const CreateCompanionTripScreen(
                     category: CompanionTrip.cityPlansCategory,
@@ -113,7 +128,8 @@ class CreateHubScreen extends StatelessWidget {
                         icon: Icons.groups,
                         title: "Start a squad",
                         body: "For friends you already travel with",
-                        onTap: () => _push(context, const CreateGroupScreen()),
+                        onTap: () =>
+                            _pushVerified(context, const CreateGroupScreen()),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -122,7 +138,7 @@ class CreateHubScreen extends StatelessWidget {
                         icon: Icons.two_wheeler,
                         title: "Post a ride",
                         body: "Find riders for a weekend run",
-                        onTap: () => _push(
+                        onTap: () => _pushVerified(
                           context,
                           const CreateCompanionTripScreen(
                             category: kBikeRidesCategory,

@@ -25,7 +25,11 @@ void updatesCallbackDispatcher() {
       // Already initialised - the task ran in the app's own process.
     }
 
-    await UpdateNotifier.checkNow();
+    if (task == UpdateNotifier.verifyReminderTask) {
+      await UpdateNotifier.remindToVerify();
+    } else {
+      await UpdateNotifier.checkNow();
+    }
     return true;
   });
 }
@@ -49,7 +53,12 @@ class UpdateNotifier {
       FlutterLocalNotificationsPlugin();
 
   static bool _ready = false;
+  static bool _workReady = false;
   static Timer? _timer;
+
+  /// Told when a verification update comes in, so the app can drop its
+  /// Verified-tick reminders straight away (VerifiedGate sets this).
+  static VoidCallback? onVerificationNews;
 
   static const String _sinceKey = "batasari.updates.since";
   static const String _seenKey = "batasari.updates.seen";
@@ -89,7 +98,7 @@ class UpdateNotifier {
           >()
           ?.requestNotificationsPermission();
 
-      await Workmanager().initialize(updatesCallbackDispatcher);
+      await _ensureWork();
       await Workmanager().registerPeriodicTask(
         _taskName,
         _taskName,
@@ -116,11 +125,107 @@ class UpdateNotifier {
 
     try {
       await Workmanager().cancelByUniqueName(_taskName);
+      await Workmanager().cancelByUniqueName(verifyReminderTask);
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_sinceKey);
       await prefs.remove(_seenKey);
     } catch (e) {
       debugPrint("UpdateNotifier.stop: $e");
+    }
+  }
+
+  static Future<void> _ensureWork() async {
+    if (_workReady) return;
+    await Workmanager().initialize(updatesCallbackDispatcher);
+    _workReady = true;
+  }
+
+  // ---------------------------------------------- Verified-tick reminder
+
+  static const String verifyReminderTask = "batasari-verify-reminder";
+
+  static String _verifyReminderKey(String userId) =>
+      "batasari.verify_reminder.$userId";
+
+  /// One reminder, 24 hours after sign-up, for someone still without
+  /// the Verified tick. Set up once per account on this phone and never
+  /// again; cancelled as soon as the tick arrives. An account older than
+  /// a day gets it 24 hours from now instead, so it still gets its one.
+  static Future<void> scheduleVerifyReminder({
+    required String userId,
+    DateTime? signedUpAt,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final key = _verifyReminderKey(userId);
+
+      if (prefs.containsKey(key)) return;
+
+      await _ensureWork();
+      await Workmanager().registerOneOffTask(
+        verifyReminderTask,
+        verifyReminderTask,
+        initialDelay: verifyReminderDelay(signedUpAt, DateTime.now()),
+        constraints: Constraints(networkType: NetworkType.connected),
+        existingWorkPolicy: ExistingWorkPolicy.keep,
+      );
+
+      await prefs.setString(key, "scheduled");
+    } catch (e) {
+      debugPrint("UpdateNotifier.scheduleVerifyReminder: $e");
+    }
+  }
+
+  /// How long until the reminder: 24 hours after sign-up, or 24 hours
+  /// from [now] for an account that is already older than a day.
+  @visibleForTesting
+  static Duration verifyReminderDelay(DateTime? signedUpAt, DateTime now) {
+    final due = (signedUpAt ?? now).add(const Duration(hours: 24));
+
+    return due.isAfter(now) ? due.difference(now) : const Duration(hours: 24);
+  }
+
+  static Future<void> cancelVerifyReminder() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+    try {
+      await Workmanager().cancelByUniqueName(verifyReminderTask);
+    } catch (e) {
+      debugPrint("UpdateNotifier.cancelVerifyReminder: $e");
+    }
+  }
+
+  /// When the reminder is due (in the background): shown only if the
+  /// person still has no tick.
+  static Future<void> remindToVerify() async {
+    try {
+      final client = Supabase.instance.client;
+      final me = client.auth.currentUser?.id;
+
+      if (me == null) return;
+
+      final row = await client
+          .from("profiles")
+          .select("is_verified")
+          .eq("id", me)
+          .maybeSingle();
+
+      if (row == null || row["is_verified"] == true) return;
+
+      await _init();
+
+      await _plugin.show(
+        id: "verify-reminder".hashCode & 0x7fffffff,
+        title: "Get the Verified tick to connect",
+        body:
+            "Only verified travellers can join trips, post trips and chat. "
+            "It takes a minute.",
+        notificationDetails: const NotificationDetails(android: _android),
+      );
+    } catch (e) {
+      debugPrint("UpdateNotifier.remindToVerify: $e");
     }
   }
 
@@ -154,6 +259,10 @@ class UpdateNotifier {
       final serverNow = data["now"]?.toString();
       final events = (data["events"] as List? ?? const []).whereType<Map>();
       final seen = prefs.getStringList(_seenKey) ?? <String>[];
+
+      if (events.any((e) => e["kind"] == "verification")) {
+        onVerificationNews?.call();
+      }
 
       if (since != null) {
         for (final e in events) {

@@ -33,6 +33,7 @@ import '../../data/india_places.dart';
 import '../../widgets/place_discovery.dart';
 import '../../widgets/famous_places.dart';
 import '../../services/user_location.dart';
+import '../../widgets/verify_banner.dart';
 
 class HomePage extends StatefulWidget {
   /// Switches the shell to the Explore tab. Pushing ExploreScreen as a
@@ -438,6 +439,8 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
+
+          const VerifyBanner(margin: EdgeInsets.only(top: 12)),
         ],
       ),
     );

@@ -14,6 +14,7 @@ import '../services/launch_service.dart';
 import '../services/user_location.dart';
 import 'network_photo.dart';
 import 'glass/glass.dart';
+import '../services/verified_gate.dart';
 
 /// Shown under every list of famous places: the photos are other
 /// people's work, credited as their licences ask.
@@ -1191,13 +1192,19 @@ class _FamousPlaceSheet extends StatelessWidget {
                         child: _SheetButton(
                           icon: Icons.group_add_outlined,
                           label: "Find people going",
-                          onTap: () => _then(
-                            context,
-                            CreateCompanionTripScreen(
-                              category: "Weekend Trips",
-                              initialDestination: place.name,
-                            ),
-                          ),
+                          onTap: () async {
+                            if (!await VerifiedGate.ensureVerified(context) ||
+                                !context.mounted) {
+                              return;
+                            }
+                            _then(
+                              context,
+                              CreateCompanionTripScreen(
+                                category: "Weekend Trips",
+                                initialDestination: place.name,
+                              ),
+                            );
+                          },
                         ),
                       ),
                       const SizedBox(width: 10),

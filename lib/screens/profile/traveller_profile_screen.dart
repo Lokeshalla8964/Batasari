@@ -13,6 +13,7 @@ import '../../widgets/traveller_about.dart';
 import '../explore/companion_trip_detail_screen.dart';
 import '../groups/squad_chat_screen.dart';
 import '../../widgets/glass/glass.dart';
+import '../../services/verified_gate.dart';
 
 /// Another traveller's profile, opened from a Connect search: who they
 /// are, their open trips, and a way to message - or block, or report.
@@ -59,6 +60,8 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
   Future<void> _message() async {
     if (AuthService.user == null) return;
 
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
     final allowed = await PremiumGate.require(
       context,
       feature: "private messages",
@@ -79,9 +82,13 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
       setState(() => _opening = false);
 
       if (direct != null) await SquadChatScreen.open(context, direct);
-    } catch (_) {
+    } catch (e) {
       if (!mounted) return;
       setState(() => _opening = false);
+
+      if (await VerifiedGate.handleConnectError(context, e) || !mounted) {
+        return;
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text("Could not open a conversation.")),

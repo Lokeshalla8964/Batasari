@@ -10,6 +10,7 @@ import '../premium/premium_upsell_dialog.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/count_picker.dart';
 import '../../widgets/glass/glass.dart';
+import '../../services/verified_gate.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   const CreateGroupScreen({
@@ -480,6 +481,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
       if (!mounted) return;
 
       setState(() => saving = false);
+
+      if (await VerifiedGate.handleConnectError(context, e) || !mounted) {
+        return;
+      }
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not create the squad: ${e.message}')),

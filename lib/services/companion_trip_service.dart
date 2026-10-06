@@ -18,6 +18,12 @@ class CompanionTripService {
   static SupabaseClient get _client => Supabase.instance.client;
 
   static const String _tripsTable = "companion_trips";
+
+  /// The error behind the last failed [create], [requestToJoin] or
+  /// [respond], which return null or false rather than throwing - so a
+  /// screen can still hand a Verified-to-connect refusal to
+  /// VerifiedGate.handleConnectError.
+  static Object? lastError;
   static const String _requestsTable = "companion_trip_requests";
 
   // ============================================================
@@ -80,6 +86,8 @@ class CompanionTripService {
       return null;
     }
 
+    lastError = null;
+
     try {
       final row = await _client
           .from(_tripsTable)
@@ -102,7 +110,8 @@ class CompanionTripService {
           .single();
 
       return row["id"]?.toString();
-    } catch (_) {
+    } catch (e) {
+      lastError = e;
       return null;
     }
   }
@@ -458,6 +467,8 @@ class CompanionTripService {
       return "Sign in to ask to join a trip.";
     }
 
+    lastError = null;
+
     try {
       await _client.from(_requestsTable).insert({
         "trip_id": tripId,
@@ -466,6 +477,8 @@ class CompanionTripService {
 
       return null;
     } on PostgrestException catch (e) {
+      lastError = e;
+
       if (e.code == "23505") {
         return "You've already asked to join this trip.";
       }
@@ -555,6 +568,8 @@ class CompanionTripService {
     required String requestId,
     required bool accept,
   }) async {
+    lastError = null;
+
     try {
       await _client.rpc(
         "respond_to_companion_request",
@@ -562,7 +577,8 @@ class CompanionTripService {
       );
 
       return true;
-    } catch (_) {
+    } catch (e) {
+      lastError = e;
       return false;
     }
   }
