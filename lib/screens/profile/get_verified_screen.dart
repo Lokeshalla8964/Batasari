@@ -39,8 +39,8 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
   String? _gender;
 
   static const List<(String, String)> _genders = [
-    ("woman", "Woman"),
-    ("man", "Man"),
+    ("woman", "Female"),
+    ("man", "Male"),
     ("unspecified", "Prefer not to say"),
   ];
 
