@@ -14,6 +14,7 @@ import '../../widgets/web_layout.dart';
 import '../../theme/app_theme.dart';
 import '../../services/update_notifier.dart';
 import '../auth/user_details_screen.dart';
+import '../../services/premium_link.dart';
 
 class HomeScreen extends StatefulWidget {
   /// True only when this screen was just reached via a fresh
@@ -53,7 +54,12 @@ class _HomeScreenState extends State<HomeScreen> {
     // messages. Android only; see UpdateNotifier.
     if (AuthService.isSignedIn) UpdateNotifier.start();
 
-    if (widget.justLoggedIn) {
+    if (PremiumLink.isPending) {
+      // Sent here by the Android app's Premium button: straight to it.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => PremiumLink.resume(context),
+      );
+    } else if (widget.justLoggedIn) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _maybeShowPremiumUpsell(),
       );

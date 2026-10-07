@@ -12,6 +12,7 @@ import 'services/verified_gate.dart';
 import 'theme/app_theme.dart';
 import 'widgets/support_chat_bubble.dart';
 import 'widgets/web_layout.dart';
+import 'services/premium_link.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -19,6 +20,9 @@ Future<void> main() async {
   // Before runApp: the strategy decides how the first URL is read, so
   // setting it afterwards would mis-parse the path the app opened on.
   useCleanWebUrls();
+
+  // Opened from the Android app's Premium button to pay on the website.
+  PremiumLink.capture();
 
   // Wrapped: a failed init used to take the whole app down before
   // the first frame. The app still opens offline - it just cannot sign
