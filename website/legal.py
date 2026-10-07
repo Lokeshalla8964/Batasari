@@ -35,7 +35,8 @@ TERMS = [
      "split costs and stay safe. We don't organise trips, sell tickets or "
      "stays, or act as a travel agent. Who you meet or travel with is your "
      "own decision. We can't check everyone: the Verified tick means our team "
-     "checked an ID document - not that a person is safe or honest."),
+     "checked a selfie of the person holding a code from the app against "
+     "their profile photo - not that a person is safe or honest."),
 
     ("Bookings on other sites",
      "Book buttons open other websites and apps, such as IRCTC and bus, "
@@ -74,7 +75,18 @@ TERMS = [
      "run the app. Don't post anything illegal, hateful, sexual, violent or "
      "misleading, or anyone's photo or personal details without their "
      "permission. We can remove content that breaks these rules. You can "
-     "report or block anyone from the ⋮ menu."),
+     "report or block anyone from the ⋮ menu. Chats are monitored for "
+     "safety: if someone in a chat reports another member, our safety team "
+     "can read that chat to look into it."),
+
+    ("Places you share",
+     "A secret place you share is public: its name, your photo and words, "
+     "where it is, and your first name. Share only places anyone may visit - "
+     "never someone's home or private land - with a photo you took, mark any "
+     "risks such as deep water or steep edges, and leave out phone numbers "
+     "and links. A place several people report is hidden until our team "
+     "looks, and we can remove any place. Visiting one is at your own risk: "
+     "check the conditions, go with others and respect local rules."),
 
     ("Not allowed",
      "Fraud and scams, including asking for money up front for a trip that "
@@ -124,22 +136,29 @@ PRIVACY = [
      "Your name, email address or phone number, and date of birth (to "
      "confirm you're 18 or older); your profile photo and anything else you "
      "add to your profile; the trips, posts, photos and messages you share; "
-     "your UPI ID if you add one for Split costs; an ID document if you ask "
-     "to be verified; your Premium payments (handled by Razorpay - we never "
+     "the secret places you share; your UPI ID if you add one for Split "
+     "costs; a selfie holding a code, and your gender (or that you'd rather "
+     "not say), if you ask to be verified; your Premium payments (handled by Razorpay - we never "
      "see your card or UPI PIN); and any feedback or support messages you "
      "send."),
 
     ("Location",
      "With your permission, Batasari uses your location to show places near "
      "you, and shares it with a squad only when you choose to share it in "
-     "that squad's chat."),
+     "that squad's chat. A secret place you share shows where that place is; "
+     "others see it two hours after you share it, so nobody can tell you are "
+     "there at that moment."),
 
     ("How we use it",
      "To run Batasari: to show your profile and trips to other travellers, "
      "connect you with people going your way, keep the community safe, "
      "answer support requests, and improve the app. Only your age is shown "
-     "to others, never your date of birth. Verification documents are seen "
-     "only by our team."),
+     "to others, never your date of birth. A verification selfie is seen "
+     "only by our team and deleted as soon as they have decided. Your gender "
+     "is only used for women-only and men-only trips and isn't shown on your "
+     "profile. Chats are private to the people in them; if someone in a chat "
+     "reports another member, our safety team can read that chat for 90 days "
+     "to look into the report, and every such review is recorded."),
 
     ("Who we share it with",
      "Batasari does not sell your personal information. It is shared only "
