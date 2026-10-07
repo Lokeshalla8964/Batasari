@@ -364,8 +364,8 @@ void main() {
       await t.pumpAndSettle();
 
       expect(find.text("Your gender"), findsOneWidget);
-      expect(find.text("Woman"), findsOneWidget);
-      expect(find.text("Man"), findsOneWidget);
+      expect(find.text("Female"), findsOneWidget);
+      expect(find.text("Male"), findsOneWidget);
       expect(find.text("Prefer not to say"), findsOneWidget);
       expect(
         find.text(
