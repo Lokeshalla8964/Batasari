@@ -41,13 +41,14 @@ SAFETY FIRST, ALWAYS FREE
 • Call 112 in one tap, emergency contacts and Safe mode
 • Clear scam warnings before you meet anyone new
 • Get the Verified tick with a selfie – no ID documents needed
+• Only travellers with the Verified tick can join trips, post trips and chat
 • Block or report anyone
 • Your phone number is only shared after both of you agree
 
 HELP WHEN YOU NEED IT
 • Ask Dari, the in-app assistant, any time – and raise a support ticket for anything it can't solve
 
-Batasari is free. Premium adds one-to-one messages, unlimited join requests, bigger squads and faster support.
+Batasari is free to use.
 
 **App category:** Travel & Local
 **Tags:** Travel, Social, Trip planner
@@ -58,7 +59,7 @@ Batasari is free. Premium adds one-to-one messages, unlimited join requests, big
 **Graphics**
 - App icon: `icon-512.png`
 - Feature graphic: `feature-graphic.png`
-- Phone screenshots: `screenshot-1.png` … `screenshot-8.png` (in that order)
+- Phone screenshots: `screenshot-1.png` … `screenshot-8.png` (in that order). 1–3 were replaced on 7 Oct 2026 with the current app (Home, Create, Plan a trip); the old ones showed "Places to go" and "Compare trip costs", which no longer exist
 
 ## App content (Policy section)
 
@@ -67,7 +68,8 @@ Batasari is free. Premium adds one-to-one messages, unlimited join requests, big
 **App access:** Some features need sign-in. Sign-in is by an emailed code, which reviewers can't receive, so give them the reviewer account:
 - Username: reviewer@batasariapp.com
 - Password: (the reviewer password – not written here; ask Claude where it's kept)
-- Note for reviewers: "On the sign-in screen, tap 'Have a password? Sign in' and enter these details."
+- Note for reviewers: "On the sign-in screen, tap 'Have a password? Sign in' and enter these details. This account has the Verified tick, so you can join trips and use chat. Accounts without the tick can only browse."
+- The account was given the Verified tick on 7 Oct 2026 (needed since Verified to connect).
 
 **Ads:** No, the app does not contain ads.
 
@@ -115,7 +117,5 @@ Not collected: card or bank details (entered only on Razorpay's own page), conta
 
 ## Before going live – decisions for you
 
-1. **Premium and Google Play Billing.** Google's policy is that digital features sold inside an Android app are paid through Google Play Billing, unless the developer enrols in Google's alternative-billing programme for India. Batasari's Premium is paid by Razorpay. Choose one before submitting:
-   - (a) Enrol in "alternative billing" for users in India in Play Console, and keep Razorpay; or
-   - (b) Hide the Premium purchase in the Android app for now (Premium bought on the website still works in the app).
+1. **Premium and Google Play Billing - decided 7 Oct 2026: (b).** The Android app doesn't sell Premium: no pay button and no link to pay elsewhere (lib/services/premium_link.dart). Premium bought on the website works in the app. To sell inside the app later: enrol in Google's alternative billing for India (Razorpay next to Google Play Billing) or use Google Play Billing.
 2. **Closed testing:** new personal developer accounts must run a closed test with at least 12 testers for 14 days before they can publish to everyone.
