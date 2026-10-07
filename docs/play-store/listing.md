@@ -58,7 +58,7 @@ Batasari is free to use.
 
 **Graphics**
 - App icon: `icon-512.png`
-- Feature graphic: `feature-graphic.png`
+- Feature graphic: `feature-graphic.png` (its phone shows the current Home screen since 7 Oct 2026; the old one showed "Places to go")
 - Phone screenshots: `screenshot-1.png` … `screenshot-8.png` (in that order). 1–3 were replaced on 7 Oct 2026 with the current app (Home, Create, Plan a trip); the old ones showed "Places to go" and "Compare trip costs", which no longer exist
 
 ## App content (Policy section)
@@ -77,8 +77,8 @@ Batasari is free to use.
 
 **Content rating (IARC questionnaire):** Category "Social or communication". Answer honestly:
 - Users can interact / exchange messages: Yes
-- Users can share their location with other users: No (location is only used to show places near you)
-- Digital purchases: Yes (Premium)
+- Users can share their location with other users: Yes ("Share my location" in a squad chat)
+- Digital purchases: No (the Android app doesn't sell Premium)
 - Violence, sexual content, profanity, drugs, gambling: No
 
 **News app:** No. **Government app:** No. **Health app:** No. **Financial features:** No (Split costs only opens the user's UPI app; Batasari never holds money).
