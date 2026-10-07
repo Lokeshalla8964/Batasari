@@ -136,8 +136,9 @@ PRIVACY = [
      "Your name, email address or phone number, and date of birth (to "
      "confirm you're 18 or older); your profile photo and anything else you "
      "add to your profile; the trips, posts, photos and messages you share; "
-     "the secret places you share; your UPI ID if you add one for Split costs; a selfie holding a code "
-     "if you ask to be verified; your Premium payments (handled by Razorpay - we never "
+     "the secret places you share; your UPI ID if you add one for Split costs; a selfie holding a code, "
+     "and your gender (or that you'd rather not say), if you ask to be "
+     "verified; your Premium payments (handled by Razorpay - we never "
      "see your card or UPI PIN); and any feedback or support messages you "
      "send."),
 
@@ -156,7 +157,9 @@ PRIVACY = [
      "you by name (unless you turn that off in Privacy & Security) or by "
      "the Batasari ID on your profile, and see only your name, photo, home "
      "city and whether you are verified. A verification selfie is seen "
-     "only by our team and deleted as soon as they have decided. Chats are private to the people in them; if someone "
+     "only by our team and deleted as soon as they have decided. Your gender "
+     "is only used for women-only and men-only trips and isn't shown on your "
+     "profile. Chats are private to the people in them; if someone "
      "in a chat reports another member, our safety team can read that chat "
      "for 90 days to look into the report, and every such review is "
      "recorded."),
