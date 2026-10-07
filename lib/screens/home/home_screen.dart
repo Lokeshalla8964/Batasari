@@ -99,6 +99,9 @@ class _HomeScreenState extends State<HomeScreen> {
   static const Duration _upsellDelay = Duration(seconds: 45);
 
   Future<void> _maybeShowPremiumUpsell() async {
+    // The app doesn't sell Premium (see PremiumLink).
+    if (!PremiumLink.canBuyHere) return;
+
     if (await PremiumUpsellService.hasShown()) {
       return;
     }

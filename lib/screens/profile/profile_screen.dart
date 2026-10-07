@@ -26,6 +26,7 @@ import '../../widgets/sign_in_required.dart';
 import '../../widgets/batasari_id.dart';
 import '../../services/verified_gate.dart';
 import '../../services/premium_link.dart';
+import '../premium/premium_upsell_dialog.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -774,7 +775,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // =========================================================
 
   Future<void> _openPremium() async {
-    await PremiumLink.open(context);
+    if (PremiumLink.canBuyHere) {
+      await PremiumLink.open(context);
+    } else {
+      // The app doesn't sell Premium (see PremiumLink): what it includes.
+      await PremiumUpsellDialog.show(context);
+    }
 
     // A purchase on that screen should show here straight away.
     final status = await MembershipService.myStatus();

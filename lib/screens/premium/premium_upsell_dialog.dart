@@ -79,38 +79,52 @@ class PremiumUpsellDialog extends StatelessWidget {
 
             const SizedBox(height: 22),
 
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton(
-                onPressed: () {
-                  Navigator.pop(context);
+            // The app doesn't sell Premium (see PremiumLink).
+            if (!PremiumLink.canBuyHere)
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                  ),
+                  child: const Text("OK"),
+                ),
+              )
+            else ...[
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: () {
+                    Navigator.pop(context);
 
-                  PremiumLink.open(context);
-                },
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primary,
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(0, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    PremiumLink.open(context);
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.primary,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size(0, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    "See Premium",
+                    style: TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
-                child: const Text(
-                  "See Premium",
-                  style: TextStyle(fontWeight: FontWeight.w800),
+              ),
+
+              const SizedBox(height: 6),
+
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text("Maybe later"),
                 ),
               ),
-            ),
-
-            const SizedBox(height: 6),
-
-            SizedBox(
-              width: double.infinity,
-              child: TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text("Maybe later"),
-              ),
-            ),
+            ],
           ],
         ),
       ),
