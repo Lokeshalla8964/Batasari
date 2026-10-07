@@ -92,28 +92,29 @@ Batasari is free to use.
 
 **Does the app collect or share user data?** Yes.
 **Is all data encrypted in transit?** Yes.
-**Can users ask for their data to be deleted?** Yes.
+**Can users ask for their data to be deleted?** Yes - https://batasariapp.com/delete-account.html
+**Can users delete some data without deleting the account? (optional)** No - that page only covers the whole account.
 **Is any data shared with third parties?** No. (Razorpay processes payments and our support assistant is powered by an AI provider – both are service providers working for Batasari, which Play does not count as "sharing".)
 
-Data collected (all "Collected", not "Shared"; processed, not ephemeral unless noted):
+Data collected (all "Collected", not "Shared"; not processed ephemerally). Names are Play's:
 
-| Data type | Required? | Why |
+| Data type | Required? | Purposes |
 |---|---|---|
-| Name | Required | App functionality, account management |
-| Email address | Required | Account management (sign-in), communications (support replies) |
+| Name | Required | App functionality, Account management |
+| Email address | Required | App functionality, Account management, Developer communications |
+| User IDs | Required | App functionality, Account management |
 | Phone number | Optional | App functionality (shared with a trip partner only after both agree) |
-| User IDs | Required | App functionality, account management |
-| Other info: date of birth | Required | App functionality (confirms users are 18+; only age is shown) |
-| Other info (gender, home city, languages, occupation, bio) | Optional | App functionality (your profile) |
-| Precise location | Optional | App functionality (Nearby places) |
-| Approximate location | Optional | App functionality (places near you) |
-| Photos | Optional | App functionality (profile photo, posts, verification selfie) |
-| In-app messages | Optional | App functionality (squad and one-to-one chat) |
-| Other user-generated content (trips, posts, support tickets, app feedback) | Optional | App functionality, customer support, analytics (feedback) |
-| Purchase history | Optional | App functionality (Premium), account management |
-| Other financial info (UPI ID for Split costs) | Optional | App functionality |
+| Other info (date of birth - required; gender, home city, languages, occupation, bio) | Required | App functionality; Fraud prevention, security, and compliance (18+ check) |
+| Precise location | Optional | App functionality (Nearby places, location shared in a squad chat) |
+| Approximate location | Optional | App functionality |
+| Photos | Optional | App functionality; Fraud prevention, security, and compliance (verification selfie) |
+| Other in-app messages | Optional | App functionality; Fraud prevention, security, and compliance (reported chats) |
+| Other user-generated content (trips, posts, secret places, support tickets, app feedback) | Optional | App functionality, Analytics (app feedback) |
+| Other actions (likes, join requests) | Optional | App functionality |
+| Purchase history | Optional | App functionality (Premium), Account management |
+| Other financial info (UPI ID, Split costs expenses) | Optional | App functionality |
 
-Not collected: card or bank details (entered only on Razorpay's own page), contacts, calendar, health, web browsing, advertising ID, income, religion, caste.
+Not collected: card or bank details (entered only on Razorpay's own page), videos, audio, files, calendar, contacts (emergency contacts stay on the phone and texts go through the phone's own SMS app), health, web browsing, app interactions, crash logs, device or advertising IDs, income, religion, caste.
 
 ## Before going live – decisions for you
 
