@@ -5,7 +5,9 @@ Everything to paste into Play Console. Images are in this folder.
 ## Main store listing
 
 **App name** (30 max)
-Batasari: Travel Companions
+Batasari: A Way to Travel
+
+(Batasari means a way to travel. Chosen by Lokesh on 7 Oct 2026; the closed test was sent for review the same day.)
 
 **Short description** (80 max)
 Find people to travel with across India, plan together and split the cost.
