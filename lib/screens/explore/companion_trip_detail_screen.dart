@@ -300,7 +300,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
         SnackBar(
           content: Text(error),
           duration: Duration(seconds: atLimit ? 6 : 4),
-          action: atLimit
+          action: atLimit && PremiumLink.canBuyHere
               ? SnackBarAction(
                   label: "Premium",
                   onPressed: () => PremiumLink.open(context),

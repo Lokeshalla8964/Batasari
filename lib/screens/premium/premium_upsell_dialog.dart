@@ -79,27 +79,37 @@ class PremiumUpsellDialog extends StatelessWidget {
 
             const SizedBox(height: 22),
 
-            SizedBox(
-              width: double.infinity,
-              child: GlassButton(
-                onPressed: () {
-                  Navigator.pop(context);
-
-                  PremiumLink.open(context);
-                },
-                child: const Text("See Premium"),
-              ),
-            ),
-
-            const SizedBox(height: 6),
-
-            SizedBox(
-              width: double.infinity,
-              child: TextButton(
+            // The app doesn't sell Premium (see PremiumLink).
+            if (!PremiumLink.canBuyHere)
+              GlassButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text("Maybe later"),
+                tone: GlassTone.quiet,
+                expand: true,
+                child: const Text("OK"),
+              )
+            else ...[
+              SizedBox(
+                width: double.infinity,
+                child: GlassButton(
+                  onPressed: () {
+                    Navigator.pop(context);
+
+                    PremiumLink.open(context);
+                  },
+                  child: const Text("See Premium"),
+                ),
               ),
-            ),
+
+              const SizedBox(height: 6),
+
+              SizedBox(
+                width: double.infinity,
+                child: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text("Maybe later"),
+                ),
+              ),
+            ],
           ],
         ),
       ),

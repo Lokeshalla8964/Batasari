@@ -58,7 +58,7 @@ class _PremiumRenewBannerState extends State<PremiumRenewBanner> {
   Widget build(BuildContext context) {
     final s = _status;
 
-    if (s == null || !s.needsRenewal || s.expiresAt == null) {
+    if (!PremiumLink.canBuyHere || s == null || !s.needsRenewal || s.expiresAt == null) {
       return const SizedBox.shrink();
     }
 

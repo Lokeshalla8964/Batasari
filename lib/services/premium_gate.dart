@@ -130,27 +130,39 @@ class PremiumGate {
 
               const SizedBox(height: 22),
 
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: GlassButton(
-                  onPressed: () {
-                    Navigator.pop(sheetContext);
-
-                    PremiumLink.open(context);
-                  },
-                  child: const Text("See Premium"),
-                ),
-              ),
-
-              const SizedBox(height: 6),
-
-              Center(
-                child: TextButton(
+              // The app doesn't sell Premium (see PremiumLink): it says
+              // what Premium unlocks, and that's all.
+              if (!PremiumLink.canBuyHere)
+                GlassButton(
                   onPressed: () => Navigator.pop(sheetContext),
-                  child: const Text("Not now"),
+                  tone: GlassTone.quiet,
+                  expand: true,
+                  height: 52,
+                  child: const Text("OK"),
+                )
+              else ...[
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: GlassButton(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+
+                      PremiumLink.open(context);
+                    },
+                    child: const Text("See Premium"),
+                  ),
                 ),
-              ),
+
+                const SizedBox(height: 6),
+
+                Center(
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(sheetContext),
+                    child: const Text("Not now"),
+                  ),
+                ),
+              ],
             ],
           ),
         ),

@@ -4,25 +4,27 @@ import 'package:flutter/material.dart';
 import '../routing/app_routes.dart';
 import '../screens/premium/premium_checkout_screen.dart';
 import 'auth_service.dart';
-import 'launch_service.dart';
 
-/// Where Premium is paid for.
+/// Where Premium is paid for: only on the website.
 ///
-/// On the website: the checkout screen, as always. From the Android app,
-/// for now: the website, in the phone's browser - Lokesh's choice while
-/// the app goes through Google Play's review; paying inside the app
-/// comes back after it is published. Premium is shown in the app as
-/// before; only the pay step moves.
+/// The Android app sells nothing digital. Google Play requires its own
+/// billing for digital purchases inside an Android app, and a button or
+/// link that sends people to pay somewhere else counts as well. So in
+/// the app Premium is described but has no pay button, and Premium
+/// bought on the website works in the app as always. (Lokesh's choice,
+/// 7 Oct 2026: safest through Play's review; adding Google's
+/// alternative billing for India later would bring paying back.)
 ///
-/// The link carries ?pay=premium, and the website opens Premium as soon
-/// as the visitor is signed in (asking them to sign in first if needed).
+/// A website visit opened with ?pay=premium goes straight to Premium
+/// once the visitor is signed in.
 abstract final class PremiumLink {
-  static const String url = "https://app.batasariapp.com/?pay=premium";
+  /// True where Premium can be bought - the website, not the app.
+  static bool get canBuyHere => kIsWeb;
 
   static bool _pending = false;
 
-  /// True when this website visit came from the app's Premium button
-  /// and Premium hasn't been opened yet.
+  /// True when this website visit was opened to pay and Premium hasn't
+  /// been shown yet.
   static bool get isPending => _pending;
 
   /// Website only, before the first frame: was this visit opened to pay?
@@ -50,17 +52,14 @@ abstract final class PremiumLink {
     );
   }
 
-  /// Every "Premium" button: the checkout screen on the website, the
-  /// website itself from the Android app.
+  /// The website's Premium buttons: the checkout screen. Never reached
+  /// in the app, where those buttons aren't shown.
   static Future<void> open(BuildContext context) async {
-    if (kIsWeb) {
-      await Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const PremiumCheckoutScreen()),
-      );
-      return;
-    }
+    if (!canBuyHere) return;
 
-    await LaunchService.openLink(url);
+    await Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const PremiumCheckoutScreen()),
+    );
   }
 }
