@@ -51,7 +51,7 @@ HELP WHEN YOU NEED IT
 Batasari is free to use.
 
 **App category:** Travel & Local
-**Tags:** Travel, Social, Trip planner
+**Tags (Play's list, up to 5):** Travel & local, Meet new people, Social, Travel guide. Never Dating.
 **Contact email:** support@batasariapp.com
 **Website:** https://batasariapp.com
 **Privacy policy:** https://batasariapp.com/privacy.html
