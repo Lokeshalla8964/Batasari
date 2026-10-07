@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import 'premium_checkout_screen.dart';
 import '../../widgets/glass/glass.dart';
+import '../../services/premium_link.dart';
 
 /// Shown once, ever, right after a user's first login - see
 /// HomeScreen's justLoggedIn handling and PremiumUpsellService for
@@ -85,12 +85,7 @@ class PremiumUpsellDialog extends StatelessWidget {
                 onPressed: () {
                   Navigator.pop(context);
 
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const PremiumCheckoutScreen(),
-                    ),
-                  );
+                  PremiumLink.open(context);
                 },
                 child: const Text("See Premium"),
               ),

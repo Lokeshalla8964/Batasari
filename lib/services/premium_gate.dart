@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../screens/premium/premium_checkout_screen.dart';
 import 'auth_service.dart';
 import '../widgets/glass/glass.dart';
+import 'premium_link.dart';
 
 /// One place that decides what a free account may and may not do.
 ///
@@ -137,12 +137,7 @@ class PremiumGate {
                   onPressed: () {
                     Navigator.pop(sheetContext);
 
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const PremiumCheckoutScreen(),
-                      ),
-                    );
+                    PremiumLink.open(context);
                   },
                   child: const Text("See Premium"),
                 ),

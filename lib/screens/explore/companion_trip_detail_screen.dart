@@ -7,7 +7,6 @@ import '../../services/launch_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../../models/squad_model.dart';
 import '../../services/premium_gate.dart';
-import '../premium/premium_checkout_screen.dart';
 import '../../services/share_service.dart';
 import '../../services/squad_service.dart';
 import '../groups/squad_chat_screen.dart';
@@ -21,6 +20,7 @@ import '../../widgets/sign_in_required.dart';
 import '../../widgets/get_verified_sheet.dart';
 import '../../widgets/upi_pay_warning.dart';
 import '../../widgets/glass/glass.dart';
+import '../../services/premium_link.dart';
 
 /// Full view of one posted trip: request-to-join for anyone else,
 /// a pending-requests inbox for the creator, and the accepted view -
@@ -303,12 +303,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
           action: atLimit
               ? SnackBarAction(
                   label: "Premium",
-                  onPressed: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => const PremiumCheckoutScreen(),
-                    ),
-                  ),
+                  onPressed: () => PremiumLink.open(context),
                 )
               : null,
         ),

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-import '../screens/premium/premium_checkout_screen.dart';
 import '../services/membership_service.dart';
 import 'glass/glass.dart';
+import '../services/premium_link.dart';
 
 const _months = [
   "Jan",
@@ -49,10 +49,7 @@ class _PremiumRenewBannerState extends State<PremiumRenewBanner> {
   }
 
   Future<void> _renew() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const PremiumCheckoutScreen()),
-    );
+    await PremiumLink.open(context);
 
     if (mounted) _load();
   }

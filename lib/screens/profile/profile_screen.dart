@@ -10,7 +10,6 @@ import '../splash/splash_screen.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'help_support_screen.dart';
 import 'feedback_screen.dart';
-import '../premium/premium_checkout_screen.dart';
 import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/share_service.dart';
@@ -26,6 +25,7 @@ import '../../widgets/sign_in_required.dart';
 import '../../widgets/batasari_id.dart';
 import '../../widgets/glass/glass.dart';
 import '../../services/verified_gate.dart';
+import '../../services/premium_link.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -777,10 +777,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // =========================================================
 
   Future<void> _openPremium() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(builder: (_) => const PremiumCheckoutScreen()),
-    );
+    await PremiumLink.open(context);
 
     // A purchase on that screen should show here straight away.
     final status = await MembershipService.myStatus();
