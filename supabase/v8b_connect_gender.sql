@@ -2,11 +2,10 @@
 -- CONNECT: Female and Male filters for everyone
 -- ============================================================
 --
--- Lokesh, 8 Oct 2026 (evening): the Female / Male filter in Connect is
--- for everyone, not only for your own gender. It uses verified_gender
--- (confirmed by staff). The gender itself isn't sent to the app.
--- The "online only" switch is gone from the app; the argument stays so
--- older app versions keep working.
+-- Lokesh, 8 Oct 2026 (evening): Connect's filters are Male, Female and
+-- Prefer not to say, for everyone - not only your own gender. They use
+-- verified_gender (confirmed by staff); "Prefer not to say" is people
+-- with none. The gender itself isn't sent to the app. Online now stays.
 --
 -- Run once in the Supabase SQL Editor, after v8_connect.sql.
 -- ============================================================
@@ -82,7 +81,8 @@ as $$
          ), 'none')
   from people pe, me, wanted w
   where (p_gender is null
-         or (p_gender in ('woman', 'man') and pe.verified_gender = p_gender))
+         or (p_gender in ('woman', 'man') and pe.verified_gender = p_gender)
+         or (p_gender = 'unspecified' and pe.verified_gender is null))
     and (w.place is null or lower(pe.going) like '%' || w.place || '%')
     and (not coalesce(p_online_only, false) or (me.verified and coalesce(pe.is_online, false)))
     -- Without a place: people going somewhere, or online now.
