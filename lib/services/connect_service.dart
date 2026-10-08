@@ -120,6 +120,18 @@ class Heading {
   final DateTime? until;
 }
 
+/// Who sees you in Connect, and which group is yours.
+class ConnectMode {
+  const ConnectMode({required this.own, this.group});
+
+  /// True: only your own group sees you, and you see only them.
+  final bool own;
+
+  /// "woman", "man" or "unspecified" (preferred not to say) - the group
+  /// staff confirmed - or null without the Verified tick.
+  final String? group;
+}
+
 /// Why a connect action didn't work, in words for the traveller - or
 /// the database's own refusal (VerifiedGate turns its hints into the
 /// right sheet).
@@ -199,6 +211,56 @@ class ConnectService {
     } catch (e) {
       throw ConnectException(
         "Couldn't do that. Check your connection and try again.",
+        cause: e,
+      );
+    }
+  }
+
+  /// Whether you're in All or your own group, and which group that is.
+  static Future<ConnectMode> myMode() async {
+    try {
+      final Map<String, dynamic>? row;
+
+      if (debugRpc != null) {
+        final fake = await debugRpc!("my_mode", const {});
+        row = fake == null ? null : Map<String, dynamic>.from(fake as Map);
+      } else {
+        final me = Supabase.instance.client.auth.currentUser?.id;
+        if (me == null) return const ConnectMode(own: false);
+
+        row = await Supabase.instance.client
+            .from("profiles")
+            .select("connect_mode, verified_gender, is_verified")
+            .eq("id", me)
+            .maybeSingle();
+      }
+
+      final verified = row?["is_verified"] == true;
+      final gender = row?["verified_gender"]?.toString();
+
+      return ConnectMode(
+        own: row?["connect_mode"] == "own",
+        group: !verified
+            ? null
+            : (gender == "woman" || gender == "man")
+            ? gender
+            : "unspecified",
+      );
+    } catch (e) {
+      debugPrint("ConnectService.myMode: $e");
+      return const ConnectMode(own: false);
+    }
+  }
+
+  /// All (false) or only your own group (true). Throws [ConnectException].
+  static Future<void> setOwnOnly(bool own) async {
+    try {
+      await _rpc("set_connect_mode", {"p_mode": own ? "own" : "all"});
+    } on PostgrestException catch (e) {
+      throw ConnectException(e.message, cause: e);
+    } catch (e) {
+      throw ConnectException(
+        "Couldn't change that. Check your connection and try again.",
         cause: e,
       );
     }

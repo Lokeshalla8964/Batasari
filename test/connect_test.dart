@@ -24,6 +24,10 @@ String day(int fromToday) => DateTime.now()
 /// request waiting for you. Records every call.
 class FakeConnect {
   final calls = <String>[];
+
+  /// Your verified group, and whether you've chosen only your group.
+  String group = "woman";
+  bool own = false;
   final people = <Map<String, dynamic>>[
     {
       "id": "11111111-aaaa-4aaa-8aaa-111111111111",
@@ -81,6 +85,15 @@ class FakeConnect {
         return mine;
       case "my_heading":
         return null;
+      case "my_mode":
+        return {
+          "connect_mode": own ? "own" : "all",
+          "verified_gender": group == "unspecified" ? null : group,
+          "is_verified": true,
+        };
+      case "set_connect_mode":
+        own = params["p_mode"] == "own";
+        return params["p_mode"];
       case "connect_request":
         return "sent";
       default:
@@ -217,24 +230,63 @@ void main() {
       );
     });
 
-    testWidgets("Male, Female and Prefer not to say are there for everyone", (
-      t,
-    ) async {
-      VerifiedGate.debugSet(man);
+    testWidgets("a woman can choose to be seen only by women", (t) async {
       await open(t);
 
-      expect(find.text("Male"), findsOneWidget);
-      expect(find.text("Female"), findsOneWidget);
+      expect(find.text("All"), findsOneWidget);
+      expect(find.text("Women"), findsOneWidget);
+      expect(find.text("Men"), findsNothing);
+      expect(
+        find.text("Everyone can see you. Tap Women to be seen only by women."),
+        findsOneWidget,
+      );
+
+      fake.calls.clear();
+      await t.tap(find.text("Women"));
+      await t.pumpAndSettle();
+
+      expect(fake.calls.first, "set_connect_mode p_mode=own");
+      expect(fake.calls.any((c) => c.startsWith("connect_people")), isTrue);
+      expect(
+        find.text(
+          "Only women see you here, and you see only women. Tap All to see "
+          "everyone.",
+        ),
+        findsOneWidget,
+      );
+
+      await t.tap(find.text("All"));
+      await t.pumpAndSettle();
+      expect(fake.own, isFalse);
+    });
+
+    testWidgets("a man gets Men, never Women", (t) async {
+      VerifiedGate.debugSet(man);
+      fake.group = "man";
+      await open(t);
+
+      expect(find.text("Men"), findsOneWidget);
+      expect(find.text("Women"), findsNothing);
+    });
+
+    testWidgets("the choice is remembered", (t) async {
+      fake.own = true;
+      await open(t);
+
+      final women = t.widget<ChoiceChip>(
+        find.widgetWithText(ChoiceChip, "Women"),
+      );
+      expect(women.selected, isTrue);
+      expect(find.textContaining("Only women see you here"), findsOneWidget);
+    });
+
+    testWidgets("Prefer not to say has its own group too", (t) async {
+      fake.group = "unspecified";
+      await open(t);
+
       expect(find.text("Prefer not to say"), findsOneWidget);
-
-      await t.tap(find.text("Female"));
-      await t.pumpAndSettle();
-      expect(fake.calls.last, contains("p_gender=woman"));
-
-      await t.ensureVisible(find.text("Prefer not to say"));
-      await t.tap(find.text("Prefer not to say"));
-      await t.pumpAndSettle();
-      expect(fake.calls.last, contains("p_gender=unspecified"));
+      expect(find.text("Women"), findsNothing);
+      expect(find.text("Men"), findsNothing);
     });
 
     testWidgets("Online now asks only for people online", (t) async {

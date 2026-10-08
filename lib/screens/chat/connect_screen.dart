@@ -2,8 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
 import '../../services/connect_service.dart';
 import '../../services/traveller_search_service.dart';
+import '../../services/verified_gate.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/connect_person_tile.dart';
 import '../../widgets/heading_sheet.dart';
@@ -21,10 +24,15 @@ import 'connections_screen.dart';
 /// its See all (OpenTripsScreen), so they're not repeated here.
 ///
 /// Everyone listed has the Verified tick and lets others find them
-/// (Privacy & Security). Male / Female / Prefer not to say use the
-/// gender staff confirmed. One search box finds a place (who's going
+/// (Privacy & Security). One search box finds a place (who's going
 /// there), a name or a Batasari ID; people online now show first, with a
 /// green dot, and Online now shows only them.
+///
+/// Who sees you (Lokesh: women feel unsafe when men can see them): All,
+/// or only your own group - Women, Men, or Prefer not to say, the group
+/// staff confirmed. In your own group you see only them and only they
+/// see you; the choice is saved until you change it. Someone there can
+/// still be found by their exact name or Batasari ID.
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
 
@@ -40,8 +48,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
   /// for everyone going anywhere.
   String _query = "";
 
-  /// "man", "woman", "unspecified", or null for everyone.
-  String? _gender;
+  /// Your saved choice: only your own group (true), or All.
+  ConnectMode _mode = const ConnectMode(own: false);
   bool _onlineOnly = false;
 
   /// Null while loading.
@@ -79,8 +87,49 @@ class _ConnectScreenState extends State<ConnectScreen> {
     super.dispose();
   }
 
-  Future<void> _loadAll() =>
-      Future.wait([_loadPeople(), _loadNames(), _loadMine(), _loadHeading()]);
+  Future<void> _loadAll() async {
+    await _loadMode();
+    await Future.wait([
+      _loadPeople(),
+      _loadNames(),
+      _loadMine(),
+      _loadHeading(),
+    ]);
+  }
+
+  Future<void> _loadMode() async {
+    final mode = await ConnectService.myMode();
+    if (mounted) setState(() => _mode = mode);
+  }
+
+  Future<void> _chooseOwn(bool own) async {
+    if (own == _mode.own) return;
+
+    final before = _mode;
+    setState(() => _mode = ConnectMode(own: own, group: before.group));
+
+    try {
+      await ConnectService.setOwnOnly(own);
+    } on ConnectException catch (e) {
+      if (!mounted) return;
+      setState(() => _mode = before);
+
+      final cause = e.cause;
+      if (cause is PostgrestException &&
+          await VerifiedGate.handleConnectError(context, cause)) {
+        return;
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(e.message)));
+      }
+      return;
+    }
+
+    await _loadPeople();
+  }
 
   void _typed(String text) {
     setState(() {});
@@ -119,7 +168,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
     try {
       final people = await ConnectService.people(
         place: query.isEmpty ? null : query,
-        gender: _gender,
         onlineOnly: _onlineOnly,
       );
 
@@ -410,11 +458,19 @@ class _ConnectScreenState extends State<ConnectScreen> {
     );
   }
 
-  /// All, Male, Female, Prefer not to say - by the gender staff
-  /// confirmed - and Online now.
+  /// All, or your own group - and Online now. A line under them says
+  /// who can see you.
   Widget _filters() {
-    Widget chip(String label, String? value) {
-      final selected = _gender == value;
+    final group = _mode.group;
+    final ownLabel = switch (group) {
+      "woman" => "Women",
+      "man" => "Men",
+      "unspecified" => "Prefer not to say",
+      _ => null,
+    };
+
+    Widget chip(String label, bool own) {
+      final selected = _mode.own == own;
 
       return Padding(
         padding: const EdgeInsets.only(right: 8),
@@ -429,51 +485,99 @@ class _ConnectScreenState extends State<ConnectScreen> {
           ),
           backgroundColor: Colors.white,
           side: BorderSide(color: Colors.grey.shade300),
-          onSelected: (_) {
-            setState(() => _gender = value);
-            _loadPeople();
-          },
+          onSelected: (_) => _chooseOwn(own),
         ),
       );
     }
 
-    return SizedBox(
-      height: 40,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          chip("All", null),
-          chip("Male", "man"),
-          chip("Female", "woman"),
-          chip("Prefer not to say", "unspecified"),
-          FilterChip(
-            avatar: Container(
-              width: 10,
-              height: 10,
-              decoration: const BoxDecoration(
-                color: AppTheme.success,
-                shape: BoxShape.circle,
+    final note = ownLabel == null
+        ? "Get the Verified tick to choose who sees you."
+        : _mode.own
+        ? switch (group) {
+            "woman" =>
+              "Only women see you here, and you see only women. "
+                  "Tap All to see everyone.",
+            "man" =>
+              "Only men see you here, and you see only men. Tap All "
+                  "to see everyone.",
+            _ =>
+              "Only people who preferred not to say see you, and you "
+                  "see only them. Tap All to see everyone.",
+          }
+        : switch (group) {
+            "woman" =>
+              "Everyone can see you. Tap Women to be seen only by "
+                  "women.",
+            "man" =>
+              "Everyone can see you. Tap Men to see and be seen only "
+                  "by men.",
+            _ =>
+              "Everyone can see you. Tap Prefer not to say to see and be "
+                  "seen only by them.",
+          };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          height: 40,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              chip("All", false),
+              if (ownLabel != null) chip(ownLabel, true),
+              FilterChip(
+                avatar: Container(
+                  width: 10,
+                  height: 10,
+                  decoration: const BoxDecoration(
+                    color: AppTheme.success,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                label: const Text("Online now"),
+                selected: _onlineOnly,
+                showCheckmark: false,
+                selectedColor: const Color(0xFFCDEFE0),
+                labelStyle: TextStyle(
+                  color: _onlineOnly ? AppTheme.success : AppTheme.ink,
+                  fontWeight: FontWeight.w600,
+                ),
+                backgroundColor: Colors.white,
+                side: BorderSide(
+                  color: _onlineOnly ? AppTheme.success : Colors.grey.shade300,
+                ),
+                onSelected: (value) {
+                  setState(() => _onlineOnly = value);
+                  _loadPeople();
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(
+              _mode.own ? Icons.lock_outline : Icons.visibility_outlined,
+              size: 15,
+              color: AppTheme.muted,
+            ),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                note,
+                style: const TextStyle(
+                  fontSize: 12,
+                  height: 1.35,
+                  color: AppTheme.muted,
+                ),
               ),
             ),
-            label: const Text("Online now"),
-            selected: _onlineOnly,
-            showCheckmark: false,
-            selectedColor: const Color(0xFFCDEFE0),
-            labelStyle: TextStyle(
-              color: _onlineOnly ? AppTheme.success : AppTheme.ink,
-              fontWeight: FontWeight.w600,
-            ),
-            backgroundColor: Colors.white,
-            side: BorderSide(
-              color: _onlineOnly ? AppTheme.success : Colors.grey.shade300,
-            ),
-            onSelected: (value) {
-              setState(() => _onlineOnly = value);
-              _loadPeople();
-            },
-          ),
-        ],
-      ),
+          ],
+        ),
+      ],
     );
   }
 

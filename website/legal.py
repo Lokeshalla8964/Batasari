@@ -165,8 +165,9 @@ PRIVACY = [
      "(your Batasari ID still finds you). The face check finds your face "
      "and a blink on your own device; only the selfie you upload is sent. "
      "It is seen only by our team and deleted as soon as they have decided. Your gender "
-     "is only used for women-only and men-only trips and for the Female / "
-     "Male filter in Connect; it isn't shown on your profile. Chats are private to the people in them; if someone "
+     "is only used for women-only and men-only trips and, if you choose "
+     "it in Connect, to show you only to your own group (women, men, or "
+     "people who preferred not to say); it isn't shown on your profile. Chats are private to the people in them; if someone "
      "in a chat reports another member, our safety team can read that chat "
      "for 90 days to look into the report, and every such review is "
      "recorded."),
