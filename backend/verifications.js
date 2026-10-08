@@ -7,7 +7,7 @@
 //     gender: "woman" | "man" | "unspecified" }   (gender: approvals only)
 //
 // Approves or rejects a "Get verified" request, records who decided, and
-// deletes the traveller's verification photos. A selfie holding a code
+// deletes the traveller's verification photos. A verification selfie
 // is only needed until someone has looked at it; keeping faces after the
 // decision helps nobody and is a risk if storage is ever exposed. What
 // stays is the small record the app needs - approved or rejected, the

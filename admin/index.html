@@ -1100,7 +1100,8 @@ async function setPartnerStatus(id, status){
 // VERIFICATIONS
 // ============================================================
 
-const GENDER_LABEL = { woman: "Woman", man: "Man", unspecified: "Not stated" };
+// The app's words since 8 Oct 2026 (the values stay woman / man).
+const GENDER_LABEL = { woman: "Female", man: "Male", unspecified: "Not stated" };
 
 const VERIFY_STATUS = {
   pending:  ["Waiting",  "#B45309", "#FEF3C7"],
@@ -1108,18 +1109,34 @@ const VERIFY_STATUS = {
   rejected: ["Rejected", "#B91C1C", "#FEE2E2"],
 };
 
-/// Get verified: a selfie holding the code the app showed them.
+/// Get verified: a live selfie from the app's face check - face in the
+/// circle, then a blink (which a photo held up to the camera can't do),
+/// and the photo takes itself. Older requests are a selfie holding the
+/// code the app showed them on paper. howTaken() says which.
 ///
-/// The check is two things side by side - is this the same face as the
-/// profile photo, and is the code on the paper the one we gave them
-/// (proof the photo was taken now, not found online). So both photos
-/// and the code are on the card, and nothing else is needed to decide.
+/// The check is side by side: is this the same face as the profile
+/// photo, and is it a live person. So both photos and how the selfie was
+/// taken are on the card, and nothing else is needed to decide.
 ///
 /// Only requests waiting for a decision are listed. Approving or
 /// rejecting goes through the backend, which saves the decision (and
 /// who made it) and deletes the selfie: nobody's face is kept once it
 /// has been checked. Opening the tab also clears photos left from
 /// earlier decisions.
+/// How the selfie was taken, from the request's code. FACE-1234: the
+/// face check saw a blink. SNAP-1234: the traveller took the photo
+/// without one (look harder - a photo of a photo, or of a screen?).
+/// BTS-1234: the older way, the code written on paper.
+function howTaken(code){
+  const c = String(code || "");
+  if (c.startsWith("FACE-")) return "Taken live with the face check - <b>blink seen</b>.";
+  if (c.startsWith("SNAP-")) {
+    return '<span class="danger">Taken with the face check <b>without a blink</b> - ' +
+      "make sure it's a live person, not a photo of a photo or of a screen.</span>";
+  }
+  return `Code on the paper should read <b>${esc(c)}</b>`;
+}
+
 async function loadVerifications(){
   show("view-list");
   $("list").innerHTML = '<div class="empty">Loading…</div>';
@@ -1203,7 +1220,7 @@ async function loadVerifications(){
           <span class="pill" style="color:${fg};background:${bg}">${label}</span>
         </div>
       </div>
-      <div class="vcode">Code on the paper should read <b>${esc(r.code)}</b></div>
+      <div class="vcode">${howTaken(r.code)}</div>
       <div class="vphotos">
         ${photo(p.profile_image_url, "Profile photo")}
         ${photo(selfie[r.selfie_path], "Selfie")}
@@ -1214,8 +1231,8 @@ async function loadVerifications(){
       <label class="vgender">Gender you confirm
         <select data-vgender="${r.id}">
           <option value=""${r.gender ? "" : " selected"}>Choose…</option>
-          <option value="woman"${r.gender === "woman" ? " selected" : ""}>Woman</option>
-          <option value="man"${r.gender === "man" ? " selected" : ""}>Man</option>
+          <option value="woman"${r.gender === "woman" ? " selected" : ""}>Female</option>
+          <option value="man"${r.gender === "man" ? " selected" : ""}>Male</option>
           <option value="unspecified"${r.gender === "unspecified" ? " selected" : ""}>Not stated</option>
         </select>
       </label>

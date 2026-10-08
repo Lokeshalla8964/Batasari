@@ -576,14 +576,16 @@ const FAQS = [
     id: "get-verified",
     question: "How do I get the Verified tick?",
     answer:
-      "Profile -> tap \"Not verified yet\" -> Get verified. Write the code " +
-      "shown on a piece of paper and take a selfie holding it. Our team " +
-      "checks it matches your profile photo - usually within 1-2 days - " +
-      "and the tick appears on its own. No ID documents are needed. The " +
-      "selfie is seen only by the Batasari team and deleted once they " +
-      "have checked it.",
+      "Profile -> tap \"Not verified yet\" -> Get verified -> Start face " +
+      "check. Fit your face in the circle (it turns green when it's " +
+      "right) and blink once - the photo takes itself - then tap Upload. " +
+      "Our team checks it matches your profile photo - usually within 1-2 " +
+      "days - and the tick appears on its own. No ID documents are " +
+      "needed. The photo is seen only by the Batasari team and deleted " +
+      "once they have checked it.",
     keywords: [
       "verified", "verify", "verification", "blue tick", "tick", "badge",
+      "face check", "blink", "selfie",
       "get verified", "trusted", ["verified", "how"],
     ],
   },
