@@ -35,6 +35,14 @@ import '../../widgets/famous_places.dart';
 import '../../services/user_location.dart';
 import '../../widgets/verify_banner.dart';
 
+/// What Home lists, fetched together.
+typedef _HomeLists = ({
+  List<TravelMeme> posts,
+  List<CompanionTrip> thisWeek,
+  List<CompanionTrip> later,
+  List<Squad> squads,
+});
+
 const Color _bg = Color(0xFFF7F8FC);
 const Color _ink = Color(0xFF172033);
 const Color _primary = AppTheme.primary;
@@ -44,6 +52,19 @@ class HomePage extends StatefulWidget {
   /// Bumped when the traveller comes back to the Home tab: Home is kept
   /// between tab switches now, so it refreshes quietly instead.
   static final ValueNotifier<int> cameBack = ValueNotifier(0);
+
+  /// Home's lists, on their way before Home is on screen.
+  static Future<_HomeLists>? _early;
+  static DateTime? _earlyAt;
+
+  /// Starts loading Home's lists - called by the splash screen, so Home
+  /// opens on them instead of a spinner.
+  static void prefetch() {
+    if (_early != null) return;
+
+    _early = _HomePageState._fetch();
+    _earlyAt = DateTime.now();
+  }
 
   /// Switches the shell to the Explore tab. Pushing ExploreScreen as a
   /// route instead would stack a second Explore on top of Home, with
@@ -80,15 +101,15 @@ class _HomePageState extends State<HomePage> {
   /// Real posts from other travellers, shown in the feed carousel.
   List<TravelMeme> recentPosts = const [];
 
-  /// Open companion trips, soonest first. Connecting travellers is the
-  /// point of the app, so these sit near the top of Home rather than
-  /// only inside a category tab.
-  List<CompanionTrip> companionTrips = const [];
+  /// Open companion trips leaving in the next seven days, soonest
+  /// first. Connecting travellers is the point of the app, so these sit
+  /// near the top of Home rather than only inside a category tab.
+  List<CompanionTrip> tripsThisWeek = const [];
 
-  /// True when [companionTrips] are all within the next seven days -
-  /// the strip is titled "This weekend" then, and "Coming up" when the
-  /// nearest open trips are further out.
-  bool companionsThisWeek = false;
+  /// Open trips further ahead, soonest first - their own row under this
+  /// week's. Home used to show only this week's whenever there were any,
+  /// so a trip posted for next month never appeared (Lokesh, 8 Oct 2026).
+  List<CompanionTrip> tripsLater = const [];
 
   /// Squads the traveller is in whose trip has not happened yet, soonest
   /// first. The first thing on Home when there are any: a trip you are
@@ -148,35 +169,56 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
+  /// Everything Home lists, asked for at the same time. One after
+  /// another, they used to keep Home on its spinner for the sum of them.
+  static Future<_HomeLists> _fetch() async {
+    final weekOut = CompanionTripService.todayInIndia.add(
+      const Duration(days: 8),
+    );
+
+    try {
+      final (_, _, posts, thisWeek, later, squads) = await (
+        TripStore.load(),
+        NotificationService.load(),
+        // Real community posts, replacing the hardcoded stock-photo
+        // carousel this section used to show.
+        PostService.feed(limit: 8),
+        CompanionTripService.browse(before: weekOut, limit: 8),
+        CompanionTripService.browse(from: weekOut, limit: 8),
+        SquadService.mySquads(),
+      ).wait;
+
+      return (posts: posts, thisWeek: thisWeek, later: later, squads: squads);
+    } catch (_) {
+      // Each list copes with its own failures; this is a last guard so
+      // Home never stays on its spinner.
+      return (
+        posts: const <TravelMeme>[],
+        thisWeek: const <CompanionTrip>[],
+        later: const <CompanionTrip>[],
+        squads: const <Squad>[],
+      );
+    }
+  }
+
   Future<void> _load() async {
-    await TripStore.load();
-    await NotificationService.load();
+    // Started on the splash screen, if it was - and not long ago: Home
+    // may open later, from another tab.
+    final early = HomePage._early;
+    final fresh =
+        HomePage._earlyAt != null &&
+        DateTime.now().difference(HomePage._earlyAt!) <
+            const Duration(seconds: 30);
+    HomePage._early = null;
 
-    // Real community posts, replacing the hardcoded stock-photo
-    // carousel this section used to show.
-    final posts = await PostService.feed(limit: 8);
-
-    final companions = await CompanionTripService.browse(limit: 30);
-    final squads = await SquadService.mySquads();
+    final lists = await ((fresh ? early : null) ?? _fetch());
 
     if (!mounted) {
       return;
     }
 
-    final today = DateTime.now();
-    final startOfToday = DateTime(today.year, today.month, today.day);
-    final weekOut = startOfToday.add(const Duration(days: 8));
-
-    final upcoming = companions
-        .where((t) => !t.tripDate.isBefore(startOfToday))
-        .toList();
-
-    final thisWeek = upcoming
-        .where((t) => t.tripDate.isBefore(weekOut))
-        .toList();
-
     final activeSquads =
-        squads.where((s) => !s.isDirect && !s.isFinished).toList()
+        lists.squads.where((s) => !s.isDirect && !s.isFinished).toList()
           ..sort((a, b) {
             final ad = a.startDate;
             final bd = b.startDate;
@@ -189,12 +231,10 @@ class _HomePageState extends State<HomePage> {
           });
 
     setState(() {
-      companionsThisWeek = thisWeek.isNotEmpty;
-      companionTrips = (thisWeek.isNotEmpty ? thisWeek : upcoming)
-          .take(8)
-          .toList();
+      tripsThisWeek = lists.thisWeek;
+      tripsLater = lists.later;
       mySquads = activeSquads.take(6).toList();
-      recentPosts = posts;
+      recentPosts = lists.posts;
       loading = false;
     });
   }
@@ -546,7 +586,21 @@ class _HomePageState extends State<HomePage> {
     return [
       const PremiumRenewBanner(),
       _yourSquads(),
-      _companions(),
+      _tripRow(
+        title: "This weekend",
+        about:
+            "Leaving in the next 7 days. Join one - accepted trips "
+            "become a squad with a chat and a cost split.",
+        trips: tripsThisWeek,
+      ),
+      _tripRow(
+        title: tripsThisWeek.isEmpty ? "Coming up" : "Coming up later",
+        about: tripsThisWeek.isEmpty
+            ? "The next trips people have posted. Join them and split the "
+                  "cost."
+            : "Trips further ahead. Join early and plan it together.",
+        trips: tripsLater,
+      ),
       const TrendingPlacesRow(padding: EdgeInsets.fromLTRB(16, 22, 16, 0)),
       _quickActions(),
       _planTripCard(),
@@ -572,8 +626,12 @@ class _HomePageState extends State<HomePage> {
   /// Renders nothing when there are no open trips: an empty "nobody is
   /// travelling" strip on the first screen is a worse first impression
   /// than no strip at all.
-  Widget _companions() {
-    if (companionTrips.isEmpty) {
+  Widget _tripRow({
+    required String title,
+    required String about,
+    required List<CompanionTrip> trips,
+  }) {
+    if (trips.isEmpty) {
       return const SizedBox.shrink();
     }
 
@@ -586,7 +644,7 @@ class _HomePageState extends State<HomePage> {
             children: [
               Expanded(
                 child: Text(
-                  companionsThisWeek ? "This weekend" : "Coming up",
+                  title,
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
@@ -602,14 +660,7 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
 
-          Text(
-            companionsThisWeek
-                ? "Leaving in the next 7 days. Join one - accepted trips "
-                      "become a squad with a chat and a cost split."
-                : "The next trips people have posted. Join them and "
-                      "split the cost.",
-            style: const TextStyle(fontSize: 12.5, color: _muted),
-          ),
+          Text(about, style: const TextStyle(fontSize: 12.5, color: _muted)),
 
           const SizedBox(height: 12),
 
@@ -620,10 +671,10 @@ class _HomePageState extends State<HomePage> {
             height: 150,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: companionTrips.length,
+              itemCount: trips.length,
               separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
-                return _companionCard(companionTrips[index]);
+                return _companionCard(trips[index]);
               },
             ),
           ),

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'dart:async';
 import '../../routing/app_routes.dart';
 import '../../services/auth_service.dart';
+import '../home/home_page.dart';
 import '../home/home_screen.dart';
 import '../onboarding/onboarding_screen.dart';
 
@@ -18,8 +19,14 @@ class _SplashScreenState extends State<SplashScreen> {
   void initState() {
     super.initState();
 
-    // A website doesn't hold visitors on a splash screen.
-    Timer(Duration(milliseconds: kIsWeb ? 150 : 2000), () {
+    // Home's trips, posts and squads start loading now, so Home opens on
+    // them instead of a spinner.
+    if (AuthService.isSignedIn || kIsWeb) HomePage.prefetch();
+
+    // A website doesn't hold visitors on a splash screen, and the app
+    // only long enough to see whose it is: it used to wait two seconds
+    // on every launch.
+    Timer(Duration(milliseconds: kIsWeb ? 150 : 700), () {
       if (!mounted) {
         return;
       }

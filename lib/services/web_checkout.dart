@@ -2,9 +2,10 @@
 ///
 /// The Android and iOS app use razorpay_flutter, which has no web
 /// implementation - so on the web, payment used to be switched off
-/// entirely. Razorpay's own checkout.js (loaded in web/index.html)
-/// takes the card or UPI details in Razorpay's window, so Batasari
-/// never sees them; this file just opens it and reports back.
+/// entirely. Razorpay's own checkout.js (loaded when the Premium
+/// checkout opens) takes the card or UPI details in Razorpay's window,
+/// so Batasari never sees them; this file just opens it and reports
+/// back.
 ///
 /// On other platforms the stub is used and nothing here is called.
 library;

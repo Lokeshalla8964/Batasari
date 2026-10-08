@@ -48,6 +48,15 @@
   <title>Batasari</title>
   <link rel="manifest" href="manifest.json">
 
+  <!-- Greeted while the app downloads, so its first questions don't
+       wait for a handshake: the database and sign-in, the Batasari
+       server, and Google's servers for the renderer and the font. -->
+  <link rel="preconnect" href="https://iglnnsbtdbipkgiijbjg.supabase.co" crossorigin>
+  <link rel="preconnect" href="https://backend-nine-eta-47.vercel.app" crossorigin>
+  <link rel="preconnect" href="https://www.gstatic.com">
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+
   <!-- Vercel Speed Insights.
        The @vercel/speed-insights npm package is not usable here: it is a
        JS module meant to be imported by React/Next/Vue, and this app is
@@ -143,10 +152,9 @@
       }
     }
   </style>
-  <!-- Razorpay's checkout window, used for Premium payments on the web
-       (lib/services/web_checkout_web.dart). Card and UPI details are
-       entered in Razorpay's window, never in Batasari's. -->
-  <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+  <!-- Razorpay's checkout window (Premium on the web) is loaded when the
+       Premium checkout opens - lib/services/web_checkout_web.dart. It
+       used to load here, and every visit waited for it. -->
 </head>
 <body>
   <div id="boot">

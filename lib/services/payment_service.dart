@@ -16,6 +16,9 @@ class PaymentService {
   BuildContext? _context;
 
   PaymentService() {
+    // The website's payment window, loading while the plan is chosen.
+    if (kIsWeb) preloadWebCheckout();
+
     _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
 
     _razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, _handlePaymentError);

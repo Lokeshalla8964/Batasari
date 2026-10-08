@@ -3,15 +3,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/companion_trip_model.dart';
 import 'auth_service.dart';
 import 'block_service.dart';
+import 'public_profiles.dart';
 
 /// Posting and joining a travel-companion trip.
 ///
 /// Who sees what is decided server-side, not here: browsing is open to
-/// every signed-in user (companion_trips RLS), but a phone number only
-/// ever comes back through get_accepted_companion_contact(), which
-/// checks the caller is one of the two people on a specific *accepted*
-/// request. Nothing in this file can bypass that - there is no path
-/// here that selects profiles.phone directly.
+/// every signed-in user (companion_trips RLS) until the day after a
+/// trip's date, when only the people in it still see it (supabase/v9).
+/// A phone number only ever comes back through
+/// get_accepted_companion_contact(), which checks the caller is one of
+/// the two people on a specific *accepted* request. Nothing in this
+/// file can bypass that - there is no path here that selects
+/// profiles.phone directly.
 class CompanionTripService {
   CompanionTripService._();
 
@@ -27,37 +30,35 @@ class CompanionTripService {
   static const String _requestsTable = "companion_trip_requests";
 
   // ============================================================
-  // PUBLIC PROFILE LOOKUP
+  // DATES AND PROFILES
   // ============================================================
 
-  /// One call per creator/requester shown on screen. Not a join -
-  /// public_profile() is a function, and calling it per-row is the
-  /// simplest correct thing at this feature's scale; batch it later
-  /// if a browse list ever gets long enough to matter.
-  static Future<({String? name, String? avatarUrl, bool verified})>
-  _publicProfile(String userId) async {
-    try {
-      final rows = await _client.rpc(
-        "public_profile",
-        params: {"p_user_id": userId},
-      );
+  /// Today in India, the day trips are dated in. A trip is gone from
+  /// every list the day after its date (Lokesh, 8 Oct 2026) - the
+  /// database says the same for every app version (supabase/v9).
+  static DateTime get todayInIndia {
+    final india = DateTime.now().toUtc().add(
+      const Duration(hours: 5, minutes: 30),
+    );
 
-      final row = (rows as List).isNotEmpty
-          ? rows.first as Map<String, dynamic>
-          : null;
+    return DateTime(india.year, india.month, india.day);
+  }
 
-      if (row == null) {
-        return (name: null, avatarUrl: null, verified: false);
-      }
+  static String _day(DateTime d) => d.toIso8601String().split("T").first;
 
-      return (
-        name: row["full_name"]?.toString(),
-        avatarUrl: row["profile_image_url"]?.toString(),
-        verified: row["is_verified"] == true,
-      );
-    } catch (_) {
-      return (name: null, avatarUrl: null, verified: false);
-    }
+  /// The trip with its creator's name, photo and Verified tick from
+  /// [profiles] - fetched for a whole list in one call.
+  static CompanionTrip _withCreator(
+    CompanionTrip trip,
+    Map<String, PublicProfile> profiles,
+  ) {
+    final p = profiles[trip.creatorId] ?? PublicProfiles.none;
+
+    return trip.withCreatorProfile(
+      name: p.name,
+      avatarUrl: p.avatarUrl,
+      verified: p.verified,
+    );
   }
 
   // ============================================================
@@ -238,7 +239,7 @@ class CompanionTripService {
   // ============================================================
 
   /// Open trips, soonest first. Each row's creator profile fields are
-  /// filled in via [_publicProfile] before returning - the UI never
+  /// filled in via [PublicProfiles] before returning - the UI never
   /// has to know that was a separate call.
   ///
   /// [category] null means every category: that is how Connect shows
@@ -254,12 +255,15 @@ class CompanionTripService {
     String? city,
     String? destination,
     String? whoCanJoin,
+    required DateTime from,
+    DateTime? before,
     int limit = 50,
   }) async {
     try {
+      // All of them (at most 100), then filtered here.
       final rows = await _client.rpc(
         "guest_open_trips",
-        params: {"p_limit": limit},
+        params: {"p_limit": 100},
       );
 
       bool has(String? value, String? wanted) =>
@@ -285,8 +289,10 @@ class CompanionTripService {
                 whoCanJoin.trim().isEmpty ||
                 t.whoCanJoin == whoCanJoin) &&
             has(t.city, city) &&
-            has(t.destination, destination);
-      }).toList();
+            has(t.destination, destination) &&
+            !t.tripDate.isBefore(from) &&
+            (before == null || t.tripDate.isBefore(before));
+      }).take(limit).toList();
     } catch (_) {
       return const [];
     }
@@ -305,8 +311,18 @@ class CompanionTripService {
 
     /// Only this traveller's trips - their profile, found from Connect.
     String? creatorId,
+
+    /// Trips on or after this day. Never before today: a trip is gone
+    /// the day after its date.
+    DateTime? from,
+
+    /// Trips before this day, when set.
+    DateTime? before,
     int limit = 50,
   }) async {
+    final today = todayInIndia;
+    final start = (from == null || from.isBefore(today)) ? today : from;
+
     // Signed out: the trips table isn't readable, so guests get open
     // trips through guest_open_trips - first name, photo and Verified
     // only, no notes - with the same filters applied here.
@@ -316,12 +332,22 @@ class CompanionTripService {
         city: city,
         destination: destination,
         whoCanJoin: whoCanJoin,
+        from: start,
+        before: before,
         limit: limit,
       );
     }
 
     try {
-      var query = _client.from(_tripsTable).select().eq("status", "open");
+      var query = _client
+          .from(_tripsTable)
+          .select()
+          .eq("status", "open")
+          .gte("trip_date", _day(start));
+
+      if (before != null) {
+        query = query.lt("trip_date", _day(before));
+      }
 
       if (category != null && category.trim().isNotEmpty) {
         query = query.eq("category", category);
@@ -343,31 +369,21 @@ class CompanionTripService {
         query = query.ilike("destination", "%${destination.trim()}%");
       }
 
-      final rows = await query.order("trip_date", ascending: true).limit(limit);
+      // Nobody sees trips from people on either side of a block - asked
+      // at the same time as the trips, not after them.
+      final (rows, hidden) = await (
+        query.order("trip_date", ascending: true).limit(limit),
+        BlockService.hiddenIds(),
+      ).wait;
 
-      // Nobody sees trips from people on either side of a block.
-      final hidden = await BlockService.hiddenIds();
-
-      final trips = List<Map<String, dynamic>>.from(rows as List)
+      final trips = List<Map<String, dynamic>>.from(rows)
           .map(CompanionTrip.fromJson)
           .where((t) => !hidden.contains(t.creatorId))
           .toList();
 
-      final withProfiles = <CompanionTrip>[];
+      final profiles = await PublicProfiles.of(trips.map((t) => t.creatorId));
 
-      for (final trip in trips) {
-        final profile = await _publicProfile(trip.creatorId);
-
-        withProfiles.add(
-          trip.withCreatorProfile(
-            name: profile.name,
-            avatarUrl: profile.avatarUrl,
-            verified: profile.verified,
-          ),
-        );
-      }
-
-      return withProfiles;
+      return [for (final trip in trips) _withCreator(trip, profiles)];
     } catch (_) {
       return const [];
     }
@@ -384,7 +400,7 @@ class CompanionTripService {
           .single();
 
       final trip = CompanionTrip.fromJson(row);
-      final profile = await _publicProfile(trip.creatorId);
+      final profile = await PublicProfiles.one(trip.creatorId);
 
       return trip.withCreatorProfile(
         name: profile.name,
@@ -440,35 +456,24 @@ class CompanionTripService {
 
       if (ids.isEmpty) return const [];
 
-      final rows = await _client
-          .from(_tripsTable)
-          .select()
-          .inFilter("id", ids)
-          .order("trip_date", ascending: true);
-
       // Nobody sees trips from people on either side of a block.
-      final hidden = await BlockService.hiddenIds();
+      final (rows, hidden) = await (
+        _client
+            .from(_tripsTable)
+            .select()
+            .inFilter("id", ids)
+            .order("trip_date", ascending: true),
+        BlockService.hiddenIds(),
+      ).wait;
 
-      final trips = List<Map<String, dynamic>>.from(rows as List)
+      final trips = List<Map<String, dynamic>>.from(rows)
           .map(CompanionTrip.fromJson)
           .where((t) => !hidden.contains(t.creatorId))
           .toList();
 
-      final withProfiles = <CompanionTrip>[];
+      final profiles = await PublicProfiles.of(trips.map((t) => t.creatorId));
 
-      for (final trip in trips) {
-        final profile = await _publicProfile(trip.creatorId);
-
-        withProfiles.add(
-          trip.withCreatorProfile(
-            name: profile.name,
-            avatarUrl: profile.avatarUrl,
-            verified: profile.verified,
-          ),
-        );
-      }
-
-      return withProfiles;
+      return [for (final trip in trips) _withCreator(trip, profiles)];
     } catch (_) {
       return const [];
     }
@@ -567,21 +572,18 @@ class CompanionTripService {
         rows as List,
       ).map(CompanionTripRequest.fromJson).toList();
 
-      final withProfiles = <CompanionTripRequest>[];
+      final profiles = await PublicProfiles.of(
+        requests.map((r) => r.requesterId),
+      );
 
-      for (final request in requests) {
-        final profile = await _publicProfile(request.requesterId);
-
-        withProfiles.add(
+      return [
+        for (final request in requests)
           request.withRequesterProfile(
-            name: profile.name,
-            avatarUrl: profile.avatarUrl,
-            verified: profile.verified,
+            name: profiles[request.requesterId]?.name,
+            avatarUrl: profiles[request.requesterId]?.avatarUrl,
+            verified: profiles[request.requesterId]?.verified ?? false,
           ),
-        );
-      }
-
-      return withProfiles;
+      ];
     } catch (_) {
       return const [];
     }

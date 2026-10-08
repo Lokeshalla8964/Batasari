@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'public_profiles.dart';
+
 /// Someone you've blocked, for the Blocked people list.
 class BlockedPerson {
   final String id;
@@ -25,16 +27,31 @@ class BlockService {
   static Set<String> _hidden = const {};
   static DateTime? _loadedAt;
 
+  /// The lookup on its way, so lists opening together share it.
+  static Future<Set<String>>? _loading;
+
   /// Ids to hide. Cached for a few minutes; [refresh] forces a reload.
-  static Future<Set<String>> hiddenIds({bool refresh = false}) async {
+  static Future<Set<String>> hiddenIds({bool refresh = false}) {
     final fresh =
         _loadedAt != null &&
         DateTime.now().difference(_loadedAt!) < const Duration(minutes: 5);
 
-    if (fresh && !refresh) return _hidden;
+    if (fresh && !refresh) return Future.value(_hidden);
 
-    if (_client.auth.currentUser == null) return const {};
+    if (_client.auth.currentUser == null) return Future.value(const {});
 
+    if (!refresh && _loading != null) return _loading!;
+
+    final loading = _load();
+    _loading = loading;
+    loading.whenComplete(() {
+      if (identical(_loading, loading)) _loading = null;
+    });
+
+    return loading;
+  }
+
+  static Future<Set<String>> _load() async {
     try {
       final rows = await _client.rpc("my_hidden_user_ids");
 
@@ -104,28 +121,23 @@ class BlockService {
           .eq("blocker_id", me)
           .order("created_at", ascending: false);
 
-      final people = <BlockedPerson>[];
+      final ids = [
+        for (final r in List<Map<String, dynamic>>.from(rows as List))
+          r["blocked_id"].toString(),
+      ];
 
-      for (final r in List<Map<String, dynamic>>.from(rows as List)) {
-        final id = r["blocked_id"].toString();
-        String name = "A traveller";
-        String? avatar;
+      final profiles = await PublicProfiles.of(ids);
 
-        try {
-          final p = await _client.rpc(
-            "public_profile",
-            params: {"p_user_id": id},
-          );
-          final row = (p as List).isNotEmpty ? p.first as Map : null;
-          final n = row?["full_name"]?.toString();
-          if (n != null && n.trim().isNotEmpty) name = n.trim();
-          avatar = row?["profile_image_url"]?.toString();
-        } catch (_) {}
-
-        people.add(BlockedPerson(id: id, name: name, avatarUrl: avatar));
-      }
-
-      return people;
+      return [
+        for (final id in ids)
+          BlockedPerson(
+            id: id,
+            name: (profiles[id]?.name?.trim().isNotEmpty ?? false)
+                ? profiles[id]!.name!.trim()
+                : "A traveller",
+            avatarUrl: profiles[id]?.avatarUrl,
+          ),
+      ];
     } catch (e) {
       debugPrint("BlockService.blockedPeople: $e");
       return const [];

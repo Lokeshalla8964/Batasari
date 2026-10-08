@@ -87,9 +87,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
     super.dispose();
   }
 
+  /// All at once: who's listed is decided by the saved choice on the
+  /// server, so the list needn't wait for the chips.
   Future<void> _loadAll() async {
-    await _loadMode();
     await Future.wait([
+      _loadMode(),
       _loadPeople(),
       _loadNames(),
       _loadMine(),
