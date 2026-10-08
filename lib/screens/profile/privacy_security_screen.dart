@@ -233,9 +233,9 @@ class PrivacySecurityScreen extends StatelessWidget {
   }
 }
 
-/// "Let others find me by name" - whether Connect's search finds this
-/// traveller by their name. A Batasari ID always finds its owner:
-/// sharing it is asking to be found.
+/// "Let others find me" - whether search finds this traveller by their
+/// name, and whether Connect shows them to travellers going their way. A
+/// Batasari ID always finds its owner: sharing it is asking to be found.
 ///
 /// Shows the saved setting, and puts the switch back if a change
 /// couldn't be saved - a privacy switch must never show a choice that
@@ -297,9 +297,10 @@ class _FindMeByNameState extends State<_FindMeByName> {
   Widget build(BuildContext context) {
     return SwitchListTile(
       secondary: const Icon(Icons.person_search_outlined),
-      title: const Text("Let others find me by name"),
+      title: const Text("Let others find me"),
       subtitle: const Text(
-        "Anyone you give your Batasari ID to can still find you.",
+        "By name, and in Connect. Anyone you give your Batasari ID to "
+        "can still find you.",
       ),
       value: _on ?? true,
       onChanged: _on == null || _saving ? null : _set,

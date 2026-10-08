@@ -159,7 +159,7 @@ class TravellerSearchService {
   }
 
   // ------------------------------------------------------------
-  // "Let others find me by name"
+  // "Let others find me" (by name, and in Connect)
   // ------------------------------------------------------------
 
   static SupabaseClient get _db => Supabase.instance.client;
