@@ -17,8 +17,8 @@ Batasari helps you find people to travel with – for a weekend trip, a pilgrima
 
 FIND PEOPLE GOING YOUR WAY
 • Post a trip: where you're starting from, where you're going, your dates and how many can join
-• Browse trips others have posted in Connect – filter by this weekend, day plans, or where you're going
-• Ask to join. The person who posted it decides who comes
+• See trips leaving this weekend on Home and ask to join. The person who posted it decides who comes
+• Connect: see travellers going the same way and who's online now, and connect with one person at a time – they accept or decline
 • "Who can join" lets you keep a trip open to all, women only or men only
 
 PLAN A DAY OUT IN YOUR CITY
@@ -31,8 +31,8 @@ SQUADS: CHAT, PLAN AND SPLIT COSTS
 • Pay back by UPI with the amount filled in – Batasari never holds your money
 
 KNOW WHAT A TRIP WILL COST
-• Plan a trip: pick train, bus, car or flight, a stay, food and local travel – see the total per person and for the group
-• Train and flight fares are live; everything else is clearly marked as an estimate
+• Plan a trip: pick train, bus, car or flight, add your own stay and food budget – see the total per person and for the group
+• Train and flight fares are live, from the nearest station or airport; bus, car and local travel are clearly marked as estimates
 
 EXPLORE PLACES ACROSS INDIA
 • Search any place in India and see what's trending right now
@@ -42,7 +42,7 @@ EXPLORE PLACES ACROSS INDIA
 SAFETY FIRST, ALWAYS FREE
 • Call 112 in one tap, emergency contacts and Safe mode
 • Clear scam warnings before you meet anyone new
-• Get the Verified tick with a selfie – no ID documents needed
+• Get the Verified tick with a quick face check – no ID documents needed
 • Only travellers with the Verified tick can join trips, post trips and chat
 • Block or report anyone
 • Your phone number is only shared after both of you agree
@@ -111,8 +111,9 @@ Data collected (all "Collected", not "Shared"; not processed ephemerally). Names
 | Approximate location | Optional | App functionality |
 | Photos | Optional | App functionality; Fraud prevention, security, and compliance (verification selfie) |
 | Other in-app messages | Optional | App functionality; Fraud prevention, security, and compliance (reported chats) |
-| Other user-generated content (trips, posts, secret places, support tickets, app feedback) | Optional | App functionality, Analytics (app feedback) |
+| Other user-generated content (trips, posts, secret places, where you're going next, support tickets, app feedback) | Optional | App functionality, Analytics (app feedback) |
 | Other actions (likes, join requests) | Optional | App functionality |
+| App interactions (when the app was last open, for Online now in Connect - since 1.0.3) | Required | App functionality |
 | Purchase history | Optional | App functionality (Premium), Account management |
 | Other financial info (UPI ID, Split costs expenses) | Optional | App functionality |
 
