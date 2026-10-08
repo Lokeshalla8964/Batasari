@@ -145,6 +145,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   bool _picked = false;
   bool _savedNow = false;
 
+  /// This plan was posted as a trip: Post trip says so instead of
+  /// posting it again.
+  bool _posted = false;
+
   bool _staysPartner = false;
   List<SavedPlan> _saved = const [];
 
@@ -329,6 +333,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       _trainDone = false;
       _flightDone = false;
       _savedNow = false;
+      _posted = false;
       _companions = null;
 
       // Ticked places belong to a destination.
@@ -1758,14 +1763,30 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         children: [
           SizedBox(
             height: 54,
-            child: ElevatedButton.icon(
-              onPressed: _postTrip,
-              icon: const Icon(Icons.campaign_outlined),
-              label: const Text("Post trip"),
-            ),
+            child: _posted
+                ? OutlinedButton.icon(
+                    onPressed: null,
+                    icon: const Icon(
+                      Icons.check_circle,
+                      color: AppTheme.success,
+                    ),
+                    label: const Text(
+                      "Posted",
+                      style: TextStyle(color: AppTheme.success),
+                    ),
+                  )
+                : ElevatedButton.icon(
+                    onPressed: _postTrip,
+                    icon: const Icon(Icons.campaign_outlined),
+                    label: const Text("Post trip"),
+                  ),
           ),
           caption(
-            "Other travellers heading there can ask to join and split the cost.",
+            _posted
+                ? "It's on Home and in My trips. Travellers heading there can "
+                      "ask to join."
+                : "Other travellers heading there can ask to join and split "
+                      "the cost.",
           ),
           const SizedBox(height: 14),
           SizedBox(
@@ -1924,7 +1945,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
     if (notes.length > 900) notes = "${notes.substring(0, 897)}...";
 
-    Navigator.push(
+    final posted = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
         builder: (_) => CreateCompanionTripScreen(
@@ -1941,6 +1962,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         ),
       ),
     );
+
+    if (posted == true && mounted) setState(() => _posted = true);
   }
 
   void _createTrip() {

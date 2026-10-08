@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../premium/premium_upsell_dialog.dart';
+import 'companion_trip_detail_screen.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/place_search_field.dart';
 import '../../widgets/sign_in_required.dart';
@@ -308,6 +310,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
         : destinationController.text.trim();
 
     final bool ok;
+    String? createdId;
 
     if (existing != null) {
       ok = await CompanionTripService.update(
@@ -351,6 +354,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
       );
 
       ok = id != null;
+      createdId = id;
     }
 
     if (!mounted) return;
@@ -367,15 +371,76 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
       }
       if (!mounted) return;
 
+      final failure = CompanionTripService.lastError;
+      final duplicate =
+          failure is PostgrestException &&
+          (failure.hint == "duplicate_trip" || failure.code == "23505");
+
       setState(
-        () => error = isEditing
+        () => error = duplicate
+            ? "You've already posted this trip - it's on Home and in My trips."
+            : isEditing
             ? "Could not save your changes. Please try again."
             : "Could not post your trip. Please try again.",
       );
       return;
     }
 
-    Navigator.pop(context, true);
+    // Say so, plainly: with nothing to show it had worked, testers
+    // tapped Post again and again and posted one trip six times.
+    if (createdId != null) {
+      final view = await _showPosted();
+      if (!mounted) return;
+
+      if (view) {
+        await Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CompanionTripDetailScreen(tripId: createdId!),
+          ),
+          result: true,
+        );
+        return;
+      }
+    }
+
+    if (mounted) Navigator.pop(context, true);
+  }
+
+  /// "Your trip is posted" - true when they want to see it.
+  Future<bool> _showPosted() async {
+    final place = destinationController.text.trim();
+    final what = isCityPlan
+        ? "Your day plan"
+        : place.isEmpty
+        ? "Your post"
+        : "Your trip to $place";
+
+    final view = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        icon: const Icon(Icons.check_circle, color: AppTheme.success, size: 48),
+        title: Text(isCityPlan ? "Plan posted" : "Trip posted"),
+        content: Text(
+          "$what is live now. Travellers going the same way can ask to "
+          "join - you'll get a notification. You'll find it in My trips on "
+          "Home.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text("Done"),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text("View it"),
+          ),
+        ],
+      ),
+    );
+
+    return view == true;
   }
 
   @override

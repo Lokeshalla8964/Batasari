@@ -88,7 +88,35 @@ class CompanionTripService {
 
     lastError = null;
 
+    final day = tripDate.toIso8601String().split("T").first;
+
     try {
+      // Tapped again - or again after a slow answer - this is the trip
+      // already posted, not a reason for a copy. (Testers posted one
+      // trip six times in a minute when nothing said it had worked.)
+      var same = _client
+          .from(_tripsTable)
+          .select("id")
+          .eq("creator_id", uid)
+          .eq("category", category)
+          .eq("trip_date", day)
+          .ilike("city", city.trim())
+          .gte(
+            "created_at",
+            DateTime.now()
+                .subtract(const Duration(days: 1))
+                .toUtc()
+                .toIso8601String(),
+          );
+
+      final place = destination?.trim() ?? "";
+      same = place.isEmpty
+          ? same.isFilter("destination", null)
+          : same.ilike("destination", place);
+
+      final already = await same.limit(1).maybeSingle();
+      if (already != null) return already["id"]?.toString();
+
       final row = await _client
           .from(_tripsTable)
           .insert({
@@ -97,7 +125,7 @@ class CompanionTripService {
             "category": category,
             "city": city.trim(),
             "destination": destination?.trim(),
-            "trip_date": tripDate.toIso8601String().split("T").first,
+            "trip_date": day,
             "return_date": returnDate?.toIso8601String().split("T").first,
             "notes": notes?.trim(),
             "transport_cost": transportCost,
