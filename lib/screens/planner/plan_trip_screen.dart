@@ -1369,11 +1369,17 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       int? roadKm,
       bool priced,
     ) {
+      // "Hyderabad's airport is 32 km away" when it has the town's name;
+      // "Nearest station to Munnar: Aluva, 45 km away" when it's another.
+      String where(String place, TransportHub hub) =>
+          placeKey(hub.name).startsWith(placeKey(place))
+          ? "${place.split(",").first.trim()}'s $kind is ${hub.km} km away"
+          : "Nearest $kind to ${place.split(",").first.trim()}: "
+                "${hub.name}, ${hub.km} km away";
+
       final lines = [
-        if (_outOfTown(from))
-          "Nearest $kind to $_routeFrom: ${from!.name}, ${from.km} km away",
-        if (_outOfTown(to))
-          "Nearest $kind to $_routeTo: ${to!.name}, ${to.km} km away",
+        if (_outOfTown(from)) where(_routeFrom, from!),
+        if (_outOfTown(to)) where(_routeTo, to!),
       ];
 
       if (lines.isEmpty) return null;
