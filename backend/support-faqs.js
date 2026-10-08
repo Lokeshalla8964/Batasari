@@ -39,17 +39,38 @@ const FAQS = [
     chip: true,
     question: "How do I find people going the same way?",
     answer:
-      "Three places: the Connect tab lists every trip people have " +
-      "posted, each destination's page shows who's going there, and " +
-      "Explore has a \"Leaving soon\" row. Open a trip and tap Request " +
-      "to Join - once the organiser accepts, you're in a squad together " +
-      "with a group chat and a cost split.",
+      "In Connect, type where you're going: you'll see the travellers " +
+      "heading there, with a green dot on anyone online now. Tap Connect " +
+      "on someone - once they accept, they're in your connections. Trips " +
+      "people have posted are on Home under This weekend (See all shows " +
+      "every one), on each destination's page and in Explore's \"Leaving " +
+      "soon\" row: open one and tap Request to Join, and once the " +
+      "organiser accepts you're in a squad together with a group chat " +
+      "and a cost split.",
     keywords: [
       "find people", "travel buddy", "travel buddies", "companion",
       "companions", "travel partner", "find travellers", "find travelers",
       "same way", "going the same", "people going", "who is going",
       "whos going", "travel with someone", "travel together", "solo",
       "alone", "connect", "strangers", "meet people", "new people",
+    ],
+  },
+  {
+    id: "connections",
+    question: "How do connections work?",
+    answer:
+      "Tap Connect on a traveller - in Connect or on their profile - and " +
+      "they can accept or decline. Once they accept, you're connected: " +
+      "Connect -> My connections shows everyone you're connected with " +
+      "and how many, and Requests shows who's asked you and who you're " +
+      "waiting on. Add \"Where are you going next?\" in Connect so " +
+      "travellers going the same way can find you - only the place and " +
+      "dates, never where you are. Only travellers with the Verified tick " +
+      "can connect, and you can remove a connection at any time.",
+    keywords: [
+      "connection", "connections", "connect request", "connection request",
+      "my connections", "accept", "decline", "how many connected",
+      "online", "online now", "going next", "heading", "remove connection",
     ],
   },
   {
@@ -60,9 +81,10 @@ const FAQS = [
       "Yes. Create -> Plan a day out: pick what you're doing - roam the " +
       "city, shopping, a movie, a food walk and more - where to meet and " +
       "when. People nearby can ask to join; once you accept them you're " +
-      "in a squad to chat and split what you spend. In Connect, tap Day " +
-      "plans to see what others have planned, or This weekend for trips " +
-      "leaving soon. Meet in a busy public place.",
+      "in a squad to chat and split what you spend. On Home, This " +
+      "weekend -> See all shows what others have planned: tap Day plans " +
+      "there, or This weekend for trips leaving soon. Meet in a busy " +
+      "public place.",
     keywords: [
       "day out", "day plan", "day plans", "hangout", "hang out", "movie",
       "movies", "shopping", "roam", "roaming", "food walk", "cafe",
@@ -74,7 +96,8 @@ const FAQS = [
     id: "join-trip",
     question: "How do I join someone's trip?",
     answer:
-      "Open the trip - from Connect, Explore or a destination's page - " +
+      "Open the trip - from Home's This weekend, Explore or a " +
+      "destination's page - " +
       "and tap Request to Join. The person who posted it decides. When " +
       "they accept, you're added to the trip's squad to chat, plan and " +
       "split costs. You can see your requests in My trips on the home " +
