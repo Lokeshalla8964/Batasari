@@ -57,6 +57,10 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 
+  <!-- The app itself starts downloading now, not once
+       flutter_bootstrap.js has arrived and asked for it. -->
+  <link rel="preload" href="main.dart.js" as="script">
+
   <!-- Vercel Speed Insights.
        The @vercel/speed-insights npm package is not usable here: it is a
        JS module meant to be imported by React/Next/Vue, and this app is
