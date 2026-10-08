@@ -6,6 +6,7 @@ import 'routing/app_navigator.dart';
 import 'routing/app_routes.dart';
 import 'routing/payment_route_observer.dart';
 import 'routing/url_strategy.dart';
+import 'services/connect_service.dart';
 import 'services/nearby_service.dart';
 import 'services/supabase_config.dart';
 import 'services/verified_gate.dart';
@@ -47,6 +48,13 @@ Future<void> main() async {
     VerifiedGate.start();
   } catch (e) {
     debugPrint("VerifiedGate.start: $e");
+  }
+
+  // "Online now" in Connect, while the app is open.
+  try {
+    OnlineNow.start();
+  } catch (e) {
+    debugPrint("OnlineNow.start: $e");
   }
 
   runApp(const Batasari());

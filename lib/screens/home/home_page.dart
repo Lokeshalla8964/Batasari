@@ -17,7 +17,7 @@ import '../../widgets/destination_card.dart';
 import '../../widgets/network_photo.dart';
 import '../../widgets/user_avatar.dart';
 import '../bikers/bikers_screen.dart';
-import '../chat/connect_screen.dart';
+import '../explore/open_trips_screen.dart';
 import '../explore/companion_trip_detail_screen.dart';
 import '../explore/destination_details_screen.dart';
 import '../memes/meme_feed_screen.dart';
@@ -582,7 +582,7 @@ class _HomePageState extends State<HomePage> {
               ),
 
               TextButton(
-                onPressed: () => _openAndRefresh(const ConnectScreen()),
+                onPressed: () => _openAndRefresh(const OpenTripsScreen()),
                 child: const Text("See all"),
               ),
             ],

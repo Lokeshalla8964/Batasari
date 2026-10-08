@@ -3,27 +3,38 @@ import 'package:flutter/material.dart';
 import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/companion_trip_service.dart';
+import '../../services/connect_service.dart';
 import '../../services/premium_gate.dart';
 import '../../services/squad_service.dart';
 import '../../services/traveller_search_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/block_person.dart';
 import '../../widgets/companion_trip_card.dart';
+import '../../widgets/connect_person_tile.dart';
 import '../../widgets/network_photo.dart';
 import '../../widgets/traveller_about.dart';
 import '../explore/companion_trip_detail_screen.dart';
 import '../groups/squad_chat_screen.dart';
 import '../../services/verified_gate.dart';
 
-/// Another traveller's profile, opened from a Connect search: who they
-/// are, their open trips, and a way to message - or block, or report.
+/// Another traveller's profile, opened from Connect: who they are, their
+/// open trips, a way to connect and to message - or block, or report.
 ///
 /// Shows only what a trip card already shows (name, photo, home city,
-/// Verified) plus the About me they chose to add.
+/// Verified) plus the About me they chose to add. Leaving returns how
+/// you're connected now, for the list that opened it.
 class TravellerProfileScreen extends StatefulWidget {
-  const TravellerProfileScreen({super.key, required this.traveller});
+  const TravellerProfileScreen({
+    super.key,
+    required this.traveller,
+    this.connectState,
+  });
 
   final TravellerCard traveller;
+
+  /// How you're connected, when the opener knows; otherwise it's looked
+  /// up.
+  final ConnectState? connectState;
 
   @override
   State<TravellerProfileScreen> createState() => _TravellerProfileScreenState();
@@ -34,12 +45,93 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
   List<CompanionTrip>? _trips;
   bool _opening = false;
 
+  /// Null while it's looked up.
+  late ConnectState? _link = widget.connectState;
+  bool _linking = false;
+
   TravellerCard get t => widget.traveller;
+
+  ConnectPerson get _asPerson => ConnectPerson(
+    id: t.id,
+    name: t.name,
+    photo: t.photo,
+    homeCity: t.homeCity,
+    link: _link ?? ConnectState.none,
+  );
 
   @override
   void initState() {
     super.initState();
     _loadTrips();
+    if (_link == null && !t.isYou) _loadLink();
+  }
+
+  Future<void> _loadLink() async {
+    var link = ConnectState.none;
+
+    try {
+      for (final p in await ConnectService.mine()) {
+        if (p.id == t.id) link = p.link;
+      }
+    } catch (_) {}
+
+    if (mounted) setState(() => _link = link);
+  }
+
+  Future<void> _connect() async {
+    if (_linking) return;
+    setState(() => _linking = true);
+
+    final person = _asPerson;
+    final after = person.link == ConnectState.connected
+        ? await removeTap(context, person)
+        : await connectTap(context, person);
+
+    if (mounted) {
+      setState(() {
+        _link = after;
+        _linking = false;
+      });
+    }
+  }
+
+  Widget _connectButton() {
+    final link = _link;
+
+    if (link == null || _linking) {
+      return const OutlinedButton(
+        onPressed: null,
+        child: SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(strokeWidth: 2),
+        ),
+      );
+    }
+
+    final (label, icon) = switch (link) {
+      ConnectState.none => ("Connect", Icons.person_add_alt_1_outlined),
+      ConnectState.sent => ("Requested", Icons.schedule),
+      ConnectState.received => ("Accept", Icons.check),
+      ConnectState.connected => ("Connected", Icons.check_circle),
+    };
+
+    return OutlinedButton.icon(
+      onPressed: _connect,
+      style: OutlinedButton.styleFrom(
+        padding: const EdgeInsets.symmetric(vertical: 13),
+        foregroundColor: link == ConnectState.connected
+            ? AppTheme.success
+            : AppTheme.primary,
+        side: BorderSide(
+          color: link == ConnectState.connected
+              ? AppTheme.success
+              : AppTheme.primary,
+        ),
+      ),
+      icon: Icon(icon, size: 18),
+      label: Text(label),
+    );
   }
 
   Future<void> _loadTrips() async {
@@ -119,6 +211,16 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
   Widget build(BuildContext context) {
     final trips = _trips;
 
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) Navigator.pop(context, _link);
+      },
+      child: _page(trips),
+    );
+  }
+
+  Widget _page(List<CompanionTrip>? trips) {
     return Scaffold(
       backgroundColor: AppTheme.background,
       appBar: AppBar(
@@ -206,26 +308,31 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
                 ),
                 if (!t.isYou) ...[
                   const SizedBox(height: 16),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: _opening ? null : _message,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        padding: const EdgeInsets.symmetric(vertical: 13),
+                  Row(
+                    children: [
+                      Expanded(child: _connectButton()),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          onPressed: _opening ? null : _message,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: AppTheme.primary,
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                          ),
+                          icon: _opening
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.chat_bubble_outline),
+                          label: const Text("Message"),
+                        ),
                       ),
-                      icon: _opening
-                          ? const SizedBox(
-                              width: 18,
-                              height: 18,
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2,
-                                color: Colors.white,
-                              ),
-                            )
-                          : const Icon(Icons.chat_bubble_outline),
-                      label: const Text("Message"),
-                    ),
+                    ],
                   ),
                 ],
               ],

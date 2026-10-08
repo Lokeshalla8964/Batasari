@@ -1,33 +1,27 @@
 import 'package:flutter/material.dart';
 
-import '../../models/companion_trip_model.dart';
-import '../../services/companion_trip_service.dart';
-import '../../services/premium_gate.dart';
-import '../../widgets/companion_trip_card.dart';
-import '../explore/companion_trip_detail_screen.dart';
-import '../../widgets/scam_alert.dart';
-import '../../theme/app_theme.dart';
-import '../explore/create_companion_trip_screen.dart';
-import '../../widgets/place_search_field.dart';
-import '../../widgets/traveller_search.dart';
+import '../../services/connect_service.dart';
 import '../../services/verified_gate.dart';
+import '../../theme/app_theme.dart';
+import '../../widgets/connect_person_tile.dart';
+import '../../widgets/heading_sheet.dart';
+import '../../widgets/place_search_field.dart';
+import '../../widgets/scam_alert.dart';
 import '../../widgets/verify_banner.dart';
+import 'connections_screen.dart';
+import 'find_traveller_screen.dart';
 
-/// Every open companion trip, across all four categories.
+/// Connect: people, not trips.
 ///
-/// This screen used to be a traveller directory backed by nothing -
-/// `travelers` was an empty list with a comment saying the filters were
-/// "ready for real rows". Those rows exist: companion trips are real,
-/// stored in Supabase, and were only reachable three taps deep inside a
-/// category. Connecting travellers is the point of the app, so it now
-/// lives at the top level and the category tabs are a filtered view of
-/// the same data.
+/// Lokesh, 8 Oct 2026: Connect is for finding who's going your way and
+/// who's online now, and for connecting with one person at a time - a
+/// request they accept or decline - with your connections and requests
+/// (and how many) one tap away. Trips live on Home: "This weekend" and
+/// its See all (OpenTripsScreen), so they're not repeated here.
 ///
-/// The gender filter that used to be here is deliberately gone. It
-/// filtered on self-declared, unverified data, which in an app that
-/// reveals phone numbers reads as a safety feature without being one.
-/// The verified badge on each card is the trust signal that is actually
-/// backed by something.
+/// Everyone listed has the Verified tick and lets others find them
+/// (Privacy & Security). The Women / Men filter is for your own verified
+/// gender only: women can look for women, men for men.
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
 
@@ -36,138 +30,26 @@ class ConnectScreen extends StatefulWidget {
 }
 
 class _ConnectScreenState extends State<ConnectScreen> {
-  /// Null while the first load is in flight, so the empty state does
-  /// not flash before any rows arrive.
-  List<CompanionTrip>? trips;
+  final _placeText = TextEditingController();
 
-  String? fromCity;
-  String? destination;
+  /// The place searched for, or null for everyone going anywhere.
+  String? _place;
 
-  bool isPremium = false;
+  /// "woman" or "man" - always your own verified gender - or null.
+  String? _gender;
+  bool _onlineOnly = false;
 
-  static const String _anywhere = "Anywhere";
+  /// Null while loading.
+  List<ConnectPerson>? _people;
+  String? _error;
 
-  /// Search boxes for From and Going to - any place in India, with
-  /// suggestions. They replaced two dropdowns of a dozen fixed places.
-  final _fromText = TextEditingController();
-  final _toText = TextEditingController();
-
-  /// "Search travellers by name or Batasari ID" - while it holds
-  /// anything, the people found replace the trips below.
-  final _peopleText = TextEditingController();
-  String _people = "";
-
-  @override
-  void dispose() {
-    _fromText.dispose();
-    _toText.dispose();
-    _peopleText.dispose();
-    super.dispose();
-  }
-
-  /// Which "open to" group is being shown. Null means all of them.
-  ///
-  /// This filters trips by what the poster said their trip is for - it
-  /// does not filter people, and makes no claim about who anybody is.
-  /// The gender filter that used to live on this screen was removed
-  /// because it did exactly that over unverified profile data; the
-  /// note at the top of this file has the reasoning.
-  String? whoCanJoin;
-
-  /// What kind of plan to show: everything, trips leaving this
-  /// weekend, day plans in the city, or trips somewhere else.
-  String _kind = "all";
-
-  static const List<({String value, String label, IconData icon})> _kinds = [
-    (value: "all", label: "All", icon: Icons.apps),
-    (value: "weekend", label: "This weekend", icon: Icons.weekend_outlined),
-    (value: "day", label: "Day plans", icon: Icons.location_city_outlined),
-    (value: "trips", label: "Trips", icon: Icons.luggage_outlined),
-  ];
-
-  /// Friday to Sunday, within the next two weeks.
-  static bool _isWeekend(CompanionTrip t) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final days = t.tripDate.difference(today).inDays;
-
-    return days >= 0 && days <= 14 && t.tripDate.weekday >= DateTime.friday;
-  }
-
-  List<CompanionTrip> get _shown {
-    final all = trips ?? const <CompanionTrip>[];
-
-    switch (_kind) {
-      case "weekend":
-        return all.where(_isWeekend).toList();
-      case "day":
-        return all.where((t) => t.isCityPlan || t.isHiddenGems).toList();
-      case "trips":
-        return all.where((t) => !t.isCityPlan && !t.isHiddenGems).toList();
-      default:
-        return all;
-    }
-  }
-
-  Widget _kindFilter() {
-    return SizedBox(
-      height: 40,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          for (final k in _kinds)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: ChoiceChip(
-                avatar: Icon(
-                  k.icon,
-                  size: 17,
-                  color: _kind == k.value ? Colors.white : AppTheme.primary,
-                ),
-                label: Text(k.label),
-                selected: _kind == k.value,
-                showCheckmark: false,
-                selectedColor: AppTheme.primary,
-                labelStyle: TextStyle(
-                  color: _kind == k.value ? Colors.white : AppTheme.ink,
-                  fontWeight: FontWeight.w600,
-                ),
-                backgroundColor: Colors.white,
-                side: BorderSide(color: Colors.grey.shade300),
-                onSelected: (_) => setState(() => _kind = k.value),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> _postDayPlan() async {
-    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
-
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const CreateCompanionTripScreen(
-          category: CompanionTrip.cityPlansCategory,
-        ),
-      ),
-    );
-
-    if (mounted) _load();
-  }
-
-  static const List<({String value, String label})> _openToOptions = [
-    (value: "anyone", label: "Open to all"),
-    (value: "women_only", label: "Women only"),
-    (value: "men_only", label: "Men only"),
-  ];
+  List<ConnectPerson> _mine = const [];
+  Heading? _heading;
 
   @override
   void initState() {
     super.initState();
-    _load();
-    _loadPremium();
+    _loadAll();
 
     // Once, the first time Connect is opened on this device.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -175,50 +57,89 @@ class _ConnectScreenState extends State<ConnectScreen> {
     });
   }
 
-  Future<void> _loadPremium() async {
-    await PremiumGate.refresh();
-
-    if (!mounted) return;
-
-    setState(() => isPremium = PremiumGate.isPremium);
+  @override
+  void dispose() {
+    _placeText.dispose();
+    super.dispose();
   }
 
-  /// Filters are optional on purpose. The old screen refused to search
-  /// without both a city and a destination, which is backwards for a
-  /// board whose whole job is discovery - you cannot filter your way to
-  /// something you have not seen yet.
-  Future<void> _load() async {
-    setState(() => trips = null);
+  Future<void> _loadAll() =>
+      Future.wait([_loadPeople(), _loadMine(), _loadHeading()]);
 
-    final result = await CompanionTripService.browse(
-      city: fromCity == _anywhere ? null : fromCity,
-      destination: destination == _anywhere ? null : destination,
-      whoCanJoin: whoCanJoin,
-    );
+  Future<void> _loadPeople() async {
+    setState(() {
+      _people = null;
+      _error = null;
+    });
 
-    if (!mounted) return;
+    try {
+      final people = await ConnectService.people(
+        place: _place,
+        gender: _gender,
+        onlineOnly: _onlineOnly,
+      );
 
-    setState(() => trips = result);
+      if (mounted) setState(() => _people = people);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _people = const [];
+          _error = "Couldn't load travellers. Pull down to try again.";
+        });
+      }
+    }
   }
 
-  Future<void> _openTrip(CompanionTrip trip) async {
+  Future<void> _loadMine() async {
+    try {
+      final mine = await ConnectService.mine();
+      if (mounted) setState(() => _mine = mine);
+    } catch (_) {}
+  }
+
+  Future<void> _loadHeading() async {
+    final heading = await ConnectService.myHeading();
+    if (mounted) setState(() => _heading = heading);
+  }
+
+  Future<void> _openConnections({bool requests = false}) async {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => CompanionTripDetailScreen(tripId: trip.id),
+        builder: (_) => ConnectionsScreen(requestsFirst: requests),
       ),
     );
 
-    // Spots may have filled, or a request may have been accepted,
-    // while that screen was open.
-    if (mounted) _load();
+    if (mounted) _loadAll();
+  }
+
+  Future<void> _editHeading({String? place}) async {
+    final changed = await showHeadingSheet(
+      context,
+      current: _heading,
+      place: place,
+    );
+
+    if (changed && mounted) {
+      await _loadHeading();
+      await _loadPeople();
+    }
+  }
+
+  void _changed(ConnectPerson person) {
+    setState(() {
+      _people = [
+        for (final p in _people ?? const <ConnectPerson>[])
+          p.id == person.id ? person : p,
+      ];
+    });
+    _loadMine();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
-
       appBar: AppBar(
         title: const Text(
           "Connect",
@@ -228,152 +149,199 @@ class _ConnectScreenState extends State<ConnectScreen> {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 0,
+        actions: [
+          IconButton(
+            tooltip: "Find by name or Batasari ID",
+            icon: const Icon(Icons.person_search_outlined),
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const FindTravellerScreen()),
+            ),
+          ),
+        ],
       ),
-
       body: RefreshIndicator(
-        onRefresh: _load,
+        onRefresh: _loadAll,
         child: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
           children: [
             const VerifyBanner(margin: EdgeInsets.only(bottom: 14)),
-
-            TravellerSearchField(
-              controller: _peopleText,
-              onChanged: (value) => setState(() => _people = value),
-            ),
-
+            _counts(),
+            const SizedBox(height: 14),
+            _headingCard(),
             const SizedBox(height: 16),
-
-            if (_people.trim().isNotEmpty)
-              TravellerSearchResults(query: _people)
-            else
-              ..._trips(),
+            PlaceSearchField(
+              controller: _placeText,
+              decoration: InputDecoration(
+                hintText: "Where are you going?",
+                prefixIcon: const Icon(Icons.search),
+                filled: true,
+                fillColor: Colors.white,
+                contentPadding: const EdgeInsets.symmetric(vertical: 14),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(15),
+                  borderSide: BorderSide(color: Colors.grey.shade300),
+                ),
+              ),
+              onSelected: (value) {
+                setState(() => _place = value);
+                _loadPeople();
+              },
+              onChanged: (value) {
+                // Clearing the box goes back to everyone.
+                if (value.trim().isEmpty && _place != null) {
+                  setState(() => _place = null);
+                  _loadPeople();
+                }
+              },
+            ),
+            const SizedBox(height: 10),
+            _filters(),
+            const SizedBox(height: 14),
+            ..._results(),
           ],
         ),
       ),
     );
   }
 
-  /// The open trips, with their filters - what Connect shows when no
-  /// traveller is being searched for.
-  List<Widget> _trips() {
-    return [
-      _hero(),
+  /// "My connections 12" and "Requests 2", side by side.
+  Widget _counts() {
+    final connected = _mine
+        .where((p) => p.link == ConnectState.connected)
+        .length;
+    final asked = _mine.where((p) => p.link == ConnectState.received).length;
 
-      const SizedBox(height: 18),
-
-      _kindFilter(),
-
-      const SizedBox(height: 12),
-
-      _filters(),
-
-      const SizedBox(height: 10),
-
-      _openToFilter(),
-
-      const SizedBox(height: 18),
-
-      if (trips == null)
-        const Padding(
-          padding: EdgeInsets.only(top: 40),
-          child: Center(child: CircularProgressIndicator()),
-        )
-      else if (_shown.isEmpty)
-        _empty()
-      else ...[
-        Text(
-          "${_shown.length} open "
-          "${_kind == "day" ? (_shown.length == 1 ? "plan" : "plans") : (_shown.length == 1 ? "trip" : "trips")}",
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-        ),
-
-        const SizedBox(height: 12),
-
-        ..._shown.map(
-          (trip) => CompanionTripCard(trip: trip, onTap: () => _openTrip(trip)),
-        ),
-      ],
-    ];
-  }
-
-  Widget _hero() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF132A4C), Color(0xFF25406B)],
-        ),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.groups_outlined,
-                  color: Color(0xFFDB8A3A),
-                  size: 22,
+    Widget card({
+      required IconData icon,
+      required String label,
+      required int count,
+      required bool alert,
+      required VoidCallback onTap,
+    }) {
+      return Expanded(
+        child: Material(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: alert ? AppTheme.primary : Colors.grey.shade200,
                 ),
               ),
-
-              const SizedBox(width: 12),
-
-              const Expanded(
-                child: Text(
-                  "Find travel companions",
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-
-              if (isPremium)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDB8A3A),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    "PREMIUM",
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      letterSpacing: 0.4,
+              child: Row(
+                children: [
+                  Icon(icon, color: AppTheme.primary),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      label,
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppTheme.ink,
+                      ),
                     ),
                   ),
-                ),
-            ],
-          ),
-
-          const SizedBox(height: 10),
-
-          Text(
-            "Going somewhere, or spending a day out in your city? Find "
-            "people to do it with and split the cost.",
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.72),
-              fontSize: 13,
-              height: 1.5,
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: alert ? AppTheme.primary : AppTheme.primaryWash,
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                    child: Text(
+                      "$count",
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        color: alert ? Colors.white : AppTheme.primary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        card(
+          icon: Icons.people_alt_outlined,
+          label: "My connections",
+          count: connected,
+          alert: false,
+          onTap: _openConnections,
+        ),
+        const SizedBox(width: 10),
+        card(
+          icon: Icons.mark_email_unread_outlined,
+          label: "Requests",
+          count: asked,
+          alert: asked > 0,
+          onTap: () => _openConnections(requests: true),
+        ),
+      ],
+    );
+  }
+
+  /// Where you're going next - what others going the same way see.
+  Widget _headingCard() {
+    final heading = _heading;
+    final line = heading == null
+        ? null
+        : headingLine(heading.place, heading.from, heading.until);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
+      decoration: BoxDecoration(
+        color: AppTheme.primaryWash,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.flight_takeoff, color: AppTheme.primary),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  line == null
+                      ? "Where are you going next?"
+                      : "You're ${line[0].toLowerCase()}${line.substring(1)}",
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.ink,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  line == null
+                      ? "Add it so travellers going the same way can find you."
+                      : "Travellers going the same way can find you.",
+                  style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+                ),
+              ],
+            ),
+          ),
+          TextButton(
+            onPressed: () => _editHeading(),
+            child: Text(line == null ? "Add" : "Change"),
           ),
         ],
       ),
@@ -381,142 +349,146 @@ class _ConnectScreenState extends State<ConnectScreen> {
   }
 
   Widget _filters() {
-    InputDecoration box(String label, IconData icon) => InputDecoration(
-      labelText: label,
-      hintText: "Anywhere",
-      prefixIcon: Icon(icon, size: 19),
-      filled: true,
-      fillColor: Colors.white,
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-    );
+    return ValueListenableBuilder<VerifiedStatus?>(
+      valueListenable: VerifiedGate.status,
+      builder: (context, status, _) {
+        final mine = status?.isVerified == true ? status?.gender : null;
 
-    return Row(
-      children: [
-        Expanded(
-          child: PlaceSearchField(
-            controller: _fromText,
-            decoration: box("From", Icons.trip_origin),
-            onSelected: (value) {
-              setState(() => fromCity = value);
-              _load();
-            },
-            onChanged: (value) {
-              // Clearing the box goes back to anywhere.
-              if (value.trim().isEmpty && fromCity != null) {
-                setState(() => fromCity = null);
-                _load();
-              }
-            },
+        Widget chip(String label, bool selected, VoidCallback onTap) {
+          return Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              label: Text(label),
+              selected: selected,
+              showCheckmark: false,
+              selectedColor: AppTheme.primary,
+              labelStyle: TextStyle(
+                color: selected ? Colors.white : AppTheme.ink,
+                fontWeight: FontWeight.w600,
+              ),
+              backgroundColor: Colors.white,
+              side: BorderSide(color: Colors.grey.shade300),
+              onSelected: (_) => onTap(),
+            ),
+          );
+        }
+
+        void gender(String? value) {
+          setState(() => _gender = value);
+          _loadPeople();
+        }
+
+        return SizedBox(
+          height: 40,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            children: [
+              chip("All", _gender == null, () => gender(null)),
+              if (mine == "woman")
+                chip("Women", _gender == "woman", () => gender("woman")),
+              if (mine == "man")
+                chip("Men", _gender == "man", () => gender("man")),
+              Padding(
+                padding: const EdgeInsets.only(right: 8),
+                child: FilterChip(
+                  avatar: Container(
+                    width: 10,
+                    height: 10,
+                    decoration: const BoxDecoration(
+                      color: AppTheme.success,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  label: const Text("Online now"),
+                  selected: _onlineOnly,
+                  showCheckmark: false,
+                  selectedColor: const Color(0xFFE6F6EE),
+                  backgroundColor: Colors.white,
+                  side: BorderSide(color: Colors.grey.shade300),
+                  onSelected: (value) {
+                    setState(() => _onlineOnly = value);
+                    _loadPeople();
+                  },
+                ),
+              ),
+            ],
           ),
-        ),
-
-        const SizedBox(width: 10),
-
-        Expanded(
-          child: PlaceSearchField(
-            controller: _toText,
-            decoration: box("Going to", Icons.place_outlined),
-            onSelected: (value) {
-              setState(() => destination = value);
-              _load();
-            },
-            onChanged: (value) {
-              if (value.trim().isEmpty && destination != null) {
-                setState(() => destination = null);
-                _load();
-              }
-            },
-          ),
-        ),
-      ],
+        );
+      },
     );
   }
 
-  /// Chips for who a trip is open to.
-  ///
-  /// Chips rather than a third dropdown: there are only three and they
-  /// are the answer to a question someone is already asking ("is there
-  /// anything I can join?"), so they should be readable at a glance
-  /// rather than hidden behind a tap.
-  Widget _openToFilter() {
-    return SizedBox(
-      height: 38,
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
-          _openToChip(label: "Any", value: null),
-          ..._openToOptions.map(
-            (o) => _openToChip(label: o.label, value: o.value),
+  List<Widget> _results() {
+    final people = _people;
+
+    if (people == null) {
+      return const [
+        Padding(
+          padding: EdgeInsets.only(top: 40),
+          child: Center(child: CircularProgressIndicator()),
+        ),
+      ];
+    }
+
+    if (_error != null) {
+      return [
+        Padding(
+          padding: const EdgeInsets.only(top: 24),
+          child: Text(
+            _error!,
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: AppTheme.muted),
           ),
-        ],
-      ),
-    );
-  }
+        ),
+      ];
+    }
 
-  Widget _openToChip({required String label, required String? value}) {
-    final selected = whoCanJoin == value;
+    if (people.isEmpty) return [_empty()];
 
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: ChoiceChip(
-        label: Text(label, style: const TextStyle(fontSize: 12.5)),
-        selected: selected,
-        onSelected: (_) {
-          // Tapping the selected chip clears it, so there is always a
-          // way back to everything without hunting for an "Any" they
-          // may have scrolled past.
-          setState(() => whoCanJoin = selected ? null : value);
-          _load();
-        },
-        backgroundColor: Colors.white,
-        side: BorderSide(color: Colors.grey.shade300),
-        showCheckmark: false,
+    final place = _place?.split(",").first.trim();
+
+    return [
+      Text(
+        place != null
+            ? "${people.length} going to $place"
+            : _onlineOnly
+            ? "${people.length} online now"
+            : people.length == 1
+            ? "1 traveller on the move"
+            : "${people.length} travellers on the move",
+        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
       ),
-    );
+      const SizedBox(height: 12),
+      for (final p in people)
+        ConnectPersonTile(key: ValueKey(p.id), person: p, onChanged: _changed),
+    ];
   }
 
   Widget _empty() {
-    final filtered =
-        (fromCity != null && fromCity != _anywhere) ||
-        (destination != null && destination != _anywhere);
+    final place = _place?.split(",").first.trim();
 
     return Padding(
       padding: const EdgeInsets.only(top: 30),
       child: Column(
         children: [
-          Icon(Icons.groups_outlined, size: 52, color: Colors.grey.shade400),
-
+          Icon(Icons.travel_explore, size: 52, color: Colors.grey.shade400),
           const SizedBox(height: 14),
-
           Text(
-            _kind == "day"
-                ? "No day plans yet"
-                : _kind == "weekend"
-                ? "Nothing this weekend yet"
-                : filtered
-                ? "No trips on this route yet"
-                : "No open trips yet",
+            place != null
+                ? "Nobody's said they're going to $place yet"
+                : _onlineOnly
+                ? "Nobody's online right now"
+                : "Nobody's shared where they're going yet",
+            textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
           ),
-
           const SizedBox(height: 8),
-
           Text(
-            filtered
-                ? "Try Anywhere, or post your own trip from Explore and "
-                      "let people come to you."
-                : "Post a trip from any category in Explore, then share "
-                      "it - the first few travellers usually come from "
-                      "people you already know.",
+            place != null
+                ? "Say you're going, and travellers who plan the same trip "
+                      "will find you."
+                : "Add where you're going next - you'll be the first "
+                      "travellers going the same way see.",
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12.5,
@@ -526,9 +498,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
           ),
           const SizedBox(height: 16),
           ElevatedButton.icon(
-            onPressed: _postDayPlan,
-            icon: const Icon(Icons.location_city_outlined, size: 18),
-            label: const Text("Plan a day out"),
+            onPressed: () => _editHeading(place: _place),
+            icon: const Icon(Icons.flight_takeoff, size: 18),
+            label: Text(
+              place != null ? "I'm going to $place" : "Add my next trip",
+            ),
           ),
         ],
       ),
