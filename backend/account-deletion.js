@@ -18,7 +18,7 @@
 const { createClient } = require("@supabase/supabase-js");
 const { alertOwner, serverError } = require("./alerts.js");
 
-const BUCKETS = ["avatars", "travel-posts", "verifications", "chat-photos"];
+const BUCKETS = ["avatars", "travel-posts", "verifications", "chat-photos", "secret-places"];
 
 function sessionAal(accessToken) {
   try {
