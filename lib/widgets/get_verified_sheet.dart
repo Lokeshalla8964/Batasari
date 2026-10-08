@@ -82,9 +82,9 @@ class GetVerifiedSheet extends StatelessWidget {
         title = "Get the Verified tick to connect";
         body =
             "To keep everyone safe, only verified travellers can join trips, "
-            "post trips and chat. It takes a minute: a selfie holding the "
-            "code we show you. Our team checks it, usually within a few "
-            "hours.";
+            "post trips and chat. It takes a minute: fit your face in the "
+            "circle and blink. Our team checks the photo, usually within a "
+            "few hours.";
         buttons = [
           ElevatedButton.icon(
             onPressed: () => _openVerification(context),

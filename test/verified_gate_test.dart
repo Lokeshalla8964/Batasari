@@ -367,8 +367,8 @@ void main() {
         findsOneWidget,
       );
 
-      await t.ensureVisible(find.text("Take selfie"));
-      await t.tap(find.text("Take selfie"));
+      await t.ensureVisible(find.text("Start face check"));
+      await t.tap(find.text("Start face check"));
       await t.pump();
       expect(find.text("Choose your gender first."), findsOneWidget);
 

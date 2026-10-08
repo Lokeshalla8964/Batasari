@@ -43,7 +43,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             buildSection(
               "What we collect",
-              "Your name, email address or phone number, and date of birth (to confirm you're 18 or older); your profile photo and anything else you add to your profile; the trips, posts, photos and messages you share; the secret places you share; your UPI ID if you add one for Split costs; a selfie holding a code, and your gender (or that you'd rather not say), if you ask to be verified; your Premium payments (handled by Razorpay - we never see your card or UPI PIN); and any feedback or support messages you send.",
+              "Your name, email address or phone number, and date of birth (to confirm you're 18 or older); your profile photo and anything else you add to your profile; the trips, posts, photos and messages you share; the secret places you share; your UPI ID if you add one for Split costs; a selfie from the app's face check, and your gender (or that you'd rather not say), if you ask to be verified; your Premium payments (handled by Razorpay - we never see your card or UPI PIN); and any feedback or support messages you send.",
             ),
 
             buildSection(
@@ -53,7 +53,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             buildSection(
               "How we use it",
-              "To run Batasari: to show your profile and trips to other travellers, connect you with people going your way, keep the community safe, answer support requests, and improve the app. Only your age is shown to others, never your date of birth. Signed-in travellers can find you by name (unless you turn that off in Privacy & Security) or by the Batasari ID on your profile, and see only your name, photo, home city and whether you are verified. A verification selfie is seen only by our team and deleted as soon as they have decided. Your gender is only used for women-only and men-only trips and isn't shown on your profile. Chats are private to the people in them; if someone in a chat reports another member, our safety team can read that chat for 90 days to look into the report, and every such review is recorded.",
+              "To run Batasari: to show your profile and trips to other travellers, connect you with people going your way, keep the community safe, answer support requests, and improve the app. Only your age is shown to others, never your date of birth. Signed-in travellers can find you by name (unless you turn that off in Privacy & Security) or by the Batasari ID on your profile, and see only your name, photo, home city and whether you are verified. The face check finds your face and a blink on your own device; only the selfie you upload is sent. It is seen only by our team and deleted as soon as they have decided. Your gender is only used for women-only and men-only trips and isn't shown on your profile. Chats are private to the people in them; if someone in a chat reports another member, our safety team can read that chat for 90 days to look into the report, and every such review is recorded.",
             ),
 
             buildSection(

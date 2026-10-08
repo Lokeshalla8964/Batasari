@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -17,9 +19,10 @@ class VerificationRequest {
 
 /// Trust: getting Verified, and after-trip feedback.
 ///
-/// Verified: a selfie holding a code shown in the app, checked by staff
-/// against the profile photo (verification_requests, private bucket
-/// 'verifications'). No ID documents are collected.
+/// Verified: a selfie from the app's face check (face in the circle, a
+/// blink), checked by staff against the profile photo
+/// (verification_requests, private bucket 'verifications'). No ID
+/// documents are collected.
 ///
 /// Feedback: after a trip, "Would you travel with them again?" for each
 /// person you went with (trip_feedback). Only the yeses are ever shown,
@@ -61,15 +64,23 @@ class TrustService {
   /// Uploads the selfie and asks staff to check it. Null on success, or
   /// a sentence to show.
   ///
+  /// [blinked] says whether the face check saw a blink. The request's
+  /// code tells staff how the photo was taken: FACE-1234 with a blink,
+  /// SNAP-1234 without one (check it more carefully). Older requests
+  /// carry BTS-1234, the code the traveller held up on paper.
+  ///
   /// [gender] is "woman", "man" or "unspecified" - only used for
   /// women-only and men-only trips; staff confirm it against the selfie.
   static Future<String?> requestVerification({
     required Uint8List selfie,
-    required String code,
+    required bool blinked,
     String? gender,
   }) async {
     final me = _client.auth.currentUser?.id;
     if (me == null) return "Sign in first.";
+
+    final code =
+        "${blinked ? "FACE" : "SNAP"}-${1000 + Random.secure().nextInt(9000)}";
 
     final path = "$me/${DateTime.now().millisecondsSinceEpoch}.jpg";
 

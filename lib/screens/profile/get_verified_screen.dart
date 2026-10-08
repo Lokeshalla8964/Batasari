@@ -1,21 +1,19 @@
-import 'dart:math';
 import 'dart:typed_data';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 
 import '../../services/trust_service.dart';
 import '../../services/verified_gate.dart';
 import '../../theme/app_theme.dart';
+import 'face_check_screen.dart';
 
 /// Getting the Verified tick.
 ///
-/// Take a selfie holding a code shown here; the Batasari team checks it
-/// matches your profile photo and turns the tick on. The code proves the
-/// photo was taken now, for this, rather than found online. No ID
-/// documents - storing copies of Aadhaar or other IDs isn't needed to
-/// show a person is who their photo says.
+/// The face check takes a live selfie - face in the circle, then a blink,
+/// which a photo found online or held up to the camera can't do - and
+/// the Batasari team checks it matches the profile photo and turns the
+/// tick on. No ID documents - storing copies of Aadhaar or other IDs
+/// isn't needed to show a person is who their photo says.
 class GetVerifiedScreen extends StatefulWidget {
   const GetVerifiedScreen({super.key, required this.alreadyVerified});
 
@@ -26,11 +24,10 @@ class GetVerifiedScreen extends StatefulWidget {
 }
 
 class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
-  final String _code = "BTS-${1000 + Random.secure().nextInt(9000)}";
-
   VerificationRequest? _latest;
   bool _loading = true;
 
+  /// The photo being sent, shown while it goes.
   Uint8List? _selfie;
   bool _sending = false;
   String? _error;
@@ -72,57 +69,36 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
     });
   }
 
-  Future<void> _takeSelfie() async {
+  /// The face check, then straight to the team: Upload there is the send.
+  Future<void> _startFaceCheck() async {
     if (!_genderChosen()) return;
 
-    try {
-      final file = await ImagePicker().pickImage(
-        // A browser has no camera picker; it offers a file instead.
-        source: kIsWeb ? ImageSource.gallery : ImageSource.camera,
-        preferredCameraDevice: CameraDevice.front,
-        imageQuality: 80,
-        maxWidth: 1400,
-      );
+    setState(() => _error = null);
 
-      if (file == null) return;
-
-      final bytes = await file.readAsBytes();
-      if (mounted) setState(() => _selfie = bytes);
-    } catch (_) {
-      if (!mounted) return;
-      setState(
-        () => _error =
-            "Couldn't open the camera. Check Batasari's camera "
-            "permission in your phone settings.",
-      );
-    }
-  }
-
-  Future<void> _send() async {
-    final selfie = _selfie;
-    if (selfie == null || !_genderChosen()) return;
+    final result = await FaceCheckScreen.open(context);
+    if (result == null || !mounted) return;
 
     setState(() {
+      _selfie = result.photo;
       _sending = true;
-      _error = null;
     });
 
     final problem = await TrustService.requestVerification(
-      selfie: selfie,
-      code: _code,
+      selfie: result.photo,
+      blinked: result.blinked,
       gender: _gender,
     );
 
     if (!mounted) return;
 
-    setState(() => _sending = false);
+    setState(() {
+      _sending = false;
+      _selfie = null;
+      _error = problem;
+    });
 
-    if (problem != null) {
-      setState(() => _error = problem);
-      return;
-    }
+    if (problem != null) return;
 
-    _selfie = null;
     await _load();
     VerifiedGate.refresh();
   }
@@ -254,31 +230,23 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
           ),
           const SizedBox(height: 20),
           _step(1, "Make sure your profile photo clearly shows your face."),
-          _step(2, "Write this code on a piece of paper:"),
-          Container(
-            margin: const EdgeInsets.only(left: 38, bottom: 14),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            decoration: BoxDecoration(
-              color: AppTheme.primaryWash,
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: Text(
-              _code,
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 2,
-                color: AppTheme.primary,
-              ),
-            ),
+          _step(
+            2,
+            "Look at the camera and fit your face in the circle. It turns "
+            "green when it's right.",
           ),
-          _step(3, "Take a selfie holding the paper next to your face."),
+          _step(3, "Blink once - the photo takes itself. Then tap Upload."),
           const SizedBox(height: 8),
           if (_selfie != null) ...[
-            ClipRRect(
-              borderRadius: BorderRadius.circular(16),
-              child: Image.memory(_selfie!, height: 260, fit: BoxFit.cover),
+            Center(
+              child: ClipOval(
+                child: Image.memory(
+                  _selfie!,
+                  width: 160,
+                  height: 160,
+                  fit: BoxFit.cover,
+                ),
+              ),
             ),
             const SizedBox(height: 12),
           ],
@@ -286,37 +254,30 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             Text(_error!, style: const TextStyle(color: AppTheme.danger)),
             const SizedBox(height: 12),
           ],
-          if (_selfie == null)
-            ElevatedButton.icon(
-              onPressed: _takeSelfie,
-              icon: const Icon(Icons.photo_camera_front_outlined),
-              label: const Text("Take selfie"),
-            )
-          else ...[
-            ElevatedButton.icon(
-              onPressed: _sending ? null : _send,
-              icon: _sending
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(Icons.send_outlined),
-              label: const Text("Send for review"),
+          ElevatedButton.icon(
+            onPressed: _sending ? null : _startFaceCheck,
+            icon: _sending
+                ? const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  )
+                : const Icon(Icons.face_outlined),
+            label: Text(
+              _sending
+                  ? "Sending your photo…"
+                  : _error == null
+                  ? "Start face check"
+                  : "Try again",
             ),
-            const SizedBox(height: 8),
-            TextButton(
-              onPressed: _sending ? null : _takeSelfie,
-              child: const Text("Retake"),
-            ),
-          ],
+          ),
           const SizedBox(height: 16),
           const Text(
-            "Your selfie is only seen by the Batasari team, only for this "
-            "check.",
+            "Your photo is only seen by the Batasari team, only for this "
+            "check. The face check itself runs on your device.",
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 12, color: AppTheme.muted),
           ),
