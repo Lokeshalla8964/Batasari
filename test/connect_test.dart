@@ -1,9 +1,15 @@
+import 'dart:convert';
+
 import 'package:batasari/screens/chat/connect_screen.dart';
 import 'package:batasari/services/connect_service.dart';
+import 'package:batasari/services/traveller_search_service.dart';
 import 'package:batasari/services/verified_gate.dart';
 import 'package:batasari/widgets/connect_person_tile.dart';
+import 'package:batasari/widgets/traveller_search.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const woman = VerifiedStatus(VerifiedStep.verified, gender: "woman");
@@ -86,6 +92,8 @@ class FakeConnect {
 void main() {
   late FakeConnect fake;
 
+  late List<String> nameSearches;
+
   setUp(() {
     // The scam warning has been seen already.
     SharedPreferences.setMockInitialValues({"scam_alert_connect": true});
@@ -93,13 +101,45 @@ void main() {
     VerifiedGate.debugSet(woman);
     fake = FakeConnect();
     ConnectService.debugRpc = fake.call;
+
+    // Name and Batasari ID search: one Ravi, found by name or by ID.
+    nameSearches = [];
+    TravellerSearchService.accessToken = () => "test-token";
+    TravellerSearchService.client = MockClient((request) async {
+      final q = request.url.queryParameters["q"] ?? "";
+      nameSearches.add(q);
+      final ravi = q.toLowerCase().startsWith("rav") || q == "7009FEBD";
+      return http.Response(
+        jsonEncode({
+          "success": true,
+          "travellers": [
+            if (ravi)
+              {
+                "id": "7009febd-0000-4000-8000-000000000000",
+                "batasariId": "7009FEBD",
+                "name": "Ravi Teja",
+                "homeCity": "Vijayawada",
+                "verified": true,
+              },
+          ],
+        }),
+        200,
+      );
+    });
   });
 
   tearDown(() {
     ConnectService.debugRpc = null;
+    TravellerSearchService.client = null;
     VerifiedGate.debugSet(null);
     VerifiedGate.debugUserId = null;
   });
+
+  Future<void> search(WidgetTester t, String text) async {
+    await t.enterText(find.byType(TextField).first, text);
+    await t.pump(const Duration(milliseconds: 500));
+    await t.pumpAndSettle();
+  }
 
   Future<void> open(WidgetTester t) async {
     await t.pumpWidget(const MaterialApp(home: ConnectScreen()));
@@ -177,35 +217,56 @@ void main() {
       );
     });
 
-    testWidgets("women can filter for women; there's no Men chip for them", (
-      t,
-    ) async {
+    testWidgets("Female and Male are there for everyone", (t) async {
+      VerifiedGate.debugSet(man);
       await open(t);
 
-      expect(find.text("Women"), findsOneWidget);
-      expect(find.text("Men"), findsNothing);
+      expect(find.text("Female"), findsOneWidget);
+      expect(find.text("Male"), findsOneWidget);
 
-      await t.tap(find.text("Women"));
+      await t.tap(find.text("Female"));
       await t.pumpAndSettle();
 
       expect(fake.calls.last, contains("p_gender=woman"));
     });
 
-    testWidgets("men get Men, not Women", (t) async {
-      VerifiedGate.debugSet(man);
+    testWidgets("there's no Online now button; online people keep the dot", (
+      t,
+    ) async {
       await open(t);
 
-      expect(find.text("Men"), findsOneWidget);
-      expect(find.text("Women"), findsNothing);
+      expect(find.text("Online now"), findsNothing);
+      expect(find.text("Hyderabad · Online now"), findsOneWidget);
     });
 
-    testWidgets("Online now asks only for people online", (t) async {
+    testWidgets("one box finds a Batasari ID", (t) async {
       await open(t);
+      await search(t, "7009FEBD");
 
-      await t.tap(find.text("Online now"));
-      await t.pumpAndSettle();
+      expect(nameSearches, contains("7009FEBD"));
+      expect(find.text("Batasari ID 7009FEBD"), findsOneWidget);
+      expect(find.byType(TravellerTile), findsOneWidget);
+      expect(find.text("Ravi Teja"), findsOneWidget);
+      // An ID is nobody's destination: no place search for it.
+      expect(fake.calls.where((c) => c.contains("7009FEBD")), isEmpty);
+    });
 
-      expect(fake.calls.last, contains("p_online_only=true"));
+    testWidgets("one box finds people going to a place", (t) async {
+      await open(t);
+      await search(t, "Goa");
+
+      expect(fake.calls.last, contains("p_place=Goa"));
+      expect(find.text("1 going to Goa"), findsOneWidget);
+      expect(find.text("Meera Rao, 27"), findsOneWidget);
+      expect(find.text("Kavya S, 24"), findsNothing);
+    });
+
+    testWidgets("one box finds people by name", (t) async {
+      await open(t);
+      await search(t, "Ravi");
+
+      expect(find.text('Named "Ravi"'), findsOneWidget);
+      expect(find.text("Ravi Teja"), findsOneWidget);
     });
 
     testWidgets("asks where you're going next", (t) async {

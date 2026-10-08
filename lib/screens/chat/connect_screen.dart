@@ -1,15 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../services/connect_service.dart';
-import '../../services/verified_gate.dart';
+import '../../services/traveller_search_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/connect_person_tile.dart';
 import '../../widgets/heading_sheet.dart';
-import '../../widgets/place_search_field.dart';
 import '../../widgets/scam_alert.dart';
+import '../../widgets/traveller_search.dart';
 import '../../widgets/verify_banner.dart';
 import 'connections_screen.dart';
-import 'find_traveller_screen.dart';
 
 /// Connect: people, not trips.
 ///
@@ -20,8 +21,9 @@ import 'find_traveller_screen.dart';
 /// its See all (OpenTripsScreen), so they're not repeated here.
 ///
 /// Everyone listed has the Verified tick and lets others find them
-/// (Privacy & Security). The Women / Men filter is for your own verified
-/// gender only: women can look for women, men for men.
+/// (Privacy & Security). Female / Male use the gender staff confirmed.
+/// One search box finds a place (who's going there), a name or a
+/// Batasari ID; people online now show first, with a green dot.
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
 
@@ -30,18 +32,29 @@ class ConnectScreen extends StatefulWidget {
 }
 
 class _ConnectScreenState extends State<ConnectScreen> {
-  final _placeText = TextEditingController();
+  final _searchText = TextEditingController();
+  Timer? _typing;
 
-  /// The place searched for, or null for everyone going anywhere.
-  String? _place;
+  /// What's searched for - a place, a name or a Batasari ID - or empty
+  /// for everyone going anywhere.
+  String _query = "";
 
-  /// "woman" or "man" - always your own verified gender - or null.
+  /// "woman" or "man", or null for everyone.
   String? _gender;
-  bool _onlineOnly = false;
 
   /// Null while loading.
   List<ConnectPerson>? _people;
   String? _error;
+
+  /// Travellers whose name or Batasari ID matches the search; null when
+  /// it isn't one (too short) or while it's being looked up.
+  List<TravellerCard>? _named;
+  bool _namesLoading = false;
+
+  /// "7009FEBD": eight letters and numbers that can only be an ID.
+  static final _batasariId = RegExp(r"^[0-9a-fA-F]{8}$");
+
+  bool get _isId => _batasariId.hasMatch(_query);
 
   List<ConnectPerson> _mine = const [];
   Heading? _heading;
@@ -59,35 +72,93 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   @override
   void dispose() {
-    _placeText.dispose();
+    _typing?.cancel();
+    _searchText.dispose();
     super.dispose();
   }
 
   Future<void> _loadAll() =>
-      Future.wait([_loadPeople(), _loadMine(), _loadHeading()]);
+      Future.wait([_loadPeople(), _loadNames(), _loadMine(), _loadHeading()]);
+
+  void _typed(String text) {
+    setState(() {});
+    _typing?.cancel();
+    _typing = Timer(TravellerSearchResults.pause, () {
+      final query = text.trim();
+      if (query == _query) return;
+      setState(() => _query = query);
+      _loadPeople();
+      _loadNames();
+    });
+  }
+
+  void _clear() {
+    _typing?.cancel();
+    _searchText.clear();
+    setState(() => _query = "");
+    _loadPeople();
+    _loadNames();
+  }
 
   Future<void> _loadPeople() async {
+    final query = _query;
+
     setState(() {
       _people = null;
       _error = null;
     });
 
+    // An ID is nobody's destination.
+    if (_isId) {
+      setState(() => _people = const []);
+      return;
+    }
+
     try {
       final people = await ConnectService.people(
-        place: _place,
+        place: query.isEmpty ? null : query,
         gender: _gender,
-        onlineOnly: _onlineOnly,
       );
 
-      if (mounted) setState(() => _people = people);
+      if (mounted && query == _query) setState(() => _people = people);
     } catch (_) {
-      if (mounted) {
+      if (mounted && query == _query) {
         setState(() {
           _people = const [];
           _error = "Couldn't load travellers. Pull down to try again.";
         });
       }
     }
+  }
+
+  /// Name or Batasari ID matches, when what's typed could be one.
+  Future<void> _loadNames() async {
+    final query = _query;
+
+    if (!TravellerSearchService.canSearch(query)) {
+      setState(() {
+        _named = null;
+        _namesLoading = false;
+      });
+      return;
+    }
+
+    setState(() => _namesLoading = true);
+
+    List<TravellerCard> found = const [];
+
+    try {
+      found = await TravellerSearchService.search(query);
+    } catch (_) {
+      // Signed out or offline: the place results still show.
+    }
+
+    if (!mounted || query != _query) return;
+
+    setState(() {
+      _named = found;
+      _namesLoading = false;
+    });
   }
 
   Future<void> _loadMine() async {
@@ -149,16 +220,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
         backgroundColor: Colors.white,
         surfaceTintColor: Colors.white,
         elevation: 0,
-        actions: [
-          IconButton(
-            tooltip: "Find by name or Batasari ID",
-            icon: const Icon(Icons.person_search_outlined),
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const FindTravellerScreen()),
-            ),
-          ),
-        ],
       ),
       body: RefreshIndicator(
         onRefresh: _loadAll,
@@ -170,11 +231,20 @@ class _ConnectScreenState extends State<ConnectScreen> {
             const SizedBox(height: 14),
             _headingCard(),
             const SizedBox(height: 16),
-            PlaceSearchField(
-              controller: _placeText,
+            TextField(
+              controller: _searchText,
+              onChanged: _typed,
+              textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: "Where are you going?",
+                hintText: "Search a place, name or Batasari ID",
                 prefixIcon: const Icon(Icons.search),
+                suffixIcon: _searchText.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: "Clear",
+                        icon: const Icon(Icons.close),
+                        onPressed: _clear,
+                      ),
                 filled: true,
                 fillColor: Colors.white,
                 contentPadding: const EdgeInsets.symmetric(vertical: 14),
@@ -187,17 +257,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   borderSide: BorderSide(color: Colors.grey.shade300),
                 ),
               ),
-              onSelected: (value) {
-                setState(() => _place = value);
-                _loadPeople();
-              },
-              onChanged: (value) {
-                // Clearing the box goes back to everyone.
-                if (value.trim().isEmpty && _place != null) {
-                  setState(() => _place = null);
-                  _loadPeople();
-                }
-              },
             ),
             const SizedBox(height: 10),
             _filters(),
@@ -348,80 +407,46 @@ class _ConnectScreenState extends State<ConnectScreen> {
     );
   }
 
+  /// All, Female, Male - by the gender staff confirmed.
   Widget _filters() {
-    return ValueListenableBuilder<VerifiedStatus?>(
-      valueListenable: VerifiedGate.status,
-      builder: (context, status, _) {
-        final mine = status?.isVerified == true ? status?.gender : null;
+    Widget chip(String label, String? value) {
+      final selected = _gender == value;
 
-        Widget chip(String label, bool selected, VoidCallback onTap) {
-          return Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: ChoiceChip(
-              label: Text(label),
-              selected: selected,
-              showCheckmark: false,
-              selectedColor: AppTheme.primary,
-              labelStyle: TextStyle(
-                color: selected ? Colors.white : AppTheme.ink,
-                fontWeight: FontWeight.w600,
-              ),
-              backgroundColor: Colors.white,
-              side: BorderSide(color: Colors.grey.shade300),
-              onSelected: (_) => onTap(),
-            ),
-          );
-        }
-
-        void gender(String? value) {
-          setState(() => _gender = value);
-          _loadPeople();
-        }
-
-        return SizedBox(
-          height: 40,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            children: [
-              chip("All", _gender == null, () => gender(null)),
-              if (mine == "woman")
-                chip("Women", _gender == "woman", () => gender("woman")),
-              if (mine == "man")
-                chip("Men", _gender == "man", () => gender("man")),
-              Padding(
-                padding: const EdgeInsets.only(right: 8),
-                child: FilterChip(
-                  avatar: Container(
-                    width: 10,
-                    height: 10,
-                    decoration: const BoxDecoration(
-                      color: AppTheme.success,
-                      shape: BoxShape.circle,
-                    ),
-                  ),
-                  label: const Text("Online now"),
-                  selected: _onlineOnly,
-                  showCheckmark: false,
-                  selectedColor: const Color(0xFFE6F6EE),
-                  backgroundColor: Colors.white,
-                  side: BorderSide(color: Colors.grey.shade300),
-                  onSelected: (value) {
-                    setState(() => _onlineOnly = value);
-                    _loadPeople();
-                  },
-                ),
-              ),
-            ],
+      return Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: ChoiceChip(
+          label: Text(label),
+          selected: selected,
+          showCheckmark: false,
+          selectedColor: AppTheme.primary,
+          labelStyle: TextStyle(
+            color: selected ? Colors.white : AppTheme.ink,
+            fontWeight: FontWeight.w600,
           ),
-        );
-      },
+          backgroundColor: Colors.white,
+          side: BorderSide(color: Colors.grey.shade300),
+          onSelected: (_) {
+            setState(() => _gender = value);
+            _loadPeople();
+          },
+        ),
+      );
+    }
+
+    return Row(
+      children: [
+        chip("All", null),
+        chip("Female", "woman"),
+        chip("Male", "man"),
+      ],
     );
   }
 
   List<Widget> _results() {
     final people = _people;
+    final named = _named;
 
-    if (people == null) {
+    if (people == null || (_namesLoading && named == null)) {
       return const [
         Padding(
           padding: EdgeInsets.only(top: 40),
@@ -430,7 +455,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       ];
     }
 
-    if (_error != null) {
+    if (_error != null && (named == null || named.isEmpty)) {
       return [
         Padding(
           padding: const EdgeInsets.only(top: 24),
@@ -443,29 +468,42 @@ class _ConnectScreenState extends State<ConnectScreen> {
       ];
     }
 
-    if (people.isEmpty) return [_empty()];
+    if (people.isEmpty && (named == null || named.isEmpty)) return [_empty()];
 
-    final place = _place?.split(",").first.trim();
-
-    return [
-      Text(
-        place != null
-            ? "${people.length} going to $place"
-            : _onlineOnly
-            ? "${people.length} online now"
-            : people.length == 1
-            ? "1 traveller on the move"
-            : "${people.length} travellers on the move",
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.only(bottom: 12, top: 4),
+      child: Text(
+        text,
         style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
       ),
-      const SizedBox(height: 12),
-      for (final p in people)
-        ConnectPersonTile(key: ValueKey(p.id), person: p, onChanged: _changed),
+    );
+
+    return [
+      if (people.isNotEmpty) ...[
+        heading(
+          _query.isNotEmpty
+              ? "${people.length} going to $_query"
+              : people.length == 1
+              ? "1 traveller on the move"
+              : "${people.length} travellers on the move",
+        ),
+        for (final p in people)
+          ConnectPersonTile(
+            key: ValueKey(p.id),
+            person: p,
+            onChanged: _changed,
+          ),
+      ],
+      if (named != null && named.isNotEmpty) ...[
+        const SizedBox(height: 8),
+        heading(_isId ? "Batasari ID $_query" : "Named \"$_query\""),
+        for (final t in named) TravellerTile(traveller: t),
+      ],
     ];
   }
 
   Widget _empty() {
-    final place = _place?.split(",").first.trim();
+    final place = _query.isEmpty || _isId ? null : _query;
 
     return Padding(
       padding: const EdgeInsets.only(top: 30),
@@ -474,19 +512,21 @@ class _ConnectScreenState extends State<ConnectScreen> {
           Icon(Icons.travel_explore, size: 52, color: Colors.grey.shade400),
           const SizedBox(height: 14),
           Text(
-            place != null
-                ? "Nobody's said they're going to $place yet"
-                : _onlineOnly
-                ? "Nobody's online right now"
+            _isId
+                ? "No traveller has the Batasari ID $_query"
+                : place != null
+                ? "No one found for \"$place\""
                 : "Nobody's shared where they're going yet",
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 8),
           Text(
-            place != null
-                ? "Say you're going, and travellers who plan the same trip "
-                      "will find you."
+            _isId
+                ? "Check the ID - it's on their profile, under their name."
+                : place != null
+                ? "If it's a place, say you're going, and travellers who plan "
+                      "the same trip will find you."
                 : "Add where you're going next - you'll be the first "
                       "travellers going the same way see.",
             textAlign: TextAlign.center,
@@ -497,13 +537,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: () => _editHeading(place: _place),
-            icon: const Icon(Icons.flight_takeoff, size: 18),
-            label: Text(
-              place != null ? "I'm going to $place" : "Add my next trip",
+          if (!_isId)
+            ElevatedButton.icon(
+              onPressed: () => _editHeading(place: place),
+              icon: const Icon(Icons.flight_takeoff, size: 18),
+              label: Text(
+                place != null ? "I'm going to $place" : "Add my next trip",
+              ),
             ),
-          ),
         ],
       ),
     );
