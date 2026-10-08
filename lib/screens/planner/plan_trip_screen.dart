@@ -35,16 +35,12 @@ import '../../services/verified_gate.dart';
 /// actually plan: tap a popular place or a weekend instead of typing,
 /// see the total first, change one thing and watch it move.
 ///
-/// Train and flight fares are live. Bus, car, stays, food and local
-/// travel are typical figures, labelled as estimates wherever they
-/// appear - good for planning, not a quote. The arithmetic lives in
-/// models/trip_estimate.dart, where it is tested.
+/// Train and flight fares are live. Bus, car and local travel are typical
+/// figures, labelled as estimates wherever they appear - good for
+/// planning, not a quote. Stay and food are the traveller's own budget.
+/// The arithmetic lives in models/trip_estimate.dart, where it is tested.
 class PlanTripScreen extends StatefulWidget {
-  const PlanTripScreen({
-    super.key,
-    this.initialDestination,
-    this.initialPlan,
-  });
+  const PlanTripScreen({super.key, this.initialDestination, this.initialPlan});
 
   /// Opens with this place filled in and works the cost out at once -
   /// from a destination's page, or a famous place.
@@ -116,6 +112,13 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   bool _trainChecked = true;
   bool _flightChecked = true;
 
+  /// The stations and airports the fare lookups used at each end - the
+  /// nearest ones, for a place with none of its own.
+  TransportHub? _trainFrom;
+  TransportHub? _trainTo;
+  TransportHub? _flightFrom;
+  TransportHub? _flightTo;
+
   String _routeFrom = "";
   String _routeTo = "";
   int? _roadKm;
@@ -128,11 +131,17 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   /// They tapped their travel off on purpose: don't pick one for them.
   bool _wayLeftOut = false;
-  int? _stay = 0;
-  int? _food = 0;
+
+  /// The style they tapped, while the way there is still the one it
+  /// picked. Null once they pick a way themselves.
+  TripStyle? _style;
+
+  /// Their own budgets: stay per room per night, food per person per
+  /// day. Null: no stay, skip food.
+  int? _stay;
+  int? _food;
   bool _local = true;
   Set<String> _skipped = {};
-  int _extras = 0;
   bool _picked = false;
   bool _savedNow = false;
 
@@ -329,12 +338,19 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       _routeTo = to;
       _guide = guide;
       _roadKm = roadKmBetween(from, to);
+      _trainFrom = _trainTo = _flightFrom = _flightTo = null;
     });
 
     final service = TransportService();
 
     Future<void> fares(String type) async {
-      ({List<TransportModel> options, String? status}) result;
+      ({
+        List<TransportModel> options,
+        String? status,
+        TransportHub? fromHub,
+        TransportHub? toHub,
+      })
+      result;
 
       try {
         result = await service.getFares(
@@ -344,7 +360,12 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           transportType: type,
         );
       } catch (_) {
-        result = (options: <TransportModel>[], status: "unavailable");
+        result = (
+          options: <TransportModel>[],
+          status: "unavailable",
+          fromHub: null,
+          toHub: null,
+        );
       }
 
       if (!mounted || run != _run) return;
@@ -359,10 +380,14 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         if (type == "Train") {
           _trains = live;
           _trainChecked = result.status != "unavailable";
+          _trainFrom = result.fromHub;
+          _trainTo = result.toHub;
           _trainDone = true;
         } else {
           _flights = live;
           _flightChecked = result.status != "unavailable";
+          _flightFrom = result.fromHub;
+          _flightTo = result.toHub;
           _flightDone = true;
         }
       });
@@ -394,22 +419,25 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     });
   }
 
-  /// The first plan gets the Budget style; after that, the traveller's
-  /// own picks stand - only a way that no longer has a price is dropped.
+  /// The first plan starts with the cheapest way there; after that the
+  /// traveller's own picks stand - only a way that no longer has a price
+  /// is dropped. Stay and food are never picked for them.
   void _applyPicks() {
     final est = _estimate;
 
     if (!_picked) {
-      final s = est.styled(TripStyle.budget);
-      _way = s.way;
-      _stay = s.stay;
-      _food = s.food;
+      _way = est.wayFor(TripStyle.budget);
+      _style = _way == null ? null : TripStyle.budget;
       _local = true;
       _picked = true;
     }
 
     if (_way != null && est.wayPerPerson(_way!) == null) _way = null;
     if (_way == null && !_wayLeftOut) _way = est.cheapestWay;
+
+    // New fares can make another way the cheapest: the highlight goes,
+    // the traveller's way stays.
+    if (_style != null && est.wayFor(_style!) != _way) _style = null;
   }
 
   Future<void> _loadCompanions(String to, int run) async {
@@ -451,7 +479,20 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     trainOneWay: _cheapest(_trains),
     flightOneWay: _cheapest(_flights),
     roadKm: _roadKm,
+    trainRoadKm: _roadPart(_trainFrom, _trainTo),
+    flightRoadKm: _roadPart(_flightFrom, _flightTo),
   );
+
+  static bool _outOfTown(TransportHub? hub) =>
+      (hub?.km ?? 0) > TripRates.inTownKm;
+
+  /// One way, by road, to and from stations or airports out of town.
+  static int? _roadPart(TransportHub? from, TransportHub? to) {
+    final km =
+        (_outOfTown(from) ? from!.km! : 0) + (_outOfTown(to) ? to!.km! : 0);
+
+    return km == 0 ? null : km;
+  }
 
   int get _tickets {
     final guide = _guide;
@@ -469,7 +510,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     food: _food,
     local: _local,
     tickets: _tickets,
-    extras: _extras,
   );
 
   double get _perPerson => _lines.fold(0, (sum, l) => sum + l.perPerson);
@@ -483,6 +523,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   }
 
   void _pickWay(TravelWay way) => _update(() {
+    _style = null;
+
     if (_way == way) {
       _way = null;
       _wayLeftOut = true;
@@ -493,14 +535,35 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   });
 
   void _pickStyle(TripStyle style) {
-    final s = _estimate.styled(style);
+    final way = _estimate.wayFor(style);
 
     _update(() {
-      _way = s.way;
-      _wayLeftOut = s.way == null;
-      _stay = s.stay;
-      _food = s.food;
+      _style = style;
+      _way = way;
+      _wayLeftOut = way == null;
     });
+  }
+
+  Future<void> _askStay() async {
+    final value = await BudgetDialog.show(
+      context,
+      title: "Your stay budget",
+      hint: "Per night, for one room - two people share a room",
+      current: _stay,
+    );
+
+    if (value != null && mounted) _update(() => _stay = value);
+  }
+
+  Future<void> _askFood() async {
+    final value = await BudgetDialog.show(
+      context,
+      title: "Your food budget",
+      hint: "Per person, per day",
+      current: _food,
+    );
+
+    if (value != null && mounted) _update(() => _food = value);
   }
 
   List<String> get _dayPlanLines {
@@ -805,11 +868,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
       _way = TravelWay.values.where((w) => w.name == plan.way).firstOrNull;
       _wayLeftOut = plan.way == null;
+      _style = null;
       _stay = plan.stay;
       _food = plan.food;
       _local = plan.local;
       _skipped = plan.skippedPlaces.toSet();
-      _extras = plan.extras;
       _picked = true;
     });
 
@@ -857,7 +920,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         food: _food,
         local: _local,
         skippedPlaces: _skipped.toList(),
-        extras: _extras,
         perPerson: _perPerson.round(),
         savedAt: DateTime.now(),
       ),
@@ -1222,16 +1284,15 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   List<Widget> _results() {
     final est = _estimate;
-    final style = est.styleOf(way: _way, stay: _stay, food: _food);
 
     return [
       PlanSection(
         icon: Icons.tune,
         title: "Trip style",
-        subtitle: style == null
-            ? "Your own mix - or tap a style to set travel, stay and food"
-            : "One tap sets travel, stay and food together",
-        child: StyleSelector(selected: style, onSelect: _pickStyle),
+        subtitle: _style == null
+            ? "Your own pick - or tap a style to pick how you travel"
+            : "One tap picks how you travel",
+        child: StyleSelector(selected: _style, onSelect: _pickStyle),
       ),
       _gettingThere(est),
       _staySection(est),
@@ -1298,6 +1359,36 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     final car = est.wayPerPerson(TravelWay.car);
     final cars = (_travellers / TripRates.carSeats).ceil();
 
+    /// "Nearest station to Munnar: Aluva, 110 km away" for each end whose
+    /// station or airport is out of town - and, when there's a fare, the
+    /// road part it now includes.
+    String? place(
+      String kind,
+      TransportHub? from,
+      TransportHub? to,
+      int? roadKm,
+      bool priced,
+    ) {
+      final lines = [
+        if (_outOfTown(from))
+          "Nearest $kind to $_routeFrom: ${from!.name}, ${from.km} km away",
+        if (_outOfTown(to))
+          "Nearest $kind to $_routeTo: ${to!.name}, ${to.km} km away",
+      ];
+
+      if (lines.isEmpty) return null;
+
+      final road = est.roadPartPerPerson(roadKm);
+
+      if (priced && road > 0) {
+        lines.add(
+          "Includes about ${formatRupees(road)} each for the road there and back",
+        );
+      }
+
+      return lines.join("\n");
+    }
+
     return PlanSection(
       icon: Icons.route_outlined,
       title: "Getting there",
@@ -1321,6 +1412,13 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             available: money(TravelWay.train) != null,
             selected: _way == TravelWay.train,
             cheapest: cheapest == TravelWay.train,
+            place: place(
+              "station",
+              _trainFrom,
+              _trainTo,
+              est.trainRoadKm,
+              money(TravelWay.train) != null,
+            ),
             onTap: money(TravelWay.train) != null
                 ? () => _pickWay(TravelWay.train)
                 : () => LaunchService.openBooking(
@@ -1368,6 +1466,13 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             available: money(TravelWay.flight) != null,
             selected: _way == TravelWay.flight,
             cheapest: cheapest == TravelWay.flight,
+            place: place(
+              "airport",
+              _flightFrom,
+              _flightTo,
+              est.flightRoadKm,
+              money(TravelWay.flight) != null,
+            ),
             onTap: money(TravelWay.flight) != null
                 ? () => _pickWay(TravelWay.flight)
                 : () => LaunchService.openBooking(
@@ -1426,20 +1531,18 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       icon: Icons.hotel_outlined,
       title: "Stay",
       subtitle:
-          "Pick one · per person · ${est.nights} ${est.nights == 1 ? "night" : "nights"} · "
+          "${est.nights} ${est.nights == 1 ? "night" : "nights"} · "
           "${est.rooms} ${est.rooms == 1 ? "room" : "rooms"}, two to a room",
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TierTiles(
-            labels: TripRates.stayLabels,
-            values: [
-              for (var i = 0; i < TripRates.stayLabels.length; i++)
-                est.stayPerPerson(i),
-            ],
-            selected: _stay,
+          BudgetChoice(
             noneLabel: "No stay",
-            onPick: (i) => _update(() => _stay = i),
+            budget: _stay,
+            unit: "a night, one room",
+            perPerson: _stay == null ? null : est.stayPerPerson(_stay!),
+            onNone: () => _update(() => _stay = null),
+            onBudget: _askStay,
           ),
           if (_staysPartner) ...[
             const SizedBox(height: 12),
@@ -1481,16 +1584,14 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     return PlanSection(
       icon: Icons.restaurant_outlined,
       title: "Food",
-      subtitle: "Pick one · per person · $_days ${_days == 1 ? "day" : "days"}",
-      child: TierTiles(
-        labels: TripRates.foodLabels,
-        values: [
-          for (var i = 0; i < TripRates.foodLabels.length; i++)
-            est.foodPerPerson(i),
-        ],
-        selected: _food,
-        noneLabel: "Skip",
-        onPick: (i) => _update(() => _food = i),
+      subtitle: "$_days ${_days == 1 ? "day" : "days"}",
+      child: BudgetChoice(
+        noneLabel: "Skip food",
+        budget: _food,
+        unit: "a day, per person",
+        perPerson: _food == null ? null : est.foodPerPerson(_food!),
+        onNone: () => _update(() => _food = null),
+        onBudget: _askFood,
       ),
     );
   }
@@ -1511,49 +1612,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       onChanged: (v) => _update(() => _local = v),
     );
 
-    final extras = Container(
-      padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.line),
-      ),
-      child: Row(
-        children: [
-          const Icon(
-            Icons.shopping_bag_outlined,
-            size: 20,
-            color: AppTheme.primary,
-          ),
-          const SizedBox(width: 10),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Extra spending",
-                  style: TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.ink,
-                  ),
-                ),
-                SizedBox(height: 2),
-                Text(
-                  "Shopping, offerings, snacks · per person",
-                  style: TextStyle(fontSize: 12, color: AppTheme.muted),
-                ),
-              ],
-            ),
-          ),
-          AmountStepper(
-            value: _extras,
-            onChanged: (v) => _update(() => _extras = v),
-          ),
-        ],
-      ),
-    );
-
     if (guide == null || planned.isEmpty) {
       return PlanSection(
         icon: Icons.local_activity_outlined,
@@ -1561,7 +1619,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         subtitle: "Tick what to count · per person",
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [local, const SizedBox(height: 2), extras],
+          children: [local],
         ),
       );
     }
@@ -1616,8 +1674,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             ),
           const SizedBox(height: 10),
           local,
-          const SizedBox(height: 2),
-          extras,
         ],
       ),
     );
@@ -1755,9 +1811,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     return Padding(
       padding: const EdgeInsets.only(top: 22),
       child: Text(
-        "Train and flight fares are live. Bus, car, stays, food and local travel "
-        "are typical figures for planning - real prices vary. Batasari doesn't "
-        "sell tickets: every Book button opens the official site.",
+        "Train and flight fares are live. Bus, car and local travel are typical "
+        "figures for planning - real prices vary. Stay and food are your own "
+        "budget. Batasari doesn't sell tickets: every Book button opens the "
+        "official site.",
         textAlign: TextAlign.center,
         style: const TextStyle(
           fontSize: 11.5,
@@ -1780,7 +1837,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         "food about ${formatRupees(est.foodPerPerson(_food!))}",
       if (_local) "local travel about ${formatRupees(est.localPerPerson)}",
       if (_tickets > 0) "entry tickets ${formatRupees(_tickets)}",
-      if (_extras > 0) "extras ${formatRupees(_extras)}",
     ];
 
     return own.isEmpty

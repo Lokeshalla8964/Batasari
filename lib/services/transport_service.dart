@@ -3,8 +3,44 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import '../data/place_coordinates.dart';
 import '../models/transport_model.dart';
 import 'api_config.dart';
+
+/// The station or airport a train or flight search used for one end of
+/// the trip, and how far it is from the place by road (null when
+/// unknown). A place with none of its own gets the nearest one - Munnar's
+/// airport is Kochi.
+class TransportHub {
+  const TransportHub({required this.code, required this.name, this.km});
+
+  final String code;
+  final String name;
+  final int? km;
+
+  /// From the X-Fare-From / X-Fare-To header: "code=AWY&name=Aluva&km=45".
+  /// Null when it's missing or unreadable.
+  static TransportHub? parse(String? header) {
+    if (header == null || header.trim().isEmpty) return null;
+
+    try {
+      final q = Uri.splitQueryString(header);
+      final code = q["code"]?.trim() ?? "";
+
+      if (code.isEmpty) return null;
+
+      final name = q["name"]?.trim() ?? "";
+
+      return TransportHub(
+        code: code,
+        name: name.isEmpty ? code : name,
+        km: int.tryParse(q["km"] ?? ""),
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+}
 
 class TransportService {
   // ============================================================
@@ -37,8 +73,20 @@ class TransportService {
   /// The options plus what the server said about train and flight
   /// fares: "live", "cached" (a lookup from the last few hours),
   /// "none" (checked - there genuinely are none), "unavailable"
-  /// (couldn't check right now), or null (no live data for this type).
-  Future<({List<TransportModel> options, String? status})> getFares({
+  /// (couldn't check right now), or null (no live data for this type) -
+  /// and the station or airport it used at each end, when it says.
+  ///
+  /// The places' positions go along, so one the server has no station
+  /// or airport for can use the nearest.
+  Future<
+    ({
+      List<TransportModel> options,
+      String? status,
+      TransportHub? fromHub,
+      TransportHub? toHub,
+    })
+  >
+  getFares({
     required String fromCity,
     required String destination,
     required DateTime departureDate,
@@ -49,12 +97,19 @@ class TransportService {
       // BUILD API URL
       // --------------------------------------------------------
 
+      final from = positionOf(fromCity);
+      final to = positionOf(destination);
+
       final uri = Uri.parse('$baseUrl/api/transport').replace(
         queryParameters: {
           'fromCity': fromCity,
           'destination': destination,
           'departureDate': departureDate.toIso8601String().split('T').first,
           'transportType': transportType,
+          if (from != null) 'fromLat': from.$1.toString(),
+          if (from != null) 'fromLng': from.$2.toString(),
+          if (to != null) 'toLat': to.$1.toString(),
+          if (to != null) 'toLng': to.$2.toString(),
         },
       );
 
@@ -95,6 +150,8 @@ class TransportService {
               )
               .toList(),
           status: response.headers['x-fare-status'],
+          fromHub: TransportHub.parse(response.headers['x-fare-from']),
+          toHub: TransportHub.parse(response.headers['x-fare-to']),
         );
       }
 

@@ -22,7 +22,6 @@ class SavedPlan {
     required this.food,
     required this.local,
     required this.skippedPlaces,
-    required this.extras,
     required this.perPerson,
     required this.savedAt,
   });
@@ -36,11 +35,13 @@ class SavedPlan {
 
   /// TravelWay name, or null when travel was left out.
   final String? way;
+
+  /// The traveller's budgets: stay per room per night, food per person
+  /// per day. Null when left out.
   final int? stay;
   final int? food;
   final bool local;
   final List<String> skippedPlaces;
-  final int extras;
 
   /// The total when it was saved, for the card - not reused as a price.
   final int perPerson;
@@ -52,6 +53,7 @@ class SavedPlan {
       "${start.toIso8601String().substring(0, 10)}";
 
   Map<String, dynamic> toJson() => {
+    "v": 2,
     "from": from,
     "to": to,
     "plan": plan,
@@ -63,13 +65,29 @@ class SavedPlan {
     "food": food,
     "local": local,
     "skippedPlaces": skippedPlaces,
-    "extras": extras,
     "perPerson": perPerson,
     "savedAt": savedAt.toIso8601String(),
   };
 
+  /// What the old fixed choices cost (Budget / Mid-range / Comfort
+  /// stays per room per night; Simple / Comfortable / Premium food per
+  /// day), so plans saved before budgets open with the same amounts.
+  static const _oldStay = [1200, 2500, 4500];
+  static const _oldFood = [500, 900, 1500];
+
+  static int? _amount(Object? value, bool budgets, List<int> old) {
+    final n = (value as num?)?.toInt();
+
+    if (n == null || budgets) return n;
+
+    return n >= 0 && n < old.length ? old[n] : null;
+  }
+
   static SavedPlan? fromJson(Map<String, dynamic> json) {
     try {
+      // Before version 2, stay and food were 0-2: which fixed choice.
+      final budgets = json["v"] == 2;
+
       return SavedPlan(
         from: json["from"] as String,
         to: json["to"] as String,
@@ -78,14 +96,13 @@ class SavedPlan {
         end: DateTime.parse(json["end"] as String),
         travellers: (json["travellers"] as num).toInt(),
         way: json["way"] as String?,
-        stay: (json["stay"] as num?)?.toInt(),
-        food: (json["food"] as num?)?.toInt(),
+        stay: _amount(json["stay"], budgets, _oldStay),
+        food: _amount(json["food"], budgets, _oldFood),
         local: json["local"] == true,
         skippedPlaces: [
           for (final p in (json["skippedPlaces"] as List? ?? const []))
             p.toString(),
         ],
-        extras: (json["extras"] as num?)?.toInt() ?? 0,
         perPerson: (json["perPerson"] as num?)?.toInt() ?? 0,
         savedAt: DateTime.parse(json["savedAt"] as String),
       );

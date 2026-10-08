@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../models/trip_estimate.dart';
 import '../../theme/app_theme.dart';
@@ -14,7 +15,6 @@ Color costColor(CostKind kind) => switch (kind) {
   CostKind.food => const Color(0xFFFBBF24),
   CostKind.local => const Color(0xFF34D399),
   CostKind.tickets => const Color(0xFFF472B6),
-  CostKind.extras => const Color(0xFF94A3B8),
 };
 
 String costKindLabel(CostKind kind) => switch (kind) {
@@ -23,7 +23,6 @@ String costKindLabel(CostKind kind) => switch (kind) {
   CostKind.food => "Food",
   CostKind.local => "Local",
   CostKind.tickets => "Tickets",
-  CostKind.extras => "Extras",
 };
 
 IconData wayIcon(TravelWay way) => switch (way) {
@@ -402,11 +401,16 @@ class WayOptionCard extends StatelessWidget {
     this.detailsLabel,
     this.onDetails,
     this.cheapest = false,
+    this.place,
   });
 
   final TravelWay way;
   final String? value;
   final String note;
+
+  /// Which station or airport, when it's out of town ("Nearest airport
+  /// to Munnar: Kochi, 110 km away").
+  final String? place;
   final bool live;
   final bool available;
   final bool selected;
@@ -503,6 +507,33 @@ class WayOptionCard extends StatelessWidget {
                           height: 1.35,
                         ),
                       ),
+                      if (place != null) ...[
+                        const SizedBox(height: 6),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Padding(
+                              padding: EdgeInsets.only(top: 1),
+                              child: Icon(
+                                Icons.place_outlined,
+                                size: 15,
+                                color: AppTheme.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            Expanded(
+                              child: Text(
+                                place!,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: AppTheme.ink,
+                                  height: 1.35,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
                       if (detailsLabel != null && onDetails != null)
                         TextButton(
                           onPressed: onDetails,
@@ -562,45 +593,60 @@ class _Badge extends StatelessWidget {
   }
 }
 
-/// Budget / mid / comfort style choices, plus one that leaves it out
-/// (staying with friends, eating at a relative's).
-class TierTiles extends StatelessWidget {
-  const TierTiles({
+/// Stay or food: leave it out (staying with friends, eating at a
+/// relative's), or count the traveller's own budget. There are no
+/// ready-made prices - what a stay or a meal costs differs too much from
+/// one place, and one traveller, to the next.
+class BudgetChoice extends StatelessWidget {
+  const BudgetChoice({
     super.key,
-    required this.labels,
-    required this.values,
-    required this.selected,
     required this.noneLabel,
-    required this.onPick,
+    required this.budget,
+    required this.unit,
+    required this.perPerson,
+    required this.onNone,
+    required this.onBudget,
   });
 
-  final List<String> labels;
-  final List<double> values;
-  final int? selected;
   final String noneLabel;
-  final ValueChanged<int?> onPick;
+
+  /// What they typed, or null when it's left out.
+  final int? budget;
+
+  /// What the budget is for: "a night, one room".
+  final String unit;
+
+  /// The budget worked out per person for the whole trip, when set.
+  final double? perPerson;
+  final VoidCallback onNone;
+  final VoidCallback onBudget;
 
   @override
   Widget build(BuildContext context) {
+    final set = budget != null;
+
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        for (var i = 0; i < labels.length; i++) ...[
-          Expanded(
-            child: _TierTile(
-              label: labels[i],
-              value: formatRupees(values[i]),
-              selected: selected == i,
-              onTap: () => onPick(i),
-            ),
-          ),
-          const SizedBox(width: 8),
-        ],
         Expanded(
-          child: _TierTile(
-            label: noneLabel,
-            value: "₹0",
-            selected: selected == null,
-            onTap: () => onPick(null),
+          child: _ChoiceTile(
+            title: noneLabel,
+            detail: "₹0",
+            selected: !set,
+            onTap: onNone,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          flex: 2,
+          child: _ChoiceTile(
+            title: set ? "${formatRupees(budget!)} $unit" : "Enter your budget",
+            detail: set
+                ? "${formatRupees(perPerson ?? 0)} per person · tap to change"
+                : unit,
+            icon: set ? Icons.edit_outlined : Icons.add,
+            selected: set,
+            onTap: onBudget,
           ),
         ),
       ],
@@ -608,18 +654,20 @@ class TierTiles extends StatelessWidget {
   }
 }
 
-class _TierTile extends StatelessWidget {
-  const _TierTile({
-    required this.label,
-    required this.value,
+class _ChoiceTile extends StatelessWidget {
+  const _ChoiceTile({
+    required this.title,
+    required this.detail,
     required this.selected,
     required this.onTap,
+    this.icon,
   });
 
-  final String label;
-  final String value;
+  final String title;
+  final String detail;
   final bool selected;
   final VoidCallback onTap;
+  final IconData? icon;
 
   @override
   Widget build(BuildContext context) {
@@ -631,7 +679,7 @@ class _TierTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 4),
+          padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 12),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
@@ -639,35 +687,117 @@ class _TierTile extends StatelessWidget {
               width: selected ? 1.6 : 1,
             ),
           ),
-          child: Column(
+          child: Row(
             children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 15.5,
-                    fontWeight: FontWeight.w800,
-                    color: selected ? AppTheme.primary : AppTheme.ink,
-                  ),
-                ),
-              ),
-              const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    color: selected ? AppTheme.primary : AppTheme.muted,
-                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                  ),
+              if (icon != null) ...[
+                Icon(icon, size: 18, color: AppTheme.primary),
+                const SizedBox(width: 8),
+              ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: selected ? AppTheme.primary : AppTheme.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      detail,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        height: 1.3,
+                        color: selected ? AppTheme.primary : AppTheme.muted,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Asks for a budget in rupees. Returns it, or null when cancelled or
+/// left empty.
+class BudgetDialog extends StatefulWidget {
+  const BudgetDialog({
+    super.key,
+    required this.title,
+    required this.hint,
+    this.current,
+  });
+
+  final String title;
+  final String hint;
+  final int? current;
+
+  static Future<int?> show(
+    BuildContext context, {
+    required String title,
+    required String hint,
+    int? current,
+  }) {
+    return showDialog<int>(
+      context: context,
+      builder: (_) => BudgetDialog(title: title, hint: hint, current: current),
+    );
+  }
+
+  @override
+  State<BudgetDialog> createState() => _BudgetDialogState();
+}
+
+class _BudgetDialogState extends State<BudgetDialog> {
+  late final TextEditingController _amount = TextEditingController(
+    text: widget.current == null ? "" : "${widget.current}",
+  );
+
+  @override
+  void dispose() {
+    _amount.dispose();
+    super.dispose();
+  }
+
+  void _done() {
+    final value = int.tryParse(_amount.text.trim());
+    Navigator.pop(context, value != null && value > 0 ? value : null);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(widget.title),
+      content: TextField(
+        key: const Key("budget-amount"),
+        controller: _amount,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [
+          FilteringTextInputFormatter.digitsOnly,
+          LengthLimitingTextInputFormatter(6),
+        ],
+        decoration: InputDecoration(
+          prefixText: "₹ ",
+          helperText: widget.hint,
+          helperMaxLines: 2,
+        ),
+        onSubmitted: (_) => _done(),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text("Cancel"),
+        ),
+        TextButton(onPressed: _done, child: const Text("Save")),
+      ],
     );
   }
 }
@@ -955,60 +1085,6 @@ class PlanTotalBar extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// − ₹500 + : extra money per person, in steps of ₹100.
-class AmountStepper extends StatelessWidget {
-  const AmountStepper({
-    super.key,
-    required this.value,
-    required this.onChanged,
-    this.step = 100,
-    this.max = 20000,
-  });
-
-  final int value;
-  final ValueChanged<int> onChanged;
-  final int step;
-  final int max;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        IconButton.outlined(
-          visualDensity: VisualDensity.compact,
-          onPressed: value > 0
-              ? () => onChanged((value - step).clamp(0, max))
-              : null,
-          icon: const Icon(Icons.remove, size: 18),
-        ),
-        SizedBox(
-          width: 72,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              formatRupees(value),
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
-              ),
-            ),
-          ),
-        ),
-        IconButton.outlined(
-          visualDensity: VisualDensity.compact,
-          onPressed: value < max
-              ? () => onChanged((value + step).clamp(0, max))
-              : null,
-          icon: const Icon(Icons.add, size: 18),
-        ),
-      ],
     );
   }
 }

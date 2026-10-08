@@ -8,8 +8,9 @@ import 'nearby_place_model.dart';
 /// Kept out of the Plan a trip screen so the arithmetic can be tested on
 /// its own: per person, rooms shared two to a bed, a car's fuel split
 /// four ways, a return journey for every fare. Train and flight fares
-/// come in live; everything else uses the typical figures in
-/// [TripRates], and the screen labels them estimates.
+/// come in live; stay and food are the traveller's own budget; bus, car
+/// and local travel use the typical figures in [TripRates], and the
+/// screen labels them estimates.
 
 /// Indian grouping: 1,23,456.
 String formatRupees(num value) {
@@ -44,7 +45,7 @@ extension TravelWayText on TravelWay {
   };
 }
 
-/// One tap that sets the way there, the stay and the food together.
+/// One tap that picks the way there.
 enum TripStyle { budget, comfort, premium }
 
 extension TripStyleText on TripStyle {
@@ -55,9 +56,9 @@ extension TripStyleText on TripStyle {
   };
 
   String get blurb => switch (this) {
-    TripStyle.budget => "Cheapest way, simple stay",
-    TripStyle.comfort => "Train or bus, good hotel",
-    TripStyle.premium => "Fastest way, best stay",
+    TripStyle.budget => "Cheapest way there",
+    TripStyle.comfort => "Train or bus",
+    TripStyle.premium => "Fastest way there",
   };
 }
 
@@ -74,13 +75,12 @@ class TripRates {
   static const double carPerKm = 8.0;
   static const int carSeats = 4;
 
-  /// Per room per night, two to a room.
-  static const List<String> stayLabels = ["Budget", "Mid-range", "Comfort"];
-  static const List<int> stayPerRoomNight = [1200, 2500, 4500];
+  /// The middle of the bus range: the road to or from a station or
+  /// airport out of town, per km per person.
+  static const double busMidPerKm = (busLowPerKm + busHighPerKm) / 2;
 
-  /// Per person per day.
-  static const List<String> foodLabels = ["Simple", "Comfortable", "Premium"];
-  static const List<int> foodPerDay = [500, 900, 1500];
+  /// A station or airport this close is in town: local travel covers it.
+  static const int inTownKm = 15;
 
   /// Autos, cabs and local buses at the destination, per person per day.
   static const int localPerDay = 250;
@@ -89,7 +89,7 @@ class TripRates {
   static const int minRoadTripKm = 25;
 }
 
-enum CostKind { travel, stay, food, local, tickets, extras }
+enum CostKind { travel, stay, food, local, tickets }
 
 /// One line of the plan's receipt, per person.
 class CostLine {
@@ -109,6 +109,8 @@ class TripEstimate {
     this.trainOneWay,
     this.flightOneWay,
     this.roadKm,
+    this.trainRoadKm,
+    this.flightRoadKm,
   });
 
   /// At least 1. A day trip has no nights.
@@ -123,6 +125,12 @@ class TripEstimate {
 
   /// Road distance one way, or null when unknown.
   final int? roadKm;
+
+  /// One way, by road, to and from the stations or airports when they
+  /// are out of town (Munnar's nearest airport is Kochi, about 110 km
+  /// away). Added to that fare; null or 0 when both are in town.
+  final int? trainRoadKm;
+  final int? flightRoadKm;
 
   int get nights => days > 1 ? days - 1 : 0;
 
@@ -142,14 +150,24 @@ class TripEstimate {
         )
       : null;
 
+  /// There and back by road, per person, for stations or airports out
+  /// of town - priced like the bus.
+  double roadPartPerPerson(int? km) =>
+      km == null || km <= 0 ? 0 : km * 2 * TripRates.busMidPerKm;
+
   /// There and back, per person, or null when this way isn't available.
-  /// A bus is a range, so it counts as the middle of it.
+  /// A bus is a range, so it counts as the middle of it. Train and flight
+  /// include the road to and from stations or airports out of town.
   double? wayPerPerson(TravelWay way) {
     switch (way) {
       case TravelWay.train:
-        return trainOneWay == null ? null : trainOneWay! * 2;
+        return trainOneWay == null
+            ? null
+            : trainOneWay! * 2 + roadPartPerPerson(trainRoadKm);
       case TravelWay.flight:
-        return flightOneWay == null ? null : flightOneWay! * 2;
+        return flightOneWay == null
+            ? null
+            : flightOneWay! * 2 + roadPartPerPerson(flightRoadKm);
       case TravelWay.bus:
         final range = busRange;
         return range == null ? null : (range.$1 + range.$2) / 2;
@@ -181,17 +199,17 @@ class TripEstimate {
     return best;
   }
 
-  double stayPerPerson(int tier) => nights == 0
-      ? 0
-      : TripRates.stayPerRoomNight[tier] * rooms * nights / travellers;
+  /// The traveller's stay budget, per room per night, two to a room.
+  double stayPerPerson(int perRoomNight) =>
+      nights == 0 ? 0 : perRoomNight * rooms * nights / travellers;
 
-  double foodPerPerson(int tier) =>
-      TripRates.foodPerDay[tier] * days.toDouble();
+  /// The traveller's food budget, per person per day.
+  double foodPerPerson(int perDay) => perDay * days.toDouble();
 
   double get localPerPerson => (TripRates.localPerDay * days).toDouble();
 
-  /// What a style picks: the way there, the stay tier and the food tier.
-  ({TravelWay? way, int stay, int food}) styled(TripStyle style) {
+  /// The way there a style picks, or null when none is available.
+  TravelWay? wayFor(TripStyle style) {
     TravelWay? first(List<TravelWay> order) {
       for (final way in order) {
         if (wayPerPerson(way) != null) return way;
@@ -200,74 +218,64 @@ class TripEstimate {
     }
 
     return switch (style) {
-      TripStyle.budget => (way: cheapestWay, stay: 0, food: 0),
-      TripStyle.comfort => (
-        way: first(const [
-          TravelWay.train,
-          TravelWay.bus,
-          TravelWay.car,
-          TravelWay.flight,
-        ]),
-        stay: 1,
-        food: 1,
-      ),
-      TripStyle.premium => (
-        way: first(const [
-          TravelWay.flight,
-          TravelWay.car,
-          TravelWay.train,
-          TravelWay.bus,
-        ]),
-        stay: 2,
-        food: 2,
-      ),
+      TripStyle.budget => cheapestWay,
+      TripStyle.comfort => first(const [
+        TravelWay.train,
+        TravelWay.bus,
+        TravelWay.car,
+        TravelWay.flight,
+      ]),
+      TripStyle.premium => first(const [
+        TravelWay.flight,
+        TravelWay.car,
+        TravelWay.train,
+        TravelWay.bus,
+      ]),
     };
   }
 
-  /// The style these picks match, or null for the traveller's own mix.
-  TripStyle? styleOf({TravelWay? way, int? stay, int? food}) {
-    for (final style in TripStyle.values) {
-      final s = styled(style);
-      final stayMatches = nights == 0 || stay == s.stay;
+  /// The style that picks this way, or null for the traveller's own pick.
+  /// When several do, the first (Budget) is shown.
+  TripStyle? styleOf(TravelWay? way) {
+    if (way == null) return null;
 
-      if (way == s.way && stayMatches && food == s.food) return style;
+    for (final style in TripStyle.values) {
+      if (wayFor(style) == way) return style;
     }
 
     return null;
   }
 
-  /// Everything picked, as receipt lines per person. Null tiers and
-  /// zero amounts are left out.
+  /// Everything picked, as receipt lines per person. [stay] is the budget
+  /// per room per night and [food] per person per day; null or 0 leaves
+  /// them out, as do zero amounts.
   List<CostLine> lines({
     TravelWay? way,
     int? stay,
     int? food,
     bool local = false,
     int tickets = 0,
-    int extras = 0,
   }) {
     final wayCost = way == null ? null : wayPerPerson(way);
 
     return [
       if (way != null && wayCost != null)
         CostLine(CostKind.travel, "${way.label} · there and back", wayCost),
-      if (stay != null && nights > 0)
+      if (stay != null && stay > 0 && nights > 0)
         CostLine(
           CostKind.stay,
-          "Stay · ${TripRates.stayLabels[stay]}",
+          "Stay · ${formatRupees(stay)} a night",
           stayPerPerson(stay),
         ),
-      if (food != null)
+      if (food != null && food > 0)
         CostLine(
           CostKind.food,
-          "Food · ${TripRates.foodLabels[food]}",
+          "Food · ${formatRupees(food)} a day",
           foodPerPerson(food),
         ),
       if (local) CostLine(CostKind.local, "Local travel", localPerPerson),
       if (tickets > 0)
         CostLine(CostKind.tickets, "Entry tickets", tickets.toDouble()),
-      if (extras > 0)
-        CostLine(CostKind.extras, "Extra spending", extras.toDouble()),
     ];
   }
 }

@@ -50,7 +50,10 @@ void main() {
     });
 
     test("other spellings and 'Place, State' work", () {
-      expect(roadKmBetween("Bangalore", "Mysore"), roadKmBetween("Bengaluru", "Mysuru"));
+      expect(
+        roadKmBetween("Bangalore", "Mysore"),
+        roadKmBetween("Bengaluru", "Mysuru"),
+      );
       expect(roadKmBetween("Hyderabad", "Tirupati, Andhra Pradesh"), 560);
       expect(roadKmBetween("Hyderabad", "Gulbarga"), 220);
     });
@@ -82,22 +85,60 @@ void main() {
 
     test("five people need two cars and three rooms", () {
       const five = TripEstimate(days: 2, travellers: 5, roadKm: 560);
-      expect(five.wayPerPerson(TravelWay.car), closeTo(560 * 2 * 8 * 2 / 5, 0.01));
-      expect(five.stayPerPerson(0), closeTo(1200 * 3 / 5, 0.01));
+      expect(
+        five.wayPerPerson(TravelWay.car),
+        closeTo(560 * 2 * 8 * 2 / 5, 0.01),
+      );
+      expect(five.stayPerPerson(1200), closeTo(1200 * 3 / 5, 0.01));
     });
 
-    test("stay, food and local travel per person", () {
-      expect(twoOfUs.stayPerPerson(0), 600);
-      expect(twoOfUs.stayPerPerson(2), 2250);
-      expect(twoOfUs.foodPerPerson(0), 1000);
+    test("stay and food are the traveller's own budget, per person", () {
+      // Rs 1,200 a night for the room, shared by two.
+      expect(twoOfUs.stayPerPerson(1200), 600);
+      expect(twoOfUs.stayPerPerson(4500), 2250);
+      // Rs 500 a day, two days.
+      expect(twoOfUs.foodPerPerson(500), 1000);
       expect(twoOfUs.localPerPerson, 500);
     });
 
-    test("a day trip has no stay, even if one is picked", () {
+    test("a day trip has no stay, even with a stay budget", () {
       const dayTrip = TripEstimate(days: 1, travellers: 2, roadKm: 80);
-      expect(dayTrip.stayPerPerson(1), 0);
-      final lines = dayTrip.lines(stay: 1, food: 0);
+      expect(dayTrip.stayPerPerson(2500), 0);
+      final lines = dayTrip.lines(stay: 2500, food: 500);
       expect(lines.any((l) => l.kind == CostKind.stay), isFalse);
+      expect(lines.any((l) => l.kind == CostKind.food), isTrue);
+    });
+
+    test("the receipt says what was budgeted; nothing or zero is left out", () {
+      final lines = twoOfUs.lines(stay: 2500, food: 900);
+      expect(lines.map((l) => l.label), [
+        "Stay · ₹2,500 a night",
+        "Food · ₹900 a day",
+      ]);
+
+      expect(twoOfUs.lines(stay: 0, food: 0), isEmpty);
+      expect(twoOfUs.lines(stay: null, food: null), isEmpty);
+    });
+
+    test("stations or airports out of town add the road there and back", () {
+      const munnar = TripEstimate(
+        days: 2,
+        travellers: 2,
+        trainOneWay: 420,
+        flightOneWay: 3200,
+        roadKm: 560,
+        trainRoadKm: 45,
+        flightRoadKm: 110,
+      );
+
+      // Rs 1.55 a km, there and back.
+      expect(munnar.roadPartPerPerson(45), closeTo(139.5, 0.01));
+      expect(munnar.wayPerPerson(TravelWay.train), closeTo(840 + 139.5, 0.01));
+      expect(munnar.wayPerPerson(TravelWay.flight), closeTo(6400 + 341, 0.01));
+      // The bus and car go all the way already.
+      expect(munnar.wayPerPerson(TravelWay.bus), 1736);
+      expect(munnar.roadPartPerPerson(null), 0);
+      expect(munnar.roadPartPerPerson(0), 0);
     });
 
     test("next door is local: no bus or car", () {
@@ -117,34 +158,33 @@ void main() {
       );
 
       expect(withFlight.cheapestWay, TravelWay.train);
-      expect(withFlight.styled(TripStyle.budget).way, TravelWay.train);
-      expect(withFlight.styled(TripStyle.comfort).way, TravelWay.train);
-      expect(withFlight.styled(TripStyle.premium).way, TravelWay.flight);
-      expect(withFlight.styled(TripStyle.premium).stay, 2);
+      expect(withFlight.wayFor(TripStyle.budget), TravelWay.train);
+      expect(withFlight.wayFor(TripStyle.comfort), TravelWay.train);
+      expect(withFlight.wayFor(TripStyle.premium), TravelWay.flight);
 
-      final premium = withFlight.styled(TripStyle.premium);
-      expect(
-        withFlight.styleOf(way: premium.way, stay: premium.stay, food: premium.food),
-        TripStyle.premium,
-      );
-      expect(
-        withFlight.styleOf(way: TravelWay.bus, stay: 0, food: 2),
-        isNull,
-      );
+      expect(withFlight.styleOf(TravelWay.flight), TripStyle.premium);
+      // Budget and Comfort both pick the train: the first is shown.
+      expect(withFlight.styleOf(TravelWay.train), TripStyle.budget);
+      expect(withFlight.styleOf(TravelWay.bus), isNull);
+      expect(withFlight.styleOf(null), isNull);
+
+      // No flight: Premium falls to the car, Comfort to the bus.
+      const noFlight = TripEstimate(days: 2, travellers: 2, roadKm: 560);
+      expect(noFlight.wayFor(TripStyle.premium), TravelWay.car);
+      expect(noFlight.wayFor(TripStyle.comfort), TravelWay.bus);
     });
 
     test("only what's picked counts", () {
       final lines = twoOfUs.lines(
         way: TravelWay.train,
-        stay: 0,
-        food: 0,
+        stay: 1200,
+        food: 500,
         local: true,
         tickets: 50,
-        extras: 300,
       );
 
       final total = lines.fold<double>(0, (s, l) => s + l.perPerson);
-      expect(total, 840 + 600 + 1000 + 500 + 50 + 300);
+      expect(total, 840 + 600 + 1000 + 500 + 50);
 
       final nothing = twoOfUs.lines();
       expect(nothing, isEmpty);
@@ -163,7 +203,10 @@ void main() {
 
     test("never plans more days than the trip has", () {
       expect(planDays(tirupati, 1).length, 1);
-      expect(planDays(tirupati, 10).length, lessThanOrEqualTo(tirupati.nearbyPlaces.length));
+      expect(
+        planDays(tirupati, 10).length,
+        lessThanOrEqualTo(tirupati.nearbyPlaces.length),
+      );
     });
   });
 
