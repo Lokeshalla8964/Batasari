@@ -133,11 +133,15 @@ const FAQS = [
     answer:
       "Home -> My trips shows the trips you've posted and the ones " +
       "you've asked to join, with whether each request is pending or " +
-      "accepted. Your squads are in the Chat tab.",
+      "accepted. A trip leaves Home and the trip lists the day after " +
+      "its date; yours stay in My trips, under Past. Your squads are in " +
+      "the Chat tab.",
     keywords: [
       "my trips", "my trip", "trips i posted", "my bookings",
       "my booking", "where are my", "see my trip", "upcoming trip",
-      "past trips", "trip history",
+      "past trips", "trip history", "trip disappeared", "trip gone",
+      "trip missing", "old trip", "expired trip",
+      ["trip", "disappeared"], ["trip", "gone"], ["trip", "missing"],
     ],
   },
   {
