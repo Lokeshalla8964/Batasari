@@ -157,15 +157,18 @@ class ConnectService {
   static String? _day(DateTime? d) => d?.toIso8601String().substring(0, 10);
 
   /// Travellers going somewhere - to [place], when given - online first.
-  /// [gender] is "woman" or "man" (verified gender), or null for all.
+  /// [gender] is "woman" or "man" (verified gender), "unspecified" (they
+  /// preferred not to say), or null for all.
   static Future<List<ConnectPerson>> people({
     String? place,
     String? gender,
+    bool onlineOnly = false,
   }) async {
     return _people(
       await _rpc("connect_people", {
         "p_place": (place?.trim().isEmpty ?? true) ? null : place!.trim(),
         "p_gender": gender,
+        "p_online_only": onlineOnly,
       }),
     );
   }

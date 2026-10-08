@@ -21,9 +21,10 @@ import 'connections_screen.dart';
 /// its See all (OpenTripsScreen), so they're not repeated here.
 ///
 /// Everyone listed has the Verified tick and lets others find them
-/// (Privacy & Security). Female / Male use the gender staff confirmed.
-/// One search box finds a place (who's going there), a name or a
-/// Batasari ID; people online now show first, with a green dot.
+/// (Privacy & Security). Male / Female / Prefer not to say use the
+/// gender staff confirmed. One search box finds a place (who's going
+/// there), a name or a Batasari ID; people online now show first, with a
+/// green dot, and Online now shows only them.
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
 
@@ -39,8 +40,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
   /// for everyone going anywhere.
   String _query = "";
 
-  /// "woman" or "man", or null for everyone.
+  /// "man", "woman", "unspecified", or null for everyone.
   String? _gender;
+  bool _onlineOnly = false;
 
   /// Null while loading.
   List<ConnectPerson>? _people;
@@ -118,6 +120,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       final people = await ConnectService.people(
         place: query.isEmpty ? null : query,
         gender: _gender,
+        onlineOnly: _onlineOnly,
       );
 
       if (mounted && query == _query) setState(() => _people = people);
@@ -407,7 +410,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
     );
   }
 
-  /// All, Female, Male - by the gender staff confirmed.
+  /// All, Male, Female, Prefer not to say - by the gender staff
+  /// confirmed - and Online now.
   Widget _filters() {
     Widget chip(String label, String? value) {
       final selected = _gender == value;
@@ -433,12 +437,43 @@ class _ConnectScreenState extends State<ConnectScreen> {
       );
     }
 
-    return Row(
-      children: [
-        chip("All", null),
-        chip("Female", "woman"),
-        chip("Male", "man"),
-      ],
+    return SizedBox(
+      height: 40,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          chip("All", null),
+          chip("Male", "man"),
+          chip("Female", "woman"),
+          chip("Prefer not to say", "unspecified"),
+          FilterChip(
+            avatar: Container(
+              width: 10,
+              height: 10,
+              decoration: const BoxDecoration(
+                color: AppTheme.success,
+                shape: BoxShape.circle,
+              ),
+            ),
+            label: const Text("Online now"),
+            selected: _onlineOnly,
+            showCheckmark: false,
+            selectedColor: const Color(0xFFCDEFE0),
+            labelStyle: TextStyle(
+              color: _onlineOnly ? AppTheme.success : AppTheme.ink,
+              fontWeight: FontWeight.w600,
+            ),
+            backgroundColor: Colors.white,
+            side: BorderSide(
+              color: _onlineOnly ? AppTheme.success : Colors.grey.shade300,
+            ),
+            onSelected: (value) {
+              setState(() => _onlineOnly = value);
+              _loadPeople();
+            },
+          ),
+        ],
+      ),
     );
   }
 
@@ -483,6 +518,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
         heading(
           _query.isNotEmpty
               ? "${people.length} going to $_query"
+              : _onlineOnly
+              ? "${people.length} online now"
               : people.length == 1
               ? "1 traveller on the move"
               : "${people.length} travellers on the move",
@@ -516,6 +553,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 ? "No traveller has the Batasari ID $_query"
                 : place != null
                 ? "No one found for \"$place\""
+                : _onlineOnly
+                ? "Nobody's online right now"
                 : "Nobody's shared where they're going yet",
             textAlign: TextAlign.center,
             style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),

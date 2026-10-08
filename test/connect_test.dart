@@ -217,26 +217,36 @@ void main() {
       );
     });
 
-    testWidgets("Female and Male are there for everyone", (t) async {
+    testWidgets("Male, Female and Prefer not to say are there for everyone", (
+      t,
+    ) async {
       VerifiedGate.debugSet(man);
       await open(t);
 
-      expect(find.text("Female"), findsOneWidget);
       expect(find.text("Male"), findsOneWidget);
+      expect(find.text("Female"), findsOneWidget);
+      expect(find.text("Prefer not to say"), findsOneWidget);
 
       await t.tap(find.text("Female"));
       await t.pumpAndSettle();
-
       expect(fake.calls.last, contains("p_gender=woman"));
+
+      await t.ensureVisible(find.text("Prefer not to say"));
+      await t.tap(find.text("Prefer not to say"));
+      await t.pumpAndSettle();
+      expect(fake.calls.last, contains("p_gender=unspecified"));
     });
 
-    testWidgets("there's no Online now button; online people keep the dot", (
-      t,
-    ) async {
+    testWidgets("Online now asks only for people online", (t) async {
       await open(t);
 
-      expect(find.text("Online now"), findsNothing);
       expect(find.text("Hyderabad · Online now"), findsOneWidget);
+
+      await t.ensureVisible(find.text("Online now"));
+      await t.tap(find.text("Online now"));
+      await t.pumpAndSettle();
+
+      expect(fake.calls.last, contains("p_online_only=true"));
     });
 
     testWidgets("one box finds a Batasari ID", (t) async {
