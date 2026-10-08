@@ -250,6 +250,35 @@ class CompanionTripService {
   /// loosely (contains, not equals), because these are free-typed by
   /// the poster - "hyderabad" and "Hyderabad " should not be two
   /// different places.
+  /// guest_open_trips, shared by lists asking at the same moment - Home
+  /// asks for this week's trips and later ones together.
+  static Future<List<dynamic>>? _guestRows;
+  static DateTime? _guestRowsAt;
+
+  static Future<List<dynamic>> _guestOpenTrips() {
+    final fresh =
+        _guestRowsAt != null &&
+        DateTime.now().difference(_guestRowsAt!) < const Duration(seconds: 10);
+
+    if (fresh && _guestRows != null) return _guestRows!;
+
+    // All of them (at most 100); each list filters its own.
+    final rows = _client
+        .rpc("guest_open_trips", params: {"p_limit": 100})
+        .then((r) => r as List? ?? const []);
+
+    _guestRows = rows;
+    _guestRowsAt = DateTime.now();
+
+    // A failed answer isn't shared - the next list asks again.
+    rows.catchError((Object _) {
+      if (identical(_guestRows, rows)) _guestRows = null;
+      return const <dynamic>[];
+    });
+
+    return rows;
+  }
+
   static Future<List<CompanionTrip>> _guestBrowse({
     String? category,
     String? city,
@@ -260,11 +289,7 @@ class CompanionTripService {
     int limit = 50,
   }) async {
     try {
-      // All of them (at most 100), then filtered here.
-      final rows = await _client.rpc(
-        "guest_open_trips",
-        params: {"p_limit": 100},
-      );
+      final rows = await _guestOpenTrips();
 
       bool has(String? value, String? wanted) =>
           wanted == null ||
@@ -272,7 +297,7 @@ class CompanionTripService {
           (value ?? "").toLowerCase().contains(wanted.trim().toLowerCase());
 
       return [
-        for (final r in (rows as List? ?? const []))
+        for (final r in rows)
           if (r is Map)
             CompanionTrip.fromJson(
               Map<String, dynamic>.from(r),
