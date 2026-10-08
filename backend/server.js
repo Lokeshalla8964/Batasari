@@ -15,6 +15,7 @@ require("dotenv").config();
 const app = express();
 
 const { resolveLocation } = require("./providers/locationCodes");
+const { hubFor, hubHeader, point } = require("./providers/transportHubs");
 const railradar = require("./providers/railradar");
 const flightProvider = require("./providers/flight");
 const zuelpay = require("./providers/bus/zuelpay");
@@ -255,7 +256,9 @@ async function priceOrder(
 
 // X-Fare-Status tells the app whether train/flight fares are live, came
 // from a recent saved lookup, are genuinely none, or couldn't be checked.
-app.use(cors({ exposedHeaders: ["X-Fare-Status"] }));
+// X-Fare-From / X-Fare-To name the station or airport used at each end,
+// and how far it is from the place, when that's known.
+app.use(cors({ exposedHeaders: ["X-Fare-Status", "X-Fare-From", "X-Fare-To"] }));
 
 // Standard headers for an API. No guessing a response's type, never
 // shown inside another page, and the framework is not announced.
@@ -1343,13 +1346,25 @@ app.get("/api/transport", async (req, res) => {
   const provider = LIVE_PROVIDERS[type];
 
   if (provider && departureDate) {
-    const origin = resolveLocation(from);
-    const dest = resolveLocation(to);
+    // A place locationCodes.js doesn't know uses the station or airport
+    // nearest to its position, when the app sends one (fromLat/fromLng,
+    // toLat/toLng). Without a position it's as before: known places only.
+    const originHub = hubFor(
+      type,
+      resolveLocation(from),
+      point(req.query.fromLat, req.query.fromLng)
+    );
+    const destHub = hubFor(
+      type,
+      resolveLocation(to),
+      point(req.query.toLat, req.query.toLng)
+    );
 
-    const originCode =
-      type === "train" ? origin?.stationCode : origin?.airportCode;
-    const destCode =
-      type === "train" ? dest?.stationCode : dest?.airportCode;
+    if (originHub) res.set("X-Fare-From", hubHeader(originHub));
+    if (destHub) res.set("X-Fare-To", hubHeader(destHub));
+
+    const originCode = originHub?.code;
+    const destCode = destHub?.code;
 
     // Both ends share one station/airport (Hyderabad -> Ananthagiri
     // Hills by air, say): there is genuinely nothing to look up.
