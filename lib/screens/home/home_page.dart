@@ -41,6 +41,10 @@ const Color _primary = AppTheme.primary;
 const Color _muted = Color(0xFF6B7280);
 
 class HomePage extends StatefulWidget {
+  /// Bumped when the traveller comes back to the Home tab: Home is kept
+  /// between tab switches now, so it refreshes quietly instead.
+  static final ValueNotifier<int> cameBack = ValueNotifier(0);
+
   /// Switches the shell to the Explore tab. Pushing ExploreScreen as a
   /// route instead would stack a second Explore on top of Home, with
   /// its own AppBar under the shell's.
@@ -97,13 +101,18 @@ class _HomePageState extends State<HomePage> {
   void initState() {
     super.initState();
     _load();
+    HomePage.cameBack.addListener(_reload);
     _popularScrollController.addListener(_onPopularScroll);
     UserLocation.position.addListener(_prefetchNearby);
     _prefetchNearby();
   }
 
+  /// A quiet refresh: what's on screen stays until the new lists arrive.
+  void _reload() => _load();
+
   @override
   void dispose() {
+    HomePage.cameBack.removeListener(_reload);
     UserLocation.position.removeListener(_prefetchNearby);
     searchController.dispose();
     _popularScrollController
@@ -220,8 +229,10 @@ class _HomePageState extends State<HomePage> {
       return;
     }
 
-    // Trips and unread counts can both change while away.
+    // Trips and unread counts can both change while away - quietly,
+    // without a spinner.
     setState(() {});
+    _load();
   }
 
   /// Real places around wherever the traveller is standing.
@@ -501,7 +512,10 @@ class _HomePageState extends State<HomePage> {
           child: Column(
             children: [
               for (final d in results)
-                DestinationCard(destination: d, onTap: () => _openDestination(d)),
+                DestinationCard(
+                  destination: d,
+                  onTap: () => _openDestination(d),
+                ),
             ],
           ),
         ),

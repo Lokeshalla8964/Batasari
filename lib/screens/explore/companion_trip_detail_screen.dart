@@ -504,6 +504,13 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       return;
     }
 
+    // Said out loud: the app used to go back silently, and with copies
+    // of a trip still on the list it looked as if nothing had happened.
+    // The messenger outlives this screen, so it shows on the next one.
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(content: Text("Trip deleted.")));
+
     // true tells whoever opened this screen that the list it came from
     // is now stale.
     Navigator.pop(context, true);

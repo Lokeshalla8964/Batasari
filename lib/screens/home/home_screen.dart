@@ -36,6 +36,19 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   late int _selectedIndex = widget.initialTab;
 
+  /// Tabs opened so far. Each is built the first time it's opened and
+  /// then kept, so going back to it shows it as it was. Before, every
+  /// tab switch built the page again from nothing and loaded everything
+  /// again - testers took that for the app restarting.
+  late final Set<int> _opened = {widget.initialTab};
+
+  /// Shows tab [index], and quietly refreshes Home when coming back to
+  /// it (a trip posted from Create belongs on This weekend).
+  void _show(int index) {
+    if (index == 0 && _selectedIndex != 0) HomePage.cameBack.value++;
+    _selectedIndex = index;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -133,7 +146,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late final List<Widget> _pages = [
     HomePage(
       onOpenExplore: () {
-        setState(() => _selectedIndex = 1);
+        setState(() => _show(1));
         AppRoutes.syncBrowserUrl(AppRoutes.explore);
       },
     ),
@@ -162,7 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
   ];
 
   void _select(int index) {
-    setState(() => _selectedIndex = index);
+    setState(() => _show(index));
 
     // Keeps the address bar honest about which tab is open, so a
     // copied URL opens where the person was.
@@ -271,9 +284,7 @@ class _HomeScreenState extends State<HomeScreen> {
     // which popped Home off the stack and revealed the login screen.
     // Home is now the only route, so the system handles back there.
     if (_selectedIndex != 0) {
-      setState(() {
-        _selectedIndex = 0;
-      });
+      setState(() => _show(0));
 
       AppRoutes.syncBrowserUrl(AppRoutes.home);
     }
@@ -282,6 +293,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final wide = WebLayout.isWide(context);
+    _opened.add(_selectedIndex);
 
     return PopScope(
       canPop: _selectedIndex == 0,
@@ -334,15 +346,20 @@ class _HomeScreenState extends State<HomeScreen> {
         // ======================================================
         // CURRENT PAGE
         // ======================================================
-        body: AnimatedSwitcher(
-          duration: const Duration(milliseconds: 300),
-          child: wide
-              ? WebWidth(
-                  key: ValueKey(_selectedIndex),
-                  maxWidth: _webWidths[_selectedIndex],
-                  child: _pages[_selectedIndex],
-                )
-              : _pages[_selectedIndex],
+        body: IndexedStack(
+          index: _selectedIndex,
+          children: [
+            for (var i = 0; i < _pages.length; i++)
+              // Tabs out of sight don't animate.
+              TickerMode(
+                enabled: i == _selectedIndex,
+                child: !_opened.contains(i)
+                    ? const SizedBox.shrink()
+                    : wide
+                    ? WebWidth(maxWidth: _webWidths[i], child: _pages[i])
+                    : _pages[i],
+              ),
+          ],
         ),
 
         // ======================================================
