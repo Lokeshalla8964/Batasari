@@ -26,6 +26,15 @@
          is taken out, and the app never asks for it. -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" tools:node="remove"/>
 
+    <!-- The camera plugin makes a camera required, which hid the app on
+         Play from devices without one (458 in 1.0.3: TVs, car screens,
+         some tablets). Only the face check needs it - it says so when
+         there's no camera - so the app installs everywhere. -->
+    <uses-feature
+        android:name="android.hardware.camera.any"
+        android:required="false"
+        tools:replace="android:required"/>
+
     <application
         android:label="Batasari"
         android:name="${applicationName}"
