@@ -724,9 +724,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
             const Spacer(),
             Text(
-              spots > 0
-                  ? "$spots ${spots == 1 ? "spot" : "spots"} left"
-                  : "Full",
+              spots > 0 ? "$spots more can join" : "Full",
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,

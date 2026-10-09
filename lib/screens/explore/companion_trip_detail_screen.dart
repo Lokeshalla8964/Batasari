@@ -500,7 +500,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
     final lines = <String>[
       "Going to $where on $date.",
       if (spotsLeft > 0)
-        "$spotsLeft ${spotsLeft == 1 ? "spot" : "spots"} left."
+        "$spotsLeft more can join."
       else
         "Trip is full.",
       if (trip.costPerPerson > 0)

@@ -123,16 +123,20 @@ class CompanionTrip {
 
   bool get isFull => spotsFilled >= spotsTotal || status == "full";
 
-  /// "1 going · 3 spots left", or "4 going · Full" - the organiser is one
-  /// of those going. It used to be "1/4 going", which beside a date
-  /// written 10/10 read as a count of the same kind (Lokesh, 9 Oct 2026).
+  /// How many more people can join; 0 when it's full.
+  int get canJoin => isFull ? 0 : (spotsTotal - spotsFilled).clamp(0, spotsTotal);
+
+  /// "1 going · 3 more can join", or "4 going · Full" - the organiser is
+  /// one of those going, and both numbers move when the organiser accepts
+  /// someone. It used to be "1/4 going", which beside a date written
+  /// 10/10 read as a count of the same kind; testers asked for how many
+  /// more can join rather than "spots" (Lokesh, 9 Oct 2026).
   String get goingLine {
     final going = spotsFilled + 1;
-    final left = spotsTotal - spotsFilled;
 
-    if (isFull || left <= 0) return "$going going · Full";
-
-    return "$going going · $left ${left == 1 ? "spot" : "spots"} left";
+    return canJoin > 0
+        ? "$going going · $canJoin more can join"
+        : "$going going · Full";
   }
 
   /// The creator counts as one of the people splitting the cost, so

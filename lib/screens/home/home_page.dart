@@ -684,17 +684,24 @@ class _HomePageState extends State<HomePage> {
 
           const SizedBox(height: 12),
 
-          // 150, not 128: at 128 the card's own content (avatar row,
-          // destination, date line, price) overflowed by 14px and
-          // Flutter painted the yellow-and-black stripe over it.
+          // Tall enough for the card's lines at large text: 128 overflowed
+          // by 14px, and the date and "3 more can join" now have a line
+          // each (9 Oct 2026).
           SizedBox(
-            height: 150,
+            height: 168,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: trips.length,
               separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
-                return _companionCard(trips[index]);
+                final trip = trips[index];
+
+                return HomeTripCard(
+                  trip: trip,
+                  onTap: () => _openAndRefresh(
+                    CompanionTripDetailScreen(tripId: trip.id),
+                  ),
+                );
               },
             ),
           ),
@@ -835,108 +842,6 @@ class _HomePageState extends State<HomePage> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _companionCard(CompanionTrip trip) {
-    final where = (trip.destination == null || trip.destination!.trim().isEmpty)
-        ? trip.city
-        : trip.destination!;
-
-    final spotsLeft = trip.spotsTotal - trip.spotsFilled;
-
-    return GestureDetector(
-      onTap: () => _openAndRefresh(CompanionTripDetailScreen(tripId: trip.id)),
-      child: Container(
-        width: 210,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                // UserAvatar renders the signed-in user specifically,
-                // so it cannot show somebody else - this matches how
-                // CompanionTripCard draws a poster's avatar.
-                CircleAvatar(
-                  radius: 15,
-                  backgroundColor: AppTheme.primaryWash,
-                  backgroundImage: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
-                      ? NetworkImage(trip.creatorAvatarUrl!)
-                      : null,
-                  child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
-                      ? null
-                      : const Icon(
-                          Icons.person,
-                          color: AppTheme.primary,
-                          size: 16,
-                        ),
-                ),
-
-                const SizedBox(width: 8),
-
-                Expanded(
-                  child: Text(
-                    trip.creatorName ?? "A traveller",
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: _ink,
-                    ),
-                  ),
-                ),
-
-                if (trip.creatorVerified)
-                  const Icon(Icons.verified, size: 15, color: _primary),
-              ],
-            ),
-
-            const SizedBox(height: 10),
-
-            Text(
-              where,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: _ink,
-              ),
-            ),
-
-            const SizedBox(height: 3),
-
-            // "Sat 10 Oct", not "10/10": beside a count of spots it read
-            // as "10 out of 10" (Lokesh, 9 Oct 2026).
-            Text(
-              "${_shortDay(trip.tripDate)} · "
-              "${spotsLeft > 0 ? "$spotsLeft ${spotsLeft == 1 ? "spot" : "spots"} left" : "Full"}",
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11.5, color: _muted),
-            ),
-
-            const Spacer(),
-
-            if (trip.costPerPerson > 0)
-              Text(
-                "About ₹${trip.costPerPerson.round()} each",
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: _primary,
-                ),
-              ),
-          ],
-        ),
       ),
     );
   }
@@ -1338,6 +1243,132 @@ class _HomePageState extends State<HomePage> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// One trip in Home's This weekend / Coming up rows: who, where, when,
+/// how many more can join, and the rough cost each.
+class HomeTripCard extends StatelessWidget {
+  const HomeTripCard({super.key, required this.trip, required this.onTap});
+
+  final CompanionTrip trip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final where = (trip.destination == null || trip.destination!.trim().isEmpty)
+        ? trip.city
+        : trip.destination!;
+
+    final photo = trip.creatorAvatarUrl?.isNotEmpty == true
+        ? trip.creatorAvatarUrl
+        : null;
+
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        width: 210,
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                // UserAvatar renders the signed-in user specifically,
+                // so it cannot show somebody else - this matches how
+                // CompanionTripCard draws a poster's avatar.
+                CircleAvatar(
+                  radius: 15,
+                  backgroundColor: AppTheme.primaryWash,
+                  backgroundImage: photo == null ? null : NetworkImage(photo),
+                  child: photo == null
+                      ? const Icon(
+                          Icons.person,
+                          color: AppTheme.primary,
+                          size: 16,
+                        )
+                      : null,
+                ),
+
+                const SizedBox(width: 8),
+
+                Expanded(
+                  child: Text(
+                    trip.creatorName ?? "A traveller",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
+                      color: _ink,
+                    ),
+                  ),
+                ),
+
+                if (trip.creatorVerified)
+                  const Icon(Icons.verified, size: 15, color: _primary),
+              ],
+            ),
+
+            const SizedBox(height: 10),
+
+            Text(
+              where,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: _ink,
+              ),
+            ),
+
+            const SizedBox(height: 3),
+
+            // "Sat 10 Oct", not "10/10": beside a count it read as "10 out
+            // of 10" (Lokesh, 9 Oct 2026).
+            Text(
+              _shortDay(trip.tripDate),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11.5, color: _muted),
+            ),
+
+            const SizedBox(height: 2),
+
+            Text(
+              trip.canJoin > 0 ? "${trip.canJoin} more can join" : "Full",
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: trip.canJoin > 0 ? AppTheme.success : _muted,
+              ),
+            ),
+
+            const Spacer(),
+
+            if (trip.costPerPerson > 0)
+              Text(
+                "About ₹${trip.costPerPerson.round()} each",
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: _primary,
+                ),
+              ),
+          ],
+        ),
       ),
     );
   }
