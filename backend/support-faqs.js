@@ -42,7 +42,8 @@ const FAQS = [
       "In Connect, type where you're going: you'll see the travellers " +
       "heading there, with a green dot on anyone online now. Tap Connect " +
       "on someone - once they accept, they're in your connections. Trips " +
-      "people have posted are on Home under This weekend (See all shows " +
+      "people have posted are on Home under This weekend (Friday to " +
+      "Sunday) and Upcoming trips (See all shows " +
       "every one), on each destination's page and in Explore's \"Leaving " +
       "soon\" row: open one and tap Request to Join, and once the " +
       "organiser accepts you're in a squad together with a group chat " +
