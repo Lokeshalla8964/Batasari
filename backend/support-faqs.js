@@ -63,7 +63,9 @@ const FAQS = [
       "they can accept or decline. Once they accept, you're connected: " +
       "Connect -> My connections shows everyone you're connected with " +
       "and how many, and Requests shows who's asked you and who you're " +
-      "waiting on. Add \"Where are you going next?\" in Connect so " +
+      "waiting on. Once you're connected, you can message each other " +
+      "one to one - free; nobody gets a private message from someone they " +
+      "didn't accept. Add \"Where are you going next?\" in Connect so " +
       "travellers going the same way can find you - only the place and " +
       "dates, never where you are. Only travellers with the Verified tick " +
       "can connect, and you can remove a connection at any time.",
@@ -71,6 +73,9 @@ const FAQS = [
       "connection", "connections", "connect request", "connection request",
       "my connections", "accept", "decline", "how many connected",
       "online", "online now", "going next", "heading", "remove connection",
+      "message someone", "private message", "direct message", "dm",
+      "one to one", "message the organiser", "message the organizer",
+      ["message", "traveller"], ["message", "traveler"], ["message", "free"],
     ],
   },
   {
@@ -201,14 +206,14 @@ const FAQS = [
     question: "What does Batasari Premium include?",
     answer:
       "Premium gets your support questions answered first - within " +
-      "4 hours instead of 24 - lets you message any traveller one to " +
-      "one, removes the limit of 5 open join requests, lets your " +
+      "4 hours instead of 24 - removes the limit of 5 open join " +
+      "requests, lets your " +
       "squads grow past 15 people to 100, has me raise a support " +
       "ticket for you automatically when I can't solve something, " +
       "and shows a Premium badge in your squads. Get it from " +
       "Profile -> Batasari Premium. " +
-      "Safety features, squad chat and splitting costs stay free for " +
-      "everyone.",
+      "Safety features, messages with your connections, squad chat and " +
+      "splitting costs stay free for everyone.",
     keywords: [
       "premium", "membership", "member", "subscription", "subscribe",
       "upgrade", "benefits", "perks", "features", "pro",
@@ -668,8 +673,8 @@ const FAQS = [
     answer:
       "Yes. Finding and posting trips, squads, chat, splitting costs, " +
       "Nearby, Plan a trip and every safety feature are free. " +
-      "Premium (Rs 9 a month for early members) only adds extras like one-to-one " +
-      "messages and faster support.",
+      "Premium (Rs 9 a month for early members) only adds extras like " +
+      "unlimited join requests and faster support.",
     keywords: [
       "free", "free to use", "cost money", "is it free", "paid app",
       "charges", "hidden charges",

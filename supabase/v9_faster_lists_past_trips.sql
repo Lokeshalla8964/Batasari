@@ -1,5 +1,6 @@
 -- ============================================================
--- FASTER TRIP LISTS, AND TRIPS GONE THE DAY AFTER THEIR DATE
+-- FASTER TRIP LISTS, TRIPS GONE THE DAY AFTER THEIR DATE,
+-- AND FREE MESSAGES BETWEEN CONNECTED TRAVELLERS
 -- ============================================================
 --
 -- 1. public_profiles(ids): the name, photo and Verified tick of many
@@ -19,6 +20,14 @@
 --
 -- 4. Asking to join a trip whose date has passed is refused (hint
 --    trip_past) - from any app version.
+--
+-- 5. Private messages (Lokesh, 9 Oct 2026, for the testing period):
+--    free for everyone, and only between connected travellers. You can
+--    start a one-to-one chat with someone once one of you has accepted
+--    the other's connect request - nobody gets a private chat from
+--    someone they didn't accept. Premium no longer decides it. A chat
+--    that already exists still opens for both, as before; blocking
+--    still ends everything.
 --
 -- Run once in the Supabase SQL Editor. Safe to run again.
 -- ============================================================
@@ -150,5 +159,69 @@ begin
   end if;
 
   return new;
+end;
+$function$;
+
+create or replace function public.open_direct_squad(p_other uuid)
+ returns uuid
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare
+  me uuid := (select auth.uid());
+  existing uuid;
+  created uuid;
+begin
+  if me is null then
+    raise exception 'Sign in to send a message.' using errcode = 'insufficient_privilege';
+  end if;
+
+  if p_other is null or p_other = me then
+    raise exception 'Choose someone else to message.' using errcode = 'check_violation';
+  end if;
+
+  if not exists (select 1 from auth.users u where u.id = p_other) then
+    raise exception 'That traveller does not exist.' using errcode = 'no_data_found';
+  end if;
+
+  if public.is_blocked_between(me, p_other) then
+    raise exception 'You can''t message this person.' using errcode = 'check_violation';
+  end if;
+
+  select g.id into existing
+  from public.trip_groups g
+  where g.kind = 'direct'
+    and exists (select 1 from public.trip_group_members a where a.group_id = g.id and a.user_id = me)
+    and exists (select 1 from public.trip_group_members b where b.group_id = g.id and b.user_id = p_other)
+  limit 1;
+
+  -- A chat that already exists opens for either person.
+  if existing is not null then
+    return existing;
+  end if;
+
+  -- Starting a new one: only with someone you're connected with, so
+  -- nobody gets a private chat from someone they didn't accept.
+  if not exists (
+    select 1
+    from public.connections c
+    where c.status = 'accepted'
+      and ((c.requester = me and c.addressee = p_other)
+        or (c.requester = p_other and c.addressee = me))
+  ) then
+    raise exception 'Connect first: once they accept, you can message each other.'
+      using errcode = 'insufficient_privilege', hint = 'connect_first';
+  end if;
+
+  insert into public.trip_groups (name, kind, is_public, join_method, max_members, owner_id)
+  values ('Direct message', 'direct', false, 'request', 2, me)
+  returning id into created;
+
+  insert into public.trip_group_members (group_id, user_id, role)
+  values (created, p_other, 'member')
+  on conflict (group_id, user_id) do nothing;
+
+  return created;
 end;
 $function$;
