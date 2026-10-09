@@ -109,7 +109,9 @@ const FAQS = [
       "destination's page - " +
       "and tap Request to Join. The person who posted it decides. When " +
       "they accept, you're added to the trip's squad to chat, plan and " +
-      "split costs. You can see your requests in My trips on the home " +
+      "split costs. Women are first asked to add an emergency contact " +
+      "and turn on Safe Mode - it takes a minute. You can see your " +
+      "requests in My trips on the home " +
       "screen. Free accounts can have 5 open requests at a time; " +
       "Premium has no limit.",
     keywords: [
@@ -128,7 +130,8 @@ const FAQS = [
       "destination and tap \"Post a trip to...\". Add where you're " +
       "starting from, the dates and how many spots are open. People " +
       "heading the same way can then ask to join, and you choose who " +
-      "comes.",
+      "comes. Women are first asked to add an emergency contact and turn " +
+      "on Safe Mode - it takes a minute.",
     keywords: [
       "post a trip", "post trip", "post my trip", "create a trip",
       "create trip", "add a trip", "add trip", "my own trip", "host",
@@ -450,13 +453,87 @@ const FAQS = [
     id: "share-location",
     question: "How do I share my location with my squad?",
     answer:
-      "Open your squad's chat and tap Share location - it sends where you " +
-      "are to that squad only. Batasari never shares your location " +
-      "anywhere else; Nearby uses it only to find places around you.",
+      "In your trip's chat, tap the location button. Live location for " +
+      "the squad lets them see where you are as you move, until the trip " +
+      "ends - switch it off, or tap Stop sharing, any time. Send my " +
+      "location once sends a single pin instead. With Safe Mode on there's " +
+      "also Family link, a private link for your emergency contacts. " +
+      "Batasari never shares your location anywhere else; Nearby uses it " +
+      "only to find places around you.",
     keywords: [
       "share location", "share my location", "send location",
-      "live location", "send my location", ["share", "location"],
-      ["send", "location"],
+      "live location", "send my location", "stop sharing",
+      ["share", "location"], ["send", "location"], ["stop", "location"],
+    ],
+  },
+  {
+    id: "family-link",
+    question: "How do I share my location with my family?",
+    ticket: "Safety",
+    answer:
+      "Turn on Safe Mode (Home -> Safety -> Safe mode), then in your " +
+      "trip's chat tap the location button and switch on Family link. " +
+      "Your messages app opens with a private link for your emergency " +
+      "contacts: they see your first name, the trip and where you are - " +
+      "no app or sign-in needed - until the trip ends or you switch it " +
+      "off. It's separate from your squad, who never see it.",
+    keywords: [
+      "family link", "my family", "share with family", "parents",
+      "with family", "with my family", "with parents", "with my parents",
+      "tracking link", "track me", ["family", "location"],
+      ["parents", "location"], ["family", "link"], ["family", "where"],
+      ["share", "family"], ["share", "parents"],
+    ],
+  },
+  {
+    id: "safe-mode",
+    question: "What is Safe Mode?",
+    ticket: "Safety",
+    answer:
+      "Safe Mode is in Home -> Safety -> Safe mode. With it on, the " +
+      "location button in your trip's chat has Family link - a private " +
+      "live link for your emergency contacts, only if you send it. The " +
+      "same screen has SOS: call 112, or message your emergency contacts " +
+      "where you are. Add contacts in Home -> Safety -> Emergency " +
+      "contacts; they stay on your phone. Women keep Safe Mode on and an " +
+      "emergency contact to post or join a trip, and can switch it off " +
+      "during the trip.",
+    keywords: [
+      "safe mode", "safemode", "emergency contact", "emergency contacts",
+      ["safe", "mode"], ["add", "emergency"],
+    ],
+  },
+  {
+    id: "women-before-trip",
+    question: "Why do I need an emergency contact and Safe Mode to post a trip?",
+    ticket: "Safety",
+    answer:
+      "For their safety, women travelling with Batasari keep an " +
+      "emergency contact and Safe Mode on before posting or joining a " +
+      "trip, or starting a squad. Batasari asks the first time it's " +
+      "needed and it takes a minute. Your contacts stay on your phone, and " +
+      "you can switch Safe Mode off during your trip.",
+    keywords: [
+      "before your trip", ["emergency", "contact", "post"],
+      ["emergency", "contact", "join"], ["emergency", "contact", "trip"],
+      ["need", "emergency", "contact"], ["why", "emergency", "contact"],
+      ["safe", "mode", "post"], ["safe", "mode", "join"],
+      ["safe", "mode", "trip"], ["need", "safe", "mode"],
+      ["why", "safe", "mode"],
+    ],
+  },
+  {
+    id: "conduct-note",
+    question: "Why did I see a note about travelling with women?",
+    answer:
+      "When a trip's chat has women travellers, men see a short note once " +
+      "in that chat: keep it friendly and respectful - no rude or personal " +
+      "comments, no unwanted messages or photos, no asking for numbers, " +
+      "and if someone says no, respect it. Tapping I understand is noted. " +
+      "Disrespect can get an account suspended.",
+    keywords: [
+      "travelling with women", "traveling with women", ["note", "women"],
+      ["respect", "women"], ["message", "about", "women"],
     ],
   },
   {
@@ -466,7 +543,10 @@ const FAQS = [
     ticket: "Safety",
     answer:
       "If you're in danger right now, call 112. Home -> Safety has your " +
-      "emergency contacts, a one-tap call to 112, and Safe mode. Nearby " +
+      "emergency contacts and Safe mode, with SOS: call 112, or message " +
+      "your emergency contacts where you are. In a trip's chat you can " +
+      "share your live location with your squad and, with Safe Mode on, " +
+      "a private Family link with your emergency contacts. Nearby " +
       "-> Emergency lists the closest hospitals and police. You can " +
       "report or block anyone from the ⋮ menu - reports go to our team " +
       "as urgent and are looked at within 30 minutes. All of it is free.",
