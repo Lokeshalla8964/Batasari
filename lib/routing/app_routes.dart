@@ -103,6 +103,17 @@ class AppRoutes {
     return _page(const SplashScreen(), const RouteSettings(name: root));
   }
 
+  /// Whether the app opening at [route] shows that page on its own: a
+  /// family link (safeLink). Flutter would put the splash screen under
+  /// it, and the splash moves whatever is on top along to Home - so
+  /// family would never see where the traveller is.
+  static bool opensAlone(String route) => route.startsWith(safeLink);
+
+  /// The page alone, for MaterialApp.onGenerateInitialRoutes.
+  static List<Route<dynamic>> aloneRoutes(String route) => [
+    onGenerateRoute(RouteSettings(name: route))!,
+  ];
+
   static MaterialPageRoute<dynamic> _page(
     Widget child,
     RouteSettings settings,

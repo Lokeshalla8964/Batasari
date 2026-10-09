@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:batasari/models/squad_model.dart';
+import 'package:batasari/routing/app_routes.dart';
 import 'package:batasari/screens/safety/safe_link_screen.dart';
 import 'package:batasari/services/live_location_service.dart';
 import 'package:batasari/services/safe_mode_service.dart';
@@ -326,6 +327,37 @@ void main() {
 
   group("the family link page", () {
     tearDown(() => SafeLinkScreen.debugFetch = null);
+
+    testWidgets("opens on its own from the link, with no splash under it", (
+      t,
+    ) async {
+      SafeLinkScreen.debugFetch = (token) async => token == "abc123"
+          ? {
+              "name": "Asha",
+              "trip": "Hampi",
+              "lat": 15.335,
+              "lng": 76.46,
+              "updated_at": DateTime.now().toUtc().toIso8601String(),
+              "until": "2026-10-12T18:30:00Z",
+            }
+          : null;
+
+      expect(AppRoutes.opensAlone("/safe/abc123"), isTrue);
+      expect(AppRoutes.opensAlone("/"), isFalse);
+      expect(AppRoutes.opensAlone("/explore"), isFalse);
+
+      await t.pumpWidget(
+        const MaterialApp(
+          initialRoute: "/safe/abc123",
+          onGenerateRoute: AppRoutes.onGenerateRoute,
+          onGenerateInitialRoutes: AppRoutes.aloneRoutes,
+        ),
+      );
+      await t.pump();
+
+      expect(find.text("Asha is sharing where they are"), findsOneWidget);
+      expect(find.text("Batasari"), findsNothing);
+    });
 
     testWidgets("first name, trip, when, and the map", (t) async {
       SafeLinkScreen.debugFetch = (token) async => {

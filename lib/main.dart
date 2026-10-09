@@ -100,6 +100,14 @@ class Batasari extends StatelessWidget {
       // PlatformDispatcher.defaultRouteName: the browser's path on the
       // web, and "/" on Android and iOS.
       onGenerateRoute: AppRoutes.onGenerateRoute,
+      // A family link opens on its own, with no splash screen under it
+      // (AppRoutes.opensAlone); every other path as before.
+      onGenerateInitialRoutes:
+          AppRoutes.opensAlone(
+            WidgetsBinding.instance.platformDispatcher.defaultRouteName,
+          )
+          ? AppRoutes.aloneRoutes
+          : null,
       builder: (context, child) {
         return Stack(
           children: [
