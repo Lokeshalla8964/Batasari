@@ -1,6 +1,6 @@
 -- ============================================================
 -- FASTER TRIP LISTS, TRIPS GONE THE DAY AFTER THEIR DATE,
--- AND FREE MESSAGES BETWEEN CONNECTED TRAVELLERS
+-- FREE MESSAGES BETWEEN CONNECTED TRAVELLERS, HONEST TRENDING
 -- ============================================================
 --
 -- 1. public_profiles(ids): the name, photo and Verified tick of many
@@ -28,6 +28,13 @@
 --    someone they didn't accept. Premium no longer decides it. A chat
 --    that already exists still opens for both, as before; blocking
 --    still ends everything.
+--
+-- 6. Trending (Lokesh, 9 Oct 2026): a place is trending when at least
+--    3 different travellers have open trips there in the next 45 days -
+--    one person's copies count once (one tester's 5 copies of a trip
+--    made Secunderabad "5"). The app shows a "Trending" tag on the
+--    place's trips and page instead of a list; older app versions,
+--    finding nothing trending, show "Popular in India" instead.
 --
 -- Run once in the Supabase SQL Editor. Safe to run again.
 -- ============================================================
@@ -224,4 +231,26 @@ begin
 
   return created;
 end;
+$function$;
+
+create or replace function public.trending_places(p_limit integer default 8)
+ returns table(place text, trips bigint)
+ language sql
+ stable security definer
+ set search_path to ''
+as $function$
+  select initcap(lower(btrim(
+           case when t.category in ('City Plans', 'Hidden Gems')
+                  or nullif(btrim(t.destination), '') is null
+                then t.city else t.destination end
+         ))) as place,
+         count(distinct t.creator_id) as trips
+  from public.companion_trips t
+  where t.status = 'open'
+    and t.trip_date >= public.today_in_india()
+    and t.trip_date <= public.today_in_india() + 45
+  group by 1
+  having count(distinct t.creator_id) >= 3
+  order by 2 desc, 1
+  limit greatest(1, least(p_limit, 20));
 $function$;
