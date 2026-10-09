@@ -13,6 +13,7 @@ import '../../widgets/sign_in_required.dart';
 import '../../widgets/count_picker.dart';
 import '../../services/verified_gate.dart';
 import '../profile/community_guidelines_screen.dart';
+import '../../widgets/trip_safety.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   const CreateGroupScreen({
@@ -482,6 +483,9 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
 
       return;
     }
+
+    // Women: an emergency contact and Safe Mode before a new trip.
+    if (!await TripSafetyGate.ensureReady(context) || !mounted) return;
 
     setState(() => saving = true);
 

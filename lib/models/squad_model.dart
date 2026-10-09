@@ -163,6 +163,9 @@ class SquadMessage {
   double? get lat => (meta["lat"] as num?)?.toDouble();
   double? get lng => (meta["lng"] as num?)?.toDouble();
 
+  /// A live location for the trip (supabase/v10), not a one-off pin.
+  bool get isLive => meta["live"] == true;
+
   /// Where a photo message's image is, in the private 'chat-photos'
   /// bucket. Shown through a signed link (SquadService.photoLinks).
   String? get photoPath => meta["path"] as String?;

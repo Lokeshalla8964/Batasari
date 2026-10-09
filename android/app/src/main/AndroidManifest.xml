@@ -13,11 +13,14 @@
     <!-- Trip update notifications (Android 13+ asks the user). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
-    <!-- WorkManager (the background update check) declares a foreground
-         service the app never starts - the check is a plain periodic
-         task. Left in, Google Play asks for a foreground-service
-         declaration and a demo video. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove"/>
+    <!-- Live location for a trip (1.0.6) carries on with the app closed,
+         with a notification saying so: the location plugin's foreground
+         service. Play needs a foreground-service declaration and a short
+         video for it - docs/play-store/listing.md.
+         WorkManager (the background update check) still declares a
+         short-service it never starts, so that one stays out. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE" tools:node="remove"/>
 
     <!-- The face check for the Verified tick uses the front camera (the

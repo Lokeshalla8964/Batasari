@@ -11,6 +11,7 @@ import '../../widgets/place_search_field.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/count_picker.dart';
 import '../../services/verified_gate.dart';
+import '../../widgets/trip_safety.dart';
 
 /// Posting a "join me" trip, or editing one you already posted.
 ///
@@ -295,6 +296,12 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
       );
       return;
     }
+
+    // Women: an emergency contact and Safe Mode before a new trip.
+    if (existing == null && !await TripSafetyGate.ensureReady(context)) {
+      return;
+    }
+    if (!mounted) return;
 
     setState(() {
       isSaving = true;

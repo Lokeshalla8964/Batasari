@@ -138,7 +138,10 @@ PRIVACY = [
      "add to your profile; the trips, posts, photos and messages you share; "
      "the secret places you share; where you're going next, if you add it "
      "in Connect, and who you connect with; when you last had the app open "
-     "(for Online now); your UPI ID if you add one for Split costs; a selfie from the app's face check, "
+     "(for Online now); your live location on a trip, if you share it "
+     "(only the latest place); if you're a man in a chat with women "
+     "travellers, when you tapped I understand on our note about respect; "
+     "your UPI ID if you add one for Split costs; a selfie from the app's face check, "
      "and your gender (or that you'd rather not say), if you ask to be "
      "verified; your Premium payments (handled by Razorpay - we never "
      "see your card or UPI PIN); and any feedback or support messages you "
@@ -147,9 +150,16 @@ PRIVACY = [
     ("Location",
      "With your permission, Batasari uses your location to show places near "
      "you, and shares it with a squad only when you choose to share it in "
-     "that squad's chat. A secret place you share shows where that place "
-     "is; others see it two hours after you share it, so nobody can tell "
-     "you are there at that moment."),
+     "that squad's chat - once, or live until the trip ends. Your family "
+     "link is separate: anyone you send it to sees your first name, the "
+     "trip and where you are, until you stop it or the trip ends, and the "
+     "link then stops working. While live location runs, your phone shows "
+     "a notification, and we keep only your latest position - deleted when "
+     "sharing stops. Your emergency contacts stay on your phone and aren't "
+     "sent to us; SOS and the family link use your phone's messages app, "
+     "so you see every message before it goes. A secret place you share "
+     "shows where that place is; others see it two hours after you share "
+     "it, so nobody can tell you are there at that moment."),
 
     ("How we use it",
      "To run Batasari: to show your profile and trips to other travellers, "

@@ -14,6 +14,8 @@ import 'theme/app_theme.dart';
 import 'widgets/support_chat_bubble.dart';
 import 'widgets/web_layout.dart';
 import 'services/premium_link.dart';
+import 'services/live_location_service.dart';
+import 'services/safe_mode_service.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -48,6 +50,15 @@ Future<void> main() async {
     VerifiedGate.start();
   } catch (e) {
     debugPrint("VerifiedGate.start: $e");
+  }
+
+  // Safe Mode's saved choice, and live location that's still running
+  // carrying on (supabase/v10).
+  SafeModeService.load();
+  try {
+    LiveLocationService.watchSignIn();
+  } catch (e) {
+    debugPrint("LiveLocationService.watchSignIn: $e");
   }
 
   // "Online now" in Connect, while the app is open.

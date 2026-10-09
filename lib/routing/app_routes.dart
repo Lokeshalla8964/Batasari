@@ -6,6 +6,7 @@ import '../screens/auth/login_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/splash/splash_screen.dart';
+import '../screens/safety/safe_link_screen.dart';
 
 /// The URLs the app answers to in a browser.
 ///
@@ -45,6 +46,9 @@ class AppRoutes {
   static const String chat = "/chat";
 
   static const String login = "/login";
+
+  /// The start of a private live-location link: /safe/<link>.
+  static const String safeLink = "/safe/";
   static const String welcome = "/welcome";
 
   /// The sign-in code and the new-account details screens. Pushed, not
@@ -70,6 +74,15 @@ class AppRoutes {
 
     if (tab != -1) {
       return _page(HomeScreen(initialTab: tab), settings);
+    }
+
+    // A traveller's private live-location link, opened by family - no
+    // sign-in (supabase/v10).
+    if (path.startsWith(safeLink)) {
+      return _page(
+        SafeLinkScreen(token: path.substring(safeLink.length)),
+        settings,
+      );
     }
 
     switch (path) {

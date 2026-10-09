@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show Uint8List;
+import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
@@ -16,6 +16,9 @@ import 'trip_recap_screen.dart';
 import '../../widgets/scam_alert.dart';
 import '../../services/block_service.dart';
 import '../../services/verified_gate.dart';
+import '../../services/live_location_service.dart';
+import '../../services/safe_mode_service.dart';
+import '../../widgets/trip_safety.dart';
 import '../../widgets/verified_chat_gate.dart';
 
 /// A squad's conversation - or, for a direct squad, a one-to-one chat.
@@ -61,6 +64,21 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
   final Set<String> _linksAsked = {};
   int _lastCount = 0;
 
+  /// Everyone sharing live with this squad, kept current as they move.
+  Map<String, LivePosition> _live = const {};
+  StreamSubscription<Map<String, LivePosition>>? _liveRows;
+
+  /// Keeps "updated 2 min ago" true.
+  Timer? _tick;
+
+  /// The newest live-location message of each person here; older ones
+  /// read as ended.
+  Map<String, String> _latestLive = const {};
+
+  /// Safe Mode on a trip day: the offer to send the family link.
+  bool _offerFamily = false;
+  bool _sendingFamily = false;
+
   String? get _me => SquadService.myUserId;
 
   Squad get squad => widget.squad;
@@ -72,18 +90,115 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     _loadMembers();
     BlockService.hiddenIds();
 
-    // Once per squad, the first time it is opened here - which covers
-    // making one, joining with a code and being accepted onto a trip.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) ScamAlert.forSquad(context, squad);
+    if (!squad.isDirect) {
+      _liveRows = LiveLocationService.positionsIn(squad.id).listen(
+        (rows) {
+          if (mounted) setState(() => _live = rows);
+        },
+        onError: (Object e) => debugPrint("SquadChatScreen live: $e"),
+      );
+    }
+
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+    LiveLocationService.sharing.addListener(_sharingChanged);
+
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+
+      // A friendly word on respect first, for men in a chat with women
+      // travellers - once per chat. Leaving is a choice too.
+      if (!await ConductNote.check(context, squad)) {
+        if (mounted) Navigator.pop(context);
+        return;
+      }
+
+      // Once per squad, the first time it is opened here - which covers
+      // making one, joining with a code and being accepted onto a trip.
+      if (mounted) await ScamAlert.forSquad(context, squad);
+
+      _checkFamilyOffer();
     });
   }
 
   @override
   void dispose() {
+    _liveRows?.cancel();
+    _tick?.cancel();
+    LiveLocationService.sharing.removeListener(_sharingChanged);
     _input.dispose();
     _scroll.dispose();
     super.dispose();
+  }
+
+  void _sharingChanged() {
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _checkFamilyOffer() async {
+    final offer = await SafeModeService.offerFamilyLink(squad);
+    if (mounted) setState(() => _offerFamily = offer);
+  }
+
+  /// Safe Mode's offer: the family link for this trip, sent from the
+  /// phone's messages app - only if she chooses.
+  Future<void> _sendFamilyLink() async {
+    if (_sendingFamily) return;
+    setState(() => _sendingFamily = true);
+
+    try {
+      final problem = await SafeModeService.sendFamilyLink(squad);
+
+      if (problem != null) {
+        _snack(problem);
+      } else if (mounted) {
+        setState(() => _offerFamily = false);
+      }
+    } catch (e) {
+      if (!mounted || await VerifiedGate.handleConnectError(context, e)) {
+        return;
+      }
+      _snack("Could not send your family link.");
+    } finally {
+      if (mounted) setState(() => _sendingFamily = false);
+    }
+  }
+
+  Future<void> _stopFamilyLink() async {
+    try {
+      await LiveLocationService.shareWithFamily(squad.id, false);
+      _snack("Your family link has stopped.");
+    } catch (_) {
+      _snack("Could not stop your family link. Try again.");
+    }
+  }
+
+  /// Live location for the squad, on or off - only ever from here.
+  Future<void> _setSquadSharing(bool on) async {
+    if (_locating) return;
+    setState(() => _locating = true);
+
+    try {
+      final problem = await LiveLocationService.shareWithSquad(squad.id, on);
+
+      if (problem != null) {
+        _snack(problem);
+      } else {
+        _snack(
+          on
+              ? "Your squad can see where you are until the trip ends."
+              : "Stopped sharing your location with the squad.",
+        );
+      }
+    } catch (e) {
+      if (!mounted || await VerifiedGate.handleConnectError(context, e)) {
+        return;
+      }
+      _snack("Could not change your live location. Try again.");
+    } finally {
+      if (mounted) setState(() => _locating = false);
+    }
   }
 
   Future<void> _loadMembers() async {
@@ -159,14 +274,127 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     }
   }
 
-  /// Sends a pin of where you are right now - once, on request, never
-  /// in the background. Asked for every time because a location is the
-  /// most sensitive thing this app can send, and a squad of strangers
-  /// met through Connect should not get it by accident.
+  /// The location button. In a squad: live location for the squad and
+  /// the family link - two separate choices, each only if wanted - or
+  /// a pin once. In a direct chat: the pin once.
   Future<void> _shareLocation() async {
     if (_locating) return;
 
-    final confirmed = await showDialog<bool>(
+    if (squad.isDirect) return _shareOnce(confirm: true);
+
+    final share = LiveLocationService.sharing.value[squad.id];
+
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.white,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (sheetContext) {
+        final toSquad = share?.toSquad ?? false;
+        final toFamily = share?.toContacts ?? false;
+        final until = share == null ? null : liveUntil(share.until);
+
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 18, 8, 8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 0, 16, 6),
+                  child: Text(
+                    "Your location",
+                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                SwitchListTile(
+                  value: toSquad,
+                  onChanged: (on) =>
+                      Navigator.pop(sheetContext, on ? "squad-on" : "squad-off"),
+                  secondary: const Icon(Icons.groups_outlined),
+                  title: const Text("Live location for the squad"),
+                  subtitle: Text(
+                    toSquad
+                        ? "On until $until. Switch off any time."
+                        : "Your squad sees where you are as you move, until "
+                              "the trip ends. Switch off any time.",
+                  ),
+                ),
+                SwitchListTile(
+                  value: toFamily,
+                  onChanged: (on) => Navigator.pop(
+                    sheetContext,
+                    on ? "family-on" : "family-off",
+                  ),
+                  secondary: const Icon(Icons.family_restroom),
+                  title: const Text("Family link"),
+                  subtitle: Text(
+                    toFamily
+                        ? "Your emergency contacts can see where you are, "
+                              "until $until."
+                        : "A private link for your emergency contacts - only "
+                              "they see where you are. Separate from the squad.",
+                  ),
+                ),
+                if (toFamily)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 64),
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(sheetContext, "family-on"),
+                      child: const Text("Send the link again"),
+                    ),
+                  ),
+                const Divider(),
+                ListTile(
+                  leading: const Icon(Icons.location_on_outlined),
+                  title: const Text("Send my location once"),
+                  subtitle: const Text(
+                    "A pin of where you are now. Not tracked after that.",
+                  ),
+                  onTap: () => Navigator.pop(sheetContext, "once"),
+                ),
+                if (kIsWeb)
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Text(
+                      "On the website, live location updates while this page "
+                      "is open.",
+                      style: TextStyle(fontSize: 12, color: AppTheme.muted),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (!mounted) return;
+
+    switch (choice) {
+      case "squad-on":
+        await _setSquadSharing(true);
+      case "squad-off":
+        await _setSquadSharing(false);
+      case "family-on":
+        await _sendFamilyLink();
+      case "family-off":
+        await _stopFamilyLink();
+      case "once":
+        await _shareOnce(confirm: false);
+    }
+  }
+
+  /// Sends a pin of where you are right now - once, on request, never
+  /// in the background. In a direct chat it asks first: a location is
+  /// the most sensitive thing this app can send.
+  Future<void> _shareOnce({required bool confirm}) async {
+    if (_locating) return;
+
+    final confirmed = !confirm || await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text("Share your location?"),
@@ -188,9 +416,9 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
           ),
         ],
       ),
-    );
+    ) == true;
 
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     setState(() => _locating = true);
 
@@ -449,6 +677,178 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     );
   }
 
+  /// Someone's live location: where they are now, until when, and how
+  /// fresh - or "Ended". The sharer can stop it here.
+  Widget _liveBubble(SquadMessage message, bool mine, Color textColour) {
+    final pos = _live[message.userId];
+    final current = _latestLive[message.userId] == message.id;
+    final running = current && pos != null && pos.running;
+    final lat = running ? pos.lat : message.lat;
+    final lng = running ? pos.lng : message.lng;
+    final faint = mine ? Colors.white70 : AppTheme.muted;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        InkWell(
+          onTap: lat == null || lng == null ? null : () => _openMap(lat, lng),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                running ? Icons.share_location : Icons.location_off_outlined,
+                color: mine
+                    ? Colors.white
+                    : (running ? AppTheme.success : AppTheme.muted),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Live location",
+                      style: TextStyle(
+                        color: textColour,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      running
+                          ? "Until ${liveUntil(pos.until)} · updated "
+                                "${liveAgo(pos.updatedAt)}"
+                          : "Ended",
+                      style: TextStyle(color: faint, fontSize: 12),
+                    ),
+                    if (lat != null && lng != null)
+                      Text(
+                        running ? "Open in Maps" : "Last place, in Maps",
+                        style: TextStyle(
+                          color: mine ? Colors.white70 : AppTheme.primary,
+                          fontSize: 12.5,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (mine && running)
+          TextButton(
+            onPressed: () => _setSquadSharing(false),
+            style: TextButton.styleFrom(
+              foregroundColor: Colors.white,
+              padding: EdgeInsets.zero,
+              visualDensity: VisualDensity.compact,
+            ),
+            child: const Text("Stop sharing"),
+          ),
+      ],
+    );
+  }
+
+  /// Safe Mode, on a trip day: would she like to send her family a live
+  /// link? Only if she chooses.
+  Widget _familyOffer() {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.primaryWash,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.shield_outlined, color: AppTheme.primary, size: 20),
+              SizedBox(width: 8),
+              Text(
+                "Safe Mode",
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.primary,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            "Send your family a private link to where you are during this "
+            "trip? Only they can open it, and it stops when the trip ends or "
+            "you stop it.",
+            style: TextStyle(fontSize: 13, height: 1.4),
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              FilledButton(
+                onPressed: _sendingFamily ? null : _sendFamilyLink,
+                child: const Text("Send link"),
+              ),
+              const SizedBox(width: 8),
+              TextButton(
+                onPressed: () async {
+                  await SafeModeService.notNow(squad);
+                  if (mounted) setState(() => _offerFamily = false);
+                },
+                child: const Text("Not now"),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// "Sharing your live location with your squad until …" - tap to
+  /// change or stop.
+  Widget _sharingBar(MyShare share) {
+    final who = [
+      if (share.toSquad) "your squad",
+      if (share.toContacts) "your family",
+    ].join(" and ");
+
+    return Material(
+      color: const Color(0xFFE7F6EE),
+      child: InkWell(
+        onTap: _shareLocation,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.share_location,
+                size: 18,
+                color: AppTheme.success,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  "Sharing your live location with $who until "
+                  "${liveUntil(share.until)}",
+                  style: const TextStyle(fontSize: 12.5),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                "Manage",
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: AppTheme.primary,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _snack(String message) {
     if (!mounted) return;
 
@@ -514,6 +914,11 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
           ),
         ),
         actions: [
+          IconButton(
+            tooltip: "SOS",
+            onPressed: () => SosSheet.show(context, squad: squad),
+            icon: const Icon(Icons.sos, color: AppTheme.danger),
+          ),
           if (!squad.isDirect)
             IconButton(
               tooltip: "Split costs",
@@ -553,6 +958,9 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
       ),
       body: Column(
         children: [
+          if (_offerFamily) _familyOffer(),
+          if (LiveLocationService.sharing.value[squad.id] case final share?)
+            _sharingBar(share),
           Expanded(
             child: StreamBuilder<List<SquadMessage>>(
               stream: _messages,
@@ -569,6 +977,11 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                 }
 
                 final messages = snapshot.data!;
+
+                _latestLive = {
+                  for (final m in messages)
+                    if (m.kind == "location" && m.isLive) m.userId: m.id,
+                };
 
                 _loadPhotoLinks(messages);
 
@@ -645,7 +1058,9 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
 
     Widget content;
 
-    if (message.kind == "location" &&
+    if (message.kind == "location" && message.isLive) {
+      content = _liveBubble(message, mine, textColour);
+    } else if (message.kind == "location" &&
         message.lat != null &&
         message.lng != null) {
       content = InkWell(

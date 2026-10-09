@@ -21,6 +21,7 @@ import '../../widgets/sign_in_required.dart';
 import '../../widgets/get_verified_sheet.dart';
 import '../../widgets/upi_pay_warning.dart';
 import '../../services/premium_link.dart';
+import '../../widgets/trip_safety.dart';
 
 /// Full view of one posted trip: request-to-join for anyone else,
 /// a pending-requests inbox for the creator, and the accepted view -
@@ -244,6 +245,9 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
 
   Future<void> _requestToJoin() async {
     if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
+    // Women: an emergency contact and Safe Mode before joining a trip.
+    if (!await TripSafetyGate.ensureReady(context) || !mounted) return;
 
     setState(() => acting = true);
 
