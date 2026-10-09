@@ -1,6 +1,7 @@
 -- ============================================================
 -- FASTER TRIP LISTS, TRIPS GONE THE DAY AFTER THEIR DATE,
--- FREE MESSAGES BETWEEN CONNECTED TRAVELLERS, HONEST TRENDING
+-- FREE MESSAGES BETWEEN CONNECTED TRAVELLERS, HONEST TRENDING,
+-- AND MORE SAFETY FOR WOMEN
 -- ============================================================
 --
 -- 1. public_profiles(ids): the name, photo and Verified tick of many
@@ -35,6 +36,15 @@
 --    made Secunderabad "5"). The app shows a "Trending" tag on the
 --    place's trips and page instead of a list; older app versions,
 --    finding nothing trending, show "Popular in India" instead.
+--
+-- 7. Women's safety (Lokesh, 9 Oct 2026):
+--    - "Women only" trips are seen only by verified women ("Men only"
+--      by verified men) - and by the organiser, the people in the
+--      trip and staff. Signed-out visitors see neither.
+--    - Someone who chose their own group in Connect (a woman choosing
+--      Women) can be asked to connect only by that group - so men
+--      can't reach her by message - and only that group sees when
+--      she's online. Accepting a request she sent is never blocked.
 --
 -- Run once in the Supabase SQL Editor. Safe to run again.
 -- ============================================================
@@ -89,12 +99,34 @@ $$;
 revoke execute on function public.is_part_of_trip(uuid, uuid) from public, anon;
 grant execute on function public.is_part_of_trip(uuid, uuid) to authenticated;
 
+-- Which "only" trips the signed-in traveller may see: 'women_only' for
+-- a verified woman, 'men_only' for a verified man, nothing otherwise.
+create or replace function public.my_trip_group()
+returns text
+language sql stable security definer set search_path = ''
+as $$
+  select case p.verified_gender
+           when 'woman' then 'women_only'
+           when 'man' then 'men_only'
+         end
+  from public.profiles p
+  where p.id = (select auth.uid())
+    and coalesce(p.is_verified, false);
+$$;
+
+revoke execute on function public.my_trip_group() from public, anon;
+grant execute on function public.my_trip_group() to authenticated;
+
 drop policy if exists companion_trips_select on public.companion_trips;
 create policy companion_trips_select on public.companion_trips
   for select
   to authenticated
   using (
-    trip_date >= (select public.today_in_india())
+    (
+      trip_date >= (select public.today_in_india())
+      and (coalesce(who_can_join, 'anyone') = 'anyone'
+           or who_can_join = (select public.my_trip_group()))
+    )
     or public.is_part_of_trip(id, creator_id)
   );
 
@@ -117,6 +149,7 @@ as $function$
     left join public.profiles p on p.id = t.creator_id
     where t.status = 'open'
       and t.trip_date >= public.today_in_india()
+      and coalesce(t.who_can_join, 'anyone') = 'anyone'
     order by t.trip_date
     limit greatest(1, least(p_limit, 100))
   ) x;
@@ -253,4 +286,142 @@ as $function$
   having count(distinct t.creator_id) >= 3
   order by 2 desc, 1
   limit greatest(1, least(p_limit, 20));
+$function$;
+
+create or replace function public.connect_request(p_other uuid)
+ returns text
+ language plpgsql
+ security definer
+ set search_path to ''
+as $function$
+declare
+  me uuid := (select auth.uid());
+  found_row public.connections%rowtype;
+begin
+  if me is null then
+    raise exception 'Sign in first.' using errcode = 'insufficient_privilege';
+  end if;
+
+  if p_other is null or p_other = me then
+    raise exception 'Choose someone else.' using errcode = 'check_violation';
+  end if;
+
+  if public.am_i_suspended() then
+    raise exception 'Your account is suspended.' using errcode = 'insufficient_privilege';
+  end if;
+
+  if not coalesce((select is_verified from public.profiles where id = me), false) then
+    raise exception 'Get the Verified tick to connect with travellers.'
+      using errcode = 'insufficient_privilege', hint = 'verification_required';
+  end if;
+
+  if not coalesce((select is_verified from public.profiles where id = p_other), false) then
+    raise exception 'This traveller doesn''t have the Verified tick yet.'
+      using errcode = 'check_violation', hint = 'other_not_verified';
+  end if;
+
+  if public.is_blocked_between(me, p_other) or public.is_suspended(p_other) then
+    raise exception 'You can''t connect with this person.' using errcode = 'check_violation';
+  end if;
+
+  select * into found_row
+  from public.connections c
+  where least(c.requester, c.addressee) = least(me, p_other)
+    and greatest(c.requester, c.addressee) = greatest(me, p_other)
+  for update;
+
+  if found then
+    if found_row.status = 'accepted' then
+      return 'connected';
+    end if;
+
+    if found_row.requester = me then
+      return 'sent';
+    end if;
+
+    -- They asked first: asking back is saying yes.
+    update public.connections
+       set status = 'accepted', responded_at = now()
+     where id = found_row.id;
+
+    return 'connected';
+  end if;
+
+  -- Their choice: in their own group in Connect, only that group can
+  -- ask - a woman who chose Women can't be asked, or messaged, by men.
+  if exists (
+    select 1
+    from public.profiles o, public.profiles m
+    where o.id = p_other
+      and m.id = me
+      and coalesce(o.connect_mode, 'all') = 'own'
+      and coalesce(o.verified_gender, 'unspecified')
+          <> coalesce(m.verified_gender, 'unspecified')
+  ) then
+    raise exception 'This traveller only takes connect requests from their own group.'
+      using errcode = 'check_violation', hint = 'own_group_only';
+  end if;
+
+  -- Declined in the last 30 days: say it's sent, and don't ask again.
+  if exists (
+    select 1 from public.connection_declines d
+    where d.requester = me and d.addressee = p_other
+      and d.declined_at > now() - interval '30 days'
+  ) then
+    return 'sent';
+  end if;
+
+  -- Connecting is personal, not a mailshot.
+  if (
+    select count(*) from public.connections c
+    where c.requester = me and c.created_at > now() - interval '1 day'
+  ) >= 30 then
+    raise exception 'That''s a lot of requests today. Try again tomorrow.'
+      using errcode = 'check_violation', hint = 'rate_limited';
+  end if;
+
+  insert into public.connections (requester, addressee) values (me, p_other);
+
+  return 'sent';
+end;
+$function$;
+
+create or replace function public.my_connections()
+ returns table(id uuid, full_name text, profile_image_url text, home_city text, age integer, heading_to text, heading_from date, heading_until date, online boolean, connection text, since timestamp with time zone)
+ language sql
+ stable security definer
+ set search_path to ''
+as $function$
+  with me as (
+    select p.id,
+           coalesce(p.is_verified, false) as verified,
+           coalesce(p.verified_gender, 'unspecified') as grp
+    from public.profiles p
+    where p.id = (select auth.uid())
+  )
+  select o.id,
+         nullif(btrim(o.full_name), ''),
+         o.profile_image_url,
+         nullif(btrim(o.home_city), ''),
+         extract(year from age(o.date_of_birth))::int,
+         case when o.heading_to is not null
+               and coalesce(o.heading_until, o.heading_from, current_date) >= current_date
+              then o.heading_to end,
+         o.heading_from,
+         o.heading_until,
+         -- In their own group in Connect, only that group sees them online.
+         me.verified
+           and coalesce(o.last_seen_at > now() - interval '5 minutes', false)
+           and (coalesce(o.connect_mode, 'all') = 'all'
+                or coalesce(o.verified_gender, 'unspecified') = me.grp),
+         case when c.status = 'accepted' then 'connected'
+              when c.requester = me.id then 'sent'
+              else 'received' end,
+         coalesce(c.responded_at, c.created_at)
+  from public.connections c
+  join me on me.id in (c.requester, c.addressee)
+  join public.profiles o
+    on o.id = case when c.requester = me.id then c.addressee else c.requester end
+  where not public.is_blocked_between(me.id, o.id)
+  order by coalesce(c.responded_at, c.created_at) desc;
 $function$;
