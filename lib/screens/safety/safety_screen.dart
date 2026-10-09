@@ -114,7 +114,7 @@ class SafetyScreen extends StatelessWidget {
             tint: const Color(0xFFEFF6FF),
             fg: AppTheme.primary,
             title: "Emergency contacts",
-            body: "People we alert if something goes wrong on a trip.",
+            body: "Who SOS messages, and who your family link goes to.",
             screen: const EmergencyContactsScreen(),
           ),
 
@@ -126,7 +126,7 @@ class SafetyScreen extends StatelessWidget {
             tint: const Color(0xFFECFDF5),
             fg: AppTheme.success,
             title: "Safe mode",
-            body: "Extra checks while travelling alone.",
+            body: "SOS, and a private live link for your family on trips.",
             screen: const SafeModeScreen(),
           ),
 

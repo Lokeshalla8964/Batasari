@@ -56,19 +56,18 @@ class EmergencyContactsStore {
 
 /// Safe Mode (Lokesh, 10 Oct 2026), saved on this phone.
 ///
-/// On a trip day it offers - only offers - to send your family a private
-/// link to your live location for the trip, and keeps SOS one tap away
-/// in the trip's chat. It never shares with your squad: that's a choice
-/// of its own, in the chat. Women need it on, with an emergency contact,
-/// to post or join a trip (TripSafetyGate); they can switch it off
-/// during the trip.
+/// With it on, the location button in a trip's chat has Family link: a
+/// private link to your live location for the trip, for your emergency
+/// contacts - only if you send it (nothing pops up in the chat). It
+/// never shares with your squad: that's a choice of its own. Women need
+/// it on, with an emergency contact, to post or join a trip
+/// (TripSafetyGate); they can switch it off during the trip.
 class SafeModeService {
   const SafeModeService._();
 
   static final ValueNotifier<bool> on = ValueNotifier(false);
 
   static const String _key = "safe_mode_v1";
-  static const String _notNowKey = "safe_mode_family_not_now_v1";
 
   static Future<void> load() async {
     try {
@@ -89,42 +88,6 @@ class SafeModeService {
       debugPrint("SafeModeService.set: $e");
     }
   }
-
-  /// A squad's trip is on: from its first day to its last.
-  static bool tripIsOn(Squad squad, [DateTime? now]) {
-    final start = squad.startDate;
-    if (start == null) return false;
-
-    final today = _dateOnly(now ?? DateTime.now());
-    final last = _dateOnly(squad.endDate ?? start);
-
-    return !today.isBefore(_dateOnly(start)) && !today.isAfter(last);
-  }
-
-  /// Whether a trip's chat offers the family link now: Safe Mode on, the
-  /// trip on, not already sent, and not "Not now" for this trip today.
-  static Future<bool> offerFamilyLink(Squad squad) async {
-    if (!on.value || squad.isDirect || !tripIsOn(squad)) return false;
-    if (LiveLocationService.sharing.value[squad.id]?.toContacts ?? false) {
-      return false;
-    }
-
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      return prefs.getString("$_notNowKey:${squad.id}") != _today();
-    } catch (_) {
-      return true;
-    }
-  }
-
-  static Future<void> notNow(Squad squad) async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setString("$_notNowKey:${squad.id}", _today());
-    } catch (_) {}
-  }
-
-  static String _today() => _dateOnly(DateTime.now()).toIso8601String();
 
   /// Starts the family link for [squad]'s trip and opens the messages
   /// app to the emergency contacts with it. Null when done; otherwise
@@ -153,5 +116,3 @@ class SafeModeService {
     return sent ? null : "Could not open your messages app.";
   }
 }
-
-DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);

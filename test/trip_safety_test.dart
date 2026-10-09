@@ -23,7 +23,7 @@ Position at(double lat, double lng) => Position(
   speedAccuracy: 0,
 );
 
-Squad squad({DateTime? start, DateTime? end}) => Squad.fromJson({
+Squad squad() => Squad.fromJson({
   "id": "g1",
   "name": "Hampi trip",
   "destination": "Hampi",
@@ -32,8 +32,8 @@ Squad squad({DateTime? start, DateTime? end}) => Squad.fromJson({
   "join_method": "request",
   "max_members": 6,
   "owner_id": "u1",
-  "start_date": start?.toIso8601String().substring(0, 10),
-  "end_date": end?.toIso8601String().substring(0, 10),
+  "start_date": null,
+  "end_date": null,
   "created_at": DateTime.now().toIso8601String(),
 });
 
@@ -66,17 +66,25 @@ void main() {
     expect(liveAgo(DateTime.now()), "just now");
   });
 
-  test("a trip is on from its first day to its last", () {
-    final trip = squad(
-      start: DateTime(2026, 10, 10),
-      end: DateTime(2026, 10, 12),
+  test("after a reload, the website carries on only what it started", () {
+    bool drives({
+      required bool web,
+      bool startedHere = false,
+      bool permitted = true,
+    }) => LiveLocationService.drivesOnResume(
+      web: web,
+      startedHere: startedHere,
+      permitted: permitted,
     );
 
-    expect(SafeModeService.tripIsOn(trip, DateTime(2026, 10, 9)), isFalse);
-    expect(SafeModeService.tripIsOn(trip, DateTime(2026, 10, 10)), isTrue);
-    expect(SafeModeService.tripIsOn(trip, DateTime(2026, 10, 12, 22)), isTrue);
-    expect(SafeModeService.tripIsOn(trip, DateTime(2026, 10, 13)), isFalse);
-    expect(SafeModeService.tripIsOn(squad()), isFalse);
+    // The app on a phone carries on any share.
+    expect(drives(web: false), isTrue);
+    // The website only one it started - never a laptop left open at
+    // home for a phone on the trip.
+    expect(drives(web: true), isFalse);
+    expect(drives(web: true, startedHere: true), isTrue);
+    // Never without permission.
+    expect(drives(web: false, permitted: false), isFalse);
   });
 
   group("live location", () {
@@ -117,7 +125,9 @@ void main() {
       LiveLocationService.debugHere = null;
       LiveLocationService.debugPositions = null;
       LiveLocationService.debugRpc = null;
-      await gps.close();
+      // Not awaited: with no listener (nothing started here) it never
+      // completes.
+      unawaited(gps.close());
     });
 
     test("the squad and the family link are separate choices", () async {
@@ -144,6 +154,36 @@ void main() {
       await LiveLocationService.shareWithFamily("g1", false);
       expect(LiveLocationService.sharing.value, isEmpty);
       expect(calls.last, "stop_live_location");
+    });
+
+    test(
+      "stop reaches the database even for a share started elsewhere",
+      () async {
+        // Started on another device: nothing known here.
+        await LiveLocationService.shareWithSquad("g1", false);
+
+        expect(calls, ["stop_live_location"]);
+      },
+    );
+
+    test("only the device that started a share sends from it", () async {
+      // Running, but started on another device.
+      LiveLocationService.sharing.value = {
+        "g1": MyShare(
+          until: DateTime.now().add(const Duration(days: 1)),
+          toSquad: true,
+          toContacts: false,
+        ),
+      };
+
+      // Changing who sees it here sends no positions from here.
+      await LiveLocationService.shareWithFamily("g1", true);
+      expect(calls, ["set_live_location_audience"]);
+      expect(gps.hasListener, isFalse);
+
+      // Started here: this device sends.
+      await LiveLocationService.shareWithSquad("g2", true);
+      expect(gps.hasListener, isTrue);
     });
 
     test("moves go at most every 45 seconds", () async {
@@ -300,23 +340,40 @@ void main() {
         "until": "2026-10-12T18:30:00Z",
       };
 
-      await t.pumpWidget(
-        const MaterialApp(home: SafeLinkScreen(token: "tok")),
-      );
+      await t.pumpWidget(const MaterialApp(home: SafeLinkScreen(token: "tok")));
       await t.pump();
 
       expect(find.text("Asha is sharing where they are"), findsOneWidget);
       expect(find.text("On a trip to Hampi"), findsOneWidget);
       expect(find.text("Last updated 2 min ago"), findsOneWidget);
       expect(find.text("Open in Google Maps"), findsOneWidget);
+      expect(find.textContaining("Nothing new since then"), findsNothing);
+    });
+
+    testWidgets("says so when nothing new has come for a while", (t) async {
+      SafeLinkScreen.debugFetch = (token) async => {
+        "name": "Asha",
+        "trip": "Hampi",
+        "lat": 15.335,
+        "lng": 76.46,
+        "updated_at": DateTime.now()
+            .subtract(const Duration(minutes: 40))
+            .toUtc()
+            .toIso8601String(),
+        "until": "2026-10-12T18:30:00Z",
+      };
+
+      await t.pumpWidget(const MaterialApp(home: SafeLinkScreen(token: "tok")));
+      await t.pump();
+
+      expect(find.text("Last updated 40 min ago"), findsOneWidget);
+      expect(find.textContaining("Nothing new since then"), findsOneWidget);
     });
 
     testWidgets("says plainly when it has ended", (t) async {
       SafeLinkScreen.debugFetch = (token) async => null;
 
-      await t.pumpWidget(
-        const MaterialApp(home: SafeLinkScreen(token: "old")),
-      );
+      await t.pumpWidget(const MaterialApp(home: SafeLinkScreen(token: "old")));
       await t.pump();
 
       expect(find.text("This link has ended"), findsOneWidget);

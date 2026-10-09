@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 const _months = [
@@ -107,13 +108,19 @@ class MyShare {
 
 /// Live location for the whole trip (Lokesh, 10 Oct 2026; supabase/v10).
 ///
-/// Shared from a trip's chat - by hand, or by Safe Mode - with the
-/// squad, with emergency contacts through a private link, or both,
-/// until the end of the trip's last day or until it's stopped. On
-/// Android it carries on with the app closed, with a notification
-/// saying so; on the website, while the page is open. Only the latest
-/// position is kept, and it is deleted when sharing stops. Sending a
-/// pin once is still there too (SquadService.shareLocation).
+/// Shared from a trip's chat with the squad, with emergency contacts
+/// through a private link (with Safe Mode on), or both, until the end
+/// of the trip's last day or until it's stopped. On Android it carries
+/// on in the background and with the screen off, with a notification
+/// saying so (swiped away, it pauses until the app opens again); on
+/// the website, while the page is open. Only the latest position is
+/// kept, and it is deleted when sharing stops. Sending a pin once is
+/// still there too (SquadService.shareLocation).
+///
+/// Only the device that started a share sends positions: the phone on
+/// the trip, not a laptop left open at home. The app on a phone picks
+/// up any share still running when it opens; the website only the ones
+/// it started itself.
 class LiveLocationService {
   LiveLocationService._();
 
@@ -122,11 +129,18 @@ class LiveLocationService {
     const {},
   );
 
-  /// A new position goes at most this often while you move.
+  /// A new position goes at most this often.
   static const Duration every = Duration(seconds: 45);
 
   static StreamSubscription<Position>? _positions;
   static final Map<String, DateTime> _lastSent = {};
+
+  /// The shares this device sends positions for.
+  static final Set<String> _driving = {};
+
+  /// Squads whose sharing started on this device (the website reads it
+  /// to carry on after a reload).
+  static const String _hereKey = "live_location_here_v1";
   static Timer? _ender;
   static StreamSubscription<AuthState>? _auth;
 
@@ -140,6 +154,23 @@ class LiveLocationService {
 
   @visibleForTesting
   static Future<Position> Function()? debugHere;
+
+  /// Tests set the platform here.
+  @visibleForTesting
+  static bool? debugIsWeb;
+
+  static bool get _web => debugIsWeb ?? kIsWeb;
+
+  /// Whether this device sends positions for a share still running
+  /// when it opens: the app on a phone does, for any share; the website
+  /// only for one it started - never a laptop at home for a phone on
+  /// the trip. Either way only with location permission.
+  @visibleForTesting
+  static bool drivesOnResume({
+    required bool web,
+    required bool startedHere,
+    required bool permitted,
+  }) => permitted && (!web || startedHere);
 
   static Future<dynamic> _rpc(String fn, Map<String, dynamic> params) {
     final fake = debugRpc;
@@ -196,8 +227,10 @@ class LiveLocationService {
     if (share == null) return "Could not start sharing your location.";
 
     _lastSent[groupId] = DateTime.now();
+    _driving.add(groupId);
     sharing.value = {...sharing.value, groupId: share};
     _follow();
+    await _rememberHere(groupId, true);
 
     return null;
   }
@@ -207,8 +240,9 @@ class LiveLocationService {
   static Future<String?> shareWithSquad(String groupId, bool on) =>
       _choose(groupId, squad: on);
 
-  /// The private link for your family, on or off - Safe Mode offers it
-  /// on a trip day. Separate from the squad: either can run alone.
+  /// The private link for your family, on or off - from the trip's
+  /// chat, with Safe Mode on. Separate from the squad: either can run
+  /// alone.
   static Future<String?> shareWithFamily(String groupId, bool on) =>
       _choose(groupId, family: on);
 
@@ -221,8 +255,10 @@ class LiveLocationService {
     final toSquad = squad ?? now?.toSquad ?? false;
     final toContacts = family ?? now?.toContacts ?? false;
 
+    // Both off: stop - in the database too, even if this device never
+    // knew it was running (started on another device).
     if (!toSquad && !toContacts) {
-      if (now != null) await stop(groupId);
+      await stop(groupId);
       return null;
     }
 
@@ -259,6 +295,8 @@ class LiveLocationService {
     if (share == null) {
       next.remove(groupId);
       _lastSent.remove(groupId);
+      _driving.remove(groupId);
+      await _rememberHere(groupId, false);
     } else {
       next[groupId] = share;
     }
@@ -273,7 +311,9 @@ class LiveLocationService {
   static Future<void> stop(String groupId) async {
     sharing.value = {...sharing.value}..remove(groupId);
     _lastSent.remove(groupId);
+    _driving.remove(groupId);
     _follow();
+    await _rememberHere(groupId, false);
 
     try {
       await _rpc("stop_live_location", {"p_group": groupId});
@@ -282,9 +322,10 @@ class LiveLocationService {
     }
   }
 
-  /// At start-up and sign-in: carries on sharing that's still running.
-  /// Asks for nothing - without permission, the squad sees where you
-  /// last were until the trip ends or you stop.
+  /// At start-up and sign-in: shows what's still being shared (so it can
+  /// be changed or stopped here) and carries on sending where this
+  /// device should (drivesOnResume). Asks for nothing - without
+  /// permission, the squad sees where you last were, and when.
   static Future<void> resume() async {
     final client = Supabase.instance.client;
     final me = client.auth.currentUser?.id;
@@ -308,15 +349,31 @@ class LiveLocationService {
         if (share != null) running[groupId] = share;
       }
 
+      final prefs = await SharedPreferences.getInstance();
+      final here = (prefs.getStringList(_hereKey) ?? const <String>[])
+          .where(running.containsKey)
+          .toList();
+      await prefs.setStringList(_hereKey, here);
+
       if (running.isEmpty) return;
 
+      sharing.value = running;
+
       final permission = await Geolocator.checkPermission();
-      if (permission != LocationPermission.whileInUse &&
-          permission != LocationPermission.always) {
-        return;
+      final permitted =
+          permission == LocationPermission.whileInUse ||
+          permission == LocationPermission.always;
+
+      for (final groupId in running.keys) {
+        if (drivesOnResume(
+          web: _web,
+          startedHere: here.contains(groupId),
+          permitted: permitted,
+        )) {
+          _driving.add(groupId);
+        }
       }
 
-      sharing.value = running;
       _follow();
     } catch (e) {
       debugPrint("LiveLocationService.resume: $e");
@@ -342,7 +399,19 @@ class LiveLocationService {
   static void _reset() {
     sharing.value = const {};
     _lastSent.clear();
+    _driving.clear();
     _follow();
+  }
+
+  static Future<void> _rememberHere(String groupId, bool here) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ids = {...?prefs.getStringList(_hereKey)};
+      if (here ? !ids.add(groupId) : !ids.remove(groupId)) return;
+      await prefs.setStringList(_hereKey, ids.toList());
+    } catch (e) {
+      debugPrint("LiveLocationService.rememberHere: $e");
+    }
   }
 
   @visibleForTesting
@@ -369,7 +438,7 @@ class LiveLocationService {
     return null;
   }
 
-  /// Listens to the GPS while anything is being shared, and not
+  /// Listens to the GPS while this device sends for any share, and not
   /// otherwise; ends each squad's sharing when its time is up.
   static void _follow() {
     final now = DateTime.now();
@@ -378,19 +447,23 @@ class LiveLocationService {
 
     if (running.length != sharing.value.length) sharing.value = running;
 
+    _driving.removeWhere((groupId) => !running.containsKey(groupId));
+
     _ender?.cancel();
     _ender = null;
 
-    if (running.isEmpty) {
+    if (running.isNotEmpty) {
+      final soonest = running.values
+          .map((s) => s.until)
+          .reduce((a, b) => a.isBefore(b) ? a : b);
+      _ender = Timer(soonest.difference(now), _follow);
+    }
+
+    if (_driving.isEmpty) {
       _positions?.cancel();
       _positions = null;
       return;
     }
-
-    final soonest = running.values
-        .map((s) => s.until)
-        .reduce((a, b) => a.isBefore(b) ? a : b);
-    _ender = Timer(soonest.difference(now), _follow);
 
     _positions ??=
         (debugPositions?.call() ??
@@ -404,7 +477,7 @@ class LiveLocationService {
   static Future<void> _moved(Position at) async {
     final now = DateTime.now();
 
-    for (final groupId in sharing.value.keys.toList()) {
+    for (final groupId in _driving.toList()) {
       final last = _lastSent[groupId];
       if (last != null && now.difference(last) < every) continue;
 
@@ -423,7 +496,9 @@ class LiveLocationService {
         if (until == null) {
           sharing.value = {...sharing.value}..remove(groupId);
           _lastSent.remove(groupId);
+          _driving.remove(groupId);
           _follow();
+          await _rememberHere(groupId, false);
         }
       } catch (e) {
         debugPrint("LiveLocationService.update: $e");
@@ -433,24 +508,28 @@ class LiveLocationService {
 
   static LocationSettings _settings() {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      // A fix every minute, moving or not: "updated 1 min ago" tells
+      // family the phone is fine; an old time tells them it isn't.
       return AndroidSettings(
         accuracy: LocationAccuracy.high,
-        distanceFilter: 25,
-        intervalDuration: const Duration(seconds: 30),
-        // Carries on with the app closed, and says so.
+        distanceFilter: 0,
+        intervalDuration: const Duration(minutes: 1),
+        // Carries on in the background and says so; the wake lock keeps
+        // a sleeping phone sending (WAKE_LOCK is in the merged manifest).
         foregroundNotificationConfig: const ForegroundNotificationConfig(
           notificationTitle: "Sharing your live location",
           notificationText:
               "Until your trip ends. Open Batasari to stop sharing.",
           notificationChannelName: "Live location",
           setOngoing: true,
+          enableWakeLock: true,
         ),
       );
     }
 
     return const LocationSettings(
       accuracy: LocationAccuracy.high,
-      distanceFilter: 25,
+      distanceFilter: 0,
     );
   }
 

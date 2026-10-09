@@ -136,7 +136,11 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
 
     if (_ended || data == null) {
       return _card([
-        const Icon(Icons.location_off_outlined, size: 36, color: AppTheme.muted),
+        const Icon(
+          Icons.location_off_outlined,
+          size: 36,
+          color: AppTheme.muted,
+        ),
         const SizedBox(height: 12),
         const Text(
           "This link has ended",
@@ -204,6 +208,19 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
         Text(
           "Last updated ${liveAgo(updated.toLocal())}",
           style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+      // A phone that's sharing sends every minute or so; a long gap means
+      // it can't right now.
+      if (updated != null &&
+          DateTime.now().difference(updated.toLocal()) >
+              const Duration(minutes: 15))
+        const Padding(
+          padding: EdgeInsets.only(top: 4, bottom: 2),
+          child: Text(
+            "Nothing new since then - their phone may be off or out of "
+            "signal, or Batasari was closed.",
+            style: TextStyle(color: Color(0xFFB45309), height: 1.4),
+          ),
         ),
       if (until != null)
         Text(

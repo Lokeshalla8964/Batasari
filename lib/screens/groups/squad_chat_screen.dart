@@ -75,8 +75,6 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
   /// read as ended.
   Map<String, String> _latestLive = const {};
 
-  /// Safe Mode on a trip day: the offer to send the family link.
-  bool _offerFamily = false;
   bool _sendingFamily = false;
 
   String? get _me => SquadService.myUserId;
@@ -91,12 +89,9 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     BlockService.hiddenIds();
 
     if (!squad.isDirect) {
-      _liveRows = LiveLocationService.positionsIn(squad.id).listen(
-        (rows) {
-          if (mounted) setState(() => _live = rows);
-        },
-        onError: (Object e) => debugPrint("SquadChatScreen live: $e"),
-      );
+      _liveRows = LiveLocationService.positionsIn(squad.id).listen((rows) {
+        if (mounted) setState(() => _live = rows);
+      }, onError: (Object e) => debugPrint("SquadChatScreen live: $e"));
     }
 
     _tick = Timer.periodic(const Duration(seconds: 30), (_) {
@@ -117,8 +112,6 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
       // Once per squad, the first time it is opened here - which covers
       // making one, joining with a code and being accepted onto a trip.
       if (mounted) await ScamAlert.forSquad(context, squad);
-
-      _checkFamilyOffer();
     });
   }
 
@@ -136,13 +129,8 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _checkFamilyOffer() async {
-    final offer = await SafeModeService.offerFamilyLink(squad);
-    if (mounted) setState(() => _offerFamily = offer);
-  }
-
-  /// Safe Mode's offer: the family link for this trip, sent from the
-  /// phone's messages app - only if she chooses.
+  /// The family link for this trip (with Safe Mode on), sent from the
+  /// phone's messages app - only when they choose it.
   Future<void> _sendFamilyLink() async {
     if (_sendingFamily) return;
     setState(() => _sendingFamily = true);
@@ -150,11 +138,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     try {
       final problem = await SafeModeService.sendFamilyLink(squad);
 
-      if (problem != null) {
-        _snack(problem);
-      } else if (mounted) {
-        setState(() => _offerFamily = false);
-      }
+      if (problem != null) _snack(problem);
     } catch (e) {
       if (!mounted || await VerifiedGate.handleConnectError(context, e)) {
         return;
@@ -274,9 +258,9 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     }
   }
 
-  /// The location button. In a squad: live location for the squad and
-  /// the family link - two separate choices, each only if wanted - or
-  /// a pin once. In a direct chat: the pin once.
+  /// The location button. In a squad: live location for the squad and,
+  /// with Safe Mode on, the family link - two separate choices, each
+  /// only if wanted - or a pin once. In a direct chat: the pin once.
   Future<void> _shareLocation() async {
     if (_locating) return;
 
@@ -296,6 +280,9 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
         final toFamily = share?.toContacts ?? false;
         final until = share == null ? null : liveUntil(share.until);
 
+        // A Safe Mode choice - and always there to stop a running link.
+        final family = SafeModeService.on.value || toFamily;
+
         return SafeArea(
           child: Padding(
             padding: const EdgeInsets.fromLTRB(8, 18, 8, 8),
@@ -312,8 +299,10 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                 ),
                 SwitchListTile(
                   value: toSquad,
-                  onChanged: (on) =>
-                      Navigator.pop(sheetContext, on ? "squad-on" : "squad-off"),
+                  onChanged: (on) => Navigator.pop(
+                    sheetContext,
+                    on ? "squad-on" : "squad-off",
+                  ),
                   secondary: const Icon(Icons.groups_outlined),
                   title: const Text("Live location for the squad"),
                   subtitle: Text(
@@ -323,22 +312,23 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                               "the trip ends. Switch off any time.",
                   ),
                 ),
-                SwitchListTile(
-                  value: toFamily,
-                  onChanged: (on) => Navigator.pop(
-                    sheetContext,
-                    on ? "family-on" : "family-off",
+                if (family)
+                  SwitchListTile(
+                    value: toFamily,
+                    onChanged: (on) => Navigator.pop(
+                      sheetContext,
+                      on ? "family-on" : "family-off",
+                    ),
+                    secondary: const Icon(Icons.family_restroom),
+                    title: const Text("Family link"),
+                    subtitle: Text(
+                      toFamily
+                          ? "Your emergency contacts can see where you are, "
+                                "until $until."
+                          : "A private link for your emergency contacts - only "
+                                "they see where you are. Separate from the squad.",
+                    ),
                   ),
-                  secondary: const Icon(Icons.family_restroom),
-                  title: const Text("Family link"),
-                  subtitle: Text(
-                    toFamily
-                        ? "Your emergency contacts can see where you are, "
-                              "until $until."
-                        : "A private link for your emergency contacts - only "
-                              "they see where you are. Separate from the squad.",
-                  ),
-                ),
                 if (toFamily)
                   Padding(
                     padding: const EdgeInsets.only(left: 64),
@@ -394,29 +384,32 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
   Future<void> _shareOnce({required bool confirm}) async {
     if (_locating) return;
 
-    final confirmed = !confirm || await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text("Share your location?"),
-        content: Text(
-          squad.isDirect
-              ? "Sends your current position to this conversation, once. "
-                    "It is not tracked after that."
-              : "Sends your current position to everyone in this squad, "
-                    "once. It is not tracked after that.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text("Cancel"),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text("Share"),
-          ),
-        ],
-      ),
-    ) == true;
+    final confirmed =
+        !confirm ||
+        await showDialog<bool>(
+              context: context,
+              builder: (dialogContext) => AlertDialog(
+                title: const Text("Share your location?"),
+                content: Text(
+                  squad.isDirect
+                      ? "Sends your current position to this conversation, once. "
+                            "It is not tracked after that."
+                      : "Sends your current position to everyone in this squad, "
+                            "once. It is not tracked after that.",
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext, false),
+                    child: const Text("Cancel"),
+                  ),
+                  ElevatedButton(
+                    onPressed: () => Navigator.pop(dialogContext, true),
+                    child: const Text("Share"),
+                  ),
+                ],
+              ),
+            ) ==
+            true;
 
     if (!confirmed || !mounted) return;
 
@@ -750,61 +743,6 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     );
   }
 
-  /// Safe Mode, on a trip day: would she like to send her family a live
-  /// link? Only if she chooses.
-  Widget _familyOffer() {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: AppTheme.primaryWash,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.shield_outlined, color: AppTheme.primary, size: 20),
-              SizedBox(width: 8),
-              Text(
-                "Safe Mode",
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.primary,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            "Send your family a private link to where you are during this "
-            "trip? Only they can open it, and it stops when the trip ends or "
-            "you stop it.",
-            style: TextStyle(fontSize: 13, height: 1.4),
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              FilledButton(
-                onPressed: _sendingFamily ? null : _sendFamilyLink,
-                child: const Text("Send link"),
-              ),
-              const SizedBox(width: 8),
-              TextButton(
-                onPressed: () async {
-                  await SafeModeService.notNow(squad);
-                  if (mounted) setState(() => _offerFamily = false);
-                },
-                child: const Text("Not now"),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
   /// "Sharing your live location with your squad until …" - tap to
   /// change or stop.
   Widget _sharingBar(MyShare share) {
@@ -914,11 +852,6 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
           ),
         ),
         actions: [
-          IconButton(
-            tooltip: "SOS",
-            onPressed: () => SosSheet.show(context, squad: squad),
-            icon: const Icon(Icons.sos, color: AppTheme.danger),
-          ),
           if (!squad.isDirect)
             IconButton(
               tooltip: "Split costs",
@@ -958,7 +891,6 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
       ),
       body: Column(
         children: [
-          if (_offerFamily) _familyOffer(),
           if (LiveLocationService.sharing.value[squad.id] case final share?)
             _sharingBar(share),
           Expanded(

@@ -137,13 +137,18 @@ class _Checklist extends StatelessWidget {
             const Text(
               "For your safety, women travelling with Batasari keep an "
               "emergency contact and Safe Mode on. It takes a minute.",
-              style: TextStyle(fontSize: 14, height: 1.45, color: AppTheme.muted),
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.45,
+                color: AppTheme.muted,
+              ),
             ),
             const SizedBox(height: 18),
             row(
               done: hasContact,
               title: "An emergency contact",
-              about: "Someone you trust, who can be called or told where "
+              about:
+                  "Someone you trust, who can be called or told where "
                   "you are.",
               action: "Add",
               step: "contact",
@@ -151,8 +156,9 @@ class _Checklist extends StatelessWidget {
             row(
               done: safeMode,
               title: "Safe Mode",
-              about: "SOS in your trip's chat, and the choice to send your "
-                  "family a live link. You can switch it off later.",
+              about:
+                  "Lets you send your family a private live link from "
+                  "your trip's chat, if you want. You can switch it off later.",
               action: "Turn on",
               step: "safe",
             ),
@@ -191,8 +197,7 @@ class ConductNote {
     bool needed;
 
     try {
-      needed =
-          await _rpc("needs_conduct_note", {"p_group": squad.id}) == true;
+      needed = await _rpc("needs_conduct_note", {"p_group": squad.id}) == true;
     } catch (_) {
       // Before supabase/v10, or offline: nothing to show.
       return true;
@@ -244,12 +249,12 @@ class ConductNote {
   }
 }
 
-/// SOS, from a trip's chat: call 112, or message your emergency contacts
-/// where you are (with your family link when it's on).
+/// SOS, from Safe Mode: call 112, or message your emergency contacts
+/// where you are (with your family link when one is on).
 class SosSheet {
   const SosSheet._();
 
-  static Future<void> show(BuildContext context, {Squad? squad}) async {
+  static Future<void> show(BuildContext context) async {
     final choice = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: Colors.white,
@@ -280,7 +285,9 @@ class SosSheet {
                   child: Icon(Icons.call, color: AppTheme.danger),
                 ),
                 title: const Text("Call 112"),
-                subtitle: const Text("Police, fire and ambulance, anywhere in India"),
+                subtitle: const Text(
+                  "Police, fire and ambulance, anywhere in India",
+                ),
                 onTap: () => Navigator.pop(sheetContext, "112"),
               ),
               ListTile(
@@ -289,7 +296,9 @@ class SosSheet {
                   child: Icon(Icons.sms_outlined, color: Color(0xFFB45309)),
                 ),
                 title: const Text("Message my emergency contacts"),
-                subtitle: const Text("Tells them you need help, and where you are"),
+                subtitle: const Text(
+                  "Tells them you need help, and where you are",
+                ),
                 onTap: () => Navigator.pop(sheetContext, "contacts"),
               ),
             ],
@@ -304,11 +313,11 @@ class SosSheet {
       case "112":
         await LaunchService.call("112");
       case "contacts":
-        await _alertContacts(context, squad);
+        await _alertContacts(context);
     }
   }
 
-  static Future<void> _alertContacts(BuildContext context, Squad? squad) async {
+  static Future<void> _alertContacts(BuildContext context) async {
     void say(String text) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
@@ -328,9 +337,11 @@ class SosSheet {
     }
 
     final (at, problem) = await LiveLocationService.here();
-    final link = squad == null
-        ? null
-        : LiveLocationService.sharing.value[squad.id]?.link;
+    final link = LiveLocationService.sharing.value.values
+        .where((share) => share.toContacts)
+        .map((share) => share.link)
+        .nonNulls
+        .firstOrNull;
 
     final where = at == null
         ? ""

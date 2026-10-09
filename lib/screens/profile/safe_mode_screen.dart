@@ -12,8 +12,8 @@ import '../../widgets/trip_safety.dart';
 /// Enable Safe Mode, Live Location Sharing, Offline Mode and Safety
 /// Notifications changed nothing and weren't even saved, SOS Settings
 /// went nowhere and Quiet Hours saved nothing. What's left is what
-/// works: Safe Mode itself (SafeModeService), emergency contacts and
-/// SOS.
+/// works: Safe Mode itself (SafeModeService: the family link in a trip
+/// chat's location button), emergency contacts and SOS.
 class SafeModeScreen extends StatefulWidget {
   const SafeModeScreen({super.key});
 
@@ -65,8 +65,8 @@ class _SafeModeScreenState extends State<SafeModeScreen> {
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 subtitle: const Text(
-                  "SOS in your trip's chat, and on trip days the choice to "
-                  "send your family a live link.",
+                  "Lets you send your family a private live link from your "
+                  "trip's chat, if you want to.",
                 ),
               ),
             ),
@@ -122,7 +122,7 @@ class _SafeModeScreenState extends State<SafeModeScreen> {
                   title: const Text("SOS"),
                   subtitle: const Text(
                     "Call 112, or message your emergency contacts where you "
-                    "are. Also in every trip chat.",
+                    "are.",
                   ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => SosSheet.show(context),
@@ -137,12 +137,13 @@ class _SafeModeScreenState extends State<SafeModeScreen> {
           ),
           const SizedBox(height: 10),
           for (final line in const [
-            "SOS is one tap away in every trip chat.",
-            "On a trip day, the trip's chat asks if you'd like to send your "
-                "family a private link to where you are, until the trip ends. "
-                "Only if you choose - and you can stop it any time.",
-            "Your squad sees your location only if you share it from the "
-                "trip's chat. Safe Mode never does.",
+            "With Safe Mode on, the location button in your trip's chat has "
+                "Family link: a private link to where you are, for your "
+                "emergency contacts, until the trip ends. Only if you send it "
+                "- and you can stop it any time.",
+            "Your squad sees your location only if you share it with them "
+                "there. The family link never shows it to the squad.",
+            "SOS is here whenever you need it.",
           ])
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
