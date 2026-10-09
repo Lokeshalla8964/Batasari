@@ -37,13 +37,13 @@ class CommunityGuidelinesScreen extends StatelessWidget {
         child: Column(
           children: [
             buildSection(
-              "Be real",
-              "Use your real name and a photo of you, and keep to one account. Fake profiles, or pretending to be someone else, get accounts closed.",
+              "Respect every traveller, and women most of all",
+              "Be kind and humble with everyone you meet on Batasari, and take extra care with women. No harassment, threats, hate, sexual messages or anything that makes someone uncomfortable - and when someone says no, or doesn't answer, leave it there. Never message, follow or pressure a woman who hasn't accepted your connect request; no comments on her looks, no unwanted photos, and no asking for her number or address. Women-only trips, and women who chose Women in Connect, are for women only. Harassing a woman brings severe action: the account is suspended or closed, and we report it to the police where the law requires.",
             ),
 
             buildSection(
-              "Be respectful",
-              "Treat everyone the way you'd want to be treated on a trip. No harassment, threats, hate or sexual messages - and when someone says no, or doesn't answer, leave it there. Women-only and men-only trips are for the people they're for.",
+              "Be real",
+              "Use your real name and a photo of you, and keep to one account. Fake profiles, or pretending to be someone else, get accounts closed.",
             ),
 
             buildSection(
