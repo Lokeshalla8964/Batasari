@@ -7,11 +7,13 @@
 --
 -- 1. Live location for the whole trip - until 11:59 pm (India) on its
 --    last day - stopped whenever the traveller likes. Two separate
---    choices, each only if they want it: their squad (from the trip's
---    chat), and their family through a private link (Safe Mode offers
---    it on a trip day; it's never sent without asking). Only the latest
---    position is kept, and it goes when sharing stops: stopped, ended,
---    or the traveller left the squad.
+--    choices in the trip's chat, each only if they want it: their squad,
+--    and their family through a private link (with Safe Mode on; never
+--    sent without asking). Only the latest position is kept, and it goes
+--    when sharing stops: stopped, ended, or the traveller left the squad.
+--    Turning the squad on or off deletes the row and adds it again:
+--    squad members' apps hear the delete at once, where an update they
+--    may no longer read wouldn't reach them.
 --
 -- 2. The private link. Family who aren't on Batasari open
 --    app.batasariapp.com/safe/<link>: first name, the trip, where she
@@ -183,19 +185,13 @@ begin
     where l.group_id = s.group_id and l.user_id = s.user_id
   );
 
+  -- Delete and add, not update: see the note at the top.
+  delete from public.live_locations where group_id = p_group and user_id = me;
+
   insert into public.live_locations (
     group_id, user_id, lat, lng, accuracy, to_squad, to_contacts, until
   )
-  values (p_group, me, p_lat, p_lng, p_accuracy, p_to_squad, p_to_contacts, ends)
-  on conflict (group_id, user_id) do update
-     set lat = excluded.lat,
-         lng = excluded.lng,
-         accuracy = excluded.accuracy,
-         to_squad = excluded.to_squad,
-         to_contacts = excluded.to_contacts,
-         started_at = now(),
-         updated_at = now(),
-         until = excluded.until;
+  values (p_group, me, p_lat, p_lng, p_accuracy, p_to_squad, p_to_contacts, ends);
 
   -- A new link each time: an old one stops working.
   delete from public.safety_links where group_id = p_group and user_id = me;
@@ -256,7 +252,8 @@ begin
     return null;
   end if;
 
-  select l.to_squad, l.lat, l.lng, l.until into was
+  select l.to_squad, l.lat, l.lng, l.accuracy, l.started_at, l.updated_at, l.until
+    into was
   from public.live_locations l
   where l.group_id = p_group and l.user_id = me and l.until > now();
 
@@ -265,9 +262,23 @@ begin
     return null;
   end if;
 
-  update public.live_locations
-     set to_squad = p_to_squad, to_contacts = p_to_contacts
-   where group_id = p_group and user_id = me;
+  if p_to_squad = was.to_squad then
+    update public.live_locations
+       set to_contacts = p_to_contacts
+     where group_id = p_group and user_id = me;
+  else
+    -- The squad on or off: delete and add, not update (the note at the top).
+    delete from public.live_locations where group_id = p_group and user_id = me;
+
+    insert into public.live_locations (
+      group_id, user_id, lat, lng, accuracy, to_squad, to_contacts,
+      started_at, updated_at, until
+    )
+    values (
+      p_group, me, was.lat, was.lng, was.accuracy, p_to_squad, p_to_contacts,
+      was.started_at, was.updated_at, was.until
+    );
+  end if;
 
   if p_to_squad and not was.to_squad then
     insert into public.trip_group_messages (group_id, user_id, kind, body, meta)
