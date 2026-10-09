@@ -138,7 +138,10 @@ PRIVACY = [
      "add to your profile; the trips, posts, photos and messages you share; "
      "the secret places you share; where you're going next, if you add it "
      "in Connect, and who you connect with; when you last had the app open "
-     "(for Online now); your UPI ID if you add one for Split costs; a selfie from the app's face check, "
+     "(for Online now); your live location on a trip, if you share it "
+     "(only the latest place); if you're a man in a chat with women "
+     "travellers, when you tapped I understand on our note about respect; "
+     "your UPI ID if you add one for Split costs; a selfie from the app's face check, "
      "and your gender (or that you'd rather not say), if you ask to be "
      "verified; your Premium payments (handled by Razorpay - we never "
      "see your card or UPI PIN); and any feedback or support messages you "
@@ -147,9 +150,16 @@ PRIVACY = [
     ("Location",
      "With your permission, Batasari uses your location to show places near "
      "you, and shares it with a squad only when you choose to share it in "
-     "that squad's chat. A secret place you share shows where that place "
-     "is; others see it two hours after you share it, so nobody can tell "
-     "you are there at that moment."),
+     "that squad's chat - once, or live until the trip ends. Your family "
+     "link is separate: anyone you send it to sees your first name, the "
+     "trip and where you are, until you stop it or the trip ends, and the "
+     "link then stops working. While live location runs, your phone shows "
+     "a notification, and we keep only your latest position - deleted when "
+     "sharing stops. Your emergency contacts stay on your phone and aren't "
+     "sent to us; SOS and the family link use your phone's messages app, "
+     "so you see every message before it goes. A secret place you share "
+     "shows where that place is; others see it two hours after you share "
+     "it, so nobody can tell you are there at that moment."),
 
     ("How we use it",
      "To run Batasari: to show your profile and trips to other travellers, "
@@ -205,6 +215,46 @@ PRIVACY = [
      "in the app. Grievance Officer (under the IT Rules, 2021): Lokesh Alla, "
      "Founder - support@batasariapp.com. We acknowledge complaints "
      "within 24 hours and resolve them within 15 days."),
+]
+
+# What "I agree to the Batasari Community Guidelines" means - the rules
+# the Terms already set, said plainly.
+GUIDELINES = [
+    ("Respect every traveller, and women most of all",
+     "Be kind and humble with everyone you meet on Batasari, and take extra "
+     "care with women. No harassment, threats, hate, sexual messages or "
+     "anything that makes someone uncomfortable - and when someone says "
+     "no, or doesn't answer, leave it there. Never message, follow or "
+     "pressure a woman who hasn't accepted your connect request; no "
+     "comments on her looks, no unwanted photos, and no asking for her "
+     "number or address. Women-only trips, and women who chose Women in "
+     "Connect, are for women only. Harassing a woman brings severe action: "
+     "the account is suspended or closed, and we report it to the police "
+     "where the law requires."),
+
+    ("Be real",
+     "Use your real name and a photo of you, and keep to one account. Fake "
+     "profiles, or pretending to be someone else, get accounts closed."),
+
+    ("No scams",
+     "Never ask anyone to pay up front for a trip, a seat or a room, and "
+     "never pay a stranger in advance. Pay only your share of what you've "
+     "actually spent together, through Split costs. Batasari never asks for "
+     "your OTP or UPI PIN - don't share them with anyone."),
+
+    ("Stay safe",
+     "Meet in a public place first, tell someone at home your plans, and "
+     "use the Safety tools in the app. In an emergency, call 112."),
+
+    ("Post what's yours, and what's okay",
+     "No illegal, hateful, sexual, violent or misleading posts, no spam or "
+     "advertising, and no one else's photo or personal details without "
+     "their permission."),
+
+    ("Report and block",
+     "If something feels wrong, report it or block the person from the ⋮ "
+     "menu. Our safety team looks at every report, and can remove content "
+     "and suspend accounts that break these guidelines or our Terms."),
 ]
 
 LINKS = [
@@ -339,6 +389,14 @@ write(os.path.join(ROOT, "pages", "privacy.html"), page(
     "Privacy Policy – Batasari",
     "What Batasari collects, why, who can see it, and how to have your data deleted.",
     "/privacy.html", "Privacy Policy", PRIVACY))
+
+write(os.path.join(ROOT, "pages", "guidelines.html"), page(
+    "Community Guidelines – Batasari",
+    "How to travel together on Batasari: be real, be respectful, no scams, stay safe.",
+    "/guidelines.html", "Community Guidelines", GUIDELINES))
+
+write(os.path.join(REPO, "lib", "screens", "profile", "community_guidelines_screen.dart"),
+      screen("CommunityGuidelinesScreen", "Community Guidelines", GUIDELINES))
 
 write(os.path.join(REPO, "lib", "screens", "profile", "terms_conditions_screen.dart"),
       screen("TermsConditionsScreen", "Terms & Conditions", TERMS))
