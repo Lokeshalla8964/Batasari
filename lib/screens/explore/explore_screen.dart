@@ -16,8 +16,6 @@ import '../../data/india_places.dart';
 import '../../widgets/place_discovery.dart';
 import '../../widgets/famous_places.dart';
 import '../../services/user_location.dart';
-import '../bikers/bikers_screen.dart';
-import '../memes/meme_feed_screen.dart';
 
 /// Categories a user can browse.
 ///
@@ -382,49 +380,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
   // BROWSE
   // ============================================================
 
-  Widget _moreTile(
-    String label,
-    IconData icon,
-    Color tint,
-    Color fg,
-    VoidCallback onTap,
-  ) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-              child: Icon(icon, size: 20, color: fg),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.ink,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _browse() {
     // Rebuilt every pass, so the tiles stay stable across rebuilds
     // instead of drifting as the set fills up.
@@ -463,46 +418,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ),
           const SizedBox(height: 26),
         ],
-
-        // ================================================
-        // MOVED FROM HOME
-        // ================================================
-        // Lokesh, 9 Oct 2026: testers found Home crowded, so the
-        // sights around you, travel posts and bikers live here now.
-        const FamousPlacesNearYou(
-          padding: EdgeInsets.only(bottom: 18),
-          inset: 0,
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: _moreTile(
-                "Travel posts",
-                Icons.auto_awesome_outlined,
-                const Color(0xFFFDF2F8),
-                const Color(0xFFBE185D),
-                () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const MemeFeedScreen()),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _moreTile(
-                "Bikers",
-                Icons.two_wheeler_outlined,
-                const Color(0xFFEEF2FF),
-                const Color(0xFF4F46E5),
-                () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const BikersScreen()),
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 26),
 
         // ================================================
         // PICK A VIBE

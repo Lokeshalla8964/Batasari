@@ -65,13 +65,15 @@ class PlaceService {
         params: {"p_limit": 8},
       );
 
+      // 3 or more - what the database returns since supabase/v9; until
+      // it's run, the older count of posts could tag almost any place.
       _cache = [
         for (final r in (rows as List).whereType<Map>())
           TrendingPlace(
             r["place"]?.toString() ?? "",
             (r["trips"] as num?)?.toInt() ?? 0,
           ),
-      ].where((t) => t.name.isNotEmpty).toList();
+      ].where((t) => t.name.isNotEmpty && t.trips >= 3).toList();
     } catch (e) {
       debugPrint("PlaceService.trending: $e");
       _cache ??= const [];

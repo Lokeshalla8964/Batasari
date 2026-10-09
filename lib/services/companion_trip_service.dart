@@ -5,10 +5,6 @@ import 'auth_service.dart';
 import 'block_service.dart';
 import 'public_profiles.dart';
 
-/// One of your trips on Home: the trip, and your part in it -
-/// "organising", "waiting" (you asked to join) or "accepted".
-typedef MyTrip = ({CompanionTrip trip, String role});
-
 /// Posting and joining a travel-companion trip.
 ///
 /// Who sees what is decided server-side, not here: browsing is open to
@@ -458,71 +454,6 @@ class CompanionTripService {
       return List<Map<String, dynamic>>.from(
         rows as List,
       ).map(CompanionTrip.fromJson).toList();
-    } catch (_) {
-      return const [];
-    }
-  }
-
-  /// Your trips from today on, soonest first: the ones you're organising
-  /// and the ones you asked to join (not turned down), with your part in
-  /// each - for Home's "Your trips". Cancelled trips are left out.
-  static Future<List<MyTrip>> myUpcoming() async {
-    final uid = AuthService.user?.id;
-
-    if (uid == null) return const [];
-
-    try {
-      final today = _day(todayInIndia);
-
-      final (posted, asked) = await (
-        _client
-            .from(_tripsTable)
-            .select()
-            .eq("creator_id", uid)
-            .gte("trip_date", today)
-            .neq("status", "cancelled")
-            .order("trip_date", ascending: true),
-        _client
-            .from(_requestsTable)
-            .select("trip_id, status")
-            .eq("requester_id", uid)
-            .neq("status", "declined"),
-      ).wait;
-
-      final statusOf = {
-        for (final r in List<Map<String, dynamic>>.from(asked))
-          r["trip_id"].toString(): r["status"].toString(),
-      };
-
-      var joinedTrips = const <CompanionTrip>[];
-
-      if (statusOf.isNotEmpty) {
-        final rows = await _client
-            .from(_tripsTable)
-            .select()
-            .inFilter("id", statusOf.keys.toList())
-            .gte("trip_date", today)
-            .neq("status", "cancelled")
-            .order("trip_date", ascending: true);
-
-        joinedTrips = List<Map<String, dynamic>>.from(
-          rows,
-        ).map(CompanionTrip.fromJson).toList();
-      }
-
-      final all = <MyTrip>[
-        for (final t in List<Map<String, dynamic>>.from(
-          posted,
-        ).map(CompanionTrip.fromJson))
-          (trip: t, role: "organising"),
-        for (final t in joinedTrips)
-          (
-            trip: t,
-            role: statusOf[t.id] == "accepted" ? "accepted" : "waiting",
-          ),
-      ]..sort((a, b) => a.trip.tripDate.compareTo(b.trip.tripDate));
-
-      return all;
     } catch (_) {
       return const [];
     }

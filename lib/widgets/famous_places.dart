@@ -405,16 +405,9 @@ enum _Phase { locating, needsLocation, loading, ready, failed }
 /// Never shows the permission prompt by itself: it loads straight away
 /// when location is already allowed, and otherwise offers a button.
 class FamousPlacesNearYou extends StatefulWidget {
-  const FamousPlacesNearYou({
-    super.key,
-    this.padding = EdgeInsets.zero,
-    this.inset = 16,
-  });
+  const FamousPlacesNearYou({super.key, this.padding = EdgeInsets.zero});
 
   final EdgeInsetsGeometry padding;
-
-  /// The side margin inside it: 16 full width, 0 inside a padded page.
-  final double inset;
 
   @override
   State<FamousPlacesNearYou> createState() => _FamousPlacesNearYouState();
@@ -498,7 +491,7 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: EdgeInsets.only(left: widget.inset, right: 4),
+            padding: const EdgeInsets.only(left: 16, right: 4),
             child: Row(
               children: [
                 const Expanded(
@@ -553,7 +546,7 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const NeverScrollableScrollPhysics(),
-            padding: EdgeInsets.symmetric(horizontal: widget.inset),
+            padding: const EdgeInsets.symmetric(horizontal: 16),
             itemCount: 3,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (_, _) => const _Placeholder(
@@ -565,13 +558,13 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
 
       case _Phase.needsLocation:
         return Padding(
-          padding: EdgeInsets.symmetric(horizontal: widget.inset),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _LocationCard(onAsk: () => _start(ask: true)),
         );
 
       case _Phase.failed:
         return Padding(
-          padding: EdgeInsets.symmetric(horizontal: widget.inset),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           child: _RetryCard(
             message: _error ?? FamousPlacesService.failedMessage,
             onRetry: _load,
@@ -582,9 +575,9 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
         final places = _result?.places ?? const <FamousPlace>[];
 
         if (places.isEmpty) {
-          return Padding(
-            padding: EdgeInsets.symmetric(horizontal: widget.inset),
-            child: const Text(
+          return const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 16),
+            child: Text(
               "No well-known sights within 120 km of you yet.",
               style: TextStyle(fontSize: 12.5, color: AppTheme.muted),
             ),
@@ -598,15 +591,15 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
               height: FamousPlaceCard.height,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: EdgeInsets.symmetric(horizontal: widget.inset),
+                padding: const EdgeInsets.symmetric(horizontal: 16),
                 itemCount: places.length,
                 separatorBuilder: (_, _) => const SizedBox(width: 12),
                 itemBuilder: (_, i) => FamousPlaceCard(place: places[i]),
               ),
             ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(widget.inset, 8, widget.inset, 0),
-              child: const _Credit(),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: _Credit(),
             ),
           ],
         );
