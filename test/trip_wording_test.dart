@@ -120,9 +120,9 @@ void main() {
         child: MaterialApp(
           home: Scaffold(
             body: Center(
-              // Home's row is 168 tall.
+              // Home's row is 172 tall.
               child: SizedBox(
-                height: 168,
+                height: 172,
                 child: HomeTripCard(trip: costly, onTap: () {}),
               ),
             ),

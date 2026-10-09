@@ -24,8 +24,8 @@ class TrendingTag extends StatelessWidget {
       builder: (context, _, _) {
         if (!PlaceService.isTrending(place)) return const SizedBox.shrink();
 
-        final tag = Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        final chip = Container(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
           decoration: BoxDecoration(
             color: const Color(0xFFFFF1E6),
             borderRadius: BorderRadius.circular(20),
@@ -35,7 +35,7 @@ class TrendingTag extends StatelessWidget {
             children: [
               Icon(
                 Icons.local_fire_department,
-                size: 13,
+                size: 12,
                 color: Color(0xFFD9480F),
               ),
               SizedBox(width: 3),
@@ -45,7 +45,7 @@ class TrendingTag extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 10.5,
                     fontWeight: FontWeight.w700,
                     color: Color(0xFFD9480F),
                   ),
@@ -53,6 +53,14 @@ class TrendingTag extends StatelessWidget {
               ),
             ],
           ),
+        );
+
+        // Squeezed - large text on a small card - it shrinks to fit
+        // rather than spilling over.
+        final tag = FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: chip,
         );
 
         return padding == null ? tag : Padding(padding: padding!, child: tag);

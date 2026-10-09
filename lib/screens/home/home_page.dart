@@ -685,10 +685,10 @@ class _HomePageState extends State<HomePage> {
           const SizedBox(height: 12),
 
           // Tall enough for the card's lines at large text: 128 overflowed
-          // by 14px, and the date and "3 more can join" now have a line
-          // each (9 Oct 2026).
+          // by 14px, and the date (with Trending) and "3 more can join"
+          // now have a line each (9 Oct 2026).
           SizedBox(
-            height: 168,
+            height: 172,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: trips.length,
@@ -1319,36 +1319,36 @@ class HomeTripCard extends StatelessWidget {
 
             const SizedBox(height: 10),
 
-            Row(
-              children: [
-                Flexible(
-                  child: Text(
-                    where,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: _ink,
-                    ),
-                  ),
-                ),
-                TrendingTag(
-                  place: trip.trendPlace,
-                  padding: const EdgeInsets.only(left: 6),
-                ),
-              ],
+            Text(
+              where,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: _ink,
+              ),
             ),
 
             const SizedBox(height: 3),
 
             // "Sat 10 Oct", not "10/10": beside a count it read as "10 out
-            // of 10" (Lokesh, 9 Oct 2026).
-            Text(
-              _shortDay(trip.tripDate),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 11.5, color: _muted),
+            // of 10" (Lokesh, 9 Oct 2026). Trending goes here, so it never
+            // cuts the place's name short.
+            Row(
+              children: [
+                Text(
+                  _shortDay(trip.tripDate),
+                  maxLines: 1,
+                  style: const TextStyle(fontSize: 11.5, color: _muted),
+                ),
+                Flexible(
+                  child: TrendingTag(
+                    place: trip.trendPlace,
+                    padding: const EdgeInsets.only(left: 6),
+                  ),
+                ),
+              ],
             ),
 
             const SizedBox(height: 2),
