@@ -123,6 +123,18 @@ class CompanionTrip {
 
   bool get isFull => spotsFilled >= spotsTotal || status == "full";
 
+  /// "1 going · 3 spots left", or "4 going · Full" - the organiser is one
+  /// of those going. It used to be "1/4 going", which beside a date
+  /// written 10/10 read as a count of the same kind (Lokesh, 9 Oct 2026).
+  String get goingLine {
+    final going = spotsFilled + 1;
+    final left = spotsTotal - spotsFilled;
+
+    if (isFull || left <= 0) return "$going going · Full";
+
+    return "$going going · $left ${left == 1 ? "spot" : "spots"} left";
+  }
+
   /// The creator counts as one of the people splitting the cost, so
   /// the divisor is filled spots + 1, never spotsFilled alone (which
   /// would divide by zero on a brand new trip with nobody joined yet).

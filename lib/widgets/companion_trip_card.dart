@@ -202,12 +202,19 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
                   color: Colors.grey.shade600,
                 ),
                 const SizedBox(width: 5),
-                Text(
-                  "${trip.spotsFilled + 1}/${trip.spotsTotal + 1} going",
-                  style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                Expanded(
+                  child: Text(
+                    trip.goingLine,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
                 ),
 
-                const Spacer(),
+                const SizedBox(width: 8),
 
                 _actionChip(),
               ],

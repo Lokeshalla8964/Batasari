@@ -39,12 +39,16 @@ class VerifiedBadgeChip extends StatelessWidget {
         children: [
           Icon(Icons.verified, color: Colors.green, size: iconSize),
           const SizedBox(width: 4),
-          Text(
-            "Verified",
-            style: TextStyle(
-              color: Colors.green,
-              fontWeight: FontWeight.bold,
-              fontSize: fontSize,
+          Flexible(
+            child: Text(
+              "Verified",
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Colors.green,
+                fontWeight: FontWeight.bold,
+                fontSize: fontSize,
+              ),
             ),
           ),
         ],

@@ -616,79 +616,43 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   }
 
   Widget _posterCard(CompanionTrip trip) {
+    final name = trip.creatorName?.trim().isNotEmpty == true
+        ? trip.creatorName!.trim()
+        : "this traveller";
+
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: AppTheme.primaryWash,
-                backgroundImage: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
-                    ? NetworkImage(trip.creatorAvatarUrl!)
-                    : null,
-                child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
-                    ? null
-                    : const Icon(Icons.person, color: AppTheme.primary),
-              ),
+          TripOrganiserHeader(
+            trip: trip,
+            isMine: isMine,
+            onMessage: acting ? null : () => _message(trip),
+            menu: PopupMenuButton<String>(
+              tooltip: "More",
+              onSelected: (value) async {
+                if (value == "report") {
+                  await reportPerson(
+                    context,
+                    userId: trip.creatorId,
+                    name: name,
+                    where: "organiser of trip ${trip.headline} (${trip.id})",
+                  );
+                  return;
+                }
 
-              const SizedBox(width: 12),
-
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      trip.creatorName?.trim().isNotEmpty == true
-                          ? trip.creatorName!
-                          : "A traveller",
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 4),
-                    VerifiedBadgeChip(verified: trip.creatorVerified),
-                  ],
-                ),
-              ),
-
-              if (!isMine) ...[
-                OutlinedButton.icon(
-                  onPressed: acting ? null : () => _message(trip),
-                  icon: const Icon(Icons.chat_bubble_outline, size: 16),
-                  label: const Text("Message"),
-                ),
-                PopupMenuButton<String>(
-                  tooltip: "More",
-                  onSelected: (value) async {
-                    final name = trip.creatorName?.trim().isNotEmpty == true
-                        ? trip.creatorName!.trim()
-                        : "this traveller";
-
-                    if (value == "report") {
-                      await reportPerson(
-                        context,
-                        userId: trip.creatorId,
-                        name: name,
-                        where:
-                            "organiser of trip ${trip.headline} (${trip.id})",
-                      );
-                      return;
-                    }
-
-                    final blocked = await confirmAndBlock(
-                      context,
-                      userId: trip.creatorId,
-                      name: name,
-                    );
-                    if (blocked && mounted) Navigator.pop(context);
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: "report", child: Text("Report")),
-                    PopupMenuItem(value: "block", child: Text("Block")),
-                  ],
-                ),
+                final blocked = await confirmAndBlock(
+                  context,
+                  userId: trip.creatorId,
+                  name: name,
+                );
+                if (blocked && mounted) Navigator.pop(context);
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: "report", child: Text("Report")),
+                PopupMenuItem(value: "block", child: Text("Block")),
               ],
-            ],
+            ),
           ),
 
           // Who they are - so people can decide whether to join.
@@ -738,11 +702,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
           // When, who for and roughly what it costs - the things people
           // decide on. The page used to show only the route.
           _fact(Icons.event_outlined, _dateLine(trip)),
-          _fact(
-            Icons.groups_outlined,
-            "${trip.spotsFilled + 1}/${trip.spotsTotal + 1} going"
-            "${trip.isFull ? " · Full" : ""}",
-          ),
+          _fact(Icons.groups_outlined, trip.goingLine),
           _fact(Icons.how_to_reg_outlined, _whoLine(trip.whoCanJoin)),
           if (trip.transportCost + trip.hotelCost > 0)
             _fact(
@@ -1359,6 +1319,84 @@ class _PayOrganiserState extends State<_PayOrganiser> {
           label: Text("Pay $_first ₹${amount.round()} by UPI"),
         ),
       ),
+    );
+  }
+}
+
+/// The organiser's photo, name and Verified tick, with Report/Block and -
+/// on someone else's trip - Message on its own full-width line. Beside
+/// the name it pushed the Verified tick underneath itself on phones with
+/// larger text (Lokesh, 9 Oct 2026).
+class TripOrganiserHeader extends StatelessWidget {
+  const TripOrganiserHeader({
+    super.key,
+    required this.trip,
+    required this.isMine,
+    required this.onMessage,
+    required this.menu,
+  });
+
+  final CompanionTrip trip;
+
+  /// Your own trip: no Message, no menu.
+  final bool isMine;
+
+  /// Null while something else is happening on the page.
+  final VoidCallback? onMessage;
+  final Widget menu;
+
+  @override
+  Widget build(BuildContext context) {
+    final photo = trip.creatorAvatarUrl?.isNotEmpty == true
+        ? trip.creatorAvatarUrl
+        : null;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            CircleAvatar(
+              radius: 22,
+              backgroundColor: AppTheme.primaryWash,
+              backgroundImage: photo == null ? null : NetworkImage(photo),
+              child: photo == null
+                  ? const Icon(Icons.person, color: AppTheme.primary)
+                  : null,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    trip.creatorName?.trim().isNotEmpty == true
+                        ? trip.creatorName!
+                        : "A traveller",
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 4),
+                  VerifiedBadgeChip(verified: trip.creatorVerified),
+                ],
+              ),
+            ),
+            if (!isMine) menu,
+          ],
+        ),
+        if (!isMine) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: onMessage,
+              icon: const Icon(Icons.chat_bubble_outline, size: 16),
+              label: const Text("Message"),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

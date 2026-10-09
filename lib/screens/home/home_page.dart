@@ -44,6 +44,26 @@ typedef _HomeLists = ({
 });
 
 const Color _bg = Color(0xFFF7F8FC);
+
+const _weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const _monthNames = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+/// "Sat 10 Oct".
+String _shortDay(DateTime d) =>
+    "${_weekdays[d.weekday - 1]} ${d.day} ${_monthNames[d.month - 1]}";
 const Color _ink = Color(0xFF172033);
 const Color _primary = AppTheme.primary;
 const Color _muted = Color(0xFF6B7280);
@@ -894,9 +914,13 @@ class _HomePageState extends State<HomePage> {
 
             const SizedBox(height: 3),
 
+            // "Sat 10 Oct", not "10/10": beside a count of spots it read
+            // as "10 out of 10" (Lokesh, 9 Oct 2026).
             Text(
-              "${trip.tripDate.day}/${trip.tripDate.month} · "
-              "${spotsLeft > 0 ? "$spotsLeft left" : "full"}",
+              "${_shortDay(trip.tripDate)} · "
+              "${spotsLeft > 0 ? "$spotsLeft ${spotsLeft == 1 ? "spot" : "spots"} left" : "Full"}",
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 11.5, color: _muted),
             ),
 
