@@ -46,6 +46,20 @@ class CompanionTripService {
 
   static String _day(DateTime d) => d.toIso8601String().split("T").first;
 
+  /// This weekend: Friday to Sunday - from [today] once it has begun.
+  /// [before] is the Monday after, not included.
+  static ({DateTime from, DateTime before}) weekend([DateTime? today]) {
+    final day = today ?? todayInIndia;
+    final from = day.weekday >= DateTime.friday
+        ? DateTime(day.year, day.month, day.day)
+        : DateTime(day.year, day.month, day.day + DateTime.friday - day.weekday);
+
+    return (
+      from: from,
+      before: DateTime(from.year, from.month, from.day + 8 - from.weekday),
+    );
+  }
+
   /// The trip with its creator's name, photo and Verified tick from
   /// [profiles] - fetched for a whole list in one call.
   static CompanionTrip _withCreator(

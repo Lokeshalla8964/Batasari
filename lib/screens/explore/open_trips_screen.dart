@@ -84,12 +84,12 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
   ];
 
   /// Friday to Sunday, within the next two weeks.
+  /// This Friday to Sunday - the same weekend as Home's.
   static bool _isWeekend(CompanionTrip t) {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final days = t.tripDate.difference(today).inDays;
+    final weekend = CompanionTripService.weekend();
 
-    return days >= 0 && days <= 14 && t.tripDate.weekday >= DateTime.friday;
+    return !t.tripDate.isBefore(weekend.from) &&
+        t.tripDate.isBefore(weekend.before);
   }
 
   List<CompanionTrip> get _shown {

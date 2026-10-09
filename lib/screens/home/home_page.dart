@@ -39,8 +39,8 @@ import '../../widgets/verify_banner.dart';
 /// What Home lists, fetched together.
 typedef _HomeLists = ({
   List<TravelMeme> posts,
-  List<CompanionTrip> thisWeek,
-  List<CompanionTrip> later,
+  List<CompanionTrip> weekend,
+  List<CompanionTrip> upcoming,
   List<Squad> squads,
 });
 
@@ -122,15 +122,16 @@ class _HomePageState extends State<HomePage> {
   /// Real posts from other travellers, shown in the feed carousel.
   List<TravelMeme> recentPosts = const [];
 
-  /// Open companion trips leaving in the next seven days, soonest
-  /// first. Connecting travellers is the point of the app, so these sit
-  /// near the top of Home rather than only inside a category tab.
-  List<CompanionTrip> tripsThisWeek = const [];
+  /// Open trips leaving this Friday to Sunday, soonest first. It said
+  /// "This weekend" over every trip in the next seven days until Lokesh
+  /// asked for the weekend on its own (10 Oct 2026). Connecting
+  /// travellers is the point of the app, so these sit near the top of
+  /// Home rather than only inside a category tab.
+  List<CompanionTrip> tripsThisWeekend = const [];
 
-  /// Open trips further ahead, soonest first - their own row under this
-  /// week's. Home used to show only this week's whenever there were any,
-  /// so a trip posted for next month never appeared (Lokesh, 8 Oct 2026).
-  List<CompanionTrip> tripsLater = const [];
+  /// Every other open trip, soonest first - weekdays and far ahead (a
+  /// trip posted for next month used to never appear on Home).
+  List<CompanionTrip> tripsUpcoming = const [];
 
   /// Squads the traveller is in whose trip has not happened yet, soonest
   /// first. The first thing on Home when there are any: a trip you are
@@ -193,30 +194,41 @@ class _HomePageState extends State<HomePage> {
   /// Everything Home lists, asked for at the same time. One after
   /// another, they used to keep Home on its spinner for the sum of them.
   static Future<_HomeLists> _fetch() async {
-    final weekOut = CompanionTripService.todayInIndia.add(
-      const Duration(days: 8),
-    );
+    final weekend = CompanionTripService.weekend();
+
+    bool inWeekend(CompanionTrip t) =>
+        !t.tripDate.isBefore(weekend.from) &&
+        t.tripDate.isBefore(weekend.before);
 
     try {
-      final (_, _, posts, thisWeek, later, squads) = await (
+      final (_, _, posts, thisWeekend, all, squads) = await (
         TripStore.load(),
         NotificationService.load(),
         // Real community posts, replacing the hardcoded stock-photo
         // carousel this section used to show.
         PostService.feed(limit: 8),
-        CompanionTripService.browse(before: weekOut, limit: 8),
-        CompanionTripService.browse(from: weekOut, limit: 8),
+        CompanionTripService.browse(
+          from: weekend.from,
+          before: weekend.before,
+          limit: 8,
+        ),
+        CompanionTripService.browse(limit: 30),
         SquadService.mySquads(),
       ).wait;
 
-      return (posts: posts, thisWeek: thisWeek, later: later, squads: squads);
+      return (
+        posts: posts,
+        weekend: thisWeekend,
+        upcoming: all.where((t) => !inWeekend(t)).take(8).toList(),
+        squads: squads,
+      );
     } catch (_) {
       // Each list copes with its own failures; this is a last guard so
       // Home never stays on its spinner.
       return (
         posts: const <TravelMeme>[],
-        thisWeek: const <CompanionTrip>[],
-        later: const <CompanionTrip>[],
+        weekend: const <CompanionTrip>[],
+        upcoming: const <CompanionTrip>[],
         squads: const <Squad>[],
       );
     }
@@ -252,8 +264,8 @@ class _HomePageState extends State<HomePage> {
           });
 
     setState(() {
-      tripsThisWeek = lists.thisWeek;
-      tripsLater = lists.later;
+      tripsThisWeekend = lists.weekend;
+      tripsUpcoming = lists.upcoming;
       mySquads = activeSquads.take(6).toList();
       recentPosts = lists.posts;
       loading = false;
@@ -612,17 +624,17 @@ class _HomePageState extends State<HomePage> {
       _tripRow(
         title: "This weekend",
         about:
-            "Leaving in the next 7 days. Join one - accepted trips "
-            "become a squad with a chat and a cost split.",
-        trips: tripsThisWeek,
+            "Leaving Friday to Sunday. Join one - accepted trips become a "
+            "squad with a chat and a cost split.",
+        trips: tripsThisWeekend,
       ),
       _tripRow(
-        title: tripsThisWeek.isEmpty ? "Coming up" : "Coming up later",
-        about: tripsThisWeek.isEmpty
-            ? "The next trips people have posted. Join them and split the "
-                  "cost."
-            : "Trips further ahead. Join early and plan it together.",
-        trips: tripsLater,
+        title: "Upcoming trips",
+        about: tripsThisWeekend.isEmpty
+            ? "Trips people have posted, soonest first. Join one and split "
+                  "the cost."
+            : "More trips people have posted, soonest first.",
+        trips: tripsUpcoming,
       ),
       _quickActions(),
       _planTripCard(),
@@ -1250,7 +1262,7 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-/// One trip in Home's This weekend / Coming up rows: who, where, when,
+/// One trip in Home's This weekend / Upcoming trips rows: who, where, when,
 /// how many more can join, and the rough cost each.
 class HomeTripCard extends StatelessWidget {
   const HomeTripCard({super.key, required this.trip, required this.onTap});

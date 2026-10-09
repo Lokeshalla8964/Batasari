@@ -1,6 +1,7 @@
 import 'package:batasari/models/companion_trip_model.dart';
 import 'package:batasari/screens/explore/companion_trip_detail_screen.dart';
 import 'package:batasari/screens/home/home_page.dart';
+import 'package:batasari/services/companion_trip_service.dart';
 import 'package:batasari/services/place_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -145,5 +146,36 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text("Trending"), findsOneWidget);
     expect(find.text("Secunderabad"), findsOneWidget);
+  });
+
+  test("This weekend is this Friday to Sunday", () {
+    String day(DateTime d) =>
+        "${d.year}-${d.month.toString().padLeft(2, "0")}-"
+        "${d.day.toString().padLeft(2, "0")}";
+
+    // Wednesday 7 Oct 2026: Friday 9th to Sunday 11th.
+    final wed = CompanionTripService.weekend(DateTime(2026, 10, 7));
+    expect(day(wed.from), "2026-10-09");
+    expect(day(wed.before), "2026-10-12");
+
+    // Saturday: today and Sunday.
+    final sat = CompanionTripService.weekend(DateTime(2026, 10, 10));
+    expect(day(sat.from), "2026-10-10");
+    expect(day(sat.before), "2026-10-12");
+
+    // Sunday: just today.
+    final sun = CompanionTripService.weekend(DateTime(2026, 10, 11));
+    expect(day(sun.from), "2026-10-11");
+    expect(day(sun.before), "2026-10-12");
+
+    // Monday: the coming Friday to Sunday.
+    final mon = CompanionTripService.weekend(DateTime(2026, 10, 12));
+    expect(day(mon.from), "2026-10-16");
+    expect(day(mon.before), "2026-10-19");
+
+    // Across a month's end: Thursday 29 Oct.
+    final thu = CompanionTripService.weekend(DateTime(2026, 10, 29));
+    expect(day(thu.from), "2026-10-30");
+    expect(day(thu.before), "2026-11-02");
   });
 }
