@@ -68,8 +68,8 @@ class PremiumUpsellDialog extends StatelessWidget {
             // Every line here is something the app actually does. The
             // list used to open with a lower booking fee on tickets
             // Batasari no longer sells, and promised push notifications
-            // from an app that has none.
-            const _Benefit(text: "Message any traveller one to one"),
+            // from an app that has none. Private messages left it on 9 Oct
+            // 2026: free for everyone now, between connected travellers.
             const _Benefit(text: "Unlimited join requests (free: 5 at a time)"),
             const _Benefit(text: "Squads of up to 100 people (free: 15)"),
             const _Benefit(

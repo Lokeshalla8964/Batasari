@@ -505,13 +505,8 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
             // booking fee on tickets Batasari does not sell, promise
             // push notifications the app has no way to send, and
             // offer to remove a request limit nothing enforced.
-            const _BenefitRow(
-              icon: Icons.chat_bubble_outline,
-              title: "Message any traveller",
-              subtitle:
-                  "Ask an organiser about the trip before you commit. "
-                  "Replying to messages is always free.",
-            ),
+            // Private messages left this list on 9 Oct 2026: they're
+            // free for everyone now, between connected travellers.
             const _BenefitRow(
               icon: Icons.all_inclusive,
               title: "Unlimited join requests",
@@ -537,8 +532,9 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(
-                "Squad chat, splitting costs, trip recaps and every safety "
-                "feature stay free for everyone.",
+                "Private messages with your connections, squad chat, "
+                "splitting costs, trip recaps and every safety feature stay "
+                "free for everyone.",
                 style: TextStyle(
                   fontSize: 12,
                   color: Colors.grey.shade600,

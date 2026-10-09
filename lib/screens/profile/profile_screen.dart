@@ -687,7 +687,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     subtitle:
                         premium?.isPremium == true && premium?.expiresAt != null
                         ? "Active until ${premiumDate(premium!.expiresAt!)}"
-                        : "Message anyone, unlimited requests and more",
+                        : "Unlimited requests, bigger squads and more",
                   ),
 
                   const Divider(height: 1),

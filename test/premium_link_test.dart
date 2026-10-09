@@ -43,7 +43,9 @@ void main() {
     await t.pumpAndSettle();
 
     expect(find.text("Batasari Premium"), findsOneWidget);
-    expect(find.text("Message any traveller one to one"), findsOneWidget);
+    expect(find.text("Unlimited join requests (free: 5 at a time)"), findsOneWidget);
+    // Private messages are free for everyone now, between connections.
+    expect(find.text("Message any traveller one to one"), findsNothing);
     expect(find.text("See Premium"), findsNothing);
     expect(find.text("Maybe later"), findsNothing);
 

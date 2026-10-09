@@ -1,11 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../models/companion_trip_model.dart';
-import '../../services/auth_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../../services/connect_service.dart';
-import '../../services/premium_gate.dart';
-import '../../services/squad_service.dart';
 import '../../services/traveller_search_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/block_person.dart';
@@ -13,9 +10,8 @@ import '../../widgets/companion_trip_card.dart';
 import '../../widgets/connect_person_tile.dart';
 import '../../widgets/network_photo.dart';
 import '../../widgets/traveller_about.dart';
+import '../../widgets/direct_message.dart';
 import '../explore/companion_trip_detail_screen.dart';
-import '../groups/squad_chat_screen.dart';
-import '../../services/verified_gate.dart';
 
 /// Another traveller's profile, opened from Connect: who they are, their
 /// open trips, a way to connect and to message - or block, or report.
@@ -147,45 +143,20 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
     if (mounted) setState(() => _trips = found);
   }
 
-  /// The same rule as messaging a trip's organiser: starting a private
-  /// chat is Premium; squad chats stay free.
+  /// The same rule as messaging a trip's organiser: free, between
+  /// connected travellers (see direct_message.dart).
   Future<void> _message() async {
-    if (AuthService.user == null) return;
-
-    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
-
-    final allowed = await PremiumGate.require(
+    final after = await openDirectMessage(
       context,
-      feature: "private messages",
-      benefit:
-          "Message travellers directly, one to one, before you commit to "
-          "a trip. Squad chats stay free for everyone.",
+      userId: t.id,
+      name: t.name,
+      onBusy: (busy) {
+        if (mounted) setState(() => _opening = busy);
+      },
     );
 
-    if (!allowed || !mounted) return;
-
-    setState(() => _opening = true);
-
-    try {
-      final id = await SquadService.openDirect(t.id);
-      final direct = await SquadService.byId(id);
-
-      if (!mounted) return;
-      setState(() => _opening = false);
-
-      if (direct != null) await SquadChatScreen.open(context, direct);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _opening = false);
-
-      if (await VerifiedGate.handleConnectError(context, e) || !mounted) {
-        return;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not open a conversation.")),
-      );
-    }
+    // Asked or accepted from the Message sheet: the Connect button says so.
+    if (after != null && mounted) setState(() => _link = after);
   }
 
   Future<void> _menu(String choice) async {

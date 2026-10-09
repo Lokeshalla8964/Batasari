@@ -6,7 +6,6 @@ import '../../services/auth_service.dart';
 import '../../services/launch_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../../models/squad_model.dart';
-import '../../services/premium_gate.dart';
 import '../../services/share_service.dart';
 import '../../services/squad_service.dart';
 import '../groups/squad_chat_screen.dart';
@@ -15,6 +14,7 @@ import 'create_companion_trip_screen.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/traveller_about.dart';
 import '../../widgets/block_person.dart';
+import '../../widgets/direct_message.dart';
 import '../../services/trust_service.dart';
 import '../../services/verified_gate.dart';
 import '../../widgets/sign_in_required.dart';
@@ -217,54 +217,19 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   /// sleeper bus?", "are you okay with a first-timer?") are not ones a
   /// join request can carry.
   ///
-  /// Starting one is Premium, as private messaging always has been
-  /// here. Replying to one someone else started never is.
+  /// Free, between connected travellers (see direct_message.dart): when
+  /// you aren't connected yet, it offers the connect request instead.
   Future<void> _message(CompanionTrip trip) async {
-    if (AuthService.user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Sign in to message travellers.")),
-      );
-      return;
-    }
-
-    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
-
-    final allowed = await PremiumGate.require(
+    await openDirectMessage(
       context,
-      feature: "private messages",
-      benefit:
-          "Message travellers directly, one to one, before you commit to "
-          "a trip. Squad chats stay free for everyone.",
+      userId: trip.creatorId,
+      name: trip.creatorName?.trim().isNotEmpty == true
+          ? trip.creatorName!.trim()
+          : "the organiser",
+      onBusy: (busy) {
+        if (mounted) setState(() => acting = busy);
+      },
     );
-
-    if (!allowed || !mounted) return;
-
-    setState(() => acting = true);
-
-    try {
-      final id = await SquadService.openDirect(trip.creatorId);
-      final direct = await SquadService.byId(id);
-
-      if (!mounted) return;
-
-      setState(() => acting = false);
-
-      if (direct != null) {
-        await SquadChatScreen.open(context, direct);
-      }
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() => acting = false);
-
-      if (await VerifiedGate.handleConnectError(context, e) || !mounted) {
-        return;
-      }
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Could not open a conversation.")),
-      );
-    }
   }
 
   Future<void> _openSquad() async {
