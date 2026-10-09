@@ -68,7 +68,10 @@ const FAQS = [
       "didn't accept. Add \"Where are you going next?\" in Connect so " +
       "travellers going the same way can find you - only the place and " +
       "dates, never where you are. Only travellers with the Verified tick " +
-      "can connect, and you can remove a connection at any time.",
+      "can connect, and you can remove a connection at any time. Choose " +
+      "your own group in Connect - Women, Men or Prefer not to say - and " +
+      "only that group sees you there, can ask to connect with you or sees " +
+      "when you're online.",
     keywords: [
       "connection", "connections", "connect request", "connection request",
       "my connections", "accept", "decline", "how many connected",
