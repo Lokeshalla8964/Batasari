@@ -276,7 +276,9 @@ class _HomePageState extends State<HomePage> {
     return Container(
       color: _bg,
       child: ListView(
-        padding: const EdgeInsets.only(bottom: 28),
+        // Room at the end for Dari's floating button, so it never
+        // covers the last shortcut.
+        padding: const EdgeInsets.only(bottom: 96),
         children: [
           _header(),
 

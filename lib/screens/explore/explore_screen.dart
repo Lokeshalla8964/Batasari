@@ -411,7 +411,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             Expanded(
               child: Text(
                 label,
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   fontWeight: FontWeight.w700,
@@ -419,7 +419,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
               ),
             ),
-            const Icon(Icons.chevron_right, size: 18, color: AppTheme.muted),
           ],
         ),
       ),
