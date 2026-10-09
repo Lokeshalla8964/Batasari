@@ -79,11 +79,23 @@ Batasari is free to use.
 
 **Content rating (IARC questionnaire):** Category "Social or communication". Answer honestly:
 - Users can interact / exchange messages: Yes
-- Users can share their location with other users: Yes ("Share my location" in a squad chat)
+- Users can share their location with other users: Yes ("Share my location" in a squad chat; from 1.0.6 also live location for the whole trip, and a private family link)
 - Digital purchases: No (the Android app doesn't sell Premium)
 - Violence, sexual content, profanity, drugs, gambling: No
 
 **News app:** No. **Government app:** No. **Health app:** No. **Financial features:** No (Split costs only opens the user's UPI app; Batasari never holds money).
+
+**Foreground service permissions (new with 1.0.6 – fill in before sending 1.0.6 for review):**
+1.0.6 keeps sharing a traveller's live location with the screen off, which Android allows only with a notification on screen (a "location" foreground service). Play asks for a declaration: App content → Foreground service permissions.
+- Type: **Location**. Use case: the one about sharing location with others (if none fits, choose Other).
+- Describe the feature: "Live location for a trip. When a traveller chooses to share their live location in a trip's chat – with their squad, or with family through a private link – the app keeps sending where they are until the trip ends or they tap Stop sharing. A notification shows the whole time. It is only ever started by the traveller."
+- If the task is deferred or interrupted: "Their squad or family would see an old position while the traveller is on the road, which defeats the safety purpose – it has to keep going when the screen is off or another app is open."
+- Video link: an unlisted YouTube video (or a Google Drive link anyone can open), about 30 seconds, recorded on the test phone with the reviewer account in a test squad – no real people's chats or phone numbers:
+  1. Open a trip's chat, tap the location button, turn on Live location for the squad.
+  2. The "Sharing your live location" notification appears.
+  3. Press Home or lock the screen for a few seconds, then open the app again: the live location bubble shows it's still updating.
+  4. Tap Stop sharing: the notification goes away.
+- No background location permission is asked for, so the separate "Location permissions" form isn't needed.
 
 **Data deletion:**
 - Users can request deletion: Yes – in the app (Profile → Privacy & Security → Delete my account) and on the web
@@ -107,7 +119,7 @@ Data collected (all "Collected", not "Shared"; not processed ephemerally). Names
 | User IDs | Required | App functionality, Account management |
 | Phone number | Optional | App functionality (shared with a trip partner only after both agree) |
 | Other info (date of birth - required; gender, home city, languages, occupation, bio) | Required | App functionality; Fraud prevention, security, and compliance (18+ check) |
-| Precise location | Optional | App functionality (Nearby places, location shared in a squad chat) |
+| Precise location | Optional | App functionality (Nearby places, location shared in a squad chat; from 1.0.6 live location for a trip and the family link – only the latest position is kept, deleted when sharing stops) |
 | Approximate location | Optional | App functionality |
 | Photos | Optional | App functionality; Fraud prevention, security, and compliance (verification selfie) |
 | Other in-app messages | Optional | App functionality; Fraud prevention, security, and compliance (reported chats) |
