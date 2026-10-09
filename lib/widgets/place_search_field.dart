@@ -83,8 +83,8 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
           for (var i = 0; i < _trending.length; i++)
             _Option(
               _trending[i].name,
-              "${_trending[i].trips} "
-              "${_trending[i].trips == 1 ? "trip" : "trips"} posted",
+              // Different travellers, 3 or more (trending_places).
+              "${_trending[i].trips} travellers going",
               Icons.trending_up,
               header: i == 0 ? "Trending now" : null,
             ),
@@ -113,7 +113,7 @@ class _PlaceSearchFieldState extends State<PlaceSearchField> {
       return _Option(
         p.name,
         "${p.subtitle}"
-        "${n == null ? "" : " · $n ${n == 1 ? "trip" : "trips"}"}",
+        "${n == null ? "" : " · $n travellers going"}",
         _iconFor(p.kind),
       );
     });

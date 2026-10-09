@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// A place people are posting trips to, and how many.
+/// A trending place, and how many different travellers are going there
+/// (3 or more).
 class TrendingPlace {
   final String name;
   final int trips;
