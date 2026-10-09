@@ -966,98 +966,47 @@ class _HomePageState extends State<HomePage> {
   // ============================================================
 
   Widget _quickActions() {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        children: [
-          _action(
-            "Safety",
-            Icons.shield_outlined,
-            const Color(0xFFFEE2E2),
-            const Color(0xFFDC2626),
-            () => _openAndRefresh(const SafetyScreen()),
-          ),
-          const SizedBox(width: 10),
-          _action(
-            "Nearby",
-            Icons.near_me_outlined,
-            const Color(0xFFECFDF5),
-            const Color(0xFF059669),
-            _openNearby,
-          ),
-          const SizedBox(width: 10),
-          _action(
-            // Opens Travel Humour, which now has a "+" for creating a
-            // real post as well as the curated feed.
-            "Post",
-            Icons.auto_awesome_outlined,
-            const Color(0xFFFDF2F8),
-            const Color(0xFFBE185D),
-            () => _openAndRefresh(const MemeFeedScreen()),
-          ),
-          const SizedBox(width: 10),
-          _action(
-            "My trips",
-            Icons.luggage_outlined,
-            const Color(0xFFFEF3C7),
-            const Color(0xFFB45309),
-            () => _openAndRefresh(const MyTripsScreen()),
-          ),
-          const SizedBox(width: 10),
-          _action(
-            // Rides, clubs and rentals in one place - see
-            // bikers_screen.dart.
-            "Bikers",
-            Icons.two_wheeler_outlined,
-            const Color(0xFFEEF2FF),
-            const Color(0xFF4F46E5),
-            () => _openAndRefresh(const BikersScreen()),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _action(
-    String label,
-    IconData icon,
-    Color tint,
-    Color fg,
-    VoidCallback onTap,
-  ) {
-    return Expanded(
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: Colors.grey.shade200),
-          ),
-          child: Column(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-                child: Icon(icon, size: 20, color: fg),
-              ),
-              const SizedBox(height: 7),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w700,
-                  color: _ink,
-                ),
-              ),
-            ],
-          ),
+    return HomeShortcuts(
+      shortcuts: [
+        (
+          label: "Safety",
+          icon: Icons.shield_outlined,
+          tint: const Color(0xFFFEE2E2),
+          fg: const Color(0xFFDC2626),
+          onTap: () => _openAndRefresh(const SafetyScreen()),
         ),
-      ),
+        (
+          label: "Nearby",
+          icon: Icons.near_me_outlined,
+          tint: const Color(0xFFECFDF5),
+          fg: const Color(0xFF059669),
+          onTap: _openNearby,
+        ),
+        // Opens Travel Humour, which now has a "+" for creating a real
+        // post as well as the curated feed.
+        (
+          label: "Post",
+          icon: Icons.auto_awesome_outlined,
+          tint: const Color(0xFFFDF2F8),
+          fg: const Color(0xFFBE185D),
+          onTap: () => _openAndRefresh(const MemeFeedScreen()),
+        ),
+        (
+          label: "My trips",
+          icon: Icons.luggage_outlined,
+          tint: const Color(0xFFFEF3C7),
+          fg: const Color(0xFFB45309),
+          onTap: () => _openAndRefresh(const MyTripsScreen()),
+        ),
+        // Rides, clubs and rentals in one place - see bikers_screen.dart.
+        (
+          label: "Bikers",
+          icon: Icons.two_wheeler_outlined,
+          tint: const Color(0xFFEEF2FF),
+          fg: const Color(0xFF4F46E5),
+          onTap: () => _openAndRefresh(const BikersScreen()),
+        ),
+      ],
     );
   }
 
@@ -1389,6 +1338,143 @@ class HomeTripCard extends StatelessWidget {
                   fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                   color: _primary,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One of Home's shortcuts.
+typedef HomeShortcut = ({
+  String label,
+  IconData icon,
+  Color tint,
+  Color fg,
+  VoidCallback onTap,
+});
+
+/// Home's shortcuts. On a wide screen - the website - boxed tiles side by
+/// side, as before. On a phone, five boxes squeezed into its width looked
+/// cramped ("My trips" broke over two lines), so they sit evenly spaced
+/// in one panel, with bigger icons and one-line labels (Lokesh, 10 Oct
+/// 2026: spacious, neat and clean).
+class HomeShortcuts extends StatelessWidget {
+  const HomeShortcuts({super.key, required this.shortcuts});
+
+  final List<HomeShortcut> shortcuts;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) =>
+          constraints.maxWidth >= 600 ? _tiles() : _panel(),
+    );
+  }
+
+  Widget _tiles() {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          for (var i = 0; i < shortcuts.length; i++) ...[
+            if (i > 0) const SizedBox(width: 10),
+            Expanded(child: _tile(shortcuts[i])),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _tile(HomeShortcut s) {
+    return InkWell(
+      onTap: s.onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Column(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(color: s.tint, shape: BoxShape.circle),
+              child: Icon(s.icon, size: 20, color: s.fg),
+            ),
+            const SizedBox(height: 7),
+            Text(
+              s.label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+                color: _ink,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _panel() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Row(
+          children: [
+            for (final s in shortcuts)
+              Expanded(
+                child: InkWell(
+                  onTap: s.onTap,
+                  borderRadius: BorderRadius.circular(14),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 46,
+                          height: 46,
+                          decoration: BoxDecoration(
+                            color: s.tint,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(s.icon, size: 23, color: s.fg),
+                        ),
+                        const SizedBox(height: 8),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          // One line always: shrinks a little at large
+                          // text instead of breaking.
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(
+                              s.label,
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: _ink,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
           ],

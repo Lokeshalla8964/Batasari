@@ -178,4 +178,52 @@ void main() {
     expect(day(thu.from), "2026-10-30");
     expect(day(thu.before), "2026-11-02");
   });
+
+  testWidgets("Home's shortcuts: one line each on a phone, tiles on the web", (
+    tester,
+  ) async {
+    final shortcuts = <HomeShortcut>[
+      for (final label in ["Safety", "Nearby", "Post", "My trips", "Bikers"])
+        (
+          label: label,
+          icon: Icons.circle_outlined,
+          tint: Colors.white,
+          fg: Colors.black,
+          onTap: () {},
+        ),
+    ];
+
+    Future<void> pumpAt(double width, double scale) async {
+      tester.view.physicalSize = Size(width * 3, 800 * 3);
+      tester.view.devicePixelRatio = 3;
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(
+            size: Size(width, 800),
+            textScaler: TextScaler.linear(scale),
+          ),
+          child: MaterialApp(
+            home: Scaffold(body: HomeShortcuts(shortcuts: shortcuts)),
+          ),
+        ),
+      );
+    }
+
+    addTearDown(tester.view.reset);
+
+    // A small phone with large text.
+    await pumpAt(340, 1.3);
+    expect(tester.takeException(), isNull);
+    final label = tester.getRect(find.text("My trips"));
+    final icon = tester.getRect(find.byIcon(Icons.circle_outlined).at(3));
+    // On one line, under its icon.
+    expect(label.height, lessThan(icon.height));
+    expect(label.top, greaterThan(icon.bottom));
+
+    // The website's width.
+    await pumpAt(1000, 1.0);
+    expect(tester.takeException(), isNull);
+    expect(find.text("Bikers"), findsOneWidget);
+  });
 }
