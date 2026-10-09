@@ -395,7 +395,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
         // numbers - the data file says as much - shown as though
         // travellers had given them. Real people posting real trips
         // is the one thing on this screen nobody else can show.
-        const TrendingPlacesRow(padding: EdgeInsets.only(bottom: 26)),
 
         if (upcomingTrips != null && upcomingTrips!.isNotEmpty) ...[
           const Text(

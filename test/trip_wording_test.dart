@@ -1,6 +1,7 @@
 import 'package:batasari/models/companion_trip_model.dart';
 import 'package:batasari/screens/explore/companion_trip_detail_screen.dart';
 import 'package:batasari/screens/home/home_page.dart';
+import 'package:batasari/services/place_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -134,5 +135,15 @@ void main() {
     expect(find.text("Sat 10 Oct"), findsOneWidget);
     expect(find.text("3 more can join"), findsOneWidget);
     expect(find.text("About ₹3000 each"), findsOneWidget);
+    expect(find.text("Trending"), findsNothing);
+
+    // Three or more people going there: the tag fits beside the name.
+    PlaceService.debugSetTrending(["Secunderabad"]);
+    addTearDown(() => PlaceService.debugSetTrending(const []));
+    await tester.pump();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text("Trending"), findsOneWidget);
+    expect(find.text("Secunderabad"), findsOneWidget);
   });
 }

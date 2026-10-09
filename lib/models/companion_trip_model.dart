@@ -123,6 +123,15 @@ class CompanionTrip {
 
   bool get isFull => spotsFilled >= spotsTotal || status == "full";
 
+  /// The place this trip counts towards for Trending - its destination,
+  /// or the city for day plans (as trending_places() counts them).
+  String get trendPlace =>
+      (category == "City Plans" ||
+          category == "Hidden Gems" ||
+          (destination?.trim().isEmpty ?? true))
+      ? city
+      : destination!;
+
   /// How many more people can join; 0 when it's full.
   int get canJoin => isFull ? 0 : (spotsTotal - spotsFilled).clamp(0, spotsTotal);
 

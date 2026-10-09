@@ -5,6 +5,7 @@ import '../services/auth_service.dart';
 import '../services/companion_trip_service.dart';
 import 'verified_badge_chip.dart';
 import '../theme/app_theme.dart';
+import 'trending_tag.dart';
 
 /// One posted trip in a "Find Companions" list.
 ///
@@ -170,6 +171,11 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
                 fontSize: 15.5,
                 fontWeight: FontWeight.w800,
               ),
+            ),
+
+            TrendingTag(
+              place: widget.trip.trendPlace,
+              padding: const EdgeInsets.only(top: 6),
             ),
 
             const SizedBox(height: 4),

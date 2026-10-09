@@ -8,14 +8,15 @@ import '../../widgets/famous_places.dart';
 import '../../widgets/going_there_section.dart';
 import '../../widgets/network_photo.dart';
 import '../../widgets/secret_places.dart';
+import '../../widgets/trending_tag.dart';
 import '../nearby/live_nearby_screen.dart';
 import 'destination_details_screen.dart';
 
 /// Any place in India - its famous sights, who's going there, and
 /// posting a trip there.
 ///
-/// Reached from search suggestions and "Trending now". Places with a
-/// full guide link to it.
+/// Reached from search suggestions. Places with a full guide link to
+/// it.
 class PlaceTripsScreen extends StatelessWidget {
   const PlaceTripsScreen({super.key, required this.place, this.info});
 
@@ -75,6 +76,14 @@ class PlaceTripsScreen extends StatelessWidget {
                   : info.subtitle,
               style: const TextStyle(color: AppTheme.muted),
             ),
+
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TrendingTag(
+              place: place,
+              padding: const EdgeInsets.only(top: 8),
+            ),
+          ),
 
           if (guide != null) ...[
             const SizedBox(height: 14),

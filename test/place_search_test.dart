@@ -1,6 +1,7 @@
 import 'package:batasari/data/india_places.dart';
-import 'package:batasari/widgets/place_discovery.dart';
 import 'package:batasari/widgets/place_search_field.dart';
+import 'package:batasari/services/place_service.dart';
+import 'package:batasari/widgets/trending_tag.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -48,16 +49,28 @@ void main() {
     expect(controller.text, "Gokarna");
   });
 
-  testWidgets("with nothing trending it says Popular in India", (
+  testWidgets("Trending shows only on a place 3+ travellers are going to", (
     tester,
   ) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: Scaffold(body: TrendingPlacesRow())),
-    );
-    await tester.pumpAndSettle();
+    PlaceService.debugSetTrending(["Araku Valley"]);
+    addTearDown(() => PlaceService.debugSetTrending(const []));
 
-    expect(find.text("Popular in India"), findsOneWidget);
-    expect(find.text("Trending now"), findsNothing);
-    expect(find.text("Goa"), findsOneWidget);
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: [
+              // Typed differently by the poster: still the same place.
+              TrendingTag(place: "araku valley, Andhra Pradesh"),
+              TrendingTag(place: "Goa"),
+              TrendingTag(place: null),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.text("Trending"), findsOneWidget);
   });
 }

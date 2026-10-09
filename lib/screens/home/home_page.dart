@@ -31,6 +31,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/premium_renew_banner.dart';
 import '../../data/india_places.dart';
 import '../../widgets/place_discovery.dart';
+import '../../widgets/trending_tag.dart';
 import '../../widgets/famous_places.dart';
 import '../../services/user_location.dart';
 import '../../widgets/verify_banner.dart';
@@ -621,7 +622,6 @@ class _HomePageState extends State<HomePage> {
             : "Trips further ahead. Join early and plan it together.",
         trips: tripsLater,
       ),
-      const TrendingPlacesRow(padding: EdgeInsets.fromLTRB(16, 22, 16, 0)),
       _quickActions(),
       _planTripCard(),
       // Wherever the traveller is - this used to be a list of trips
@@ -1319,15 +1319,25 @@ class HomeTripCard extends StatelessWidget {
 
             const SizedBox(height: 10),
 
-            Text(
-              where,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: _ink,
-              ),
+            Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    where,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: _ink,
+                    ),
+                  ),
+                ),
+                TrendingTag(
+                  place: trip.trendPlace,
+                  padding: const EdgeInsets.only(left: 6),
+                ),
+              ],
             ),
 
             const SizedBox(height: 3),
