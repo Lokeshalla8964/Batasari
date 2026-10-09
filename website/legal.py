@@ -207,6 +207,40 @@ PRIVACY = [
      "within 24 hours and resolve them within 15 days."),
 ]
 
+# What "I agree to the Batasari Community Guidelines" means - the rules
+# the Terms already set, said plainly.
+GUIDELINES = [
+    ("Be real",
+     "Use your real name and a photo of you, and keep to one account. Fake "
+     "profiles, or pretending to be someone else, get accounts closed."),
+
+    ("Be respectful",
+     "Treat everyone the way you'd want to be treated on a trip. No "
+     "harassment, threats, hate or sexual messages - and when someone says "
+     "no, or doesn't answer, leave it there. Women-only and men-only trips "
+     "are for the people they're for."),
+
+    ("No scams",
+     "Never ask anyone to pay up front for a trip, a seat or a room, and "
+     "never pay a stranger in advance. Pay only your share of what you've "
+     "actually spent together, through Split costs. Batasari never asks for "
+     "your OTP or UPI PIN - don't share them with anyone."),
+
+    ("Stay safe",
+     "Meet in a public place first, tell someone at home your plans, and "
+     "use the Safety tools in the app. In an emergency, call 112."),
+
+    ("Post what's yours, and what's okay",
+     "No illegal, hateful, sexual, violent or misleading posts, no spam or "
+     "advertising, and no one else's photo or personal details without "
+     "their permission."),
+
+    ("Report and block",
+     "If something feels wrong, report it or block the person from the ⋮ "
+     "menu. Our safety team looks at every report, and can remove content "
+     "and suspend accounts that break these guidelines or our Terms."),
+]
+
 LINKS = [
     ("batasariapp.com/refund.html", '<a href="/refund.html">batasariapp.com/refund.html</a>'),
     ("batasariapp.com/delete-account.html", '<a href="/delete-account.html">batasariapp.com/delete-account.html</a>'),
@@ -339,6 +373,14 @@ write(os.path.join(ROOT, "pages", "privacy.html"), page(
     "Privacy Policy – Batasari",
     "What Batasari collects, why, who can see it, and how to have your data deleted.",
     "/privacy.html", "Privacy Policy", PRIVACY))
+
+write(os.path.join(ROOT, "pages", "guidelines.html"), page(
+    "Community Guidelines – Batasari",
+    "How to travel together on Batasari: be real, be respectful, no scams, stay safe.",
+    "/guidelines.html", "Community Guidelines", GUIDELINES))
+
+write(os.path.join(REPO, "lib", "screens", "profile", "community_guidelines_screen.dart"),
+      screen("CommunityGuidelinesScreen", "Community Guidelines", GUIDELINES))
 
 write(os.path.join(REPO, "lib", "screens", "profile", "terms_conditions_screen.dart"),
       screen("TermsConditionsScreen", "Terms & Conditions", TERMS))

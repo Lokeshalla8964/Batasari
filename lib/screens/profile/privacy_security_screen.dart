@@ -4,6 +4,7 @@ import '../../services/launch_service.dart';
 import '../../services/traveller_search_service.dart';
 import '../../services/support_service.dart';
 import '../../theme/app_theme.dart';
+import 'community_guidelines_screen.dart';
 import 'privacy_policy_screen.dart';
 import 'terms_conditions_screen.dart';
 import 'blocked_people_screen.dart';
@@ -216,6 +217,18 @@ class PrivacySecurityScreen extends StatelessWidget {
                 context,
                 MaterialPageRoute(
                   builder: (_) => const TermsConditionsScreen(),
+                ),
+              ),
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: const Icon(Icons.handshake_outlined),
+              title: const Text("Community Guidelines"),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const CommunityGuidelinesScreen(),
                 ),
               ),
             ),

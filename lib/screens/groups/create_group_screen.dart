@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -11,6 +12,7 @@ import '../../theme/app_theme.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/count_picker.dart';
 import '../../services/verified_gate.dart';
+import '../profile/community_guidelines_screen.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   const CreateGroupScreen({
@@ -59,6 +61,14 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   String maxMembers = "15";
 
   bool acceptedRules = false;
+
+  /// "Community Guidelines" in the checkbox opens them - agreeing used
+  /// to mean agreeing to rules nobody could find (Lokesh, 10 Oct 2026).
+  late final TapGestureRecognizer _guidelinesTap = TapGestureRecognizer()
+    ..onTap = () => Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => const CommunityGuidelinesScreen()),
+    );
 
   /// Free groups top out at 15. A larger cap is what Batasari Premium
   /// sells for group organisers, so anything past it goes through the
@@ -123,6 +133,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
     destinationController.dispose();
     descriptionController.dispose();
     fromCityController.dispose();
+    _guidelinesTap.dispose();
 
     super.dispose();
   }
@@ -367,7 +378,22 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               CheckboxListTile(
                 value: acceptedRules,
                 contentPadding: EdgeInsets.zero,
-                title: const Text('I agree to Batasari Community Guidelines'),
+                title: Text.rich(
+                  TextSpan(
+                    text: "I agree to the ",
+                    children: [
+                      TextSpan(
+                        text: "Batasari Community Guidelines",
+                        recognizer: _guidelinesTap,
+                        style: const TextStyle(
+                          color: AppTheme.primary,
+                          fontWeight: FontWeight.w700,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 onChanged: (value) {
                   setState(() {
                     acceptedRules = value ?? false;

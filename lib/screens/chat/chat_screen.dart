@@ -400,10 +400,10 @@ class _ChatScreenState extends State<ChatScreen>
       leading: CircleAvatar(
         radius: 24,
         backgroundColor: AppTheme.primaryWash,
-        child: Icon(
-          s.isPublic ? Icons.groups : Icons.lock,
-          color: AppTheme.primary,
-        ),
+        // A group, private or not - "Private" is in the line below. A
+        // lock here read as a chat you couldn't open (Lokesh, 10 Oct
+        // 2026).
+        child: const Icon(Icons.groups, color: AppTheme.primary),
       ),
       title: s.name,
       subtitle: parts.join(" · "),
