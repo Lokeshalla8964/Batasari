@@ -784,9 +784,9 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   String _whoLine(String who) {
     switch (who) {
       case "women_only":
-        return "Women only - the organiser still decides on every request";
+        return "Women only - only verified women see and can join it";
       case "men_only":
-        return "Men only - the organiser still decides on every request";
+        return "Men only - only verified men see and can join it";
       default:
         return "Open to anyone - the organiser decides who joins";
     }

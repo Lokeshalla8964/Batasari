@@ -2,28 +2,22 @@ import 'package:flutter/material.dart';
 
 import '../../data/destination_data.dart';
 import '../../services/companion_trip_service.dart';
-import '../../services/post_service.dart';
 import '../../models/destination_model.dart';
 import '../../models/companion_trip_model.dart';
-import '../../models/meme_model.dart';
-import '../../models/squad_model.dart';
-import '../../services/squad_service.dart';
-import '../groups/squad_chat_screen.dart';
 import '../../services/auth_service.dart';
 import '../../services/nearby_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/trip_store.dart';
 import '../../widgets/destination_card.dart';
-import '../../widgets/network_photo.dart';
 import '../../widgets/user_avatar.dart';
-import '../bikers/bikers_screen.dart';
 import '../explore/open_trips_screen.dart';
 import '../explore/companion_trip_detail_screen.dart';
 import '../explore/destination_details_screen.dart';
-import '../memes/meme_feed_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../nearby/live_nearby_screen.dart';
 import '../profile/my_trip_screen.dart';
+import '../explore/create_companion_trip_screen.dart';
+import '../../services/verified_gate.dart';
 import '../planner/plan_trip_screen.dart';
 import '../safety/safety_screen.dart';
 import '../profile/profile_screen.dart';
@@ -38,10 +32,9 @@ import '../../widgets/verify_banner.dart';
 
 /// What Home lists, fetched together.
 typedef _HomeLists = ({
-  List<TravelMeme> posts,
   List<CompanionTrip> thisWeek,
   List<CompanionTrip> later,
-  List<Squad> squads,
+  List<MyTrip> mine,
 });
 
 const Color _bg = Color(0xFFF7F8FC);
@@ -101,15 +94,6 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   final TextEditingController searchController = TextEditingController();
 
-  final ScrollController _popularScrollController = ScrollController();
-
-  // Which destination card is closest to the front of the strip -
-  // drives the dot indicator. Card width (240) + separator gap (12)
-  // from _popular() below.
-  int _popularDotIndex = 0;
-
-  static const double _popularCardStride = 240 + 12;
-
   String query = "";
 
   /// Bumped when the search box is submitted, so famous places are
@@ -119,8 +103,8 @@ class _HomePageState extends State<HomePage> {
 
   bool loading = true;
 
-  /// Real posts from other travellers, shown in the feed carousel.
-  List<TravelMeme> recentPosts = const [];
+  /// Trips you're organising or asked to join, soonest first.
+  List<MyTrip> myTrips = const [];
 
   /// Open companion trips leaving in the next seven days, soonest
   /// first. Connecting travellers is the point of the app, so these sit
@@ -132,11 +116,6 @@ class _HomePageState extends State<HomePage> {
   /// so a trip posted for next month never appeared (Lokesh, 8 Oct 2026).
   List<CompanionTrip> tripsLater = const [];
 
-  /// Squads the traveller is in whose trip has not happened yet, soonest
-  /// first. The first thing on Home when there are any: a trip you are
-  /// already going on matters more than any you might join.
-  List<Squad> mySquads = const [];
-
   String get userName => AuthService.displayName;
 
   @override
@@ -144,7 +123,6 @@ class _HomePageState extends State<HomePage> {
     super.initState();
     _load();
     HomePage.cameBack.addListener(_reload);
-    _popularScrollController.addListener(_onPopularScroll);
     UserLocation.position.addListener(_prefetchNearby);
     _prefetchNearby();
   }
@@ -157,9 +135,6 @@ class _HomePageState extends State<HomePage> {
     HomePage.cameBack.removeListener(_reload);
     UserLocation.position.removeListener(_prefetchNearby);
     searchController.dispose();
-    _popularScrollController
-      ..removeListener(_onPopularScroll)
-      ..dispose();
     super.dispose();
   }
 
@@ -178,18 +153,6 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // Only calls setState when the active dot actually changes, not on
-  // every scroll pixel - at most one rebuild per card crossed.
-  void _onPopularScroll() {
-    final index = (_popularScrollController.offset / _popularCardStride)
-        .round()
-        .clamp(0, destinations.length - 1);
-
-    if (index != _popularDotIndex) {
-      setState(() => _popularDotIndex = index);
-    }
-  }
-
   /// Everything Home lists, asked for at the same time. One after
   /// another, they used to keep Home on its spinner for the sum of them.
   static Future<_HomeLists> _fetch() async {
@@ -198,26 +161,22 @@ class _HomePageState extends State<HomePage> {
     );
 
     try {
-      final (_, _, posts, thisWeek, later, squads) = await (
+      final (_, _, thisWeek, later, mine) = await (
         TripStore.load(),
         NotificationService.load(),
-        // Real community posts, replacing the hardcoded stock-photo
-        // carousel this section used to show.
-        PostService.feed(limit: 8),
         CompanionTripService.browse(before: weekOut, limit: 8),
         CompanionTripService.browse(from: weekOut, limit: 8),
-        SquadService.mySquads(),
+        CompanionTripService.myUpcoming(),
       ).wait;
 
-      return (posts: posts, thisWeek: thisWeek, later: later, squads: squads);
+      return (thisWeek: thisWeek, later: later, mine: mine);
     } catch (_) {
       // Each list copes with its own failures; this is a last guard so
       // Home never stays on its spinner.
       return (
-        posts: const <TravelMeme>[],
         thisWeek: const <CompanionTrip>[],
         later: const <CompanionTrip>[],
-        squads: const <Squad>[],
+        mine: const <MyTrip>[],
       );
     }
   }
@@ -238,24 +197,16 @@ class _HomePageState extends State<HomePage> {
       return;
     }
 
-    final activeSquads =
-        lists.squads.where((s) => !s.isDirect && !s.isFinished).toList()
-          ..sort((a, b) {
-            final ad = a.startDate;
-            final bd = b.startDate;
-
-            if (ad == null && bd == null) return 0;
-            if (ad == null) return 1;
-            if (bd == null) return -1;
-
-            return ad.compareTo(bd);
-          });
+    // Your own trips are in Your trips, so the rows of trips to join
+    // don't show them again.
+    final mineIds = {for (final m in lists.mine) m.trip.id};
 
     setState(() {
-      tripsThisWeek = lists.thisWeek;
-      tripsLater = lists.later;
-      mySquads = activeSquads.take(6).toList();
-      recentPosts = lists.posts;
+      myTrips = lists.mine.take(8).toList();
+      tripsThisWeek = lists.thisWeek
+          .where((t) => !mineIds.contains(t.id))
+          .toList();
+      tripsLater = lists.later.where((t) => !mineIds.contains(t.id)).toList();
       loading = false;
     });
   }
@@ -600,13 +551,16 @@ class _HomePageState extends State<HomePage> {
   // ============================================================
 
   List<Widget> _feed() {
-    // The loop the app is built around, in order: the trips you are
-    // already on, the ones people are leaving on this week, then
-    // everything else. Quick actions used to come first, which put a
-    // row of tools above the people - the reason anyone opens this.
+    // Lokesh, 9 Oct 2026 - testers found Home crowded. It keeps what
+    // Home is for: your trips, trips to join, and four shortcuts.
+    // Famous places, travel posts and bikers are in Explore, with the
+    // trip guides.
+    final noTrips = tripsThisWeek.isEmpty && tripsLater.isEmpty;
+
     return [
       const PremiumRenewBanner(),
-      _yourSquads(),
+      _yourTrips(),
+      if (noTrips) _noTrips(),
       _tripRow(
         title: "This weekend",
         about:
@@ -623,17 +577,56 @@ class _HomePageState extends State<HomePage> {
         trips: tripsLater,
       ),
       _quickActions(),
-      _planTripCard(),
-      // Wherever the traveller is - this used to be a list of trips
-      // counted from Hyderabad, for everyone.
-      const FamousPlacesNearYou(padding: EdgeInsets.only(top: 14)),
-      _memeCard(),
-      _guides(),
-      // The "Going alone?" section used to list three invented
-      // travellers from a hardcoded file, presented as real people
-      // heading the same way. There is no real traveller directory
-      // behind it, so it is gone rather than faked.
     ];
+  }
+
+  /// Nothing to join yet: say so, and offer to post one.
+  Widget _noTrips() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              "No trips coming up yet",
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: _ink,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              "Post where you're going - travellers heading the same way "
+              "can ask to join and split the cost.",
+              style: TextStyle(fontSize: 12.5, height: 1.4, color: _muted),
+            ),
+            const SizedBox(height: 12),
+            ElevatedButton.icon(
+              onPressed: _postTrip,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text("Post a trip"),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _postTrip() async {
+    if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
+
+    await _openAndRefresh(
+      const CreateCompanionTripScreen(category: "Weekend Trips"),
+    );
   }
 
   // ============================================================
@@ -713,129 +706,53 @@ class _HomePageState extends State<HomePage> {
   }
 
   // ============================================================
-  // YOUR SQUADS
+  // YOUR TRIPS
   // ============================================================
 
-  Widget _yourSquads() {
-    if (mySquads.isEmpty) {
+  /// The trips you're organising and the ones you asked to join - what
+  /// testers looked for on Home (Lokesh, 9 Oct 2026). It took the place
+  /// of "Your squads": an accepted trip's page opens its squad chat.
+  Widget _yourTrips() {
+    if (myTrips.isEmpty) {
       return const SizedBox.shrink();
     }
 
-    const months = [
-      "Jan",
-      "Feb",
-      "Mar",
-      "Apr",
-      "May",
-      "Jun",
-      "Jul",
-      "Aug",
-      "Sep",
-      "Oct",
-      "Nov",
-      "Dec",
-    ];
-
-    String? when(Squad s) {
-      final d = s.startDate;
-
-      if (d == null) return null;
-
-      final today = DateTime.now();
-      final days = DateTime(
-        d.year,
-        d.month,
-        d.day,
-      ).difference(DateTime(today.year, today.month, today.day)).inDays;
-
-      if (days == 0) return "Today";
-      if (days == 1) return "Tomorrow";
-      if (days > 1 && days < 7) return "In $days days";
-
-      return "${d.day} ${months[d.month - 1]}";
-    }
-
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "Your squads",
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: _ink,
-            ),
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  "Your trips",
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: _ink,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: () => _openAndRefresh(const MyTripsScreen()),
+                child: const Text("See all"),
+              ),
+            ],
           ),
-
-          const SizedBox(height: 10),
-
           SizedBox(
-            height: 78,
+            height: 104,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
-              itemCount: mySquads.length,
+              itemCount: myTrips.length,
               separatorBuilder: (_, _) => const SizedBox(width: 10),
               itemBuilder: (context, index) {
-                final squad = mySquads[index];
-                final label = when(squad);
+                final mine = myTrips[index];
 
-                return InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () async {
-                    await SquadChatScreen.open(context, squad);
-
-                    if (mounted) _load();
-                  },
-                  child: Container(
-                    width: 200,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primary,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      children: [
-                        const CircleAvatar(
-                          radius: 18,
-                          backgroundColor: Colors.white24,
-                          child: Icon(
-                            Icons.groups,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                squad.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                label ?? (squad.destination ?? "Open chat"),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
+                return YourTripCard(
+                  mine: mine,
+                  onTap: () => _openAndRefresh(
+                    CompanionTripDetailScreen(tripId: mine.trip.id),
                   ),
                 );
               },
@@ -847,121 +764,22 @@ class _HomePageState extends State<HomePage> {
   }
 
   // ============================================================
-  // PLAN A TRIP
-  // ============================================================
-
-  /// Its own card rather than a sixth quick action: the row is full,
-  /// and "what will this trip cost?" is the question people come with
-  /// before they go anywhere.
-  Widget _planTripCard() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [AppTheme.primary, AppTheme.primarySoft],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.primary.withValues(alpha: 0.22),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => _openAndRefresh(const PlanTripScreen()),
-            borderRadius: BorderRadius.circular(20),
-            child: Stack(
-              children: [
-                Positioned(
-                  right: -18,
-                  top: -14,
-                  child: Icon(
-                    Icons.travel_explore,
-                    size: 120,
-                    color: Colors.white.withValues(alpha: 0.07),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.calculate_outlined,
-                              color: Colors.white,
-                            ),
-                          ),
-                          const SizedBox(width: 13),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  "Plan a trip",
-                                  style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                SizedBox(height: 3),
-                                Text(
-                                  "What will it cost? Travel, stay and food - "
-                                  "per person, in seconds.",
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    height: 1.35,
-                                    color: Colors.white70,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right, color: Colors.white),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ============================================================
   // QUICK ACTIONS
   // ============================================================
 
+  /// Four, not five plus a card: Plan a trip was a big card of its own,
+  /// and Post and Bikers are in Explore now.
   Widget _quickActions() {
     return Padding(
       padding: const EdgeInsets.all(16),
       child: Row(
         children: [
           _action(
-            "Safety",
-            Icons.shield_outlined,
-            const Color(0xFFFEE2E2),
-            const Color(0xFFDC2626),
-            () => _openAndRefresh(const SafetyScreen()),
+            "Plan a trip",
+            Icons.calculate_outlined,
+            const Color(0xFFE8EEF9),
+            AppTheme.primary,
+            () => _openAndRefresh(const PlanTripScreen()),
           ),
           const SizedBox(width: 10),
           _action(
@@ -973,16 +791,6 @@ class _HomePageState extends State<HomePage> {
           ),
           const SizedBox(width: 10),
           _action(
-            // Opens Travel Humour, which now has a "+" for creating a
-            // real post as well as the curated feed.
-            "Post",
-            Icons.auto_awesome_outlined,
-            const Color(0xFFFDF2F8),
-            const Color(0xFFBE185D),
-            () => _openAndRefresh(const MemeFeedScreen()),
-          ),
-          const SizedBox(width: 10),
-          _action(
             "My trips",
             Icons.luggage_outlined,
             const Color(0xFFFEF3C7),
@@ -991,13 +799,11 @@ class _HomePageState extends State<HomePage> {
           ),
           const SizedBox(width: 10),
           _action(
-            // Rides, clubs and rentals in one place - see
-            // bikers_screen.dart.
-            "Bikers",
-            Icons.two_wheeler_outlined,
-            const Color(0xFFEEF2FF),
-            const Color(0xFF4F46E5),
-            () => _openAndRefresh(const BikersScreen()),
+            "Safety",
+            Icons.shield_outlined,
+            const Color(0xFFFEE2E2),
+            const Color(0xFFDC2626),
+            () => _openAndRefresh(const SafetyScreen()),
           ),
         ],
       ),
@@ -1043,206 +849,6 @@ class _HomePageState extends State<HomePage> {
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  // ============================================================
-  // YOUR TRIPS
-  // ============================================================
-
-  // ============================================================
-  // MEME — floats in the feed, never a menu item
-  // ============================================================
-
-  Widget _memeCard() {
-    if (recentPosts.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
-      child: SizedBox(
-        height: 268,
-        child: PageView.builder(
-          controller: PageController(viewportFraction: 0.98),
-          itemCount: recentPosts.length,
-          itemBuilder: (context, index) => _meme(recentPosts[index]),
-        ),
-      ),
-    );
-  }
-
-  Widget _meme(TravelMeme meme) {
-    return InkWell(
-      onTap: () => _openAndRefresh(const MemeFeedScreen()),
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            NetworkPhoto(
-              url: meme.imageUrl,
-              height: 268,
-              width: double.infinity,
-              radius: 0,
-              fallbackIcon: Icons.sentiment_very_satisfied,
-            ),
-
-            Positioned(
-              top: 11,
-              left: 11,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
-                decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.62),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  meme.category,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-            ),
-
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(14, 34, 14, 13),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Colors.black.withValues(alpha: 0),
-                      Colors.black.withValues(alpha: 0.78),
-                    ],
-                  ),
-                ),
-                child: Text(
-                  meme.caption,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 14.5,
-                    height: 1.42,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // ============================================================
-  // TRIP GUIDES
-  // ============================================================
-
-  /// The guides, nearest the traveller first once their location is
-  /// known. Rebuilt when it arrives.
-  Widget _guides() {
-    return ValueListenableBuilder(
-      valueListenable: UserLocation.position,
-      builder: (context, _, _) => _guidesRow(),
-    );
-  }
-
-  Widget _guidesRow() {
-    // Nearest first. This used to sort by a star rating that was an
-    // editorial number shown as though travellers had given it.
-    final popular = [...destinations]
-      ..sort((a, b) => (a.tripKm ?? 9999).compareTo(b.tripKm ?? 9999));
-
-    return Padding(
-      padding: const EdgeInsets.only(top: 22),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Batasari trip guides",
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: _ink,
-                  ),
-                ),
-                SizedBox(height: 3),
-                // Gulbarga is in Karnataka, so not "Telangana & Andhra
-                // Pradesh" alone.
-                Text(
-                  "Day-by-day guides: Telangana, Andhra Pradesh and nearby.",
-                  style: TextStyle(fontSize: 11.5, color: _muted),
-                ),
-              ],
-            ),
-          ),
-
-          const SizedBox(height: 12),
-
-          SizedBox(
-            height: 232,
-            child: ListView.separated(
-              controller: _popularScrollController,
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              itemCount: popular.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
-              itemBuilder: (context, index) {
-                final d = popular[index];
-
-                return DestinationCard(
-                  destination: d,
-                  compact: true,
-                  onTap: () => _openDestination(d),
-                );
-              },
-            ),
-          ),
-
-          if (popular.length > 1) ...[
-            const SizedBox(height: 10),
-
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(popular.length, (i) {
-                final active = i == _popularDotIndex;
-
-                return AnimatedContainer(
-                  duration: const Duration(milliseconds: 200),
-                  margin: const EdgeInsets.symmetric(horizontal: 3),
-                  width: active ? 18 : 6,
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: active ? _primary : _primary.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                );
-              }),
-            ),
-          ],
-        ],
       ),
     );
   }
@@ -1377,6 +983,96 @@ class HomeTripCard extends StatelessWidget {
                   color: _primary,
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// One of your trips in Home's "Your trips": where, when, and your part
+/// in it - organising, asked to join, or going.
+class YourTripCard extends StatelessWidget {
+  const YourTripCard({super.key, required this.mine, required this.onTap});
+
+  final MyTrip mine;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final trip = mine.trip;
+    final where = trip.destination?.trim().isNotEmpty == true
+        ? trip.destination!.trim()
+        : trip.city;
+
+    final (label, color, icon) = switch (mine.role) {
+      "organising" => (
+        "You're organising",
+        AppTheme.primary,
+        Icons.flag_outlined,
+      ),
+      "accepted" => (
+        "You're going",
+        AppTheme.success,
+        Icons.check_circle_outline,
+      ),
+      _ => ("Asked to join", const Color(0xFFB45309), Icons.schedule),
+    };
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(16),
+      onTap: onTap,
+      child: Container(
+        width: 220,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.grey.shade200),
+        ),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 18,
+              backgroundColor: color.withValues(alpha: 0.12),
+              child: Icon(icon, color: color, size: 19),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    where,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: _ink,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    _shortDay(trip.tripDate),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 12, color: _muted),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: color,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),

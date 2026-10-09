@@ -237,7 +237,10 @@ void main() {
       expect(find.text("Women"), findsOneWidget);
       expect(find.text("Men"), findsNothing);
       expect(
-        find.text("Everyone can see you. Tap Women to be seen only by women."),
+        find.text(
+          "Everyone can see you. Tap Women so only women can see you, ask "
+          "to connect or see when you're online.",
+        ),
         findsOneWidget,
       );
 
@@ -249,8 +252,8 @@ void main() {
       expect(fake.calls.any((c) => c.startsWith("connect_people")), isTrue);
       expect(
         find.text(
-          "Only women see you here, and you see only women. Tap All to see "
-          "everyone.",
+          "Only women see you here, can ask to connect or see when you're "
+          "online - and you see only women. Tap All to see everyone.",
         ),
         findsOneWidget,
       );

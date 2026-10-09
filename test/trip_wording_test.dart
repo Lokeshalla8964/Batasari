@@ -146,4 +146,44 @@ void main() {
     expect(find.text("Trending"), findsOneWidget);
     expect(find.text("Secunderabad"), findsOneWidget);
   });
+
+  testWidgets("Your trips: each card says your part, and fits at large text", (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360 * 3, 800 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+
+    await tester.pumpWidget(
+      MediaQuery(
+        data: const MediaQueryData(
+          size: Size(360, 800),
+          textScaler: TextScaler.linear(1.3),
+        ),
+        child: MaterialApp(
+          home: Scaffold(
+            body: Column(
+              children: [
+                for (final role in ["organising", "waiting", "accepted"])
+                  SizedBox(
+                    // Home's row is 104 tall.
+                    height: 104,
+                    child: YourTripCard(
+                      mine: (trip: trip(), role: role),
+                      onTap: () {},
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(tester.takeException(), isNull);
+    expect(find.text("You're organising"), findsOneWidget);
+    expect(find.text("Asked to join"), findsOneWidget);
+    expect(find.text("You're going"), findsOneWidget);
+    expect(find.text("Sat 10 Oct"), findsNWidgets(3));
+  });
 }

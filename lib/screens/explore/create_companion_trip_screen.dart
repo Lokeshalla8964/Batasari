@@ -739,8 +739,9 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
               const SizedBox(height: 6),
 
               Text(
-                "You decide on every request either way - this just "
-                "tells people who the trip is for.",
+                "Women only: only verified women see the trip and can ask "
+                "to join (Men only: only men). You decide on every request "
+                "either way.",
                 style: TextStyle(
                   fontSize: 11.5,
                   height: 1.4,

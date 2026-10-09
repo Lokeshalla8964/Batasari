@@ -497,19 +497,22 @@ class _ConnectScreenState extends State<ConnectScreen> {
         : _mode.own
         ? switch (group) {
             "woman" =>
-              "Only women see you here, and you see only women. "
-                  "Tap All to see everyone.",
+              "Only women see you here, can ask to connect or see when "
+                  "you're online - and you see only women. Tap All to see "
+                  "everyone.",
             "man" =>
-              "Only men see you here, and you see only men. Tap All "
-                  "to see everyone.",
+              "Only men see you here, can ask to connect or see when "
+                  "you're online - and you see only men. Tap All to see "
+                  "everyone.",
             _ =>
-              "Only people who preferred not to say see you, and you "
-                  "see only them. Tap All to see everyone.",
+              "Only people who preferred not to say see you, can ask to "
+                  "connect or see when you're online - and you see only "
+                  "them. Tap All to see everyone.",
           }
         : switch (group) {
             "woman" =>
-              "Everyone can see you. Tap Women to be seen only by "
-                  "women.",
+              "Everyone can see you. Tap Women so only women can see you, "
+                  "ask to connect or see when you're online.",
             "man" =>
               "Everyone can see you. Tap Men to see and be seen only "
                   "by men.",
