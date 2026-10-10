@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show Uint8List, kIsWeb;
+import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
@@ -346,15 +346,13 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                   ),
                   onTap: () => Navigator.pop(sheetContext, "once"),
                 ),
-                if (kIsWeb)
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-                    child: Text(
-                      "On the website, live location updates while this page "
-                      "is open.",
-                      style: TextStyle(fontSize: 12, color: AppTheme.muted),
-                    ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Text(
+                    "Live location updates while Batasari is open.",
+                    style: TextStyle(fontSize: 12, color: AppTheme.muted),
                   ),
+                ),
               ],
             ),
           ),

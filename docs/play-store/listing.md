@@ -85,8 +85,8 @@ Batasari is free to use.
 
 **News app:** No. **Government app:** No. **Health app:** No. **Financial features:** No (Split costs only opens the user's UPI app; Batasari never holds money).
 
-**Foreground service permissions (new with 1.0.6 – fill in before sending 1.0.6 for review):**
-1.0.6 keeps sharing a traveller's live location with the screen off, which Android allows only with a notification on screen (a "location" foreground service). Play asks for a declaration: App content → Foreground service permissions.
+**Foreground service permissions (for the NEXT update, not 1.0.6):**
+1.0.6 shares live location only while Batasari is open, with no foreground-service permissions, so Play asks for nothing (Lokesh, 10 Oct 2026). The next update keeps sharing with the screen off, which Android allows only with a notification on screen (a "location" foreground service) - then Play asks for a declaration: App content → Foreground service permissions.
 - Type: **Location**. Use case: the one about sharing location with others (if none fits, choose Other).
 - Describe the feature: "Live location for a trip. When a traveller chooses to share their live location in a trip's chat – with their squad, or with family through a private link – the app keeps sending where they are until the trip ends or they tap Stop sharing. A notification shows the whole time. It is only ever started by the traveller."
 - If the task is deferred or interrupted: "Their squad or family would see an old position while the traveller is on the road, which defeats the safety purpose – it has to keep going when the screen is off or another app is open."

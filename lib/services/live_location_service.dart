@@ -110,12 +110,12 @@ class MyShare {
 ///
 /// Shared from a trip's chat with the squad, with emergency contacts
 /// through a private link (with Safe Mode on), or both, until the end
-/// of the trip's last day or until it's stopped. On Android it carries
-/// on in the background and with the screen off, with a notification
-/// saying so (swiped away, it pauses until the app opens again); on
-/// the website, while the page is open. Only the latest position is
-/// kept, and it is deleted when sharing stops. Sending a pin once is
-/// still there too (SquadService.shareLocation).
+/// of the trip's last day or until it's stopped. Positions go while
+/// Batasari is open - on a phone and on the website (sharing in the
+/// background, with a notification, waits for the next update and its
+/// Play declaration). Only the latest position is kept, and it is
+/// deleted when sharing stops. Sending a pin once is still there too
+/// (SquadService.shareLocation).
 ///
 /// Only the device that started a share sends positions: the phone on
 /// the trip, not a laptop left open at home. The app on a phone picks
@@ -509,21 +509,13 @@ class LiveLocationService {
   static LocationSettings _settings() {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       // A fix every minute, moving or not: "updated 1 min ago" tells
-      // family the phone is fine; an old time tells them it isn't.
+      // family the phone is fine; an old time tells them it isn't. No
+      // foreground notification: the app has no foreground-service
+      // permission until the next update (AndroidManifest.xml).
       return AndroidSettings(
         accuracy: LocationAccuracy.high,
         distanceFilter: 0,
         intervalDuration: const Duration(minutes: 1),
-        // Carries on in the background and says so; the wake lock keeps
-        // a sleeping phone sending (WAKE_LOCK is in the merged manifest).
-        foregroundNotificationConfig: const ForegroundNotificationConfig(
-          notificationTitle: "Sharing your live location",
-          notificationText:
-              "Until your trip ends. Open Batasari to stop sharing.",
-          notificationChannelName: "Live location",
-          setOngoing: true,
-          enableWakeLock: true,
-        ),
       );
     }
 
