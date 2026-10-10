@@ -4,7 +4,8 @@ import '../services/launch_service.dart';
 import '../theme/app_theme.dart';
 
 /// "Terms · Privacy · Refunds · Contact" - links to the policy pages
-/// served next to the web app (web/terms.html and the rest).
+/// on batasariapp.com (LaunchService.policy). The web app's old copies
+/// of them now forward there (web/vercel.json).
 ///
 /// A payment provider checks that these are reachable from wherever
 /// people pay, and people deciding whether to pay should be able to
