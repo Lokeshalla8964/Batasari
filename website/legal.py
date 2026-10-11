@@ -147,7 +147,10 @@ PRIVACY = [
     ("Location",
      "With your permission, Batasari uses your location to show places near "
      "you, and shares it with a squad only when you choose to share it in "
-     "that squad's chat. A secret place you share shows where that place "
+     "that squad's chat. For Near you in Connect, the app works out on your "
+     "phone only the name of the city you're in and sends just that name; "
+     "it counts for 3 days. Nobody is ever shown your exact location or how "
+     "far away you are. A secret place you share shows where that place "
      "is; others see it two hours after you share it, so nobody can tell "
      "you are there at that moment."),
 
@@ -159,8 +162,11 @@ PRIVACY = [
      "you by name or by the Batasari ID on your profile, and see only your "
      "name, photo, home city and whether you are verified. Once you are "
      "verified, Connect also shows you to travellers going your way: your "
-     "name, photo, age, home city, where you're going next if you add it, "
-     "and whether you're online now. Turn off “Let others find me” in "
+     "name, photo, age, home city, where you're going next and where "
+     "you're starting from if you add them, and whether you're online now. "
+     "Near you shows verified travellers in the same city: your home city, "
+     "or the city you're in now if you allow location (others see that "
+     "city only when it's their city too). Turn off “Let others find me” in "
      "Privacy & Security and you're not shown in Connect or found by name "
      "(your Batasari ID still finds you). The face check finds your face "
      "and a blink on your own device; only the selfie you upload is sent. "
