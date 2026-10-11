@@ -12,12 +12,12 @@
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
-    "@anthropic-ai/sdk": "^0.120.0",
-    "@supabase/supabase-js": "^2.112.4",
+    "@anthropic-ai/sdk": "^0.132.1",
+    "@supabase/supabase-js": "^2.117.3",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "razorpay": "^2.9.8",
-    "zod": "^4.4.3"
+    "zod": "^4.6.5"
   }
 }
