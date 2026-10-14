@@ -694,10 +694,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   menuTile(Icons.people, "Emergency Contacts"),
 
-                  const Divider(height: 1),
-
-                  menuTile(Icons.people_alt_outlined, "Saved Travellers"),
-
+                  // "Saved Travellers" is hidden (Lokesh's list, item 7):
+                  // it's for booking transport, which the app doesn't do
+                  // yet. Its screen and the "Saved Travellers" case below
+                  // stay, ready for when it does.
                   const Divider(height: 1),
 
                   menuTile(Icons.lock, "Privacy & Security"),
