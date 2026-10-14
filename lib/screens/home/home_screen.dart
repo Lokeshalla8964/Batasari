@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../routing/app_routes.dart';
 import 'home_page.dart';
@@ -15,6 +17,7 @@ import '../../theme/app_theme.dart';
 import '../../services/update_notifier.dart';
 import '../auth/user_details_screen.dart';
 import '../../services/premium_link.dart';
+import '../../widgets/request_popup.dart';
 
 class HomeScreen extends StatefulWidget {
   /// True only when this screen was just reached via a fresh
@@ -33,7 +36,7 @@ class HomeScreen extends StatefulWidget {
   State<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   late int _selectedIndex = widget.initialTab;
 
   /// Tabs opened so far. Each is built the first time it's opened and
@@ -41,6 +44,30 @@ class _HomeScreenState extends State<HomeScreen> {
   /// tab switch built the page again from nothing and loaded everything
   /// again - testers took that for the app restarting.
   late final Set<int> _opened = {widget.initialTab};
+
+  /// Looks every minute, while the app is open, for requests to float
+  /// up as a card (see RequestPopup).
+  Timer? _requestsTimer;
+
+  /// A waiting request to connect or to join a trip floats up as a card
+  /// over Home, Explore, Connect and Chat - never over another page, a
+  /// dialog, or Create, where someone is filling a form.
+  void _checkRequests() {
+    if (!mounted || !AuthService.isSignedIn || _selectedIndex == 3) return;
+    RequestPopup.check(context);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkRequests();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _requestsTimer?.cancel();
+    super.dispose();
+  }
 
   /// Shows tab [index], and quietly refreshes Home when coming back to
   /// it (a trip posted from Create belongs on This weekend).
@@ -78,6 +105,18 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     } else if (AuthService.isSignedIn) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _ensureName());
+    }
+
+    WidgetsBinding.instance.addObserver(this);
+
+    // A moment after opening, once any sign-up step is on screen (the
+    // card waits for it), then every minute.
+    if (AuthService.isSignedIn) {
+      Future.delayed(const Duration(seconds: 3), _checkRequests);
+      _requestsTimer = Timer.periodic(
+        const Duration(minutes: 1),
+        (_) => _checkRequests(),
+      );
     }
   }
 
@@ -176,6 +215,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _select(int index) {
     setState(() => _show(index));
+    _checkRequests();
 
     // Keeps the address bar honest about which tab is open, so a
     // copied URL opens where the person was.
