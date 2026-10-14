@@ -2648,3 +2648,73 @@ grant execute on function public.staff_sign_agreement(text, text[]) to authentic
 -- Whether someone signed is for the database and the backend only.
 revoke execute on function public.staff_signed(uuid) from public, anon, authenticated;
 grant execute on function public.staff_signed(uuid) to service_role;
+
+-- ---- The portal's lists, with names (items 14 and 15) -----------------
+-- Travellers' profiles are private to them (RLS), so a staff list that
+-- needs a name or a profile photo comes from one of these, each limited
+-- to the caller's job. (Reading profiles straight from the portal
+-- returned nothing, so the Verifications tab couldn't show the profile
+-- photo to compare with.)
+create or replace function public.staff_verification_queue()
+returns table (id uuid, user_id uuid, full_name text, profile_image_url text,
+               gender text, code text, checks jsonb, has_side boolean, created_at timestamptz)
+language sql stable security definer set search_path to '' as $$
+  select r.id, r.user_id, p.full_name, p.profile_image_url,
+         coalesce(r.gender, public.gender_of(r.user_id)), r.code, r.checks,
+         r.side_path is not null, r.created_at
+  from public.verification_requests r
+  left join public.profiles p on p.id = r.user_id
+  where r.status = 'pending'
+    and public.staff_can_verify(coalesce(r.gender, public.gender_of(r.user_id)))
+  order by r.created_at
+  limit 100;
+$$;
+
+create or replace function public.staff_photo_checks()
+returns table (id uuid, user_id uuid, full_name text, photo_url text, created_at timestamptz)
+language sql stable security definer set search_path to '' as $$
+  select c.id, c.user_id, p.full_name, c.photo_url, c.created_at
+  from public.profile_photo_checks c
+  left join public.profiles p on p.id = c.user_id
+  where c.status = 'pending'
+    and public.staff_can_verify(public.gender_of(c.user_id))
+  order by c.created_at
+  limit 100;
+$$;
+
+create or replace function public.staff_safety_notes(p_limit integer default 100)
+returns table (id uuid, user_id uuid, full_name text, kind text, detail text, status text,
+               handled_by uuid, handled_at timestamptz, staff_note text, created_at timestamptz)
+language sql stable security definer set search_path to '' as $$
+  select n.id, n.user_id, p.full_name, n.kind, n.detail, n.status,
+         n.handled_by, n.handled_at, n.staff_note, n.created_at
+  from public.safety_notes n
+  left join public.profiles p on p.id = n.user_id
+  where public.staff_can('safety')
+  order by (n.status = 'new') desc, n.created_at desc
+  limit least(greatest(coalesce(p_limit, 100), 1), 300);
+$$;
+
+-- Admins see everyone's; staff their own.
+create or replace function public.staff_activity_feed(p_limit integer default 200)
+returns table (id bigint, staff_email text, action text, target_user uuid, target_name text,
+               target_id text, detail text, created_at timestamptz)
+language sql stable security definer set search_path to '' as $$
+  select a.id, su.email, a.action, a.target_user, tp.full_name, a.target_id, a.detail, a.created_at
+  from public.staff_activity a
+  left join auth.users su on su.id = a.staff_id
+  left join public.profiles tp on tp.id = a.target_user
+  where public.admin_session()
+     or (a.staff_id = (select auth.uid()) and public.is_staff())
+  order by a.created_at desc
+  limit least(greatest(coalesce(p_limit, 200), 1), 500);
+$$;
+
+revoke execute on function public.staff_verification_queue() from public, anon;
+grant execute on function public.staff_verification_queue() to authenticated;
+revoke execute on function public.staff_photo_checks() from public, anon;
+grant execute on function public.staff_photo_checks() to authenticated;
+revoke execute on function public.staff_safety_notes(integer) from public, anon;
+grant execute on function public.staff_safety_notes(integer) to authenticated;
+revoke execute on function public.staff_activity_feed(integer) from public, anon;
+grant execute on function public.staff_activity_feed(integer) to authenticated;
