@@ -99,12 +99,58 @@
     color:var(--muted); font-size:12px; background:#F8FAFC; }
   .vphoto figcaption { font-size:11.5px; color:var(--muted); margin-top:4px; }
   .vgender { display:flex; align-items:center; gap:8px; margin-top:12px; font-size:13px; font-weight:600; }
-  .vgender select { font:inherit; padding:6px 8px; border-radius:8px; }
+  .vgender select { font:inherit; padding:6px 8px; border-radius:8px; width:auto; min-width:160px; }
   dialog { border:none; border-radius:18px; padding:20px; width:min(520px, calc(100vw - 32px));
     box-shadow:0 20px 60px rgba(0,0,0,.25); }
   dialog::backdrop { background:rgba(15,23,42,.45); }
   dialog h2 { margin:0 0 4px; font-size:18px; }
   .pre { white-space:pre-wrap; font-size:13px; margin-top:8px; color:var(--ink); }
+
+  /* Tab dots with counts (item 14a): red urgent, orange waiting, grey new info. */
+  .tab { display:inline-flex; align-items:center; gap:6px; }
+  .count { min-width:19px; height:19px; padding:0 6px; border-radius:10px; font-size:11px;
+    font-weight:800; display:inline-flex; align-items:center; justify-content:center; color:#fff; }
+  .count.red { background:#DC2626; } .count.orange { background:#EA8A0C; }
+  .count.grey { background:#94A3B8; }
+  .tab.on .count.grey { background:#475569; }
+
+  /* Dashboard. */
+  .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; }
+  .stat { background:#fff; border:1px solid var(--line); border-radius:16px; padding:14px;
+    cursor:pointer; text-align:left; height:auto; display:block; width:100%; }
+  .stat:hover { border-color:#C7D2FE; background:#fff; }
+  .stat .n { font-size:26px; font-weight:800; letter-spacing:-0.5px; }
+  .stat .l { font-size:12.5px; color:var(--muted); margin-top:2px; font-weight:600; }
+  .stat.red .n { color:#DC2626; } .stat.orange .n { color:#C2410C; }
+  .stat.plain { cursor:default; }
+  .section-title { font-size:13px; font-weight:800; letter-spacing:.3px; text-transform:uppercase;
+    color:var(--muted); margin:18px 0 8px; }
+
+  /* The verification checklist (item 14b). */
+  .checklist { border:1px solid var(--line); border-radius:14px; padding:12px 14px; margin-top:12px; }
+  .checklist label { display:flex; gap:10px; align-items:flex-start; font-size:13.5px; padding:5px 0;
+    font-weight:600; cursor:pointer; }
+  .checklist input { width:auto; margin-top:2px; }
+  .flag { font-size:12px; font-weight:700; border-radius:8px; padding:3px 8px; display:inline-block; margin:2px 4px 2px 0; }
+  .flag.ok { color:#166534; background:#ECFDF5; } .flag.warn { color:#B45309; background:#FEF3C7; }
+  .flag.bad { color:#B91C1C; background:#FEE2E2; }
+
+  /* The staff agreement (item 15B). */
+  .agreement { max-width:620px; margin:30px auto; }
+  .rule { display:flex; gap:12px; align-items:flex-start; padding:11px 0; border-bottom:1px solid var(--line);
+    font-size:14px; line-height:1.5; cursor:pointer; }
+  .rule input { width:auto; margin-top:4px; }
+
+  /* Phones: tabs scroll sideways instead of stacking up the screen. */
+  @media (max-width: 640px) {
+    .wrap { padding:14px 12px 50px; }
+    .tabs { flex-wrap:nowrap; overflow-x:auto; padding-bottom:6px; -webkit-overflow-scrolling:touch; }
+    .tab { flex-shrink:0; }
+    .headrow { flex-wrap:wrap; }
+    .who { display:none; }
+    .vphoto { width:calc(50% - 6px); }
+    .rowline { flex-wrap:wrap; }
+  }
 </style>
 </head>
 <body>
@@ -198,6 +244,27 @@
     </div>
   </div>
 
+  <!-- The staff agreement (item 15B): every rule ticked and the full name
+       typed, before anything else. The database enforces it too: no staff
+       powers until it's signed (is_staff, supabase v11). -->
+  <div id="view-agreement" class="agreement hide">
+    <div class="card">
+      <h1 class="h-sub" style="font-size:22px;margin:0 0 6px">Staff agreement</h1>
+      <p class="small muted" style="line-height:1.55;margin:0 0 10px">
+        Batasari's travellers trust us with their photos, chats and safety.
+        Before you can see anything here, read each rule and tick it.
+        Then type your full name to sign. It's saved with today's date and
+        time.</p>
+      <div id="rules"></div>
+      <div class="lab" style="margin-top:16px">Your full name, as your signature</div>
+      <input id="sign-name" maxlength="80" autocomplete="name" placeholder="Full name">
+      <div class="small muted mt-6" id="sign-when"></div>
+      <button class="primary w-full mt-10" id="sign-go" disabled>Sign and continue</button>
+      <div class="err" id="sign-err"></div>
+      <button id="sign-out" class="w-full mt-8">Sign out</button>
+    </div>
+  </div>
+
   <div id="view-list" class="hide">
     <div class="tabs" id="tabs"></div>
     <div class="row mb-10">
@@ -205,7 +272,7 @@
       <button id="report-problem" title="Something broken in the app, website or payments? Tell the admin.">Report a problem</button>
       <div class="small" id="auto-msg"></div>
     </div>
-    <div class="row mb-12">
+    <div class="row mb-12" id="ticket-search-row">
       <input id="search" type="search" placeholder="Search subject or message…"
              aria-label="Search tickets" class="grow-1">
       <button id="refresh" title="Reload the list">Refresh</button>
@@ -326,12 +393,36 @@ const SUPABASE_KEY = "sb_publishable_d4IDrICpKPFSHUz0MaUnZg_jRrrPUht";
 
 const db = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
-const views = ["boot","view-signin","view-denied","view-mfa","view-list","view-ticket"];
+const views = ["boot","view-signin","view-denied","view-mfa","view-agreement","view-list","view-ticket"];
 function show(id){ views.forEach(v => $(v).classList.toggle("hide", v !== id)); }
 
-let email = "", filter = "mine", tickets = [], current = null;
+let email = "", filter = "dashboard", tickets = [], current = null;
 let pageSize = 50, watchTimer = null, lastSeenCount = null;
 let me = null, staff = [], myRole = null;
+
+// What the caller's job lets them see (staff_counts, by role), for the
+// dashboard and the dots on the tabs.
+let counts = {};
+
+/// What each job on the team does - the same list as the database's
+/// staff_can() and the backend's staffCan(). Fixed work: everyone always
+/// does the same job; an admin does everything.
+const JOBS = {
+  admin:    { label: "Admin",    does: "Everything, and the team" },
+  support:  { label: "Support",  does: "Tickets, website messages, feedback, partners" },
+  safety:   { label: "Safety",   does: "Safety reports, people and suspensions, reported chats" },
+  verifier: { label: "Verifier", does: "Verification photos and profile photo checks" },
+};
+const AREAS = {
+  support:  ["tickets", "customers", "website", "feedback", "partners"],
+  safety:   ["safety", "users", "customers", "moderation", "tickets-safety"],
+  verifier: ["verify"],
+};
+function can(area){
+  return myRole === "admin" || (AREAS[myRole] ?? []).includes(area);
+}
+/// Ticket lists: support works them, and Safety its Safety reports.
+function worksTickets(){ return can("tickets") || can("safety"); }
 
 const STATUSES = {
   open:        ["Open",        "#DC2626", "#FEE2E2"],
@@ -472,12 +563,43 @@ async function start(){
     return;
   }
 
-  myRole = role.role;
+  // Then the staff agreement, signed for the current rules. Until it
+  // is, the database gives this account no staff powers at all.
+  const { data: status, error: statusErr } = await db.rpc("my_staff_status");
+
+  if (statusErr || !status) {
+    $("denied-who").textContent = "Signed in as " + me.email +
+      " — the check failed: " + (statusErr?.message ?? "not on the team");
+    show("view-denied");
+    return;
+  }
+
+  if (!status.signed) {
+    showAgreement(status);
+    return;
+  }
+
+  myRole = status.role;
 
   $("avail-wrap").classList.remove("hide");
   $("avail").checked = role.available;
 
-  const { data: team, error: teamErr } = await db.from("staff_directory").select("*");
+  await loadStaffList();
+
+  // Each job lands on its own work; the dashboard has all of it.
+  if (!tabOptions().some(([k]) => k === filter)) filter = "dashboard";
+
+  drawTabs();
+  await load();
+
+  // Only after the role and MFA checks have passed - a signed-out or
+  // unauthorised session must not sit here polling.
+  startWatching();
+}
+
+/// The team, for names, the assignee list and the Team tab.
+async function loadStaffList(){
+  const { data: team, error: teamErr } = await db.rpc("staff_team");
 
   if (teamErr) {
     // Silently empty staff made the assignee dropdown look empty rather
@@ -486,13 +608,95 @@ async function start(){
   }
 
   staff = team ?? [];
+}
 
-  drawTabs();
-  await load();
+// ============================================================
+// THE STAFF AGREEMENT (item 15B)
+// ============================================================
 
-  // Only after the role and MFA checks have passed - a signed-out or
-  // unauthorised session must not sit here polling.
-  startWatching();
+// The words of each rule. The database decides which rules must be
+// ticked (staff_agreement_rules, by id); a new rule there needs its
+// words here, or the page says it's out of date. Drafted for Lokesh to
+// approve - a lawyer should check it.
+const STAFF_RULES = {
+  "secret":
+    "I keep everything I see here secret - travellers' names, photos, " +
+    "messages, phone numbers and anything else - and never share it with " +
+    "anyone outside the Batasari team, during or after my work.",
+  "no-copies":
+    "I never take screenshots, photos or copies of anything in this " +
+    "portal, and never save travellers' details on my phone or computer.",
+  "need-to-know":
+    "I look only at what my work needs. I never look up people I know, or " +
+    "anyone out of curiosity. I know every look is recorded.",
+  "official-channels":
+    "I contact travellers only through Batasari - replies in this portal, " +
+    "or support@batasariapp.com - never from my own phone, WhatsApp or " +
+    "social media.",
+  "women-photos":
+    "I treat verification photos, women's above all, with extra care, and " +
+    "never show them to anyone.",
+  "law":
+    "I understand that misusing travellers' data can be reported to the " +
+    "police and can lead to legal action, including under the Information " +
+    "Technology Act, 2000.",
+  "report-misuse":
+    "If I see a leak, a mistake or misuse by anyone, I tell the admin at once.",
+};
+
+function showAgreement(status){
+  const ids = Array.isArray(status.rules) ? status.rules : [];
+  const missing = ids.filter((id) => !STAFF_RULES[id]);
+
+  if (!ids.length || missing.length) {
+    $("rules").innerHTML =
+      '<div class="err">This page is out of date. Reload it to see the latest rules.</div>';
+    $("sign-go").disabled = true;
+    show("view-agreement");
+    return;
+  }
+
+  $("rules").innerHTML = ids.map((id, i) => `<label class="rule">
+      <input type="checkbox" data-rule="${esc(id)}">
+      <span><b>${i + 1}.</b> ${esc(STAFF_RULES[id])}</span>
+    </label>`).join("");
+
+  const ticked = () => [...$("rules").querySelectorAll("input[data-rule]")]
+    .filter((b) => b.checked).map((b) => b.dataset.rule);
+
+  const update = () => {
+    const name = $("sign-name").value.trim();
+    $("sign-go").disabled = ticked().length !== ids.length || name.length < 3;
+    $("sign-when").textContent = name.length >= 3
+      ? "Signed by " + name + " on " + new Date().toLocaleString("en-IN", {
+          dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Kolkata" }) + " (India time)."
+      : "";
+  };
+
+  $("rules").onchange = update;
+  $("sign-name").oninput = update;
+  update();
+
+  $("sign-go").onclick = async () => {
+    $("sign-err").textContent = "";
+    $("sign-go").disabled = true;
+
+    const { error } = await db.rpc("staff_sign_agreement", {
+      p_full_name: $("sign-name").value.trim(),
+      p_accepted: ticked(),
+    });
+
+    if (error) {
+      $("sign-err").textContent = error.message;
+      $("sign-go").disabled = false;
+      return;
+    }
+
+    await start();
+  };
+
+  $("sign-out").onclick = signOut;
+  show("view-agreement");
 }
 
 // ============================================================
@@ -672,25 +876,55 @@ $("avail").onchange = async (e) => {
 // LIST
 // ============================================================
 
-function drawTabs(){
-  const options = [
-    ["mine", "My tickets"],
-    ["unassigned", "Unassigned"],
-    ["open", "Open"],
-    ["in_progress", "In progress"],
-    ["resolved", "Resolved"],
-    ["all", "All"],
-    ["overdue", "Overdue"],
-    ["users", "Users"],
+/// The tabs this job uses (fixed work), in the order work arrives.
+function tabOptions(){
+  return [
+    ["dashboard", "Dashboard"],
+    ...(worksTickets() ? [
+      ["mine", "My tickets"],
+      ["unassigned", "Unassigned"],
+      ["open", "Open"],
+      ["in_progress", "In progress"],
+      ["resolved", "Resolved"],
+      ["all", "All"],
+      ["overdue", "Overdue"],
+    ] : []),
+    ...(can("safety") ? [["safety", "Safety"]] : []),
+    ...(can("verify") ? [["verify", "Verifications"]] : []),
+    ...(can("users") ? [["users", "Users"]] : []),
+    ...(can("website") ? [["website", "Website messages"]] : []),
+    ...(can("feedback") ? [["feedback", "Feedback"]] : []),
+    ...(can("partners") ? [["partners", "Partners"]] : []),
     ["team", "Team"],
-    ["partners", "Partners"],
-    ["verify", "Verifications"],
-    ["website", "Website messages"],
-    ["feedback", "Feedback"],
+    ["activity", "Activity"],
     ...(myRole === "admin" ? [["problems", "Problems"]] : []),
   ];
-  $("tabs").innerHTML = options.map(([k,l]) =>
-    `<button class="tab ${k===filter?"on":""}" data-f="${k}">${l}</button>`).join("");
+}
+
+/// The dot on a tab: how many are waiting there, and how urgent -
+/// red for safety and overdue, orange for work waiting, grey for new
+/// things to read (item 14a).
+function dotFor(tab){
+  const n = (k) => Number(counts[k] ?? 0);
+  const dots = {
+    mine: [n("tickets_mine"), "orange"],
+    unassigned: [n("tickets_unassigned"), "orange"],
+    open: [n("tickets_open"), "orange"],
+    overdue: [n("tickets_overdue"), "red"],
+    safety: [n("safety_reports") + n("safety_notes"), "red"],
+    verify: [n("verify_waiting") + n("photo_checks"), "orange"],
+    website: [n("website_new"), "grey"],
+    feedback: [n("feedback_new"), "grey"],
+    partners: [n("partners_waiting"), "orange"],
+    problems: [n("problems_new"), "red"],
+  };
+  const [count, colour] = dots[tab] ?? [0, "grey"];
+  return count > 0 ? `<span class="count ${colour}">${count > 99 ? "99+" : count}</span>` : "";
+}
+
+function drawTabs(){
+  $("tabs").innerHTML = tabOptions().map(([k,l]) =>
+    `<button class="tab ${k===filter?"on":""}" data-f="${k}">${l}${dotFor(k)}</button>`).join("");
   [...$("tabs").children].forEach(b => {
     b.onclick = () => { filter = b.dataset.f; drawTabs(); load(); };
   });
@@ -705,7 +939,7 @@ async function loadTeam(){
   show("view-list");
   $("list").innerHTML = '<div class="empty">Loading…</div>';
 
-  const { data: team, error } = await db.from("staff_directory").select("*");
+  const { data: team, error } = await db.rpc("staff_team");
 
   if (error) {
     $("list").innerHTML =
@@ -716,7 +950,8 @@ async function loadTeam(){
   staff = team ?? [];
 
   // One query for every live ticket, counted per assignee in the
-  // browser - cheaper than a count query per staff member.
+  // browser - cheaper than a count query per staff member. Each job
+  // sees only its own tickets, so these are the tickets you can see.
   const { data: live, error: liveErr } = await db.from("support_tickets")
     .select("assigned_to,status").in("status", ["open","in_progress"]);
 
@@ -758,17 +993,32 @@ async function loadTeam(){
 
   const addForm = isAdmin ? `<div class="card mb-12">
       <div class="bold">Add a staff member</div>
-      <div class="small muted mb-10">They sign in here with the same email they use in the Batasari app.</div>
+      <div class="small muted mb-10">They sign in here with the same email they use in the Batasari app,
+        set up an authenticator app, and sign the staff agreement before they see anything.
+        Each person does one job.</div>
       <div class="row">
         <input id="add-email" type="email" placeholder="their@email.com" class="grow-1" style="width:auto;min-width:200px">
         <select id="add-role" style="width:auto">
-          <option value="support">Support</option>
+          ${Object.entries(JOBS).filter(([k]) => k !== "admin")
+            .map(([k, j]) => `<option value="${k}">${j.label}</option>`).join("")}
           <option value="admin">Admin</option>
         </select>
         <button id="add-staff" class="primary">Add</button>
       </div>
+      <div class="small muted mt-8">${Object.entries(JOBS)
+        .map(([, j]) => `<b>${j.label}:</b> ${esc(j.does)}`).join(" · ")}</div>
       <div class="small" id="add-msg" style="margin-top:8px"></div>
     </div>` : "";
+
+  // Women's verification photos go only to women (a teammate confirmed
+  // their gender); until one of them can, the admin checks them.
+  const womenCheckers = staff.filter((s) =>
+    (s.role === "verifier" || s.role === "admin") && s.confirmed_gender === "woman" && s.signed_at);
+  const womenNote = `<div class="card mb-12 small">${womenCheckers.length
+    ? "Women's verification photos are checked by: <b>" +
+        womenCheckers.map((s) => esc(s.full_name || s.email)).join(", ") + "</b>."
+    : "No woman on the team can check women's verification photos yet, so the admin checks them. " +
+      "Add a woman as a verifier (her gender must be confirmed by her own Get Verified check)."}</div>`;
 
   const inviteList = invites.length ? `<div class="bold mb-8">Waiting to sign up</div>` +
     invites.map(i => `<div class="card mb-8">
@@ -782,7 +1032,7 @@ async function loadTeam(){
     </div>`).join("") + `<div class="bold mb-8" style="margin-top:14px">Team</div>` : "";
 
   $("list").innerHTML =
-    addForm + inviteList +
+    addForm + womenNote + inviteList +
     (unassigned > 0
       ? `<div class="card mb-10">
            <b>${unassigned}</b> ticket${unassigned === 1 ? "" : "s"}
@@ -794,13 +1044,18 @@ async function loadTeam(){
       const late = overdueBy[s.user_id] ?? 0;
       const mine = s.user_id === me.id;
 
+      const job = JOBS[s.role]?.label ?? s.role ?? "";
+
       return `<div class="card mb-8">
         <div class="rowline">
           <div class="grow-1">
-            <div><b>${esc(s.email ?? "")}</b>${
+            <div><b>${esc(s.full_name || s.email || "")}</b>${
               mine ? ' <span class="small">(you)</span>' : ""}</div>
-            <div class="small">${esc(s.role ?? "")} ·
+            <div class="small">${esc(s.email ?? "")} · ${esc(job)} ·
               ${s.available ? "on shift" : "off shift"}</div>
+            <div class="small ${s.signed_at ? "muted" : "danger"}">${s.signed_at
+              ? "Signed the staff agreement " + new Date(s.signed_at).toLocaleDateString("en-IN", { dateStyle: "medium" })
+              : "Hasn't signed the staff agreement yet - sees nothing until they do"}</div>
           </div>
           <div class="right">
             <div><b>${open}</b> <span class="small">live</span></div>
@@ -808,10 +1063,16 @@ async function loadTeam(){
               ? `<div class="small danger">${late} overdue</div>`
               : ""}
           </div>
-          ${isAdmin && !mine
-            ? `<button class="small danger" data-remove="${s.user_id}" data-email="${esc(s.email ?? "")}">Remove</button>`
-            : ""}
         </div>
+        ${isAdmin && !mine
+          ? `<div class="row mt-8">
+               <select data-job="${s.user_id}" data-email="${esc(s.email ?? "")}" style="width:auto">
+                 ${Object.entries(JOBS).map(([k, j]) =>
+                   `<option value="${k}"${k === s.role ? " selected" : ""}>${j.label}</option>`).join("")}
+               </select>
+               <button class="small danger" data-remove="${s.user_id}" data-email="${esc(s.email ?? "")}">Remove</button>
+             </div>`
+          : ""}
       </div>`;
     }).join("");
 
@@ -850,13 +1111,29 @@ async function loadTeam(){
     loadTeam();
   };
 
+  // Fixed work: a job changes only when an admin moves them.
+  [...$("list").querySelectorAll("select[data-job]")].forEach(sel => {
+    const was = sel.value;
+    sel.onchange = async () => {
+      const label = JOBS[sel.value]?.label ?? sel.value;
+      if (!confirm("Move " + sel.dataset.email + " to " + label + "? From now on they see only that job's work.")) {
+        sel.value = was;
+        return;
+      }
+      const { error: jobErr } = await db.rpc("admin_add_staff",
+        { p_email: sel.dataset.email, p_role: sel.value });
+      if (jobErr) { alert("Could not change their job: " + jobErr.message); sel.value = was; return; }
+      await loadStaffList();
+      loadTeam();
+    };
+  });
+
   [...$("list").querySelectorAll("button[data-remove]")].forEach(b => {
     b.onclick = async () => {
       if (!confirm("Remove " + b.dataset.email + " from the team? They lose access to this portal at once, and their open tickets go to whoever is on shift.")) return;
       const { error: rmErr } = await db.rpc("admin_remove_staff", { p_user_id: b.dataset.remove });
       if (rmErr) { alert("Could not remove: " + rmErr.message); return; }
-      const { data: team } = await db.from("staff_directory").select("*");
-      staff = team ?? [];
+      await loadStaffList();
       loadTeam();
     };
   });
@@ -867,6 +1144,240 @@ async function loadTeam(){
       if (cErr) { alert("Could not cancel: " + cErr.message); return; }
       loadTeam();
     };
+  });
+}
+
+// ============================================================
+// DASHBOARD (item 14.3)
+// ============================================================
+
+/// Everything waiting for this job at a glance; a tap opens the tab.
+/// Admins also see how Batasari is doing.
+async function loadDashboard(){
+  show("view-list");
+  $("list").innerHTML = '<div class="empty">Loading…</div>';
+
+  const { data, error } = await db.rpc("staff_counts");
+
+  if (error || !data) {
+    $("list").innerHTML = `<div class="empty">Could not load: ${esc(error?.message ?? "no access")}</div>`;
+    return;
+  }
+
+  counts = data;
+  drawTabs();
+
+  const n = (k) => Number(data[k] ?? 0);
+  const stat = (tab, value, label, tone = "") =>
+    `<button class="stat ${value > 0 ? tone : ""}" data-go="${tab}">
+       <div class="n">${value}</div><div class="l">${esc(label)}</div></button>`;
+  const fact = (value, label) =>
+    `<div class="stat plain"><div class="n">${value}</div><div class="l">${esc(label)}</div></div>`;
+
+  const work = [];
+
+  if (worksTickets()) {
+    work.push(stat("mine", n("tickets_mine"), "My open tickets", "orange"));
+    work.push(stat("unassigned", n("tickets_unassigned"), "Waiting for someone", "orange"));
+    work.push(stat("overdue", n("tickets_overdue"), "Overdue", "red"));
+    work.push(stat("open", n("tickets_open"), "Open in all"));
+  }
+
+  if (can("safety")) {
+    work.push(stat("safety", n("safety_reports"), "Safety reports open", "red"));
+    work.push(stat("safety", n("safety_notes"), "New Safety notes", "red"));
+  }
+
+  if (can("verify")) {
+    work.push(stat("verify", n("verify_waiting"), "Photos to check", "orange"));
+    work.push(stat("verify", n("photo_checks"), "Profile photo checks", "orange"));
+  }
+
+  if (can("website")) work.push(stat("website", n("website_new"), "New website messages"));
+  if (can("feedback")) work.push(stat("feedback", n("feedback_new"), "New feedback"));
+  if (can("partners")) work.push(stat("partners", n("partners_waiting"), "Partner applications", "orange"));
+  if (myRole === "admin") work.push(stat("problems", n("problems_new"), "New problems", "red"));
+
+  const job = JOBS[myRole] ?? { label: myRole, does: "" };
+
+  let html = `<div class="card mb-12">
+      <div class="subject">Your job: ${esc(job.label)}</div>
+      <div class="meta">${esc(job.does)}</div>
+    </div>
+    <div class="section-title">Waiting</div>
+    <div class="grid">${work.join("")}</div>`;
+
+  if (can("verify") && n("verify_for_women") > 0) {
+    const w = n("verify_for_women");
+    html += `<div class="card mt-10 small">${w} women's ${w === 1 ? "request is" : "requests are"}
+      waiting for a woman verifier - women's photos are checked only by women.</div>`;
+  }
+
+  if (myRole === "admin") {
+    html += `<div class="section-title">Batasari at a glance</div>
+      <div class="grid">
+        ${fact(n("people_today"), "New people today")}
+        ${fact(n("people_week"), "New this week")}
+        ${fact(n("people_total"), "People in all")}
+        ${fact(n("verified_total"), "Verified")}
+        ${fact(n("trips_open"), "Trips open")}
+        ${fact(n("trips_week"), "Trips posted this week")}
+        ${fact(n("premium_now"), "Premium now")}
+      </div>`;
+  }
+
+  $("list").innerHTML = html;
+
+  $("list").querySelectorAll("[data-go]").forEach((b) => {
+    b.onclick = () => { filter = b.dataset.go; drawTabs(); load(); };
+  });
+}
+
+// ============================================================
+// SAFETY INBOX (item 14.1)
+// ============================================================
+
+const NOTE_KIND = {
+  dari_abuse: "Abusive words to Dari",
+  face_check_fails: "Face check failed 3 times",
+};
+
+/// Safety reports (tickets), Dari's and the face check's notes, and who
+/// tapped "I understand" on the note about travelling with women - all
+/// in one place for the Safety team.
+async function loadSafety(){
+  show("view-list");
+  $("list").innerHTML = '<div class="empty">Loading…</div>';
+
+  const [reportsQ, notesQ, acksQ] = await Promise.all([
+    db.from("support_tickets").select("*")
+      .in("category", ["Safety", "Emergency"])
+      .in("status", ["open", "in_progress"])
+      .order("created_at", { ascending: false }).limit(100),
+    db.rpc("staff_safety_notes", { p_limit: 100 }),
+    db.rpc("staff_conduct_acks", { p_limit: 30 }),
+  ]);
+
+  const failed = reportsQ.error ?? notesQ.error ?? acksQ.error;
+
+  if (failed) {
+    $("list").innerHTML = `<div class="empty">Could not load: ${esc(failed.message)}</div>`;
+    return;
+  }
+
+  // Kept so a report opens in the ticket view like any ticket.
+  tickets = reportsQ.data ?? [];
+  const notes = notesQ.data ?? [];
+  const acks = acksQ.data ?? [];
+
+  const reports = tickets.map((t) => `<div class="ticket urgent" data-ticket="${t.id}" role="button" tabindex="0">
+      <div class="dot" style="background:#DC2626"></div>
+      <div class="grow">
+        <div class="subject">${esc(t.subject)}</div>
+        <div class="meta">${when(t.created_at)} · ${esc(nameOf(t.assigned_to))}${
+          t.respond_by && new Date(t.respond_by) < new Date() ? ' · <span class="danger">overdue</span>' : ""}</div>
+      </div>
+    </div>`).join("") || '<div class="card small muted">No open Safety reports.</div>';
+
+  const noteCards = notes.map((x) => `<div class="card mb-8" style="${x.status === "handled" ? "opacity:.6" : ""}">
+      <div class="rowline">
+        <div class="grow-1">
+          <div class="subject">${esc(NOTE_KIND[x.kind] ?? x.kind)} · ${esc(x.full_name || "No name set")}</div>
+          <div class="meta">${when(x.created_at)}${x.status === "handled"
+            ? " · handled " + when(x.handled_at) + " by " + esc(nameOf(x.handled_by)) : ""}</div>
+        </div>
+        <div class="right">${x.status === "handled"
+          ? '<span class="pill" style="color:#166534;background:#ECFDF5">Handled</span>'
+          : '<span class="pill" style="color:#B91C1C;background:#FEE2E2">New</span>'}</div>
+      </div>
+      <div class="pre">${esc(x.detail)}</div>
+      ${x.staff_note ? `<div class="small mt-6"><b>Note:</b> ${esc(x.staff_note)}</div>` : ""}
+      <div class="pills mt-10">
+        <button class="small" data-person="${x.user_id}">Open their account</button>
+        ${x.status === "new" ? `<button class="small" data-handle="${x.id}">Mark handled</button>` : ""}
+      </div>
+    </div>`).join("") || '<div class="card small muted">No notes. Dari adds one when someone is abusive three times in a day, and the face check when it fails three times.</div>';
+
+  const ackRows = acks.map((a) => `<div class="small mt-6">${esc(a.full_name || "No name set")} ·
+      ${esc(a.group_name || "a squad")} · ${when(a.acked_at)}
+      <button class="quick" data-person="${a.user_id}">Open</button></div>`).join("") ||
+    '<div class="small muted">Nobody yet.</div>';
+
+  $("list").innerHTML = `
+    <div class="section-title">Safety reports</div>${reports}
+    <div class="section-title">Notes</div>${noteCards}
+    <div class="section-title">"I understand" on the note about travelling with women</div>
+    <div class="card">${ackRows}</div>`;
+
+  $("list").querySelectorAll("[data-ticket]").forEach((el) => {
+    const open = () => openTicket(el.dataset.ticket);
+    el.onclick = open;
+    el.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
+  });
+
+  $("list").querySelectorAll("[data-person]").forEach((b) => {
+    b.onclick = () => openUser(b.dataset.person);
+  });
+
+  $("list").querySelectorAll("[data-handle]").forEach((b) => {
+    b.onclick = async () => {
+      const note = prompt("What did you do? A note for the team (optional):", "");
+      if (note === null) return;
+      b.disabled = true;
+      const { data: done, error } = await db.from("safety_notes")
+        .update({ status: "handled", handled_by: me.id, handled_at: new Date().toISOString(),
+                  staff_note: note.trim().slice(0, 1000) || null })
+        .eq("id", b.dataset.handle).select("id");
+      if (error || !done?.length) {
+        alert("Could not update: " + (error?.message ?? "not saved"));
+        b.disabled = false;
+        return;
+      }
+      watchForNew();
+      loadSafety();
+    };
+  });
+}
+
+// ============================================================
+// ACTIVITY LOG (item 14.4)
+// ============================================================
+
+/// Who did what, and when. Admins see everyone; staff their own.
+async function loadActivity(){
+  show("view-list");
+  $("list").innerHTML = '<div class="empty">Loading…</div>';
+
+  const { data, error } = await db.rpc("staff_activity_feed", { p_limit: 300 });
+
+  if (error) {
+    $("list").innerHTML = `<div class="empty">Could not load: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  const rows = data ?? [];
+
+  if (!rows.length) {
+    $("list").innerHTML = '<div class="empty">Nothing yet.</div>';
+    return;
+  }
+
+  $("list").innerHTML = `<div class="card mb-12 small muted">${myRole === "admin"
+      ? "Everything the team did, newest first. Nobody can change or delete this list."
+      : "What you did, newest first. Admins see the whole team's."}</div>` +
+    rows.map((a) => `<div class="card mb-8">
+      <div class="rowline">
+        <div class="grow-1">
+          <div><b>${esc(a.action)}</b>${a.target_name ? " · " + esc(a.target_name) : ""}</div>
+          <div class="meta">${esc(a.staff_email ?? "the system")} · ${new Date(a.created_at).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}</div>
+          ${a.detail ? `<div class="small mt-6">${esc(a.detail)}</div>` : ""}
+        </div>
+        ${a.target_user && can("users") ? `<button class="small" data-person="${a.target_user}">Open</button>` : ""}
+      </div>
+    </div>`).join("");
+
+  $("list").querySelectorAll("[data-person]").forEach((b) => {
+    b.onclick = () => openUser(b.dataset.person);
   });
 }
 
@@ -1097,44 +1608,65 @@ async function setPartnerStatus(id, status){
 }
 
 // ============================================================
-// VERIFICATIONS
+// VERIFICATIONS (items 14 and 15)
 // ============================================================
 
 // The app's words since 8 Oct 2026 (the values stay woman / man).
 const GENDER_LABEL = { woman: "Female", man: "Male", unspecified: "Not stated" };
 
-const VERIFY_STATUS = {
-  pending:  ["Waiting",  "#B45309", "#FEF3C7"],
-  approved: ["Verified", "#166534", "#ECFDF5"],
-  rejected: ["Rejected", "#B91C1C", "#FEE2E2"],
-};
+/// What the verifier ticks before Approve works (item 14b) - checked by
+/// hand, every time. The keys are the backend's CHECKLIST.
+const VERIFY_CHECKS = [
+  ["face", "The face is clear in both photos, front and side."],
+  ["same", "Both photos are the same person - and the profile photo shows them, or no face at all."],
+  ["live", "A real, live person: not a photo of a photo, a screen, a mask or someone else."],
+  ["gender", "The gender below matches the person in the photos."],
+  ["adult", "They look 18 or older."],
+];
 
-/// Get verified: a live selfie from the app's face check - face in the
-/// circle, then a blink (which a photo held up to the camera can't do),
-/// and the photo takes itself. Older requests are a selfie holding the
-/// code the app showed them on paper. howTaken() says which.
-///
-/// The check is side by side: is this the same face as the profile
-/// photo, and is it a live person. So both photos and how the selfie was
-/// taken are on the card, and nothing else is needed to decide.
-///
-/// Only requests waiting for a decision are listed. Approving or
-/// rejecting goes through the backend, which saves the decision (and
-/// who made it) and deletes the selfie: nobody's face is kept once it
-/// has been checked. Opening the tab also clears photos left from
-/// earlier decisions.
-/// How the selfie was taken, from the request's code. FACE-1234: the
-/// face check saw a blink. SNAP-1234: the traveller took the photo
-/// without one (look harder - a photo of a photo, or of a screen?).
-/// BTS-1234: the older way, the code written on paper.
-function howTaken(code){
-  const c = String(code || "");
-  if (c.startsWith("FACE-")) return "Taken live with the face check - <b>blink seen</b>.";
-  if (c.startsWith("SNAP-")) {
-    return '<span class="danger">Taken with the face check <b>without a blink</b> - ' +
-      "make sure it's a live person, not a photo of a photo or of a screen.</span>";
+/// What the face check saw on the phone (request.checks), as flags. The
+/// phone can be fooled, so these are hints for the verifier - never a
+/// reason to skip looking.
+function checkFlags(r){
+  const c = r.checks ?? {};
+  const code = String(r.code ?? "");
+  const flag = (tone, text) => `<span class="flag ${tone}">${text}</span>`;
+  const out = [];
+
+  if (r.checks) {
+    out.push(c.blink ? flag("ok", "Blink seen") : flag("warn", "No blink seen"));
+    out.push(c.turn ? flag("ok", "Turned " + esc(c.turn) + " when asked") : flag("warn", "Head turn not seen"));
+    out.push(c.depth === false ? flag("bad", "Looked flat - photo or screen?") : c.depth ? flag("ok", "3D face") : "");
+  } else if (code.startsWith("FACE-")) {
+    out.push(flag("ok", "Blink seen (older app: front photo only)"));
+  } else if (code.startsWith("SNAP-")) {
+    out.push(flag("warn", "No blink seen (older app) - make sure it's a live person"));
+  } else {
+    out.push(flag("warn", "Older request: code " + esc(code) + " written on paper"));
   }
-  return `Code on the paper should read <b>${esc(c)}</b>`;
+
+  return out.join("");
+}
+
+/// A photo on a card: a public profile photo, a two-minute link, or a
+/// gap saying why there's none.
+function photoBox(url, label){
+  const safe = /^https:\/\//i.test(String(url ?? "")) ? url : null;
+  return `<figure class="vphoto">
+    ${safe
+      ? `<a href="${esc(safe)}" target="_blank" rel="noopener noreferrer"><img src="${esc(safe)}" alt="${esc(label)}"></a>`
+      : `<div class="vnone">${esc(label)}: none</div>`}
+    <figcaption>${esc(label)}</figcaption>
+  </figure>`;
+}
+
+/// Asks the backend for two-minute links to the verification photos.
+/// Every look is logged there; the photos aren't kept in this page.
+async function photoLinks(path, body){
+  const j = await staffPost(path, body);
+  if (!j) return null;
+  if (!j.success) { alert(j.message ?? "Could not load the photos."); return null; }
+  return j;
 }
 
 async function loadVerifications(){
@@ -1144,112 +1676,164 @@ async function loadVerifications(){
   // Not awaited: the list does not depend on it.
   verificationCleanup();
 
-  const { data: rows, error } = await db.from("verification_requests")
-    .select("*")
-    .eq("status", "pending")
-    .order("created_at", { ascending: true })
-    .limit(100);
+  const [queueQ, checksQ] = await Promise.all([
+    db.rpc("staff_verification_queue"),
+    db.rpc("staff_photo_checks"),
+  ]);
 
-  if (error) {
+  if (queueQ.error || checksQ.error) {
     $("list").innerHTML =
-      `<div class="empty">Could not load requests: ${esc(error.message)}</div>`;
+      `<div class="empty">Could not load: ${esc((queueQ.error ?? checksQ.error).message)}</div>`;
     return;
   }
 
-  if (!rows || !rows.length) {
-    $("list").innerHTML =
-      '<div class="empty">No requests waiting. Approved and rejected requests ' +
-      'leave this list, and their photos are deleted.</div>';
-    return;
-  }
+  const rows = queueQ.data ?? [];
+  const photoChecks = checksQ.data ?? [];
+  const forWomen = Number(counts.verify_for_women ?? 0);
 
-  // Oldest at the top: they have waited longest.
+  const intro = `<div class="card mb-12 small" style="line-height:1.55">
+      Oldest first. Open the photos only to decide - every look is recorded, and
+      the links stop working after two minutes. Approve only when every check
+      is ticked; judge that it's a real, live person matching their photos,
+      never how they look.
+      ${forWomen > 0 ? `<div class="mt-6"><b>${forWomen}</b> women's ${forWomen === 1 ? "request is" : "requests are"} waiting for a woman verifier.</div>` : ""}
+    </div>`;
 
-  const ids = [...new Set(rows.map(r => r.user_id))];
-
-  const { data: people, error: peopleErr } = await db.from("profiles")
-    .select("id, full_name, profile_image_url, is_verified")
-    .in("id", ids);
-
-  // Private bucket: links that work for an hour, for staff only.
-  const { data: signed, error: signErr } = await db.storage
-    .from("verifications")
-    .createSignedUrls(rows.map(r => r.selfie_path), 3600);
-
-  if (peopleErr || signErr) {
-    $("list").innerHTML =
-      '<div class="empty">Could not load photos: ' +
-      esc((peopleErr ?? signErr).message) + '</div>';
-    return;
-  }
-
-  const person = Object.fromEntries((people ?? []).map(p => [p.id, p]));
-  const selfie = Object.fromEntries((signed ?? []).map(s => [s.path, s.signedUrl]));
-
-  // A profile photo's address is written by the traveller, so only an
-  // https link is used - a "javascript:" one would run in this portal
-  // when clicked.
-  const photo = (raw, label) => {
-    const url = /^https:\/\//i.test(String(raw ?? "")) ? raw : null;
-    return `<figure class="vphoto">
-      ${url
-        ? `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer"><img src="${esc(url)}" alt="${label}"></a>`
-        : `<div class="vnone">No ${label.toLowerCase()}</div>`}
-      <figcaption>${label}</figcaption>
-    </figure>`;
-  };
-
-  $("list").innerHTML = rows.map(r => {
-    const p = person[r.user_id] ?? {};
-    const [label, fg, bg] = VERIFY_STATUS[r.status] ?? ["?", "#475569", "#F1F5F9"];
-
-    const actions = [
-      `<button class="small" data-vact="approved" data-id="${r.id}">Approve</button>`,
-      `<button class="small danger" data-vact="rejected" data-id="${r.id}">Reject</button>`,
-    ];
-
-    return `<div class="card mb-8">
+  const cards = rows.map((r) => `<div class="card mb-8" data-request="${r.id}">
       <div class="rowline">
         <div class="grow-1">
-          <div class="subject">${esc(p.full_name || "Unnamed traveller")}</div>
-          <div class="meta">sent ${when(r.created_at)}${
-            r.reviewed_at ? " · decided " + when(r.reviewed_at) : ""}</div>
-          ${r.note ? `<div class="meta">Note: ${esc(r.note)}</div>` : ""}
+          <div class="subject">${esc(r.full_name || "No name set")}</div>
+          <div class="meta">sent ${when(r.created_at)} · says ${esc(GENDER_LABEL[r.gender] ?? "not stated")}</div>
         </div>
-        <div class="right">
-          <span class="pill" style="color:${fg};background:${bg}">${label}</span>
+        <div class="right"><span class="pill" style="color:#B45309;background:#FEF3C7">Waiting</span></div>
+      </div>
+      <div class="mt-8">${checkFlags(r)}</div>
+      <div class="vphotos" data-photos="${r.id}">
+        ${photoBox(r.profile_image_url, "Profile photo")}
+      </div>
+      <div class="pills mt-10" data-before="${r.id}">
+        <button class="small primary" data-show="${r.id}">Show their photos</button>
+        <button class="small danger" data-vact="rejected" data-id="${r.id}">Reject</button>
+      </div>
+      <div class="hide" data-decide="${r.id}">
+        <div class="checklist">
+          ${VERIFY_CHECKS.map(([k, text]) =>
+            `<label><input type="checkbox" data-check="${k}"> <span>${esc(text)}</span></label>`).join("")}
+        </div>
+        <label class="vgender">Gender you confirm
+          <select data-vgender="${r.id}">
+            <option value="">Choose…</option>
+            <option value="woman"${r.gender === "woman" ? " selected" : ""}>Female</option>
+            <option value="man"${r.gender === "man" ? " selected" : ""}>Male</option>
+            <option value="unspecified"${r.gender === "unspecified" ? " selected" : ""}>Not stated</option>
+          </select>
+        </label>
+        <div class="meta">Women-only and men-only trips use this.</div>
+        <div class="pills mt-10">
+          <button class="small primary" data-vact="approved" data-id="${r.id}" disabled>Approve</button>
+          <button class="small danger" data-vact="rejected" data-id="${r.id}">Reject</button>
         </div>
       </div>
-      <div class="vcode">${howTaken(r.code)}</div>
-      <div class="vphotos">
-        ${photo(p.profile_image_url, "Profile photo")}
-        ${photo(selfie[r.selfie_path], "Selfie")}
-      </div>
-      ${!p.profile_image_url && r.status === "pending"
-        ? '<div class="meta danger">No profile photo to compare with - reject and ask them to add one.</div>'
-        : ""}
-      <label class="vgender">Gender you confirm
-        <select data-vgender="${r.id}">
-          <option value=""${r.gender ? "" : " selected"}>Choose…</option>
-          <option value="woman"${r.gender === "woman" ? " selected" : ""}>Female</option>
-          <option value="man"${r.gender === "man" ? " selected" : ""}>Male</option>
-          <option value="unspecified"${r.gender === "unspecified" ? " selected" : ""}>Not stated</option>
-        </select>
-      </label>
-      <div class="meta">${r.gender
-        ? `They said: <b>${esc(GENDER_LABEL[r.gender] ?? r.gender)}</b>. `
-        : "They didn't say (older app). "}Women-only and men-only trips use this, so check it against the selfie. Judge that it's a real, live person matching their photos - not how they look.</div>
-      <div class="pills" style="margin-top:10px">${actions.join("")}</div>
-    </div>`;
-  }).join("");
+    </div>`).join("") || '<div class="card small muted">No requests waiting for you.</div>';
 
-  [...$("list").querySelectorAll("button[data-vact]")].forEach(b => {
+  const checkCards = photoChecks.map((c) => `<div class="card mb-8" data-pcheck="${c.id}">
+      <div class="subject">${esc(c.full_name || "No name set")}</div>
+      <div class="meta">changed their profile photo ${when(c.created_at)} · they're verified</div>
+      <div class="vphotos" data-pphotos="${c.id}">${photoBox(c.photo_url, "New profile photo")}</div>
+      <div class="pills mt-10">
+        <button class="small primary" data-pshow="${c.id}">Show their verification photos</button>
+        <button class="small" data-psame="${c.id}" disabled>Same person, or no face - fine</button>
+        <button class="small danger" data-pnot="${c.id}" disabled>Not the same person - pause the tick</button>
+      </div>
+    </div>`).join("") || '<div class="card small muted">No profile photos to check.</div>';
+
+  $("list").innerHTML = intro +
+    `<div class="section-title">Get verified requests</div>${cards}` +
+    `<div class="section-title">Profile photo checks</div>${checkCards}`;
+
+  // Show photos: front and side next to the profile photo; then the
+  // checklist. Approve waits for every tick and a gender.
+  $("list").querySelectorAll("[data-show]").forEach((b) => {
+    b.onclick = async () => {
+      b.disabled = true;
+      const id = b.dataset.show;
+      const links = await photoLinks("/api/staff/verification-photos", { requestId: id });
+      if (!links) { b.disabled = false; return; }
+
+      const box = $("list").querySelector(`[data-photos="${id}"]`);
+      box.insertAdjacentHTML("beforeend",
+        photoBox(links.front, "Front (live)") + photoBox(links.side, "Side (live)"));
+      b.textContent = "Photos open for two minutes";
+
+      const decide = $("list").querySelector(`[data-decide="${id}"]`);
+      decide.classList.remove("hide");
+      $("list").querySelector(`[data-before="${id}"] [data-vact]`)?.remove();
+
+      const approve = decide.querySelector('[data-vact="approved"]');
+      const sync = () => {
+        const all = [...decide.querySelectorAll("[data-check]")].every((x) => x.checked);
+        approve.disabled = !all || !decide.querySelector(`[data-vgender="${id}"]`).value;
+      };
+      decide.onchange = sync;
+      sync();
+    };
+  });
+
+  $("list").querySelectorAll("button[data-vact]").forEach((b) => {
     b.onclick = () => setVerification(b.dataset.id, b.dataset.vact, b);
+  });
+
+  $("list").querySelectorAll("[data-pshow]").forEach((b) => {
+    b.onclick = async () => {
+      b.disabled = true;
+      const id = b.dataset.pshow;
+      const links = await photoLinks("/api/staff/photo-check-photos", { checkId: id });
+      if (!links) { b.disabled = false; return; }
+
+      const box = $("list").querySelector(`[data-pphotos="${id}"]`);
+      box.insertAdjacentHTML("beforeend", links.none
+        ? '<div class="small muted" style="align-self:center">No approved verification photos are kept for them (verified before photos were kept). Decide from the photo alone.</div>'
+        : photoBox(links.front, "Verified: front") + photoBox(links.side, "Verified: side"));
+      b.textContent = "Photos open for two minutes";
+
+      const card = $("list").querySelector(`[data-pcheck="${id}"]`);
+      card.querySelector("[data-psame]").disabled = false;
+      card.querySelector("[data-pnot]").disabled = false;
+    };
+  });
+
+  $("list").querySelectorAll("[data-psame], [data-pnot]").forEach((b) => {
+    b.onclick = async () => {
+      const same = b.hasAttribute("data-psame");
+      const id = b.dataset.psame ?? b.dataset.pnot;
+      let note = null;
+
+      if (!same) {
+        note = prompt(
+          "Why? The traveller sees this - e.g. \"Your new profile photo isn't you. " +
+          "Take a new face check to get the tick back.\"");
+        if (note === null) return;
+        if (!confirm("Pause their Verified tick? They lose it until a new face check is approved.")) return;
+      }
+
+      b.disabled = true;
+      const { error } = await db.rpc("staff_photo_check_decide",
+        { p_check: id, p_same: same, p_note: note });
+
+      if (error) {
+        alert("Could not save: " + error.message);
+        b.disabled = false;
+        return;
+      }
+
+      watchForNew();
+      loadVerifications();
+    };
   });
 }
 
-/// Deletes verification photos no waiting request needs (earlier
-/// decisions, older attempts). Quiet: failing leaves them for next time.
+/// Deletes verification photos nobody needs any more (rejected ones,
+/// older attempts). Quiet: failing leaves them for next time.
 async function verificationCleanup(){
   try {
     const { data: { session } } = await db.auth.getSession();
@@ -1271,8 +1855,8 @@ async function setVerification(id, status, button){
   if (status === "rejected") {
     // Shown to the traveller in the app, so they know what to fix.
     note = prompt(
-      "Why? The traveller sees this - e.g. \"The code isn't readable\" " +
-      "or \"Your profile photo doesn't show your face\".");
+      "Why? The traveller sees this - e.g. \"We couldn't see your face clearly\" " +
+      "or \"This doesn't look like a live photo\".");
     if (note === null) return;
   }
 
@@ -1283,46 +1867,42 @@ async function setVerification(id, status, button){
 
   // Women-only and men-only trips depend on it, so it is chosen, never guessed.
   let gender = null;
+  let checklist = null;
 
   if (status === "approved") {
-    gender = document.querySelector(`select[data-vgender="${id}"]`)?.value || "";
+    const card = document.querySelector(`[data-decide="${id}"]`);
+    gender = card?.querySelector(`select[data-vgender="${id}"]`)?.value || "";
+    checklist = Object.fromEntries([...(card?.querySelectorAll("[data-check]") ?? [])]
+      .map((x) => [x.dataset.check, x.checked]));
+
+    if (!VERIFY_CHECKS.every(([k]) => checklist[k])) {
+      alert("Tick every check on the list first.");
+      return;
+    }
 
     if (!gender) {
       alert("Choose the gender you confirm before approving. Pick \"Not stated\" if they didn't say.");
       return;
     }
 
-    if (!confirm(`Approve as ${GENDER_LABEL[gender]}? Their Verified tick appears for everyone, ` +
-                 "they can connect with travellers, and the photos are deleted.")) {
+    if (!confirm(`Approve as ${GENDER_LABEL[gender]}? Their Verified tick appears for everyone ` +
+                 "and they can connect with travellers. Their photos stay private, for later checks.")) {
       return;
     }
   }
-
-  const { data: { session } } = await db.auth.getSession();
-  if (!session) { alert("Session expired. Sign in again."); return; }
 
   if (button) button.disabled = true;
 
-  try {
-    const r = await fetch(API_BASE + "/api/staff/verification-decision", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ accessToken: session.access_token, requestId: id, status, note, gender }),
-    });
-    const j = await r.json();
+  const j = await staffPost("/api/staff/verification-decision", { requestId: id, status, note, gender, checklist });
 
-    if (!r.ok || !j.success) {
-      alert(j.message ?? "Could not save the decision.");
-      if (button) button.disabled = false;
-      if (r.status === 409) loadVerifications();
-      return;
-    }
-  } catch (e) {
-    alert("Server unreachable. Try again.");
+  if (!j || !j.success) {
+    if (j) alert(j.message ?? "Could not save the decision.");
     if (button) button.disabled = false;
+    if (j && /already decided/.test(j.message ?? "")) loadVerifications();
     return;
   }
 
+  watchForNew();
   loadVerifications();
 }
 
@@ -1371,7 +1951,8 @@ async function loadWebsiteMessages(){
   $("list").innerHTML = rows.map(m => {
     const subject = "Re: your message to Batasari";
     const mailto = `mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent(subject)}`;
-    const wantsDeletion = m.topic === "account" && /delet/i.test(m.message ?? "");
+    // Deleting accounts is the admin's alone.
+    const wantsDeletion = myRole === "admin" && m.topic === "account" && /delet/i.test(m.message ?? "");
 
     return `<div class="card mb-8" style="${m.handled ? "opacity:.6" : ""}">
       <div class="rowline">
@@ -1515,6 +2096,7 @@ async function openUser(userId){
     u.phone ? esc(u.phone) : null,
     u.home_city ? esc(u.home_city) : null,
     u.age != null ? "age " + u.age : "no date of birth",
+    u.gender ? esc(GENDER_LABEL[u.gender] ?? u.gender) : null,
     "joined " + day(u.joined),
     u.last_sign_in ? "last signed in " + when(u.last_sign_in) : null,
     u.tier === "premium" ? "Premium until " + day(u.premium_until) : "Free",
@@ -1557,6 +2139,27 @@ async function openUser(userId){
     `<div class="small mt-6">${day(x.created_at)} · ${x.ends_at ? "until " + day(x.ends_at) : "until lifted"} · ${esc(x.reason)} · by ${esc(x.created_by ?? "staff")}${x.lifted_at ? " · lifted " + day(x.lifted_at) + (x.lifted_by ? " by " + esc(x.lifted_by) : "") + (x.lift_note ? " (" + esc(x.lift_note) + ")" : "") : ""}</div>`
   ).join("") || '<div class="small muted mt-6">Never suspended.</div>';
 
+  // Their taps on "I understand" (the note men see in a chat with women).
+  const understood = (u.understood ?? []).map(x =>
+    `<div class="small mt-6">${esc(x.group || "a squad")} · ${day(x.at)}</div>`
+  ).join("") || '<div class="small muted mt-6">Never shown, or not tapped.</div>';
+
+  // A paused tick, or the button to pause one (a fake-profile report).
+  const tick = u.verified_paused_at
+    ? `<div class="card mb-12" style="border-color:#FDE68A;background:#FFFBEB">
+        <div class="bold">Verified tick paused ${day(u.verified_paused_at)}</div>
+        <div class="small mt-6">${esc(u.verified_pause_reason ?? "")}</div>
+        <div class="small muted mt-6">It comes back when a verifier approves a new face check.</div>
+      </div>`
+    : u.is_verified && !u.staff_role
+    ? `<div class="card mb-12">
+        <div class="bold">Verified tick</div>
+        <div class="small muted mb-10">Reported as a fake profile? Pause the tick: they see why, and get it back
+          only after a new face check that a verifier approves.</div>
+        <button id="pause-tick" class="small danger">Pause the Verified tick</button>
+      </div>`
+    : "";
+
   $("list").innerHTML = `
     <div class="row mb-12"><button id="users-back">← Users</button></div>
     <div class="card mb-12">
@@ -1574,16 +2177,38 @@ async function openUser(userId){
         ${count(c.posts ?? 0, "posts")}
         ${count(c.messages ?? 0, "messages")}
         ${count(c.tickets ?? 0, "tickets raised")}
+        ${count(c.safety_notes ?? 0, "Safety notes", true)}
       </div>
     </div>
     ${status}
+    ${tick}
     <div class="card mb-12"><div class="bold">Trips they posted</div>${trips}</div>
     <div class="card mb-12"><div class="bold">Premium payments</div>${payments}</div>
     <div class="card mb-12"><div class="bold">Suspensions</div>${history}</div>
+    <div class="card mb-12"><div class="bold">"I understand" on the note about travelling with women</div>${understood}</div>
     ${isAdmin && !u.staff_role ? '<div class="row mb-12"><button id="user-delete" class="small danger">Delete this account</button></div>' : ""}
     <div class="small muted">User id: ${esc(u.user_id)}</div>`;
 
   $("users-back").onclick = () => { filter = "users"; drawTabs(); loadUsers(); };
+
+  $("pause-tick")?.addEventListener("click", async () => {
+    const reason = prompt(
+      "Why? They see this in the app - e.g. \"Your profile was reported as fake. " +
+      "Take a new face check to get the Verified tick back.\"");
+    if (reason === null) return;
+    if (reason.trim().length < 5) { alert("Say why, in a few words."); return; }
+
+    $("pause-tick").disabled = true;
+    const { error: pauseErr } = await db.rpc("staff_pause_verified", { p_user: u.user_id, p_reason: reason.trim() });
+
+    if (pauseErr) {
+      alert("Could not pause it: " + pauseErr.message);
+      $("pause-tick").disabled = false;
+      return;
+    }
+
+    openUser(u.user_id);
+  });
 
   $("sus-go")?.addEventListener("click", async () => {
     const reason = $("sus-reason").value.trim();
@@ -1922,7 +2547,25 @@ async function deleteAccount(target){
   }
 }
 
+const TICKET_TABS = ["mine", "unassigned", "open", "in_progress", "resolved", "all", "overdue"];
+
 async function load(){
+  const ticketTab = TICKET_TABS.includes(filter);
+  $("ticket-search-row").classList.toggle("hide", !ticketTab);
+  $("auto-resolve").classList.toggle("hide", !ticketTab || !can("tickets"));
+
+  if (filter === "dashboard") {
+    return loadDashboard();
+  }
+
+  if (filter === "safety") {
+    return loadSafety();
+  }
+
+  if (filter === "activity") {
+    return loadActivity();
+  }
+
   if (filter === "team") {
     return loadTeam();
   }
@@ -2057,36 +2700,40 @@ async function load(){
 // sleep/wake and flaky connections, where a dropped socket would
 // silently stop delivering forever.
 async function watchForNew(){
-  const { count, error } = await db.from("support_tickets")
-    .select("id", { count: "exact", head: true })
-    .in("status", ["open", "in_progress"]);
+  // Everything this job can see, counted by the database (staff_counts).
+  const { data, error } = await db.rpc("staff_counts");
 
-  if (error) {
+  if (error || !data) {
     return;
   }
 
-  const { count: overdueCount } = await db.from("overdue_tickets")
-    .select("id", { count: "exact", head: true });
+  const before = counts;
+  counts = data;
 
-  const late = overdueCount ?? 0;
+  const n = (k) => Number(counts[k] ?? 0);
+  const urgent = n("tickets_overdue") + n("safety_reports") + n("safety_notes");
+  const waiting = n("tickets_unassigned") + n("tickets_mine") + n("verify_waiting") + n("photo_checks");
 
   document.title =
-    (late > 0 ? `(${late} overdue) ` : count > 0 ? `(${count}) ` : "") +
+    (urgent > 0 ? `(${urgent} urgent) ` : waiting > 0 ? `(${waiting}) ` : "") +
     "Batasari · Staff";
 
-  // Only refresh the list when the count actually grew and the agent
-  // is not mid-read on a ticket - silently swapping rows out from
-  // under someone is worse than a slightly stale list.
-  if (lastSeenCount !== null && count > lastSeenCount) {
-    if (!$("view-ticket").classList.contains("hide")) {
-      // They are reading a ticket; leave them alone, the title
-      // already told them.
-    } else if (!$("view-list").classList.contains("hide")) {
-      load();
-    }
+  drawTabs();
+
+  // Only refresh a list when new work actually arrived, and only lists
+  // with nothing typed or ticked on them - silently swapping rows out
+  // from under someone is worse than a slightly stale list.
+  const grew = ["tickets_open", "tickets_unassigned", "safety_reports", "safety_notes"]
+    .some((k) => Number(data[k] ?? 0) > Number(before[k] ?? 0));
+  const quiet = ["dashboard", "mine", "unassigned", "open", "in_progress", "all", "overdue"].includes(filter);
+
+  if (lastSeenCount !== null && grew && quiet &&
+      $("view-ticket").classList.contains("hide") &&
+      !$("view-list").classList.contains("hide")) {
+    load();
   }
 
-  lastSeenCount = count;
+  lastSeenCount = urgent + waiting;
 }
 
 function startWatching(){
@@ -2158,7 +2805,7 @@ async function loadCustomer(userId, forTicket){
     `color:${premium ? "#B45309" : "#64748B"}">` +
     `${premium ? "PREMIUM" : "FREE"}</span>`;
 
-  if (/delete my account/i.test(current.subject ?? "")) {
+  if (myRole === "admin" && /delete my account/i.test(current.subject ?? "")) {
     const b = document.createElement("button");
     b.className = "small danger";
     b.style.marginLeft = "10px";
@@ -2194,9 +2841,12 @@ function drawTicketActions(ticket){
     box.appendChild(b);
   };
 
-  if (reported) openButton("Open reported person", reported);
-  if (author) openButton("Open the post's author", author);
-  if (ticket.user_id) openButton("Open sender's account", ticket.user_id);
+  // People's pages are the Safety team's (and admins').
+  if (can("users")) {
+    if (reported) openButton("Open reported person", reported);
+    if (author) openButton("Open the post's author", author);
+    if (ticket.user_id) openButton("Open sender's account", ticket.user_id);
+  }
 
   // A report sent from inside a chat ends "Where: squad <name> (<chat id>)"
   // or "Where: conversation (<chat id>)". Chats are private: the database
