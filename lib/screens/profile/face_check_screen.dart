@@ -6,28 +6,90 @@ import 'package:flutter/material.dart';
 
 import '../../services/face_check/face_camera.dart';
 import '../../services/face_check/face_check_logic.dart';
+import '../../services/trust_service.dart';
 import '../../theme/app_theme.dart';
 
-/// The photo from a face check, and whether the blink was seen.
+/// The photos from a face check, and what the phone saw.
 class FaceCheckResult {
-  const FaceCheckResult({required this.photo, required this.blinked});
+  const FaceCheckResult({
+    required this.front,
+    this.side,
+    required this.blinked,
+    this.turnAsked,
+    this.turned = false,
+    this.depthOk,
+  });
 
-  final Uint8List photo;
+  /// Taken after the blink.
+  final Uint8List front;
 
-  /// False when the traveller took the photo without a blink being seen
-  /// - the team then checks it more carefully.
+  /// Taken after the head turned the way asked; null if they took the
+  /// photos without it.
+  final Uint8List? side;
+
+  /// False when the photo was taken without a blink being seen - the team
+  /// then checks it more carefully.
   final bool blinked;
+
+  /// "left" or "right": the way they were asked to turn.
+  final String? turnAsked;
+
+  /// The turn was seen, the way asked.
+  final bool turned;
+
+  /// The face moved like a real head when it turned (true), or the phone
+  /// couldn't tell (null).
+  final bool? depthOk;
+
+  /// What the phone saw, for the team (verification_requests.checks).
+  Map<String, Object?> get checks => {
+    "blink": blinked,
+    "asked": turnAsked,
+    "turn": turned ? turnAsked : null,
+    "depth": depthOk,
+  };
 }
 
-/// The face check for the Verified tick, from Lokesh's sketch: the front
-/// camera in a circle that's red until the face sits right in it and
-/// green when it does; then a blink, and the photo takes itself. Retake
-/// or Upload.
+/// Where the face check is.
+enum _Stage { front, side, review, notReal, waiting }
+
+/// The face check for the Verified tick (Lokesh's sketch, then item 15):
+/// the front camera in a circle that's red until the face sits right in
+/// it and green when it does; a blink, and the front photo takes itself;
+/// then a turn of the head to the left or right - chosen at random each
+/// time - and the side photo takes itself. Retake or Upload.
 ///
-/// Faces are found on the device; nothing is sent from here. Returns the
-/// photo when they tap Upload, or null when they leave.
+/// The turn is also the fake-face check: a real head moves its nose out
+/// from between the eyes as it turns; a photo or a screen stays flat.
+/// Then it says it can't see a real face, and the third time in a day
+/// means waiting 24 hours (supabase face_check_failed). It can be fooled
+/// - staff still look at both photos.
+///
+/// Faces are found on the device; nothing is sent from here but that
+/// count. Returns the photos when they tap Upload, or null when they
+/// leave.
 class FaceCheckScreen extends StatefulWidget {
-  const FaceCheckScreen({super.key});
+  const FaceCheckScreen({
+    super.key,
+    this.reportNotReal,
+    this.random,
+    this.openCamera,
+    this.clock,
+  });
+
+  /// Records a check that saw no real face; returns when the next try is
+  /// allowed, or null for now. TrustService.faceCheckFailed by default.
+  final Future<DateTime?> Function(String reason)? reportNotReal;
+
+  /// For tests: picks the way to turn.
+  final math.Random? random;
+
+  /// For tests: a camera that isn't the phone's. FaceCamera.open by
+  /// default.
+  final Future<FaceCamera> Function()? openCamera;
+
+  /// For tests: the time, for the checks' short holds.
+  final DateTime Function()? clock;
 
   static Future<FaceCheckResult?> open(BuildContext context) {
     return Navigator.push<FaceCheckResult>(
@@ -43,16 +105,20 @@ class FaceCheckScreen extends StatefulWidget {
 class _FaceCheckScreenState extends State<FaceCheckScreen> {
   static const _night = Color(0xFF0B1220);
 
-  final _check = FaceCheck();
+  late final _check = FaceCheck(clock: widget.clock);
+  TurnCheck? _turn;
 
   FaceCamera? _camera;
   StreamSubscription<FaceFrame>? _frames;
   String? _error;
 
-  Uint8List? _photo;
+  _Stage _stage = _Stage.front;
+  Uint8List? _front;
+  Uint8List? _side;
   bool _blinked = false;
   bool _taking = false;
   bool _slow = false;
+  DateTime? _waitUntil;
 
   @override
   void initState() {
@@ -71,7 +137,7 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
     setState(() => _error = null);
 
     try {
-      final camera = await FaceCamera.open();
+      final camera = await (widget.openCamera ?? FaceCamera.open)();
 
       if (!mounted) {
         await camera.close();
@@ -90,52 +156,129 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
   }
 
   void _look(FaceFrame frame) {
-    if (!mounted || _photo != null || _taking) return;
+    if (!mounted || _taking) return;
 
-    final before = _check.step;
-    final step = _check.add(frame);
+    switch (_stage) {
+      case _Stage.front:
+        final before = _check.step;
+        final step = _check.add(frame);
 
-    if (step == FaceCheckStep.done) {
-      _take(blinked: true);
-      return;
-    }
+        if (step == FaceCheckStep.done) {
+          _takeFront(blinked: true);
+          return;
+        }
 
-    if (step != before || _check.blinkSlow != _slow) {
-      setState(() => _slow = _check.blinkSlow);
+        if (step != before || _check.blinkSlow != _slow) {
+          setState(() => _slow = _check.blinkSlow);
+        }
+
+      case _Stage.side:
+        final turn = _turn;
+        if (turn == null) return;
+
+        final before = turn.step;
+        final step = turn.add(frame);
+
+        if (step == TurnStep.done) {
+          _takeSide(turned: true);
+          return;
+        }
+
+        if (step == TurnStep.flat) {
+          _notReal();
+          return;
+        }
+
+        if (step != before || turn.slow != _slow) {
+          setState(() => _slow = turn.slow);
+        }
+
+      case _Stage.review:
+      case _Stage.notReal:
+      case _Stage.waiting:
+        return;
     }
   }
 
-  Future<void> _take({required bool blinked}) async {
+  Future<Uint8List?> _capture() async {
     final camera = _camera;
-    if (camera == null || _taking) return;
+    if (camera == null) return null;
 
     setState(() => _taking = true);
 
     try {
-      final photo = await camera.capture();
-
-      if (!mounted) return;
-
-      setState(() {
-        _photo = photo;
-        _blinked = blinked;
-        _taking = false;
-      });
+      return await camera.capture();
     } catch (_) {
-      if (!mounted) return;
+      if (mounted) {
+        setState(() => _error = "Couldn't take the photo. Please try again.");
+      }
+      return null;
+    } finally {
+      if (mounted) setState(() => _taking = false);
+    }
+  }
 
+  /// The front photo, then on to the turn, the way picked at random.
+  Future<void> _takeFront({required bool blinked}) async {
+    if (_taking) return;
+
+    final photo = await _capture();
+    if (photo == null || !mounted) return;
+
+    final random = widget.random ?? math.Random.secure();
+
+    setState(() {
+      _front = photo;
+      _blinked = blinked;
+      _slow = false;
+      _turn = TurnCheck(
+        random.nextBool() ? TurnDirection.left : TurnDirection.right,
+        clock: widget.clock,
+      );
+      _stage = _Stage.side;
+    });
+
+    await _camera?.resume();
+  }
+
+  Future<void> _takeSide({required bool turned}) async {
+    if (_taking) return;
+
+    final photo = await _capture();
+    if (photo == null || !mounted) return;
+
+    setState(() {
+      _side = photo;
+      _slow = false;
+      _stage = _Stage.review;
+    });
+  }
+
+  /// A photo or a screen, not a real head: say so, and count it.
+  Future<void> _notReal() async {
+    setState(() => _stage = _Stage.notReal);
+
+    final report = widget.reportNotReal ?? TrustService.faceCheckFailed;
+    final until = await report("looked flat when turning");
+
+    if (!mounted) return;
+
+    if (until != null && until.isAfter(DateTime.now())) {
       setState(() {
-        _taking = false;
-        _error = "Couldn't take the photo. Please try again.";
+        _waitUntil = until;
+        _stage = _Stage.waiting;
       });
     }
   }
 
   Future<void> _retake() async {
     setState(() {
-      _photo = null;
+      _front = null;
+      _side = null;
+      _turn = null;
       _error = null;
       _slow = false;
+      _stage = _Stage.front;
       _check.restart();
     });
 
@@ -143,68 +286,137 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
   }
 
   void _upload() {
-    final photo = _photo;
-    if (photo == null) return;
+    final front = _front;
+    if (front == null) return;
 
-    Navigator.pop(context, FaceCheckResult(photo: photo, blinked: _blinked));
+    final turn = _turn;
+
+    Navigator.pop(
+      context,
+      FaceCheckResult(
+        front: front,
+        side: _side,
+        blinked: _blinked,
+        turnAsked: turn?.direction.name,
+        turned: turn?.turned ?? false,
+        depthOk: turn?.depthOk,
+      ),
+    );
   }
 
-  (String, String) get _words {
-    if (_photo != null) {
-      return (
-        "Your photo",
-        _blinked
-            ? "Upload it to send it to our team, or take it again."
-            : "We couldn't see a blink, so our team will check this photo "
-                  "more carefully.",
-      );
-    }
+  String get _way => _turn?.direction == TurnDirection.right ? "right" : "left";
 
-    return switch (_check.step) {
-      FaceCheckStep.starting => (
-        "Getting the camera ready…",
-        "The first time takes a few seconds.",
-      ),
-      FaceCheckStep.noFace => (
-        "Put your face in the circle",
-        "Hold the camera at eye level, in good light.",
-      ),
-      FaceCheckStep.manyFaces => (
-        "Just you, please",
-        "Only one face in the circle.",
-      ),
-      FaceCheckStep.moveCloser => (
-        "Move a little closer",
-        "Your face should fill most of the circle.",
-      ),
-      FaceCheckStep.moveBack => (
-        "Move back a little",
-        "Your whole face should fit inside the circle.",
-      ),
-      FaceCheckStep.centre => (
-        "Centre your face",
-        "Move until your face is in the middle of the circle.",
-      ),
-      FaceCheckStep.holdStill => ("Hold still…", "That's it - stay there."),
-      FaceCheckStep.blink => ("Now blink once", "The photo takes itself."),
-      FaceCheckStep.done => ("Got it!", ""),
-    };
+  (String, String) get _words {
+    switch (_stage) {
+      case _Stage.review:
+        final turned = _turn?.turned ?? false;
+        return (
+          "Your photos",
+          _blinked && turned
+              ? "Upload them to send them to our team, or take them again."
+              : "We couldn't see a ${_blinked ? "turn" : "blink"}, so our "
+                    "team will check these photos more carefully.",
+        );
+
+      case _Stage.notReal:
+        return (
+          "We can't see a real face",
+          "Use your own face, in good light - not a photo or a screen. "
+              "Then try again.",
+        );
+
+      case _Stage.waiting:
+        final until = _waitUntil?.toLocal();
+        final at = until == null
+            ? "tomorrow"
+            : "${until.day}/${until.month} at "
+                  "${until.hour.toString().padLeft(2, "0")}:"
+                  "${until.minute.toString().padLeft(2, "0")}";
+        return (
+          "Please try again later",
+          "The face check didn't work three times today. You can try "
+              "again after $at.",
+        );
+
+      case _Stage.side:
+        return switch (_turn?.step ?? TurnStep.turn) {
+          TurnStep.turn => (
+            "Now turn your head to your $_way",
+            "Slowly, just a little - like looking over your shoulder.",
+          ),
+          TurnStep.wrongWay => (
+            "The other way",
+            "Turn your head to your $_way.",
+          ),
+          TurnStep.noFace => (
+            "Keep your face in the circle",
+            "Turn only a little, to your $_way.",
+          ),
+          TurnStep.manyFaces => ("Just you, please", "Only one face."),
+          TurnStep.hold => ("Hold it there…", "That's it."),
+          TurnStep.done => ("Got it!", ""),
+          TurnStep.flat => ("", ""),
+        };
+
+      case _Stage.front:
+        return switch (_check.step) {
+          FaceCheckStep.starting => (
+            "Getting the camera ready…",
+            "The first time takes a few seconds.",
+          ),
+          FaceCheckStep.noFace => (
+            "Put your face in the circle",
+            "Hold the camera at eye level, in good light.",
+          ),
+          FaceCheckStep.manyFaces => (
+            "Just you, please",
+            "Only one face in the circle.",
+          ),
+          FaceCheckStep.moveCloser => (
+            "Move a little closer",
+            "Your face should fill most of the circle.",
+          ),
+          FaceCheckStep.moveBack => (
+            "Move back a little",
+            "Your whole face should fit inside the circle.",
+          ),
+          FaceCheckStep.centre => (
+            "Centre your face",
+            "Move until your face is in the middle of the circle.",
+          ),
+          FaceCheckStep.holdStill => ("Hold still…", "That's it - stay there."),
+          FaceCheckStep.blink => (
+            "Now blink once",
+            "The front photo takes itself.",
+          ),
+          FaceCheckStep.done => ("Got it!", ""),
+        };
+    }
   }
 
   Color get _ring {
-    if (_photo != null || _check.placed) return AppTheme.success;
-    if (_check.step == FaceCheckStep.starting) return Colors.white38;
-    return AppTheme.danger;
+    switch (_stage) {
+      case _Stage.review:
+        return AppTheme.success;
+      case _Stage.notReal:
+      case _Stage.waiting:
+        return AppTheme.danger;
+      case _Stage.side:
+        return (_turn?.placed ?? false) ? AppTheme.success : AppTheme.danger;
+      case _Stage.front:
+        if (_check.placed) return AppTheme.success;
+        if (_check.step == FaceCheckStep.starting) return Colors.white38;
+        return AppTheme.danger;
+    }
   }
 
   Widget _circle(double size) {
-    final photo = _photo;
     final camera = _camera;
 
     Widget inside;
 
-    if (photo != null) {
-      inside = Image.memory(photo, fit: BoxFit.cover);
+    if (_stage == _Stage.review && _front != null) {
+      inside = Image.memory(_front!, fit: BoxFit.cover);
     } else if (camera != null) {
       inside = camera.preview();
     } else {
@@ -239,6 +451,144 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
         ],
       ),
     );
+  }
+
+  /// Both photos, small, under the title, to check before Upload.
+  Widget _thumbs(double size) {
+    Widget one(Uint8List? photo, String label) => Column(
+      children: [
+        ClipOval(
+          child: SizedBox.square(
+            dimension: size,
+            child: photo == null
+                ? const ColoredBox(
+                    color: Colors.white10,
+                    child: Icon(Icons.no_photography, color: Colors.white54),
+                  )
+                : Image.memory(photo, fit: BoxFit.cover),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(label, style: const TextStyle(color: Colors.white70)),
+      ],
+    );
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        one(_front, "Front"),
+        const SizedBox(width: 24),
+        one(_side, "Side"),
+      ],
+    );
+  }
+
+  Widget _title(String title) {
+    final arrow =
+        _stage == _Stage.side &&
+            (_turn?.step == TurnStep.turn || _turn?.step == TurnStep.wrongWay)
+        ? Icon(
+            // The preview is like a mirror: your left is the screen's left.
+            _turn?.direction == TurnDirection.right
+                ? Icons.arrow_forward
+                : Icons.arrow_back,
+            color: Colors.white,
+            size: 28,
+          )
+        : null;
+
+    final text = Text(
+      title,
+      textAlign: TextAlign.center,
+      style: const TextStyle(
+        color: Colors.white,
+        fontSize: 22,
+        fontWeight: FontWeight.w800,
+      ),
+    );
+
+    if (arrow == null) return text;
+
+    final left = _turn?.direction != TurnDirection.right;
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        if (left) ...[arrow, const SizedBox(width: 8)],
+        Flexible(child: text),
+        if (!left) ...[const SizedBox(width: 8), arrow],
+      ],
+    );
+  }
+
+  Widget _buttons() {
+    switch (_stage) {
+      case _Stage.review:
+        return Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _retake,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Colors.white54),
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                icon: const Icon(Icons.refresh),
+                label: const Text("Retake"),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: _upload,
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(50),
+                ),
+                icon: const Icon(Icons.upload),
+                label: const Text("Upload"),
+              ),
+            ),
+          ],
+        );
+
+      case _Stage.notReal:
+        return ElevatedButton(
+          onPressed: _retake,
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size.fromHeight(50),
+          ),
+          child: const Text("Try again"),
+        );
+
+      case _Stage.waiting:
+        return OutlinedButton(
+          onPressed: () => Navigator.pop(context),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: Colors.white,
+            side: const BorderSide(color: Colors.white54),
+            minimumSize: const Size.fromHeight(50),
+          ),
+          child: const Text("Close"),
+        );
+
+      case _Stage.front:
+      case _Stage.side:
+        if (!_slow) return const SizedBox.shrink();
+
+        return TextButton(
+          onPressed: _taking
+              ? null
+              : () => _stage == _Stage.front
+                    ? _takeFront(blinked: false)
+                    : _takeSide(turned: false),
+          style: TextButton.styleFrom(foregroundColor: Colors.white),
+          child: Text(
+            _stage == _Stage.front
+                ? "Having trouble? Take the photo now"
+                : "Having trouble? Take the side photo now",
+          ),
+        );
+    }
   }
 
   @override
@@ -291,15 +641,7 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
                       child: const Text("Try again"),
                     ),
                   ] else ...[
-                    Text(
-                      title,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 22,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                    _title(title),
                     const SizedBox(height: 6),
                     Text(
                       hint,
@@ -311,49 +653,25 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
-                    _circle(size),
-                    const SizedBox(height: 22),
-                    if (_photo != null)
-                      Row(
-                        children: [
-                          Expanded(
-                            child: OutlinedButton.icon(
-                              onPressed: _retake,
-                              style: OutlinedButton.styleFrom(
-                                foregroundColor: Colors.white,
-                                side: const BorderSide(color: Colors.white54),
-                                minimumSize: const Size.fromHeight(50),
-                              ),
-                              icon: const Icon(Icons.refresh),
-                              label: const Text("Retake"),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: ElevatedButton.icon(
-                              onPressed: _upload,
-                              style: ElevatedButton.styleFrom(
-                                minimumSize: const Size.fromHeight(50),
-                              ),
-                              icon: const Icon(Icons.upload),
-                              label: const Text("Upload"),
-                            ),
-                          ),
-                        ],
+                    if (_stage == _Stage.review)
+                      _thumbs(size * 0.46)
+                    else if (_stage == _Stage.notReal ||
+                        _stage == _Stage.waiting)
+                      const Icon(
+                        Icons.face_retouching_off,
+                        size: 72,
+                        color: Colors.white70,
                       )
-                    else if (_slow)
-                      TextButton(
-                        onPressed: _taking ? null : () => _take(blinked: false),
-                        style: TextButton.styleFrom(
-                          foregroundColor: Colors.white,
-                        ),
-                        child: const Text("Having trouble? Take the photo now"),
-                      ),
+                    else
+                      _circle(size),
+                    const SizedBox(height: 22),
+                    _buttons(),
                   ],
                   const SizedBox(height: 18),
                   const Text(
-                    "The face check runs on your device. Only the photo you "
-                    "upload is sent, and only our team sees it.",
+                    "The face check runs on your device. Only the photos you "
+                    "upload are sent, and only our verification team sees "
+                    "them.",
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white54,

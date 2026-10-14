@@ -64,9 +64,11 @@ class _PhoneFaceCamera implements FaceCamera {
 
   final _frames = StreamController<FaceFrame>.broadcast();
 
+  // Landmarks (eyes, nose) for the side photo's real-head check.
   final _detector = FaceDetector(
     options: FaceDetectorOptions(
       enableClassification: true,
+      enableLandmarks: true,
       performanceMode: FaceDetectorMode.fast,
       minFaceSize: 0.15,
     ),
@@ -191,6 +193,10 @@ class _PhoneFaceCamera implements FaceCamera {
           eyesOpen: left == null || right == null
               ? null
               : math.min(left, right),
+          // ML Kit: positive when the face turns towards the right of the
+          // (not mirrored) picture - the person's own left.
+          turn: biggest?.headEulerAngleY,
+          depth: biggest == null ? null : _depth(biggest),
         ),
       );
     } catch (e) {
@@ -199,6 +205,21 @@ class _PhoneFaceCamera implements FaceCamera {
     } finally {
       _busy = false;
     }
+  }
+
+  /// How far the nose sits from the middle of the eyes, against the
+  /// distance between them - positive towards the person's left (the
+  /// picture's right). Null when a landmark is missing.
+  static double? _depth(Face face) {
+    final l = face.landmarks[FaceLandmarkType.leftEye]?.position;
+    final r = face.landmarks[FaceLandmarkType.rightEye]?.position;
+    final nose = face.landmarks[FaceLandmarkType.noseBase]?.position;
+    if (l == null || r == null || nose == null) return null;
+
+    final apart = (l.x - r.x).abs();
+    if (apart < 4) return null;
+
+    return (nose.x - (l.x + r.x) / 2) / apart;
   }
 
   static const _orientations = {

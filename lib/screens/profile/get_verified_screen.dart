@@ -12,11 +12,14 @@ import 'face_check_screen.dart';
 
 /// Getting the Verified tick.
 ///
-/// The face check takes a live selfie - face in the circle, then a blink,
-/// which a photo found online or held up to the camera can't do - and
-/// the Batasari team checks it matches the profile photo and turns the
-/// tick on. No ID documents - storing copies of Aadhaar or other IDs
-/// isn't needed to show a person is who their photo says.
+/// The face check takes two live photos - the front after a blink, the
+/// side after a turn of the head the way it asks - which a photo found
+/// online or held up to the camera can't do, and the Batasari team
+/// checks them by hand and turns the tick on. The photos are kept
+/// privately while the account exists, so a new profile photo can be
+/// checked against them (Lokesh's list, items 14 and 15). No ID
+/// documents - storing copies of Aadhaar or other IDs isn't needed to
+/// show a person is who their photos say.
 class GetVerifiedScreen extends StatefulWidget {
   const GetVerifiedScreen({super.key, required this.alreadyVerified});
 
@@ -36,8 +39,15 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
   String? _error;
 
   /// "woman", "man" or "unspecified" - the one chosen at sign-up, sent
-  /// with the selfie so staff can check it. No longer asked here.
+  /// with the photos so staff can check it. No longer asked here.
   String? _gender;
+
+  /// Why staff paused their Verified tick, when they have.
+  String? _pausedBecause;
+
+  /// After three face checks that saw no real face in a day: when the
+  /// next try is allowed.
+  DateTime? _waitUntil;
 
   @override
   void initState() {
@@ -55,10 +65,16 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
   Future<void> _load() async {
     final latest = await TrustService.latestRequest();
     final row = await AuthService.profile();
+    final wait = await TrustService.faceCheckWait();
     if (!mounted) return;
     setState(() {
       _latest = latest;
       _gender = Gender.of(row);
+      _pausedBecause =
+          row?["verified_paused_at"] != null && row?["is_verified"] != true
+          ? (row?["verified_pause_reason"]?.toString().trim() ?? "")
+          : null;
+      _waitUntil = wait != null && wait.isAfter(DateTime.now()) ? wait : null;
       _loading = false;
     });
   }
@@ -85,16 +101,24 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
     setState(() => _error = null);
 
     final result = await FaceCheckScreen.open(context);
-    if (result == null || !mounted) return;
+    if (!mounted) return;
+
+    // Left the check - perhaps after it said to wait a day.
+    if (result == null) {
+      await _load();
+      return;
+    }
 
     setState(() {
-      _selfie = result.photo;
+      _selfie = result.front;
       _sending = true;
     });
 
     final problem = await TrustService.requestVerification(
-      selfie: result.photo,
+      front: result.front,
+      side: result.side,
       blinked: result.blinked,
+      checks: result.checks,
       gender: _gender,
     );
 
@@ -177,14 +201,46 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
       body = _state(
         Icons.hourglass_top,
         AppTheme.gold,
-        "We're checking your photo",
-        "Our team compares it with your profile photo - usually within "
-            "1-2 days. The tick appears on its own once it's approved.",
+        "We're checking your photos",
+        "A person on our team checks them by hand - usually within 1-2 "
+            "days. The tick appears on its own once it's approved.",
       );
     } else {
+      final until = _waitUntil?.toLocal();
       body = Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_pausedBecause != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFF7E6),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                "Your Verified tick is paused"
+                "${_pausedBecause!.isEmpty ? "." : ": $_pausedBecause"} "
+                "Take a new face check to get it back.",
+                style: const TextStyle(height: 1.45),
+              ),
+            ),
+          if (until != null)
+            Container(
+              margin: const EdgeInsets.only(bottom: 16),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFDECEC),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                "The face check didn't see a real face three times today. "
+                "You can try again after ${until.day}/${until.month} at "
+                "${until.hour.toString().padLeft(2, "0")}:"
+                "${until.minute.toString().padLeft(2, "0")}.",
+                style: const TextStyle(height: 1.45),
+              ),
+            ),
           if (latest?.status == "rejected")
             Container(
               margin: const EdgeInsets.only(bottom: 16),
@@ -234,13 +290,21 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             ),
           ),
           const SizedBox(height: 20),
-          _step(1, "Make sure your profile photo clearly shows your face."),
+          _step(
+            1,
+            "Fit your face in the circle - it turns green when it's "
+            "right - and blink once. The front photo takes itself.",
+          ),
           _step(
             2,
-            "Look at the camera and fit your face in the circle. It turns "
-            "green when it's right.",
+            "Turn your head a little the way the arrow shows. The side "
+            "photo takes itself. Then tap Upload.",
           ),
-          _step(3, "Blink once - the photo takes itself. Then tap Upload."),
+          _step(
+            3,
+            "Your profile photo can be anything you like. If it shows a "
+            "face, it must be yours.",
+          ),
           const SizedBox(height: 8),
           if (_selfie != null) ...[
             Center(
@@ -260,7 +324,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             const SizedBox(height: 12),
           ],
           ElevatedButton.icon(
-            onPressed: _sending ? null : _startFaceCheck,
+            onPressed: _sending || until != null ? null : _startFaceCheck,
             icon: _sending
                 ? const SizedBox(
                     width: 16,
@@ -283,10 +347,15 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
           ),
           const SizedBox(height: 16),
           const Text(
-            "Your photo is only seen by the Batasari team, only for this "
-            "check. The face check itself runs on your device.",
+            "Your photos stay private. Only our verification team sees "
+            "them, and every look is recorded; women's photos are checked "
+            "by women on the team whenever one is available. If you're "
+            "verified, we keep them while you have your account, "
+            "to check later that your profile photo is still you, and "
+            "delete them with your account. The face check itself runs on "
+            "your device.",
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: AppTheme.muted),
+            style: TextStyle(fontSize: 12, color: AppTheme.muted, height: 1.45),
           ),
         ],
       );

@@ -44,11 +44,30 @@ export async function supported() {
   );
 }
 
+/// How far the nose tip (landmark 1) sits from the middle of the outer
+/// eye corners (33 and 263), against the distance between them - positive
+/// towards the person's own left (the right of the picture, which isn't
+/// mirrored). A real head turning moves the nose out; a photo or a screen
+/// turned the same way doesn't. Null when the points are missing.
+function depthOf(points) {
+  const nose = points[1], a = points[33], b = points[263];
+  if (!nose || !a || !b) return null;
+  const apart = Math.abs(b.x - a.x);
+  if (apart < 0.01) return null;
+  return (nose.x - (a.x + b.x) / 2) / apart;
+}
+
+/// The head's turn in degrees from that, positive to the person's left:
+/// the nose stands about half the eye-corner distance out from the face.
+function turnOf(depth) {
+  return depth == null ? null : (Math.atan(depth / 0.5) * 180) / Math.PI;
+}
+
 /// Opens the front camera and starts looking. onFrame(width, height,
-/// faces, x, y, w, h, eyesOpen) is called several times a second: the
-/// picture's size, how many faces about as big as the biggest, that
-/// face's box in pixels, and how open its eyes are (0-1, or -1 when
-/// unknown).
+/// faces, x, y, w, h, eyesOpen, turn, depth) is called several times a
+/// second: the picture's size, how many faces about as big as the
+/// biggest, that face's box in pixels, how open its eyes are (0-1, or -1
+/// when unknown), and its turn and depth (see above; -999 when unknown).
 export async function open(onFrame) {
   const [stream, finder] = await Promise.all([
     navigator.mediaDevices.getUserMedia({
@@ -113,7 +132,7 @@ export async function open(onFrame) {
     });
 
     if (!boxes.length) {
-      onFrame(vw, vh, 0, 0, 0, 0, 0, -1);
+      onFrame(vw, vh, 0, 0, 0, 0, 0, -1, -999, -999);
       return;
     }
 
@@ -135,7 +154,11 @@ export async function open(onFrame) {
       if (left != null && right != null) eyesOpen = 1 - Math.max(left, right);
     }
 
-    onFrame(vw, vh, faces, face.x, face.y, face.w, face.h, eyesOpen);
+    const depth = depthOf(result.faceLandmarks[biggest]);
+    const turn = turnOf(depth);
+
+    onFrame(vw, vh, faces, face.x, face.y, face.w, face.h, eyesOpen,
+      turn == null ? -999 : turn, depth == null ? -999 : depth);
   };
 
   frame = requestAnimationFrame(look);

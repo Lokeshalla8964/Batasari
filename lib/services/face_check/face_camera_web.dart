@@ -97,6 +97,8 @@ class _BrowserFaceCamera implements FaceCamera {
     double w,
     double h,
     double eyesOpen,
+    double turn,
+    double depth,
   ) {
     if (_frames.isClosed) return;
 
@@ -106,6 +108,9 @@ class _BrowserFaceCamera implements FaceCamera {
         face: faces > 0 ? Rect.fromLTWH(x, y, w, h) : null,
         faces: faces.round(),
         eyesOpen: eyesOpen < 0 ? null : eyesOpen,
+        // -999: the browser couldn't tell.
+        turn: turn <= -999 ? null : turn,
+        depth: depth <= -999 ? null : depth,
       ),
     );
   }

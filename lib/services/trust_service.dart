@@ -19,10 +19,12 @@ class VerificationRequest {
 
 /// Trust: getting Verified, and after-trip feedback.
 ///
-/// Verified: a selfie from the app's face check (face in the circle, a
-/// blink), checked by staff against the profile photo
-/// (verification_requests, private bucket 'verifications'). No ID
-/// documents are collected.
+/// Verified: two photos from the app's face check - the front after a
+/// blink, the side after a turn the way asked - checked by hand by staff
+/// (verification_requests, private bucket 'verifications'). They're kept
+/// while the account exists, so a new profile photo can be checked
+/// against them; only verifiers see them, and every look is recorded.
+/// No ID documents are collected.
 ///
 /// Feedback: after a trip, "Would you travel with them again?" for each
 /// person you went with (trip_feedback). Only the yeses are ever shown,
@@ -61,19 +63,23 @@ class TrustService {
     }
   }
 
-  /// Uploads the selfie and asks staff to check it. Null on success, or
-  /// a sentence to show.
+  /// Uploads the face check's photos and asks staff to check them. Null on
+  /// success, or a sentence to show.
   ///
-  /// [blinked] says whether the face check saw a blink. The request's
-  /// code tells staff how the photo was taken: FACE-1234 with a blink,
-  /// SNAP-1234 without one (check it more carefully). Older requests
-  /// carry BTS-1234, the code the traveller held up on paper.
+  /// [front] is taken after a blink, [side] after the head turned the
+  /// way asked (Lokesh's list, item 15). [checks] is what the phone saw -
+  /// blink, the turn asked and seen, a real head - as hints for staff,
+  /// who still look at both photos themselves. The request's code also
+  /// tells staff how it was taken: FACE-1234 with a blink, SNAP-1234
+  /// without one. Older requests carry BTS-1234, a code held up on paper.
   ///
   /// [gender] is "woman", "man" or "unspecified" - only used for
-  /// women-only and men-only trips; staff confirm it against the selfie.
+  /// women-only and men-only trips; staff confirm it against the photos.
   static Future<String?> requestVerification({
-    required Uint8List selfie,
+    required Uint8List front,
+    Uint8List? side,
     required bool blinked,
+    Map<String, Object?> checks = const {},
     String? gender,
   }) async {
     final me = _client.auth.currentUser?.id;
@@ -82,33 +88,82 @@ class TrustService {
     final code =
         "${blinked ? "FACE" : "SNAP"}-${1000 + Random.secure().nextInt(9000)}";
 
-    final path = "$me/${DateTime.now().millisecondsSinceEpoch}.jpg";
+    final stamp = DateTime.now().millisecondsSinceEpoch;
+    final frontPath = "$me/$stamp-front.jpg";
+    final sidePath = side == null ? null : "$me/$stamp-side.jpg";
 
     try {
-      await _client.storage
-          .from("verifications")
-          .uploadBinary(
-            path,
-            selfie,
-            fileOptions: const FileOptions(contentType: "image/jpeg"),
-          );
+      await _upload(frontPath, front);
+      if (side != null) await _upload(sidePath!, side);
 
-      await _client.from("verification_requests").insert({
+      final row = {
         "user_id": me,
         "code": code,
-        "selfie_path": path,
+        "selfie_path": frontPath,
         "gender": ?gender,
-      });
+      };
+
+      try {
+        await _client.from("verification_requests").insert({
+          ...row,
+          "side_path": ?sidePath,
+          "checks": checks,
+        });
+      } on PostgrestException catch (e) {
+        // Before supabase v11 there's no side photo or checks yet.
+        if (e.code != "PGRST204") rethrow;
+        await _client.from("verification_requests").insert(row);
+      }
 
       return null;
     } on PostgrestException catch (e) {
       if (e.code == "23505") {
         return "You already have a request waiting to be checked.";
       }
+      if (e.message.contains("face_check_wait")) {
+        return "The face check didn't work three times today. Please try "
+            "again tomorrow.";
+      }
       return "Couldn't send your request. Please try again.";
     } catch (e) {
       debugPrint("TrustService.requestVerification: $e");
-      return "Couldn't upload your photo. Check your connection and try again.";
+      return "Couldn't upload your photos. Check your connection and try "
+          "again.";
+    }
+  }
+
+  static Future<void> _upload(String path, Uint8List bytes) => _client.storage
+      .from("verifications")
+      .uploadBinary(
+        path,
+        bytes,
+        fileOptions: const FileOptions(contentType: "image/jpeg"),
+      );
+
+  /// The face check saw a photo or a screen rather than a live face.
+  /// Returns when the next try is allowed - after the third in a day,
+  /// 24 hours on, with a note to the Safety team - or null for now.
+  static Future<DateTime?> faceCheckFailed(String reason) async {
+    try {
+      final until = await _client.rpc(
+        "face_check_failed",
+        params: {"p_reason": reason},
+      );
+      return until == null ? null : DateTime.tryParse(until.toString());
+    } catch (e) {
+      debugPrint("TrustService.faceCheckFailed: $e");
+      return null;
+    }
+  }
+
+  /// When the next face check is allowed, or null for now.
+  static Future<DateTime?> faceCheckWait() async {
+    try {
+      final until = await _client.rpc("my_face_check_wait");
+      return until == null ? null : DateTime.tryParse(until.toString());
+    } catch (e) {
+      debugPrint("TrustService.faceCheckWait: $e");
+      return null;
     }
   }
 
