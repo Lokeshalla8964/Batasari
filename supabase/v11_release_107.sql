@@ -1327,3 +1327,1324 @@ $function$;
 
 revoke execute on function public.dari_abuse_seen(uuid, text) from public, anon, authenticated;
 grant execute on function public.dari_abuse_seen(uuid, text) to service_role;
+
+-- ---------------------------------------------------------------------
+-- Items 14 and 15. The staff portal, and verification
+-- ---------------------------------------------------------------------
+-- Lokesh, 2026-10-14. The staff portal gets roles with limited access
+-- (FIXED WORK: each person always does the same job), a staff agreement
+-- signed with their typed name before they see anything, an activity
+-- log, a Safety inbox, and counts for a dashboard and every tab. The
+-- verification check is strict and by hand only.
+--
+-- Verification photos are now KEPT - the front and side photos from the
+-- new face check - while the account exists, strongly protected: only
+-- verifiers see them, through the backend, which logs every look;
+-- women's photos only by women (the admin only while no woman on the
+-- team can check them). A profile photo changed after verification is
+-- checked against them. Three failed face checks in a day mean a 24-hour
+-- wait and a Safety note.
+--
+-- Everything here is enforced by the database; the portal only asks.
+
+-- ---- Roles: fixed work ------------------------------------------------
+--   admin     everything
+--   support   tickets (not Safety), website messages, feedback, partners
+--   safety    the Safety inbox and Safety tickets, people (search and
+--             suspend), reported chats, removing posts and places
+--   verifier  verification photos and profile photo checks
+alter table public.user_roles drop constraint if exists user_roles_role_check;
+alter table public.user_roles add constraint user_roles_role_check
+  check (role = any (array['admin', 'support', 'safety', 'verifier']));
+
+-- ---- The staff agreement (item 15B) -------------------------------------
+-- Before anything else, every staff member ticks each rule and types
+-- their full name as their signature; the date and time are saved with
+-- it. When the rules change, staff_agreement_version() goes up and
+-- everyone signs again. The words are in admin/index.html (STAFF_RULES):
+-- keep its rule ids the same as staff_agreement_rules().
+create table if not exists public.staff_agreements (
+  user_id uuid not null references auth.users(id) on delete cascade,
+  version integer not null,
+  full_name text not null,
+  accepted text[] not null,
+  signed_at timestamptz not null default now(),
+  primary key (user_id, version)
+);
+
+alter table public.staff_agreements drop constraint if exists staff_agreements_full_name_check;
+alter table public.staff_agreements add constraint staff_agreements_full_name_check
+  check (char_length(btrim(full_name)) between 3 and 80);
+
+alter table public.staff_agreements enable row level security;
+revoke all on public.staff_agreements from anon, authenticated;
+grant select on public.staff_agreements to authenticated;
+
+create or replace function public.staff_agreement_version()
+returns integer language sql immutable set search_path to '' as $$
+  select 1;
+$$;
+
+create or replace function public.staff_agreement_rules()
+returns text[] language sql immutable set search_path to '' as $$
+  select array['secret', 'no-copies', 'need-to-know', 'official-channels',
+               'women-photos', 'law', 'report-misuse'];
+$$;
+
+create or replace function public.staff_signed(p_user uuid)
+returns boolean language sql stable security definer set search_path to '' as $$
+  select exists (
+    select 1 from public.staff_agreements a
+    where a.user_id = p_user and a.version = public.staff_agreement_version()
+  );
+$$;
+
+-- Staff powers: on the team, signed in with their authenticator (aal2),
+-- and the current agreement signed.
+create or replace function public.is_staff()
+returns boolean language sql stable security definer set search_path to '' as $$
+  select exists (select 1 from public.user_roles ur where ur.user_id = (select auth.uid()))
+     and coalesce((select auth.jwt() ->> 'aal'), 'aal1') = 'aal2'
+     and public.staff_signed((select auth.uid()));
+$$;
+
+create or replace function public.admin_session()
+returns boolean language sql stable security definer set search_path to '' as $$
+  select public.is_admin()
+     and coalesce((select auth.jwt() ->> 'aal'), 'aal1') = 'aal2'
+     and public.staff_signed((select auth.uid()));
+$$;
+
+drop policy if exists "Own agreement, or an admin" on public.staff_agreements;
+create policy "Own agreement, or an admin" on public.staff_agreements
+  for select to authenticated
+  using (user_id = (select auth.uid()) or (select public.admin_session()));
+
+-- The caller's role, while they have staff powers.
+create or replace function public.staff_role()
+returns text language sql stable security definer set search_path to '' as $$
+  select ur.role from public.user_roles ur
+  where ur.user_id = (select auth.uid()) and public.is_staff();
+$$;
+
+-- What each role may do (the list at the top of this section).
+create or replace function public.staff_can(p_area text)
+returns boolean language sql stable security definer set search_path to '' as $$
+  select coalesce(
+    case public.staff_role()
+      when 'admin' then true
+      when 'support' then p_area in ('tickets', 'customers', 'website', 'feedback', 'partners')
+      when 'safety' then p_area in ('safety', 'users', 'customers', 'moderation')
+      when 'verifier' then p_area in ('verify')
+      else false
+    end, false);
+$$;
+
+-- Safety reports are the Safety team's tickets; the rest are support's.
+create or replace function public.staff_can_ticket(p_category text)
+returns boolean language sql stable security definer set search_path to '' as $$
+  select case when lower(coalesce(p_category, '')) in ('safety', 'emergency')
+              then public.staff_can('safety')
+              else public.staff_can('tickets') end;
+$$;
+
+create or replace function public.staff_can_ticket_id(p_ticket uuid)
+returns boolean language sql stable security definer set search_path to '' as $$
+  select coalesce((select public.staff_can_ticket(t.category)
+                   from public.support_tickets t where t.id = p_ticket), false);
+$$;
+
+-- A traveller's gender as staff confirmed it, else as they chose it.
+create or replace function public.gender_of(p_user uuid)
+returns text language sql stable security definer set search_path to '' as $$
+  select coalesce(p.verified_gender, p.gender) from public.profiles p where p.id = p_user;
+$$;
+
+-- Lokesh, 2026-10-14: women's verification photos are checked only by
+-- women - staff whose gender a teammate CONFIRMED (verified_gender), so
+-- choosing "Female" at sign-up isn't enough. Until a woman who can check
+-- them (a verifier or an admin, agreement signed) is on the team, the
+-- admin checks them; every look is logged either way.
+create or replace function public.woman_checks_photos()
+returns boolean language sql stable security definer set search_path to '' as $$
+  select exists (
+    select 1
+    from public.user_roles ur
+    join public.profiles p on p.id = ur.user_id
+    where ur.role in ('verifier', 'admin')
+      and p.verified_gender = 'woman'
+      and public.staff_signed(ur.user_id)
+  );
+$$;
+
+create or replace function public.staff_can_verify(p_gender text)
+returns boolean language sql stable security definer set search_path to '' as $$
+  select public.staff_can('verify')
+     and (coalesce(p_gender, '') <> 'woman'
+          or coalesce((select p.verified_gender from public.profiles p
+                       where p.id = (select auth.uid())), '') = 'woman'
+          or (public.staff_role() = 'admin' and not public.woman_checks_photos()));
+$$;
+
+-- The portal's first look, before the agreement is signed: am I on the
+-- team, and what's missing. Null for anyone not on it.
+create or replace function public.my_staff_status()
+returns jsonb language sql stable security definer set search_path to '' as $$
+  select jsonb_build_object(
+    'role', ur.role,
+    'available', ur.available,
+    'aal', coalesce((select auth.jwt() ->> 'aal'), 'aal1'),
+    'signed', public.staff_signed(ur.user_id),
+    'version', public.staff_agreement_version(),
+    'rules', to_jsonb(public.staff_agreement_rules())
+  )
+  from public.user_roles ur
+  where ur.user_id = (select auth.uid());
+$$;
+
+create or replace function public.staff_sign_agreement(p_full_name text, p_accepted text[])
+returns void language plpgsql security definer set search_path to '' as $$
+declare
+  v_me uuid := (select auth.uid());
+begin
+  if not exists (select 1 from public.user_roles where user_id = v_me) then
+    raise exception 'Only people on the staff team sign this.' using errcode = '42501';
+  end if;
+
+  if coalesce((select auth.jwt() ->> 'aal'), 'aal1') <> 'aal2' then
+    raise exception 'Sign in with your authenticator app first.' using errcode = '42501';
+  end if;
+
+  if char_length(btrim(coalesce(p_full_name, ''))) < 3 then
+    raise exception 'Type your full name to sign.';
+  end if;
+
+  if not (public.staff_agreement_rules() <@ coalesce(p_accepted, '{}'::text[])) then
+    raise exception 'Tick every rule to sign.';
+  end if;
+
+  insert into public.staff_agreements (user_id, version, full_name, accepted)
+  values (v_me, public.staff_agreement_version(), left(btrim(p_full_name), 80),
+          public.staff_agreement_rules())
+  on conflict (user_id, version) do nothing;
+end;
+$$;
+
+-- ---- The activity log (item 14.4) --------------------------------------
+-- Who did what, and when: decisions, suspensions, ticket changes, looks
+-- at photos and chats, team changes. Written only by the database and
+-- the backend. Admins read everything; staff read their own.
+create table if not exists public.staff_activity (
+  id bigint generated always as identity primary key,
+  staff_id uuid references auth.users(id) on delete set null,
+  action text not null,
+  target_user uuid references auth.users(id) on delete set null,
+  target_id text,
+  detail text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists staff_activity_at on public.staff_activity (created_at desc);
+create index if not exists staff_activity_staff on public.staff_activity (staff_id, created_at desc);
+
+alter table public.staff_activity enable row level security;
+revoke all on public.staff_activity from anon, authenticated;
+grant select on public.staff_activity to authenticated;
+
+drop policy if exists "Admins see all, staff their own" on public.staff_activity;
+create policy "Admins see all, staff their own" on public.staff_activity
+  for select to authenticated
+  using ((select public.admin_session())
+         or (staff_id = (select auth.uid()) and (select public.is_staff())));
+
+-- People who no longer exist (an account being deleted) are left out
+-- rather than breaking the action being logged.
+create or replace function public.log_staff(
+  p_staff uuid,
+  p_action text,
+  p_target_user uuid default null,
+  p_target text default null,
+  p_detail text default null
+)
+returns void language sql security definer set search_path to '' as $$
+  insert into public.staff_activity (staff_id, action, target_user, target_id, detail)
+  values (
+    (select u.id from auth.users u where u.id = p_staff),
+    left(p_action, 120),
+    (select u.id from auth.users u where u.id = p_target_user),
+    left(p_target, 80),
+    left(p_detail, 500)
+  );
+$$;
+
+revoke execute on function public.log_staff(uuid, text, uuid, text, text) from public, anon, authenticated;
+grant execute on function public.log_staff(uuid, text, uuid, text, text) to service_role;
+
+create or replace function public.activity_ticket_change()
+returns trigger language plpgsql security definer set search_path to '' as $$
+declare
+  v_me uuid := (select auth.uid());
+begin
+  if v_me is null or not exists (select 1 from public.user_roles where user_id = v_me) then
+    return new;
+  end if;
+
+  if new.status is distinct from old.status then
+    perform public.log_staff(v_me, 'ticket status: ' || new.status, new.user_id, new.id::text, new.subject);
+  end if;
+
+  if new.assigned_to is distinct from old.assigned_to then
+    perform public.log_staff(v_me, 'ticket assigned', new.user_id, new.id::text,
+      coalesce((select u.email from auth.users u where u.id = new.assigned_to), 'nobody'));
+  end if;
+
+  if new.priority is distinct from old.priority then
+    perform public.log_staff(v_me, 'ticket priority: ' || new.priority, new.user_id, new.id::text, new.subject);
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists activity_ticket_change on public.support_tickets;
+create trigger activity_ticket_change
+  after update on public.support_tickets
+  for each row execute function public.activity_ticket_change();
+
+create or replace function public.activity_ticket_message()
+returns trigger language plpgsql security definer set search_path to '' as $$
+begin
+  if new.from_staff and new.author_id is not null then
+    perform public.log_staff(new.author_id,
+      case when new.internal then 'ticket note' else 'ticket reply' end,
+      (select t.user_id from public.support_tickets t where t.id = new.ticket_id),
+      new.ticket_id::text, null);
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists activity_ticket_message on public.ticket_messages;
+create trigger activity_ticket_message
+  after insert on public.ticket_messages
+  for each row execute function public.activity_ticket_message();
+
+create or replace function public.activity_verification()
+returns trigger language plpgsql security definer set search_path to '' as $$
+begin
+  if new.status is distinct from old.status and new.status in ('approved', 'rejected') then
+    perform public.log_staff(coalesce(new.reviewed_by, (select auth.uid())),
+      case when new.status = 'approved'
+           then 'verified as ' || coalesce(new.gender, 'not stated')
+           else 'verification rejected' end,
+      new.user_id, new.id::text, new.note);
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists activity_verification on public.verification_requests;
+create trigger activity_verification
+  after update on public.verification_requests
+  for each row execute function public.activity_verification();
+
+create or replace function public.activity_suspension()
+returns trigger language plpgsql security definer set search_path to '' as $$
+begin
+  if tg_op = 'INSERT' then
+    perform public.log_staff(new.created_by, 'suspended', new.user_id, new.id::text,
+      new.reason || case when new.ends_at is null then ' (until lifted)'
+                         else ' (until ' || to_char(new.ends_at at time zone 'Asia/Kolkata', 'DD Mon YYYY HH24:MI') || ')' end);
+  elsif new.lifted_at is not null and old.lifted_at is null then
+    perform public.log_staff(new.lifted_by, 'suspension lifted', new.user_id, new.id::text, new.lift_note);
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists activity_suspension on public.user_suspensions;
+create trigger activity_suspension
+  after insert or update on public.user_suspensions
+  for each row execute function public.activity_suspension();
+
+create or replace function public.activity_role()
+returns trigger language plpgsql security definer set search_path to '' as $$
+begin
+  if tg_op = 'INSERT' then
+    perform public.log_staff((select auth.uid()), 'added to the team as ' || new.role, new.user_id);
+  elsif tg_op = 'UPDATE' then
+    if new.role is distinct from old.role then
+      perform public.log_staff((select auth.uid()), 'role changed to ' || new.role, new.user_id);
+    end if;
+  else
+    perform public.log_staff((select auth.uid()), 'removed from the team', old.user_id);
+    return old;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists activity_role on public.user_roles;
+create trigger activity_role
+  after insert or update or delete on public.user_roles
+  for each row execute function public.activity_role();
+
+create or replace function public.activity_agreement()
+returns trigger language plpgsql security definer set search_path to '' as $$
+begin
+  perform public.log_staff(new.user_id, 'signed the staff agreement (version ' || new.version || ')',
+    new.user_id, null, new.full_name);
+  return new;
+end;
+$$;
+
+drop trigger if exists activity_agreement on public.staff_agreements;
+create trigger activity_agreement
+  after insert on public.staff_agreements
+  for each row execute function public.activity_agreement();
+
+create or replace function public.activity_chat_review()
+returns trigger language plpgsql security definer set search_path to '' as $$
+begin
+  perform public.log_staff(new.staff_id, 'read a reported chat',
+    (select t.user_id from public.support_tickets t where t.id = new.ticket_id),
+    new.ticket_id::text, null);
+  return new;
+end;
+$$;
+
+drop trigger if exists activity_chat_review on public.chat_review_log;
+create trigger activity_chat_review
+  after insert on public.chat_review_log
+  for each row execute function public.activity_chat_review();
+
+create or replace function public.activity_safety_note()
+returns trigger language plpgsql security definer set search_path to '' as $$
+begin
+  if new.status is distinct from old.status then
+    perform public.log_staff(coalesce(new.handled_by, (select auth.uid())),
+      'safety note ' || new.status, new.user_id, new.id::text, new.staff_note);
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists activity_safety_note on public.safety_notes;
+create trigger activity_safety_note
+  after update on public.safety_notes
+  for each row execute function public.activity_safety_note();
+
+-- ---- The Safety inbox (item 14.1) -------------------------------------
+-- Safety reports (tickets), Dari's notes, failed face checks, and the
+-- men's "I understand" records - for the Safety team.
+alter table public.safety_notes drop constraint if exists safety_notes_kind_check;
+alter table public.safety_notes add constraint safety_notes_kind_check
+  check (kind = any (array['dari_abuse', 'face_check_fails']));
+
+drop policy if exists "Staff read safety notes" on public.safety_notes;
+create policy "Staff read safety notes" on public.safety_notes
+  for select to authenticated
+  using ((select public.staff_can('safety')));
+
+drop policy if exists "Staff handle safety notes" on public.safety_notes;
+create policy "Staff handle safety notes" on public.safety_notes
+  for update to authenticated
+  using ((select public.staff_can('safety')))
+  with check ((select public.staff_can('safety'))
+              and (handled_by is null or handled_by = (select auth.uid())));
+
+drop policy if exists conduct_acks_select on public.conduct_acks;
+create policy conduct_acks_select on public.conduct_acks
+  for select to authenticated
+  using (user_id = (select auth.uid()) or public.staff_can('safety'));
+
+create or replace function public.staff_conduct_acks(p_limit integer default 50)
+returns table (user_id uuid, full_name text, group_id uuid, group_name text, acked_at timestamptz)
+language sql stable security definer set search_path to '' as $$
+  select a.user_id, p.full_name, a.group_id, g.name, a.acked_at
+  from public.conduct_acks a
+  left join public.profiles p on p.id = a.user_id
+  left join public.trip_groups g on g.id = a.group_id
+  where public.staff_can('safety')
+  order by a.acked_at desc
+  limit least(greatest(coalesce(p_limit, 50), 1), 200);
+$$;
+
+revoke execute on function public.staff_conduct_acks(integer) from public, anon;
+grant execute on function public.staff_conduct_acks(integer) to authenticated;
+
+-- ---- Pausing a Verified tick ---------------------------------------------
+-- From a fake-profile report (Safety) or a profile photo that isn't the
+-- verified person (verifiers). The traveller sees why, and a new face
+-- check approved by staff gives the tick back.
+alter table public.profiles add column if not exists verified_paused_at timestamptz;
+alter table public.profiles add column if not exists verified_pause_reason text;
+grant select (verified_paused_at, verified_pause_reason) on public.profiles to authenticated;
+
+create or replace function public.staff_pause_verified(p_user uuid, p_reason text)
+returns void language plpgsql security definer set search_path to '' as $$
+begin
+  if not (public.staff_can('safety') or public.staff_can('verify')) then
+    raise exception 'Only the Safety team and verifiers can pause a Verified tick.' using errcode = '42501';
+  end if;
+
+  if char_length(btrim(coalesce(p_reason, ''))) < 5 then
+    raise exception 'Say why - the traveller sees it.';
+  end if;
+
+  update public.profiles
+     set is_verified = false,
+         verified_paused_at = now(),
+         verified_pause_reason = left(btrim(p_reason), 300)
+   where id = p_user and coalesce(is_verified, false);
+
+  if not found then
+    raise exception 'This person isn''t verified.';
+  end if;
+
+  perform public.log_staff((select auth.uid()), 'paused the Verified tick', p_user, null,
+    left(btrim(p_reason), 300));
+end;
+$$;
+
+revoke execute on function public.staff_pause_verified(uuid, text) from public, anon;
+grant execute on function public.staff_pause_verified(uuid, text) to authenticated;
+
+-- An approval gives the tick back.
+create or replace function public.apply_verification_decision()
+returns trigger language plpgsql security definer set search_path to '' as $$
+begin
+  if new.status is distinct from old.status then
+    new.reviewed_at := now();
+
+    if new.status = 'approved' then
+      update public.profiles
+      set is_verified = true,
+          verified_gender = case
+            when new.gender in ('woman', 'man') then new.gender
+            else null
+          end,
+          verified_paused_at = null,
+          verified_pause_reason = null
+      where id = new.user_id;
+    end if;
+  end if;
+
+  return new;
+end;
+$$;
+
+-- ---- Verification photos: front and side, kept and protected ----------
+-- The new face check sends a front photo (after a blink) and a side
+-- photo (after a random turn left or right), with what the phone saw
+-- (checks: blink, turn, depth). Staff tick a checklist to approve, saved
+-- with the decision. Approved photos stay while the account exists, so a
+-- new profile photo can be checked against them; rejected ones are
+-- deleted at once (backend/verifications.js).
+alter table public.verification_requests add column if not exists side_path text;
+alter table public.verification_requests add column if not exists checks jsonb;
+alter table public.verification_requests add column if not exists checklist jsonb;
+grant select (side_path, checks, checklist) on public.verification_requests to authenticated;
+grant insert (side_path, checks) on public.verification_requests to authenticated;
+
+drop policy if exists verification_own_select on public.verification_requests;
+create policy verification_own_select on public.verification_requests
+  for select to authenticated
+  using (user_id = (select auth.uid())
+         or public.staff_can_verify(coalesce(gender, public.gender_of(user_id))));
+
+drop policy if exists verification_staff_update on public.verification_requests;
+create policy verification_staff_update on public.verification_requests
+  for update to authenticated
+  using (public.staff_can_verify(coalesce(gender, public.gender_of(user_id))));
+
+-- Staff no longer read the photos straight from storage: the backend
+-- hands a verifier links that last two minutes, and logs the look.
+drop policy if exists verifications_read_own_or_staff on storage.objects;
+drop policy if exists verifications_read_own on storage.objects;
+create policy verifications_read_own on storage.objects
+  for select to authenticated
+  using (bucket_id = 'verifications'
+         and (storage.foldername(name))[1] = ((select auth.uid()))::text);
+
+-- ---- Failed face checks: three in a day mean a 24-hour wait -----------
+create table if not exists public.face_check_failures (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  reason text,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists face_check_failures_user
+  on public.face_check_failures (user_id, created_at desc);
+
+alter table public.face_check_failures enable row level security;
+revoke all on public.face_check_failures from anon, authenticated;
+
+-- When the next face check is allowed: 24 hours after a failure that was
+-- the third in 24 hours. Null means now.
+create or replace function public.face_check_wait_until(p_user uuid)
+returns timestamptz language sql stable security definer set search_path to '' as $$
+  select max(f.created_at) + interval '24 hours'
+  from public.face_check_failures f
+  where f.user_id = p_user
+    and f.created_at > now() - interval '24 hours'
+    and (select count(*) from public.face_check_failures g
+         where g.user_id = p_user
+           and g.created_at > f.created_at - interval '24 hours'
+           and g.created_at <= f.created_at) >= 3;
+$$;
+
+revoke execute on function public.face_check_wait_until(uuid) from public, anon, authenticated;
+grant execute on function public.face_check_wait_until(uuid) to service_role;
+
+create or replace function public.my_face_check_wait()
+returns timestamptz language sql stable security definer set search_path to '' as $$
+  select public.face_check_wait_until((select auth.uid()));
+$$;
+
+revoke execute on function public.my_face_check_wait() from public, anon;
+grant execute on function public.my_face_check_wait() to authenticated;
+
+-- The app reports a face check its fake-face checks failed (a photo, a
+-- screen, no real depth). The third in 24 hours starts the wait and
+-- sends one Safety note; nothing else happens to the account.
+create or replace function public.face_check_failed(p_reason text default null)
+returns timestamptz language plpgsql security definer set search_path to '' as $$
+declare
+  v_me uuid := (select auth.uid());
+  v_wait timestamptz;
+begin
+  if v_me is null then
+    raise exception 'Sign in first.' using errcode = '42501';
+  end if;
+
+  v_wait := public.face_check_wait_until(v_me);
+  if v_wait is not null then
+    return v_wait;
+  end if;
+
+  insert into public.face_check_failures (user_id, reason)
+  values (v_me, left(coalesce(p_reason, ''), 120));
+
+  v_wait := public.face_check_wait_until(v_me);
+
+  if v_wait is not null and not exists (
+    select 1 from public.safety_notes n
+    where n.user_id = v_me and n.kind = 'face_check_fails'
+      and n.created_at > now() - interval '24 hours'
+  ) then
+    insert into public.safety_notes (user_id, kind, detail)
+    select v_me, 'face_check_fails',
+           'The face check failed 3 times in 24 hours - it looked like a photo, '
+           || 'a screen or not a live face. They must wait 24 hours to try again. '
+           || 'Nothing else has happened to the account - a person decides.'
+           || E'\n\n'
+           || string_agg('- ' || to_char(f.created_at at time zone 'Asia/Kolkata', 'DD Mon HH24:MI')
+                         || ': ' || coalesce(nullif(f.reason, ''), 'failed'),
+                         E'\n' order by f.created_at)
+    from (
+      select created_at, reason from public.face_check_failures
+      where user_id = v_me and created_at > now() - interval '24 hours'
+      order by created_at desc
+      limit 5
+    ) f;
+  end if;
+
+  return v_wait;
+end;
+$$;
+
+revoke execute on function public.face_check_failed(text) from public, anon;
+grant execute on function public.face_check_failed(text) to authenticated;
+
+-- What a traveller can't set on their own request, and the wait.
+create or replace function public.verification_insert_guard()
+returns trigger language plpgsql security definer set search_path to '' as $$
+begin
+  -- The backend and the SQL Editor have no auth.uid() and are trusted.
+  if (select auth.uid()) is null then
+    return new;
+  end if;
+
+  new.status := 'pending';
+  new.reviewed_by := null;
+  new.reviewed_at := null;
+  new.note := null;
+  new.checklist := null;
+
+  if split_part(coalesce(new.selfie_path, ''), '/', 1) <> new.user_id::text
+     or (new.side_path is not null and split_part(new.side_path, '/', 1) <> new.user_id::text) then
+    raise exception 'The photos must be your own.' using errcode = '42501';
+  end if;
+
+  if public.face_check_wait_until(new.user_id) is not null then
+    raise exception 'face_check_wait'
+      using hint = 'Three face checks failed in 24 hours. Try again later.';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists verification_insert_guard on public.verification_requests;
+create trigger verification_insert_guard
+  before insert on public.verification_requests
+  for each row execute function public.verification_insert_guard();
+
+-- ---- Profile photo checks (item 15A3) -----------------------------------
+-- Any picture is fine as a profile photo (many women avoid face photos).
+-- When a verified traveller changes theirs, a verifier checks it against
+-- their verification photos: the same person, or no face at all, is
+-- fine; someone else pauses the tick.
+create table if not exists public.profile_photo_checks (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  photo_url text not null,
+  status text not null default 'pending',
+  decided_by uuid references auth.users(id) on delete set null,
+  decided_at timestamptz,
+  note text,
+  created_at timestamptz not null default now()
+);
+
+alter table public.profile_photo_checks drop constraint if exists profile_photo_checks_status_check;
+alter table public.profile_photo_checks add constraint profile_photo_checks_status_check
+  check (status = any (array['pending', 'same', 'not_same', 'replaced']));
+
+create index if not exists profile_photo_checks_pending
+  on public.profile_photo_checks (created_at) where status = 'pending';
+
+alter table public.profile_photo_checks enable row level security;
+revoke all on public.profile_photo_checks from anon, authenticated;
+grant select on public.profile_photo_checks to authenticated;
+
+drop policy if exists "Verifiers read photo checks" on public.profile_photo_checks;
+create policy "Verifiers read photo checks" on public.profile_photo_checks
+  for select to authenticated
+  using (public.staff_can_verify(public.gender_of(user_id)));
+
+create or replace function public.queue_profile_photo_check()
+returns trigger language plpgsql security definer set search_path to '' as $$
+begin
+  if coalesce(new.is_verified, false)
+     and new.profile_image_url is distinct from old.profile_image_url
+     and coalesce(new.profile_image_url, '') <> '' then
+    update public.profile_photo_checks
+       set status = 'replaced', decided_at = now()
+     where user_id = new.id and status = 'pending';
+
+    insert into public.profile_photo_checks (user_id, photo_url)
+    values (new.id, new.profile_image_url);
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists queue_profile_photo_check on public.profiles;
+create trigger queue_profile_photo_check
+  after update of profile_image_url on public.profiles
+  for each row execute function public.queue_profile_photo_check();
+
+create or replace function public.staff_photo_check_decide(p_check uuid, p_same boolean, p_note text default null)
+returns text language plpgsql security definer set search_path to '' as $$
+declare
+  v_check public.profile_photo_checks%rowtype;
+  v_note text := left(nullif(btrim(coalesce(p_note, '')), ''), 300);
+begin
+  select * into v_check from public.profile_photo_checks where id = p_check;
+
+  if not found then
+    raise exception 'That check no longer exists.';
+  end if;
+
+  if not public.staff_can_verify(public.gender_of(v_check.user_id)) then
+    raise exception 'Only verifiers can decide this.' using errcode = '42501';
+  end if;
+
+  if v_check.status <> 'pending' then
+    raise exception 'Someone has already decided this.';
+  end if;
+
+  update public.profile_photo_checks
+     set status = case when p_same then 'same' else 'not_same' end,
+         decided_by = (select auth.uid()),
+         decided_at = now(),
+         note = v_note
+   where id = p_check;
+
+  if not p_same then
+    update public.profiles
+       set is_verified = false,
+           verified_paused_at = now(),
+           verified_pause_reason = coalesce(v_note,
+             'Your new profile photo doesn''t look like the person in your verification photos. '
+             || 'Take a new face check to get the tick back.')
+     where id = v_check.user_id and coalesce(is_verified, false);
+  end if;
+
+  perform public.log_staff((select auth.uid()),
+    case when p_same then 'profile photo checked: fine'
+         else 'profile photo checked: not the same person, tick paused' end,
+    v_check.user_id, p_check::text, v_note);
+
+  return case when p_same then 'same' else 'not_same' end;
+end;
+$$;
+
+revoke execute on function public.staff_photo_check_decide(uuid, boolean, text) from public, anon;
+grant execute on function public.staff_photo_check_decide(uuid, boolean, text) to authenticated;
+
+-- ---- Limited access, by role (item 14.2) ------------------------------
+drop policy if exists "read own or staff reads all" on public.support_tickets;
+create policy "read own or staff reads all" on public.support_tickets
+  for select to authenticated
+  using ((select auth.uid()) = user_id or public.staff_can_ticket(category));
+
+drop policy if exists "staff update tickets" on public.support_tickets;
+create policy "staff update tickets" on public.support_tickets
+  for update to authenticated
+  using (public.staff_can_ticket(category))
+  with check (public.staff_can_ticket(category));
+
+drop policy if exists "read messages on visible tickets" on public.ticket_messages;
+create policy "read messages on visible tickets" on public.ticket_messages
+  for select to authenticated
+  using (public.staff_can_ticket_id(ticket_id)
+         or (internal = false and exists (
+               select 1 from public.support_tickets t
+               where t.id = ticket_messages.ticket_id
+                 and t.user_id = (select auth.uid()))));
+
+drop policy if exists "reply to own ticket or staff" on public.ticket_messages;
+create policy "reply to own ticket or staff" on public.ticket_messages
+  for insert to authenticated
+  with check (author_id = (select auth.uid())
+              and ((public.staff_can_ticket_id(ticket_id) and from_staff = true)
+                   or (from_staff = false and internal = false and exists (
+                         select 1 from public.support_tickets t
+                         where t.id = ticket_messages.ticket_id
+                           and t.user_id = (select auth.uid())))));
+
+create or replace view public.ticket_customers as
+  select id as user_id,
+         full_name,
+         email,
+         public.user_tier(id) as tier
+  from public.profiles p
+  where public.staff_can('customers')
+    and exists (select 1 from public.support_tickets t where t.user_id = p.id);
+
+drop policy if exists contact_messages_staff_read on public.contact_messages;
+create policy contact_messages_staff_read on public.contact_messages
+  for select to authenticated
+  using (public.staff_can('website'));
+
+drop policy if exists contact_messages_staff_update on public.contact_messages;
+create policy contact_messages_staff_update on public.contact_messages
+  for update to authenticated
+  using (public.staff_can('website'));
+
+drop policy if exists app_feedback_staff_read on public.app_feedback;
+create policy app_feedback_staff_read on public.app_feedback
+  for select to authenticated
+  using (public.staff_can('feedback'));
+
+drop policy if exists app_feedback_staff_update on public.app_feedback;
+create policy app_feedback_staff_update on public.app_feedback
+  for update to authenticated
+  using (public.staff_can('feedback'))
+  with check (public.staff_can('feedback'));
+
+create or replace function public.staff_feedback(p_limit integer default 100)
+returns table (id uuid, user_id uuid, full_name text, email text, rating smallint,
+               message text, platform text, handled boolean, created_at timestamptz)
+language sql stable security definer set search_path to '' as $$
+  select f.id, f.user_id, p.full_name, coalesce(p.email, u.email),
+         f.rating, f.message, f.platform, f.handled, f.created_at
+  from public.app_feedback f
+  left join public.profiles p on p.id = f.user_id
+  left join auth.users u on u.id = f.user_id
+  where public.staff_can('feedback')
+  order by f.created_at desc
+  limit least(greatest(coalesce(p_limit, 100), 1), 500);
+$$;
+
+drop policy if exists user_suspensions_staff_read on public.user_suspensions;
+create policy user_suspensions_staff_read on public.user_suspensions
+  for select to authenticated
+  using (public.staff_can('users'));
+
+drop policy if exists partners_select on public.partners;
+create policy partners_select on public.partners
+  for select to authenticated
+  using (id = public.my_partner_id() or public.staff_can('partners'));
+
+drop policy if exists partners_staff_all on public.partners;
+create policy partners_staff_all on public.partners
+  for all to authenticated
+  using (public.staff_can('partners'))
+  with check (public.staff_can('partners'));
+
+drop policy if exists partner_documents_select on public.partner_documents;
+create policy partner_documents_select on public.partner_documents
+  for select to authenticated
+  using (partner_id = public.my_partner_id() or public.staff_can('partners'));
+
+drop policy if exists partner_documents_staff_all on public.partner_documents;
+create policy partner_documents_staff_all on public.partner_documents
+  for all to authenticated
+  using (public.staff_can('partners'))
+  with check (public.staff_can('partners'));
+
+drop policy if exists partner_users_select on public.partner_users;
+create policy partner_users_select on public.partner_users
+  for select to authenticated
+  using (partner_id = public.my_partner_id() or public.staff_can('partners'));
+
+drop policy if exists partner_users_staff_all on public.partner_users;
+create policy partner_users_staff_all on public.partner_users
+  for all to authenticated
+  using (public.staff_can('partners'))
+  with check (public.staff_can('partners'));
+
+drop policy if exists partner_invites_select on public.partner_invites;
+create policy partner_invites_select on public.partner_invites
+  for select to authenticated
+  using (partner_id = public.my_partner_id()
+         or public.staff_can('partners')
+         or lower(email) = lower((select auth.jwt() ->> 'email')));
+
+drop policy if exists partner_invites_staff_all on public.partner_invites;
+create policy partner_invites_staff_all on public.partner_invites
+  for all to authenticated
+  using (public.staff_can('partners'))
+  with check (public.staff_can('partners'));
+
+create or replace function public.partner_set_status(p_partner_id uuid, p_status text, p_note text default null)
+returns void language plpgsql security definer set search_path to '' as $$
+begin
+  if not public.staff_can('partners') then
+    raise exception 'staff only';
+  end if;
+
+  if p_status not in ('pending', 'under_review', 'approved', 'rejected', 'suspended') then
+    raise exception 'unknown status: %', p_status;
+  end if;
+
+  update public.partners
+  set status      = p_status,
+      status_note = p_note,
+      approved_by = case when p_status = 'approved' then (select auth.uid()) else approved_by end,
+      approved_at = case when p_status = 'approved' then now() else approved_at end,
+      updated_at  = now()
+  where id = p_partner_id;
+
+  perform public.log_staff((select auth.uid()), 'partner ' || p_status, null, p_partner_id::text, p_note);
+end;
+$$;
+
+create or replace function public.staff_find_users(p_query text default null)
+returns table (user_id uuid, full_name text, email text, phone text,
+               joined timestamptz, is_verified boolean, suspended boolean)
+language sql stable security definer set search_path to '' as $$
+  with q as (
+    select
+      coalesce(trim(p_query), '') as raw,
+      replace(replace(coalesce(trim(p_query), ''), '%', ''), '_', '') as safe,
+      regexp_replace(coalesce(p_query, ''), '\D', '', 'g') as digits
+  )
+  select u.id,
+         p.full_name,
+         coalesce(p.email, u.email),
+         coalesce(p.phone, u.phone),
+         u.created_at,
+         coalesce(p.is_verified, false),
+         exists (
+           select 1 from public.user_suspensions s
+           where s.user_id = u.id and s.lifted_at is null
+             and (s.ends_at is null or s.ends_at > now())
+         )
+  from auth.users u
+  left join public.profiles p on p.id = u.id
+  cross join q
+  where public.staff_can('users')
+    and (
+      q.raw = ''
+      or u.id::text = q.raw
+      or (length(q.safe) >= 2 and p.full_name ilike '%' || q.safe || '%')
+      or (length(q.safe) >= 3 and coalesce(p.email, u.email) ilike '%' || q.safe || '%')
+      or (length(q.digits) >= 4 and coalesce(p.phone, u.phone, '') like '%' || q.digits || '%')
+    )
+  order by u.created_at desc
+  limit 30;
+$$;
+
+-- One person's page: what it showed before, plus their gender, a paused
+-- tick, their "I understand" taps and Safety notes about them.
+create or replace function public.staff_user_detail(p_user uuid)
+returns jsonb language sql stable security definer set search_path to '' as $$
+  select case when not public.staff_can('users') then null else jsonb_build_object(
+    'user_id', u.id,
+    'full_name', p.full_name,
+    'email', coalesce(p.email, u.email),
+    'phone', coalesce(p.phone, u.phone),
+    'home_city', p.home_city,
+    'age', case when p.date_of_birth is null then null
+                else date_part('year', age(p.date_of_birth))::int end,
+    'gender', coalesce(p.verified_gender, p.gender),
+    'joined', u.created_at,
+    'last_sign_in', u.last_sign_in_at,
+    'is_verified', coalesce(p.is_verified, false),
+    'verified_paused_at', p.verified_paused_at,
+    'verified_pause_reason', p.verified_pause_reason,
+    'tier', public.user_tier(u.id),
+    'premium_until', (select max(s.expires_at) from public.subscriptions s where s.user_id = u.id),
+    'staff_role', (select r.role from public.user_roles r where r.user_id = u.id),
+    'suspended', exists (
+      select 1 from public.user_suspensions s
+      where s.user_id = u.id and s.lifted_at is null
+        and (s.ends_at is null or s.ends_at > now())
+    ),
+    'counts', jsonb_build_object(
+      'trips', (select count(*) from public.companion_trips t where t.creator_id = u.id),
+      'requests', (select count(*) from public.companion_trip_requests r where r.requester_id = u.id),
+      'posts', (select count(*) from public.travel_posts tp where tp.author_id = u.id),
+      'squads', (select count(*) from public.trip_group_members m where m.user_id = u.id),
+      'messages', (select count(*) from public.trip_group_messages gm where gm.user_id = u.id),
+      'blocked_by', (select count(*) from public.user_blocks b where b.blocked_id = u.id),
+      'reports', (select count(*) from public.support_tickets st
+                  where st.category = 'Safety' and st.body ilike '%' || u.id::text || '%'),
+      'tickets', (select count(*) from public.support_tickets st where st.user_id = u.id),
+      'safety_notes', (select count(*) from public.safety_notes n where n.user_id = u.id)
+    ),
+    'understood', (
+      select coalesce(jsonb_agg(jsonb_build_object('group', g.name, 'at', a.acked_at)
+                                order by a.acked_at desc), '[]'::jsonb)
+      from public.conduct_acks a
+      left join public.trip_groups g on g.id = a.group_id
+      where a.user_id = u.id
+    ),
+    'trips', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'id', t.id, 'city', t.city, 'destination', t.destination,
+        'trip_date', t.trip_date, 'status', t.status,
+        'spots_filled', t.spots_filled, 'spots_total', t.spots_total
+      ) order by t.created_at desc), '[]'::jsonb)
+      from (select * from public.companion_trips t0
+            where t0.creator_id = u.id order by t0.created_at desc limit 10) t
+    ),
+    'payments', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'reference', b.reference, 'amount', b.amount, 'status', b.status,
+        'created_at', b.created_at
+      ) order by b.created_at desc), '[]'::jsonb)
+      from (select * from public.bookings b0
+            where b0.user_id = u.id order by b0.created_at desc limit 10) b
+    ),
+    'suspensions', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+        'reason', s.reason, 'ends_at', s.ends_at, 'created_at', s.created_at,
+        'created_by', cb.email, 'lifted_at', s.lifted_at,
+        'lifted_by', lb.email, 'lift_note', s.lift_note
+      ) order by s.created_at desc), '[]'::jsonb)
+      from public.user_suspensions s
+      left join auth.users cb on cb.id = s.created_by
+      left join auth.users lb on lb.id = s.lifted_by
+      where s.user_id = u.id
+    )
+  ) end
+  from auth.users u
+  left join public.profiles p on p.id = u.id
+  where u.id = p_user;
+$$;
+
+create or replace function public.staff_reported_chat(p_ticket uuid)
+returns jsonb language plpgsql security definer set search_path to '' as $$
+declare
+  v_chat uuid;
+  v_result jsonb;
+begin
+  if not public.staff_can('safety') then
+    raise exception 'Safety team only' using errcode = '42501';
+  end if;
+
+  v_chat := public.reported_chat_of(p_ticket);
+
+  if v_chat is null then
+    raise exception 'This report does not open a chat: it must be a Safety report sent from inside the chat by one of its members, in the last 90 days.'
+      using errcode = '42501';
+  end if;
+
+  insert into public.chat_review_log (staff_id, group_id, ticket_id)
+  values ((select auth.uid()), v_chat, p_ticket);
+
+  select jsonb_build_object(
+    'id', g.id,
+    'name', g.name,
+    'kind', g.kind,
+    'messages', coalesce((
+      select jsonb_agg(x order by at_ts)
+        from (
+          select m.created_at as at_ts,
+                 jsonb_build_object(
+                   'at', m.created_at,
+                   'sender', coalesce(nullif(btrim(p.full_name), ''), 'Traveller'),
+                   'sender_id', m.user_id,
+                   'kind', m.kind,
+                   'body', m.body,
+                   'path', m.meta ->> 'path'
+                 ) as x
+            from public.trip_group_messages m
+            left join public.profiles p on p.id = m.user_id
+           where m.group_id = g.id
+           order by m.created_at desc
+           limit 300
+        ) recent
+    ), '[]'::jsonb)
+  )
+  into v_result
+  from public.trip_groups g
+  where g.id = v_chat;
+
+  return v_result;
+end;
+$$;
+
+-- Fixed work: Safety reports go to the Safety team, the rest to support;
+-- the admin only when nobody in that team is on shift.
+create or replace function public.pick_staff_for(p_category text, p_except uuid default null)
+returns uuid language sql security definer set search_path to '' as $$
+  select ur.user_id
+  from public.user_roles ur
+  where ur.available = true
+    and ur.user_id is distinct from p_except
+    and (ur.role = 'admin'
+         or ur.role = case when lower(coalesce(p_category, '')) in ('safety', 'emergency')
+                           then 'safety' else 'support' end)
+  order by (ur.role = 'admin'),
+           (select count(*) from public.support_tickets t
+             where t.assigned_to = ur.user_id and t.status in ('open', 'in_progress')),
+           random()
+  limit 1;
+$$;
+
+revoke execute on function public.pick_staff_for(text, uuid) from public, anon, authenticated;
+
+create or replace function public.auto_assign_ticket()
+returns trigger language plpgsql security definer set search_path to 'public' as $$
+declare
+  chosen uuid;
+begin
+  -- Never override an assignment that was set deliberately.
+  if new.assigned_to is not null then
+    return new;
+  end if;
+
+  chosen := public.pick_staff_for(new.category);
+
+  if chosen is not null then
+    new.assigned_to := chosen;
+    new.assigned_at := now();
+  end if;
+
+  return new;
+end;
+$$;
+
+create or replace function public.admin_add_staff(p_email text, p_role text default 'support')
+returns text language plpgsql security definer set search_path to '' as $$
+declare
+  v_email text := lower(btrim(p_email));
+  v_user uuid;
+begin
+  if not public.admin_session() then
+    raise exception 'Only an admin signed in with two-step can add staff.';
+  end if;
+
+  if p_role not in ('support', 'safety', 'verifier', 'admin') then
+    raise exception 'Unknown role: %', p_role;
+  end if;
+
+  if v_email !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' then
+    raise exception 'That email address doesn''t look right.';
+  end if;
+
+  select id into v_user from auth.users where lower(email) = v_email limit 1;
+
+  if v_user = (select auth.uid()) then
+    raise exception 'You can''t change your own role.';
+  end if;
+
+  if v_user is not null then
+    insert into public.user_roles (user_id, role, available)
+    values (v_user, p_role, true)
+    on conflict (user_id) do update set role = excluded.role;
+
+    insert into public.staff_allowlist (email, role, added_at, claimed_at, claimed_by)
+    values (v_email, p_role, now(), now(), v_user)
+    on conflict (email) do update
+      set role = excluded.role, claimed_at = now(), claimed_by = v_user;
+
+    return 'added';
+  end if;
+
+  insert into public.staff_allowlist (email, role, added_at)
+  values (v_email, p_role, now())
+  on conflict (email) do update
+    set role = excluded.role, claimed_at = null, claimed_by = null;
+
+  return 'invited';
+end;
+$$;
+
+create or replace function public.admin_remove_staff(p_user_id uuid)
+returns void language plpgsql security definer set search_path to '' as $$
+declare
+  v_email text;
+  v_ticket record;
+begin
+  if not public.admin_session() then
+    raise exception 'Only an admin signed in with two-step can remove staff.';
+  end if;
+
+  if p_user_id = (select auth.uid()) then
+    raise exception 'You can''t remove yourself.';
+  end if;
+
+  select lower(email) into v_email from auth.users where id = p_user_id;
+
+  delete from public.user_roles where user_id = p_user_id;
+
+  if v_email is not null then
+    delete from public.staff_allowlist where email = v_email;
+  end if;
+
+  for v_ticket in
+    select id, category from public.support_tickets
+    where assigned_to = p_user_id and status in ('open', 'in_progress')
+  loop
+    update public.support_tickets
+       set assigned_to = public.pick_staff_for(v_ticket.category, p_user_id),
+           assigned_at = now()
+     where id = v_ticket.id;
+  end loop;
+end;
+$$;
+
+-- The Team tab: who is on it, their job, and whether they've signed.
+create or replace function public.staff_team()
+returns table (user_id uuid, email text, full_name text, role text, available boolean,
+               confirmed_gender text, signed_at timestamptz)
+language sql stable security definer set search_path to '' as $$
+  select ur.user_id, u.email, p.full_name, ur.role, ur.available, p.verified_gender,
+         (select a.signed_at from public.staff_agreements a
+          where a.user_id = ur.user_id and a.version = public.staff_agreement_version())
+  from public.user_roles ur
+  join auth.users u on u.id = ur.user_id
+  left join public.profiles p on p.id = ur.user_id
+  where public.is_staff()
+  order by ur.role, u.email;
+$$;
+
+revoke execute on function public.staff_team() from public, anon;
+grant execute on function public.staff_team() to authenticated;
+
+-- ---- Counts: the dashboard and the dots on every tab (items 14.3, 14a) --
+-- Only what the caller's role may see. A man checking photos also hears
+-- how many women's requests are waiting for a woman.
+create or replace function public.staff_counts()
+returns jsonb language plpgsql stable security definer set search_path to '' as $$
+declare
+  v_me uuid := (select auth.uid());
+  v_role text := public.staff_role();
+  v jsonb;
+  v_today timestamptz := (date_trunc('day', now() at time zone 'Asia/Kolkata')) at time zone 'Asia/Kolkata';
+begin
+  if v_role is null then
+    return null;
+  end if;
+
+  v := jsonb_build_object('role', v_role);
+
+  if public.staff_can('tickets') or public.staff_can('safety') then
+    v := v || jsonb_build_object(
+      'tickets_open', (select count(*) from public.support_tickets t
+                       where t.status in ('open', 'in_progress') and public.staff_can_ticket(t.category)),
+      'tickets_mine', (select count(*) from public.support_tickets t
+                       where t.assigned_to = v_me and t.status in ('open', 'in_progress')),
+      'tickets_unassigned', (select count(*) from public.support_tickets t
+                             where t.assigned_to is null and t.status in ('open', 'in_progress')
+                               and public.staff_can_ticket(t.category)),
+      'tickets_overdue', (select count(*) from public.support_tickets t
+                          where t.status in ('open', 'in_progress')
+                            and t.respond_by < now()
+                            and public.staff_can_ticket(t.category)
+                            and not exists (select 1 from public.ticket_messages m
+                                            where m.ticket_id = t.id and m.from_staff and not m.internal)));
+  end if;
+
+  if public.staff_can('safety') then
+    v := v || jsonb_build_object(
+      'safety_reports', (select count(*) from public.support_tickets t
+                         where lower(t.category) in ('safety', 'emergency')
+                           and t.status in ('open', 'in_progress')),
+      'safety_notes', (select count(*) from public.safety_notes n where n.status = 'new'));
+  end if;
+
+  if public.staff_can('verify') then
+    v := v || jsonb_build_object(
+      'verify_waiting', (select count(*) from public.verification_requests r
+                         where r.status = 'pending'
+                           and public.staff_can_verify(coalesce(r.gender, public.gender_of(r.user_id)))),
+      'verify_for_women', (select count(*) from public.verification_requests r
+                           where r.status = 'pending'
+                             and not public.staff_can_verify(coalesce(r.gender, public.gender_of(r.user_id)))),
+      'photo_checks', (select count(*) from public.profile_photo_checks c
+                       where c.status = 'pending'
+                         and public.staff_can_verify(public.gender_of(c.user_id))));
+  end if;
+
+  if public.staff_can('website') then
+    v := v || jsonb_build_object('website_new',
+      (select count(*) from public.contact_messages m where not coalesce(m.handled, false)));
+  end if;
+
+  if public.staff_can('feedback') then
+    v := v || jsonb_build_object('feedback_new',
+      (select count(*) from public.app_feedback f where not coalesce(f.handled, false)));
+  end if;
+
+  if public.staff_can('partners') then
+    v := v || jsonb_build_object('partners_waiting',
+      (select count(*) from public.partners p where p.status in ('pending', 'under_review')));
+  end if;
+
+  if v_role = 'admin' then
+    v := v || jsonb_build_object(
+      'problems_new', (select count(*) from public.bug_reports b where b.status = 'new'),
+      'people_total', (select count(*) from auth.users),
+      'people_today', (select count(*) from auth.users u where u.created_at >= v_today),
+      'people_week', (select count(*) from auth.users u where u.created_at > now() - interval '7 days'),
+      'verified_total', (select count(*) from public.profiles p where coalesce(p.is_verified, false)),
+      'trips_open', (select count(*) from public.companion_trips t
+                     where t.status = 'open' and t.trip_date >= (now() at time zone 'Asia/Kolkata')::date),
+      'trips_week', (select count(*) from public.companion_trips t where t.created_at > now() - interval '7 days'),
+      'premium_now', (select count(distinct s.user_id) from public.subscriptions s where s.expires_at > now()));
+  end if;
+
+  return v;
+end;
+$$;
+
+revoke execute on function public.staff_counts() from public, anon;
+grant execute on function public.staff_counts() to authenticated;
+
+revoke execute on function public.my_staff_status() from public, anon;
+grant execute on function public.my_staff_status() to authenticated;
+revoke execute on function public.staff_sign_agreement(text, text[]) from public, anon;
+grant execute on function public.staff_sign_agreement(text, text[]) to authenticated;
+-- Whether someone signed is for the database and the backend only.
+revoke execute on function public.staff_signed(uuid) from public, anon, authenticated;
+grant execute on function public.staff_signed(uuid) to service_role;
