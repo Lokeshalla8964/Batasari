@@ -80,7 +80,8 @@ test("decision: an approval keeps the photos and saves who decided, only if stil
   const db = fakeTable([{ data: [{ id: "r1" }], error: null }], log);
   const checklist = { face: true, same: true, live: true, gender: true, adult: true, by: "staff-1" };
 
-  const saved = await _saveDecision(db, { id: "r1" }, "approved", "ignored for approvals", "staff-1", "woman", checklist);
+  const request = { id: "r1", side_path: `${USER}/1-side.jpg` };
+  const saved = await _saveDecision(db, request, "approved", "ignored for approvals", "staff-1", "woman", checklist);
 
   assert.equal(saved, true);
   assert.deepEqual(log, [{
@@ -129,7 +130,7 @@ test("decision: an approval saves the gender staff confirmed; a rejection never 
     { data: [{ id: "r2" }], error: null },
   ], log);
 
-  await _saveDecision(db, { id: "r1" }, "approved", "", "staff-1", "woman");
+  await _saveDecision(db, { id: "r1", side_path: `${USER}/1-side.jpg` }, "approved", "", "staff-1", "woman");
   await _saveDecision(db, { id: "r2" }, "rejected", "The code isn't readable", "staff-1", "man");
 
   assert.deepEqual(log.map((l) => l.fields), [

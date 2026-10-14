@@ -19,7 +19,7 @@ function token() {
 
 /// A staff member (role, confirmed gender), one waiting request from a
 /// woman, and a record of what happened.
-function fakeDb({ role = "verifier", myGender = "woman", logWorks = true, womanOnTeam = true } = {}) {
+function fakeDb({ role = "verifier", myGender = "woman", logWorks = true, womanOnTeam = true, oldApp = false } = {}) {
   const calls = [];
 
   const table = (name) => {
@@ -38,7 +38,7 @@ function fakeDb({ role = "verifier", myGender = "woman", logWorks = true, womanO
           return {
             data: {
               id: REQUEST, user_id: WOMAN, status: "pending", gender: "woman",
-              selfie_path: `${WOMAN}/1-front.jpg`, side_path: `${WOMAN}/1-side.jpg`,
+              selfie_path: `${WOMAN}/1-front.jpg`, side_path: oldApp ? null : `${WOMAN}/1-side.jpg`,
             },
             error: null,
           };
@@ -166,6 +166,18 @@ test("decision: an approval saves the checklist and keeps the photos", async () 
   assert.ok(CHECKLIST.every((k) => update.checklist[k] === true));
   assert.equal("selfie_path" in update, false);
   assert.equal(db.calls.some((c) => c[0] === "remove"), false);
+});
+
+test("decision: the older app's single selfie is still deleted after approval, as it promised", async () => {
+  const db = fakeDb({ oldApp: true });
+  const all = Object.fromEntries(CHECKLIST.map((k) => [k, true]));
+  const { status } = await call("/api/staff/verification-decision",
+    { requestId: REQUEST, status: "approved", gender: "woman", checklist: all }, db);
+
+  assert.equal(status, 200);
+  const update = db.calls.find((c) => c[0] === "update" && c[1] === "verification_requests")[2];
+  assert.equal(update.selfie_path, null);
+  assert.ok(db.calls.some((c) => c[0] === "remove"));
 });
 
 test("decision: a rejection deletes the photos", async () => {

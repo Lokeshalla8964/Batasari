@@ -26,7 +26,8 @@
 // decision and who made it. Approved photos are KEPT while the account
 // exists (Lokesh, 2026-10-14), so a later profile photo can be checked
 // against them; they're deleted with the account. A rejected request's
-// photos are deleted at once - nobody needs them.
+// photos are deleted at once - nobody needs them - and so is the single
+// selfie from the older app, which promised that.
 //
 // POST /api/staff/verification-cleanup  { accessToken }
 //
@@ -134,9 +135,16 @@ async function linksFor(db, paths) {
   return Object.fromEntries(wanted.map(([k, p]) => [k, byPath[p] ?? null]));
 }
 
-/// The decision itself, only while the request is still waiting. A
-/// rejection drops the photo links (the photos are deleted next); an
-/// approval keeps them and saves the gender and the checklist.
+/// Whether a decided request's photos are kept: approved ones from the
+/// app's two-photo face check. The older app (one selfie, no side photo)
+/// told travellers their selfie is deleted once checked, so it still is.
+function keepsPhotos(request, status) {
+  return status === "approved" && Boolean(request.side_path);
+}
+
+/// The decision itself, only while the request is still waiting. Photos
+/// that aren't kept lose their links (and are deleted next); kept ones
+/// stay. An approval saves the gender and the checklist.
 async function saveDecision(db, request, status, note, staffId, gender = null, checklist = null) {
   const base = { status, note: status === "rejected" ? note : null };
 
@@ -154,7 +162,7 @@ async function saveDecision(db, request, status, note, staffId, gender = null, c
 
   const full = { ...base, reviewed_by: staffId };
   if (status === "approved" && checklist) full.checklist = checklist;
-  if (status === "rejected") {
+  if (!keepsPhotos(request, status)) {
     full.selfie_path = null;
     full.side_path = null;
   }
@@ -371,7 +379,7 @@ function registerVerifications(app) {
 
     let photosDeleted = 0;
 
-    if (status === "rejected") {
+    if (!keepsPhotos(request, status)) {
       try {
         photosDeleted = await deletePhotos(db, request.user_id, await keptPhotos(db, request.user_id));
       } catch (error) {
@@ -379,7 +387,7 @@ function registerVerifications(app) {
         console.error("[verifications] photo delete failed:", error.message);
 
         await alertOwner({
-          summary: "Rejected verification photos could not be deleted",
+          summary: "Verification photos could not be deleted after a decision",
           detail: `Request: ${request.id}\nError: ${error.message}\nThe next cleanup will try again.`,
           area: "verification",
           severity: "low",
