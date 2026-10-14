@@ -17,6 +17,7 @@ import '../../theme/app_theme.dart';
 import '../../services/update_notifier.dart';
 import '../auth/user_details_screen.dart';
 import '../../services/premium_link.dart';
+import '../../widgets/app_tour.dart';
 import '../../widgets/request_popup.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -49,6 +50,54 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// up as a card (see RequestPopup).
   Timer? _requestsTimer;
 
+  /// Where the tabs are, for the app tour's spotlight: the phone's
+  /// bottom bar, or each tab in the website's header.
+  final _bottomBar = GlobalKey();
+  final _headerTabs = List.generate(5, (_) => GlobalKey());
+
+  static Rect? _rectOf(GlobalKey key) {
+    final box = key.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
+  }
+
+  /// Each tab's place on screen, in the bar's order.
+  List<Rect?> _tabRects() {
+    final bar = _rectOf(_bottomBar);
+    if (bar == null) return [for (final key in _headerTabs) _rectOf(key)];
+
+    // The bar shares its width equally between the five tabs; its own
+    // height is 70 (any space under it is the phone's gesture area).
+    final slot = bar.width / 5;
+    return [
+      for (var i = 0; i < 5; i++)
+        Rect.fromLTWH(bar.left + slot * i + 8, bar.top + 8, slot - 16, 54),
+    ];
+  }
+
+  bool _touring = false;
+
+  /// The app tour, once per account (see AppTour). [replay] runs it
+  /// again from Help & Support.
+  Future<void> _maybeTour({bool replay = false}) async {
+    if (_touring || !mounted || !AuthService.isSignedIn) return;
+    if (!replay && !await AppTour.shouldShow()) return;
+    if (!mounted || ModalRoute.of(context)?.isCurrent == false) return;
+
+    _touring = true;
+    if (_selectedIndex != 0) _select(0);
+    try {
+      await AppTour.show(context, tabs: _tabRects);
+    } finally {
+      _touring = false;
+    }
+
+    // Anything that waited for the tour can float up now.
+    _checkRequests();
+  }
+
+  void _replayTour() => _maybeTour(replay: true);
+
   /// A waiting request to connect or to join a trip floats up as a card
   /// over Home, Explore, Connect and Chat - never over another page, a
   /// dialog, or Create, where someone is filling a form.
@@ -64,6 +113,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    AppTour.replays.removeListener(_replayTour);
     WidgetsBinding.instance.removeObserver(this);
     _requestsTimer?.cancel();
     super.dispose();
@@ -100,14 +150,16 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         (_) => PremiumLink.resume(context),
       );
     } else if (widget.justLoggedIn) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        (_) => _maybeShowPremiumUpsell(),
-      );
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _maybeShowPremiumUpsell();
+        Future.delayed(const Duration(milliseconds: 600), _maybeTour);
+      });
     } else if (AuthService.isSignedIn) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _ensureName());
     }
 
     WidgetsBinding.instance.addObserver(this);
+    AppTour.replays.addListener(_replayTour);
 
     // A moment after opening, once any sign-up step is on screen (the
     // card waits for it), then every minute.
@@ -129,15 +181,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     if (!mounted || row == null) return;
 
-    if (!AuthService.needsDetails(row)) return;
+    if (!AuthService.needsDetails(row)) {
+      _maybeTour();
+      return;
+    }
 
-    Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(
         settings: const RouteSettings(name: AppRoutes.loginDetails),
         builder: (_) => const UserDetailsScreen(fromHome: true),
       ),
     );
+
+    // Details first, then the tour.
+    _maybeTour();
   }
 
   /// How long after landing on Home the upsell waits before appearing.
@@ -275,11 +333,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                   ),
                   const Spacer(),
                   for (var i = 0; i < _tabs.length; i++)
-                    WebNavItem(
-                      label: _tabs[i].label,
-                      icon: _tabs[i].icon,
-                      selected: i == _selectedIndex,
-                      onTap: () => _select(i),
+                    KeyedSubtree(
+                      key: _headerTabs[i],
+                      child: WebNavItem(
+                        label: _tabs[i].label,
+                        icon: _tabs[i].icon,
+                        selected: i == _selectedIndex,
+                        onTap: () => _select(i),
+                      ),
                     ),
                   const SizedBox(width: 16),
                   if (AuthService.isSignedIn)
@@ -408,6 +469,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         bottomNavigationBar: wide
             ? null
             : NavigationBar(
+                key: _bottomBar,
                 height: 70,
                 selectedIndex: _selectedIndex,
 

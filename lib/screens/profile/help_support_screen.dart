@@ -6,6 +6,7 @@ import '../../services/auth_service.dart';
 import '../../services/support_service.dart';
 import '../support/my_tickets_screen.dart';
 import '../../theme/app_theme.dart';
+import '../../widgets/app_tour.dart';
 
 class HelpSupportScreen extends StatelessWidget {
   const HelpSupportScreen({super.key});
@@ -358,6 +359,29 @@ class HelpSupportScreen extends StatelessWidget {
               trailing: const Icon(Icons.arrow_forward_ios, size: 18),
               onTap: () {
                 _showTicketDialog(context);
+              },
+            ),
+          ),
+
+          // App tour (1.0.7): replays the first-time tour from Home.
+          Card(
+            child: ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.tour_outlined)),
+              title: const Text(
+                'App tour',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: const Text('A 30-second look at each tab'),
+              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+              onTap: () {
+                if (!AuthService.isSignedIn) {
+                  _showSignInNeeded(context);
+                  return;
+                }
+
+                // Back to Home, where the tour runs over the tabs.
+                Navigator.popUntil(context, (route) => route.isFirst);
+                AppTour.replays.value++;
               },
             ),
           ),
