@@ -161,6 +161,18 @@ class SupportService {
     }
   }
 
+  /// The signed-in traveller's session, sent with each chat message so
+  /// Dari can use their first name, and count abusive messages against
+  /// the right account (backend/dari-guard.js checks it with Supabase).
+  /// Null when signed out - or before Supabase starts, in tests.
+  static String? _accessToken() {
+    try {
+      return Supabase.instance.client.auth.currentSession?.accessToken;
+    } catch (_) {
+      return null;
+    }
+  }
+
   static Future<Map<String, dynamic>?> chat({
     required String message,
     List<Map<String, String>>? history,
@@ -170,12 +182,13 @@ class SupportService {
         ...?history,
         {"role": "user", "content": message},
       ];
+      final token = _accessToken();
 
       final response = await http
           .post(
             Uri.parse("${ApiConfig.baseUrl}/api/support/chat"),
             headers: {"Content-Type": "application/json"},
-            body: jsonEncode({"messages": messages}),
+            body: jsonEncode({"messages": messages, "accessToken": ?token}),
           )
           .timeout(const Duration(seconds: 20));
 
