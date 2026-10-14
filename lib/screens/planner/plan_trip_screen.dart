@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../data/destination_data.dart';
@@ -152,6 +154,14 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   bool _staysPartner = false;
   List<SavedPlan> _saved = const [];
 
+  /// The traveller chose a way themselves; until then the cheapest is
+  /// picked, again as each live fare arrives.
+  bool _userPicked = false;
+
+  /// Starts asking for live fares a moment after the places and date
+  /// are picked (see [_schedulePrefetch]).
+  Timer? _prefetch;
+
   @override
   void initState() {
     super.initState();
@@ -162,6 +172,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   @override
   void dispose() {
+    _prefetch?.cancel();
     _from.dispose();
     _to.dispose();
     _plan.dispose();
@@ -266,7 +277,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     }
 
     // Fares belong to a date: new dates, fresh fares.
-    if (_shown || _loading) _work();
+    if (_shown || _loading) {
+      _work();
+    } else {
+      _schedulePrefetch();
+    }
   }
 
   // Route -------------------------------------------------------------
@@ -279,6 +294,39 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         _shown = false;
         _loading = false;
         _run++;
+      }
+    });
+
+    _schedulePrefetch();
+  }
+
+  /// Once both places are real ones and the date is set, ask for train
+  /// and flight fares quietly, so they're ready - or nearly - when the
+  /// button is tapped (Lokesh's list, item 10). Waits until typing stops,
+  /// and asks only for places the app knows, so half-typed names never
+  /// reach a fare provider.
+  void _schedulePrefetch() {
+    _prefetch?.cancel();
+
+    final from = _from.text.trim();
+    final to = _to.text.trim();
+
+    if (from.isEmpty || to.isEmpty || placeKey(from) == placeKey(to)) return;
+    if (positionOf(from) == null || positionOf(to) == null) return;
+
+    final date = _dates.start;
+
+    _prefetch = Timer(const Duration(milliseconds: 1200), () {
+      final service = TransportService();
+      for (final type in const ["Train", "Flight"]) {
+        service
+            .getFares(
+              fromCity: from,
+              destination: to,
+              departureDate: date,
+              transportType: type,
+            )
+            .ignore();
       }
     });
   }
@@ -327,9 +375,16 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     final run = ++_run;
     final guide = guideFor(to);
 
+    _prefetch?.cancel();
+
     setState(() {
-      _loading = true;
-      _shown = false;
+      // Everything that doesn't wait for a live fare shows straight away;
+      // the train and flight rows fill in as each answer arrives (it used
+      // to wait for both, the slower of the two, ~5-12 s).
+      _loading = false;
+      _shown = true;
+      _trains = const [];
+      _flights = const [];
       _trainDone = false;
       _flightDone = false;
       _savedNow = false;
@@ -344,6 +399,20 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       _guide = guide;
       _roadKm = roadKmBetween(from, to);
       _trainFrom = _trainTo = _flightFrom = _flightTo = null;
+      _applyPicks();
+    });
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _resultsKey.currentContext;
+
+      if (target != null) {
+        Scrollable.ensureVisible(
+          target,
+          duration: const Duration(milliseconds: 450),
+          curve: Curves.easeOutCubic,
+          alignment: 0.02,
+        );
+      }
     });
 
     final service = TransportService();
@@ -395,33 +464,13 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           _flightTo = result.toHub;
           _flightDone = true;
         }
+        _applyPicks();
       });
     }
 
     _loadCompanions(to, run);
 
     await Future.wait([fares("Train"), fares("Flight")]);
-
-    if (!mounted || run != _run) return;
-
-    setState(() {
-      _loading = false;
-      _shown = true;
-      _applyPicks();
-    });
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _resultsKey.currentContext;
-
-      if (target != null) {
-        Scrollable.ensureVisible(
-          target,
-          duration: const Duration(milliseconds: 450),
-          curve: Curves.easeOutCubic,
-          alignment: 0.02,
-        );
-      }
-    });
   }
 
   /// The first plan starts with the cheapest way there; after that the
@@ -430,10 +479,14 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   void _applyPicks() {
     final est = _estimate;
 
-    if (!_picked) {
+    // While live fares are still arriving, a traveller who hasn't chosen
+    // keeps getting the cheapest way so far.
+    final settling = !_trainDone || !_flightDone;
+
+    if (!_picked || (settling && !_userPicked)) {
       _way = est.wayFor(TripStyle.budget);
       _style = _way == null ? null : TripStyle.budget;
-      _local = true;
+      if (!_picked) _local = true;
       _picked = true;
     }
 
@@ -528,6 +581,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   }
 
   void _pickWay(TravelWay way) => _update(() {
+    _userPicked = true;
     _style = null;
 
     if (_way == way) {
@@ -543,6 +597,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     final way = _estimate.wayFor(style);
 
     _update(() {
+      _userPicked = true;
       _style = style;
       _way = way;
       _wayLeftOut = way == null;
@@ -1447,7 +1502,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             // "None" only when the fare service actually answered. When it
             // couldn't be reached, "no trains" would be a guess dressed as
             // a fact.
-            note: _trains.isNotEmpty
+            note: !_trainDone
+                ? "Checking live train fares…"
+                : _trains.isNotEmpty
                 ? "Cheapest of ${_trains.length} · ${_cheapestDuration(_trains)}"
                 : _trainChecked
                 ? "No direct trains on this date · tap to search IRCTC"
@@ -1463,7 +1520,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               est.trainRoadKm,
               money(TravelWay.train) != null,
             ),
-            onTap: money(TravelWay.train) != null
+            onTap: !_trainDone
+                ? null
+                : money(TravelWay.train) != null
                 ? () => _pickWay(TravelWay.train)
                 : () => LaunchService.openBooking(
                     "https://www.irctc.co.in/nget/train-search",
@@ -1501,7 +1560,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           WayOptionCard(
             way: TravelWay.flight,
             value: money(TravelWay.flight),
-            note: _flights.isNotEmpty
+            note: !_flightDone
+                ? "Checking live flight fares…"
+                : _flights.isNotEmpty
                 ? "Cheapest of ${_flights.length} · ${_cheapestDuration(_flights)}"
                 : _flightChecked
                 ? "No flights on this route · tap to search Google Flights"
@@ -1517,7 +1578,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               est.flightRoadKm,
               money(TravelWay.flight) != null,
             ),
-            onTap: money(TravelWay.flight) != null
+            onTap: !_flightDone
+                ? null
+                : money(TravelWay.flight) != null
                 ? () => _pickWay(TravelWay.flight)
                 : () => LaunchService.openBooking(
                     "https://www.google.com/travel/flights?q="

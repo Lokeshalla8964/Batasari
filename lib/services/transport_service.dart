@@ -42,7 +42,30 @@ class TransportHub {
   }
 }
 
+/// What the server said for one kind of fare: the options, the status
+/// ("live", "cached", "none", "unavailable" or null) and the station or
+/// airport used at each end.
+typedef FareLookup = ({
+  List<TransportModel> options,
+  String? status,
+  TransportHub? fromHub,
+  TransportHub? toHub,
+});
+
 class TransportService {
+  /// Fares asked for in the last [fareCacheLife], and ones on their way.
+  /// Plan a trip starts asking as soon as the places and date are picked,
+  /// so by the time someone taps the button the answer is often here.
+  /// (The server keeps its own copy for 6 hours, so this never costs a
+  /// provider call it wouldn't have made anyway.)
+  static final Map<String, ({DateTime at, Future<FareLookup> lookup})>
+  _fareCache = {};
+
+  static const Duration fareCacheLife = Duration(minutes: 30);
+
+  @visibleForTesting
+  static void clearFareCache() => _fareCache.clear();
+
   // ============================================================
   // BACKEND URL
   // ============================================================
@@ -78,15 +101,46 @@ class TransportService {
   ///
   /// The places' positions go along, so one the server has no station
   /// or airport for can use the nearest.
-  Future<
-    ({
-      List<TransportModel> options,
-      String? status,
-      TransportHub? fromHub,
-      TransportHub? toHub,
-    })
-  >
-  getFares({
+  Future<FareLookup> getFares({
+    required String fromCity,
+    required String destination,
+    required DateTime departureDate,
+    required String transportType,
+  }) {
+    final day = departureDate.toIso8601String().split('T').first;
+    final key =
+        "$transportType|${fromCity.trim().toLowerCase()}|"
+        "${destination.trim().toLowerCase()}|$day";
+
+    final hit = _fareCache[key];
+    if (hit != null && DateTime.now().difference(hit.at) < fareCacheLife) {
+      return hit.lookup;
+    }
+
+    final lookup = _fetchFares(
+      fromCity: fromCity,
+      destination: destination,
+      departureDate: departureDate,
+      transportType: transportType,
+    );
+    _fareCache[key] = (at: DateTime.now(), lookup: lookup);
+
+    // "Couldn't check right now" isn't kept: the next try asks again.
+    lookup.then(
+      (r) {
+        if (r.status == "unavailable" && _fareCache[key]?.lookup == lookup) {
+          _fareCache.remove(key);
+        }
+      },
+      onError: (Object _) {
+        _fareCache.remove(key);
+      },
+    );
+
+    return lookup;
+  }
+
+  Future<FareLookup> _fetchFares({
     required String fromCity,
     required String destination,
     required DateTime departureDate,
