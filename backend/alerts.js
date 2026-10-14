@@ -33,12 +33,27 @@ function sessionAal(accessToken) {
   }
 }
 
-/// The caller if they are staff - on the team, and signed in with
-/// their authenticator (two-step, aal2) - the same rule as the
-/// database's is_staff(). Null otherwise. A staff member who has not
-/// set up an authenticator yet gets nothing: the staff portal enrols
-/// them before it calls any staff route.
-async function verifyStaff(db, accessToken) {
+/// What each job on the team may do - the same list as the database's
+/// staff_can() (supabase v11, items 14 and 15). Fixed work: everyone
+/// always does the same job; an admin does everything.
+const AREAS = {
+  support: ["tickets", "customers", "website", "feedback", "partners"],
+  safety: ["safety", "users", "customers", "moderation"],
+  verifier: ["verify"],
+};
+
+function staffCan(role, area) {
+  if (role === "admin") return true;
+  return (AREAS[role] || []).includes(area);
+}
+
+/// The caller if they are staff - on the team, signed in with their
+/// authenticator (two-step, aal2), and the current staff agreement
+/// signed - the same rule as the database's is_staff(). With [area],
+/// also only if that's part of their job. Null otherwise. A staff
+/// member who has not set up an authenticator or signed yet gets
+/// nothing: the staff portal does both before it calls any staff route.
+async function verifyStaff(db, accessToken, area = null) {
   if (!accessToken) return null;
 
   const { data: caller, error } = await db.auth.getUser(accessToken);
@@ -56,7 +71,37 @@ async function verifyStaff(db, accessToken) {
   // can be trusted.
   if (sessionAal(accessToken) !== "aal2") return null;
 
+  const { data: signed, error: signedErr } = await db.rpc("staff_signed", {
+    p_user: caller.user.id,
+  });
+  if (signedErr || signed !== true) return null;
+
+  if (area && !staffCan(role.role, area)) return null;
+
   return { id: caller.user.id, email: caller.user.email, role: role.role };
+}
+
+/// Adds a line to the activity log (staff_activity). Returns false when
+/// it couldn't - for a look at photos that must be logged, the caller
+/// then refuses.
+async function logStaff(db, staffId, action, targetUser = null, targetId = null, detail = null) {
+  try {
+    const { error } = await db.rpc("log_staff", {
+      p_staff: staffId,
+      p_action: action,
+      p_target_user: targetUser,
+      p_target: targetId,
+      p_detail: detail,
+    });
+    if (error) {
+      console.error("[activity] log failed:", error.message);
+      return false;
+    }
+    return true;
+  } catch (e) {
+    console.error("[activity] log failed:", e.message);
+    return false;
+  }
 }
 
 function serviceClient() {
@@ -200,23 +245,14 @@ function registerProblemReports(app) {
       return res.status(500).json({ success: false, message: "Server not configured." });
     }
 
-    const { data: caller, error: callerErr } = await db.auth.getUser(accessToken);
+    // Any job on the team; the same rule as the database's is_staff().
+    const staff = await verifyStaff(db, accessToken);
 
-    if (callerErr || !caller?.user?.id) {
-      return res.status(401).json({ success: false, message: "Not signed in." });
-    }
-
-    // The same rule as the database's is_staff(): on the team, and
-    // signed in with their authenticator (two-step).
-    const { data: role } = await db
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", caller.user.id)
-      .maybeSingle();
-
-    if (!role || sessionAal(accessToken) !== "aal2") {
+    if (!staff) {
       return res.status(403).json({ success: false, message: "Staff only." });
     }
+
+    const caller = { user: { id: staff.id, email: staff.email } };
 
     await alertOwner({
       summary: String(summary).trim(),
@@ -240,4 +276,12 @@ function serverError(res, where, error, message = "Something went wrong. Please 
   return res.status(500).json({ success: false, message });
 }
 
-module.exports = { alertOwner, registerProblemReports, verifyStaff, serviceClient, serverError };
+module.exports = {
+  alertOwner,
+  registerProblemReports,
+  verifyStaff,
+  staffCan,
+  logStaff,
+  serviceClient,
+  serverError,
+};

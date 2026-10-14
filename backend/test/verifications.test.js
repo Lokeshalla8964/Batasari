@@ -6,7 +6,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 
-const { _deletePhotos, _saveDecision } = require("../verifications.js");
+const { _deletePhotos, _saveDecision, _mayCheck } = require("../verifications.js");
 
 const USER = "11111111-2222-4333-8444-555555555555";
 
@@ -75,23 +75,35 @@ function fakeTable(responses, log) {
   };
 }
 
-test("decision: saved with who decided and the photo link cleared, only if still waiting", async () => {
+test("decision: an approval keeps the photos and saves who decided, only if still waiting", async () => {
   const log = [];
   const db = fakeTable([{ data: [{ id: "r1" }], error: null }], log);
+  const checklist = { face: true, same: true, live: true, gender: true, adult: true, by: "staff-1" };
 
-  const saved = await _saveDecision(db, { id: "r1" }, "approved", "ignored for approvals", "staff-1");
+  const saved = await _saveDecision(db, { id: "r1" }, "approved", "ignored for approvals", "staff-1", "woman", checklist);
 
   assert.equal(saved, true);
   assert.deepEqual(log, [{
-    fields: { status: "approved", note: null, reviewed_by: "staff-1", selfie_path: null },
+    fields: { status: "approved", note: null, gender: "woman", reviewed_by: "staff-1", checklist },
     filters: ["id=r1", "status=pending"],
   }]);
 });
 
-test("decision: before v4_security.sql has run, it is saved without the new columns", async () => {
+test("decision: a rejection drops both photo links (the photos are deleted)", async () => {
+  const log = [];
+  const db = fakeTable([{ data: [{ id: "r1" }], error: null }], log);
+
+  await _saveDecision(db, { id: "r1" }, "rejected", "Not a live face", "staff-1", "man", null);
+
+  assert.deepEqual(log.map((l) => l.fields), [
+    { status: "rejected", note: "Not a live face", reviewed_by: "staff-1", selfie_path: null, side_path: null },
+  ]);
+});
+
+test("decision: before supabase v11 has run, it is saved without the new columns", async () => {
   const log = [];
   const db = fakeTable([
-    { data: null, error: { code: "PGRST204", message: "Could not find the 'reviewed_by' column" } },
+    { data: null, error: { code: "PGRST204", message: "Could not find the 'side_path' column" } },
     { data: [{ id: "r1" }], error: null },
   ], log);
 
@@ -99,8 +111,8 @@ test("decision: before v4_security.sql has run, it is saved without the new colu
 
   assert.equal(saved, true);
   assert.deepEqual(log.map((l) => l.fields), [
-    { status: "rejected", note: "The code isn't readable", reviewed_by: "staff-1", selfie_path: null },
-    { status: "rejected", note: "The code isn't readable" },
+    { status: "rejected", note: "The code isn't readable", reviewed_by: "staff-1", selfie_path: null, side_path: null },
+    { status: "rejected", note: "The code isn't readable", reviewed_by: "staff-1" },
   ]);
 });
 
@@ -121,7 +133,40 @@ test("decision: an approval saves the gender staff confirmed; a rejection never 
   await _saveDecision(db, { id: "r2" }, "rejected", "The code isn't readable", "staff-1", "man");
 
   assert.deepEqual(log.map((l) => l.fields), [
-    { status: "approved", note: null, gender: "woman", reviewed_by: "staff-1", selfie_path: null },
-    { status: "rejected", note: "The code isn't readable", reviewed_by: "staff-1", selfie_path: null },
+    { status: "approved", note: null, gender: "woman", reviewed_by: "staff-1" },
+    { status: "rejected", note: "The code isn't readable", reviewed_by: "staff-1", selfie_path: null, side_path: null },
   ]);
+});
+
+// Who may see a traveller's photos: profiles (the staff member's
+// confirmed gender) and woman_checks_photos, faked.
+function fakeGenderDb({ myGender = null, womanOnTeam = true }) {
+  return {
+    from(table) {
+      assert.equal(table, "profiles");
+      return {
+        select() { return this; },
+        eq() { return this; },
+        maybeSingle: async () => ({ data: { verified_gender: myGender } }),
+      };
+    },
+    rpc: async (name) => {
+      assert.equal(name, "woman_checks_photos");
+      return { data: womanOnTeam, error: null };
+    },
+  };
+}
+
+test("photos: women's only for women; the admin only while no woman can check", async () => {
+  const verifier = { id: "s1", role: "verifier" };
+  const admin = { id: "s2", role: "admin" };
+
+  assert.equal(await _mayCheck(fakeGenderDb({ myGender: "man" }), verifier, "man"), true);
+  assert.equal(await _mayCheck(fakeGenderDb({ myGender: "man" }), verifier, "unspecified"), true);
+  assert.equal(await _mayCheck(fakeGenderDb({ myGender: "man" }), verifier, "woman"), false);
+  assert.equal(await _mayCheck(fakeGenderDb({ myGender: "woman" }), verifier, "woman"), true);
+  assert.equal(await _mayCheck(fakeGenderDb({ myGender: "man", womanOnTeam: true }), admin, "woman"), false);
+  assert.equal(await _mayCheck(fakeGenderDb({ myGender: "man", womanOnTeam: false }), admin, "woman"), true);
+  // A gender chosen at sign-up isn't enough: it must be confirmed.
+  assert.equal(await _mayCheck(fakeGenderDb({ myGender: null }), verifier, "woman"), false);
 });

@@ -187,7 +187,7 @@ function registerSupportAuto(app) {
     let staff = null;
 
     try {
-      staff = await verifyStaff(admin, accessToken);
+      staff = await verifyStaff(admin, accessToken, "tickets");
     } catch {
       staff = null;
     }

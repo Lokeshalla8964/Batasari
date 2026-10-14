@@ -16,7 +16,7 @@
 // stolen staff password alone must not be able to delete accounts.
 
 const { createClient } = require("@supabase/supabase-js");
-const { alertOwner, serverError } = require("./alerts.js");
+const { alertOwner, logStaff, serverError } = require("./alerts.js");
 
 const BUCKETS = ["avatars", "travel-posts", "verifications", "chat-photos", "secret-places"];
 
@@ -116,6 +116,16 @@ function registerAccountDeletion(app) {
       });
     }
 
+    // Like every staff power: only once the staff agreement is signed.
+    const { data: signed } = await db.rpc("staff_signed", { p_user: caller.user.id });
+
+    if (signed !== true) {
+      return res.status(403).json({
+        success: false,
+        message: "Sign the staff agreement in the portal first.",
+      });
+    }
+
     // Whose account. By email, it's the sign-in email - which only its
     // owner can use - never the profile's email field, which anyone can
     // set to someone else's address.
@@ -190,6 +200,10 @@ function registerAccountDeletion(app) {
     }
 
     try {
+      // Logged first, while the account still exists. Only its id is
+      // kept - nothing personal outlives the account.
+      await logStaff(db, caller.user.id, "deleted an account", null, target.id, null);
+
       let files = 0;
       for (const bucket of BUCKETS) {
         files += await emptyFolder(db, bucket, target.id);

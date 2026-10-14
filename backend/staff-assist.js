@@ -26,7 +26,7 @@ const Anthropic = require("@anthropic-ai/sdk");
 const { z } = require("zod");
 const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 const { createClient } = require("@supabase/supabase-js");
-const { verifyStaff } = require("./alerts.js");
+const { verifyStaff, staffCan } = require("./alerts.js");
 
 // Haiku rather than Opus: these are short, grounded rewrites of text
 // the agent then edits, not reasoning problems. Roughly a fifth the
@@ -161,6 +161,13 @@ function registerStaffAssist(app) {
 
     if (ticketErr || !ticket) {
       return res.status(404).json({ success: false, message: "Ticket not found." });
+    }
+
+    // Fixed work: Safety reports are the Safety team's, the rest support's
+    // - the same rule as the database's staff_can_ticket().
+    const safety = ["safety", "emergency"].includes(String(ticket.category || "").toLowerCase());
+    if (!staffCan(staff.role, safety ? "safety" : "tickets")) {
+      return res.status(403).json({ success: false, message: "This ticket isn't part of your job." });
     }
 
     const { data: msgs } = await admin

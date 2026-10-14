@@ -7,7 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 const { overSharedLimit } = require("../rate-limit.js");
-const { verifyStaff } = require("../alerts.js");
+const { verifyStaff, staffCan } = require("../alerts.js");
 
 function fakeRpc(answer) {
   const calls = [];
@@ -49,8 +49,13 @@ function token(aal) {
   return `x.${payload}.y`;
 }
 
-function fakeStaffDb({ role }) {
+function fakeStaffDb({ role, signed = true }) {
   return {
+    rpc: async (name, args) => {
+      assert.equal(name, "staff_signed");
+      assert.equal(args.p_user, "staff-1");
+      return { data: signed, error: null };
+    },
     auth: {
       getUser: async () => ({ data: { user: { id: "staff-1", email: "s@example.com" } }, error: null }),
     },
@@ -66,9 +71,31 @@ function fakeStaffDb({ role }) {
 }
 
 test("staff check: a staff member signed in with their authenticator is staff", async () => {
-  const staff = await verifyStaff(fakeStaffDb({ role: "agent" }), token("aal2"));
+  const staff = await verifyStaff(fakeStaffDb({ role: "support" }), token("aal2"));
 
-  assert.deepEqual(staff, { id: "staff-1", email: "s@example.com", role: "agent" });
+  assert.deepEqual(staff, { id: "staff-1", email: "s@example.com", role: "support" });
+});
+
+test("staff check: nothing until the staff agreement is signed", async () => {
+  assert.equal(await verifyStaff(fakeStaffDb({ role: "admin", signed: false }), token("aal2")), null);
+});
+
+test("staff check: only the jobs that are theirs (fixed work)", async () => {
+  const db = (role) => fakeStaffDb({ role });
+
+  assert.ok(await verifyStaff(db("support"), token("aal2"), "tickets"));
+  assert.equal(await verifyStaff(db("support"), token("aal2"), "verify"), null);
+  assert.ok(await verifyStaff(db("verifier"), token("aal2"), "verify"));
+  assert.equal(await verifyStaff(db("verifier"), token("aal2"), "users"), null);
+  assert.ok(await verifyStaff(db("safety"), token("aal2"), "moderation"));
+  assert.equal(await verifyStaff(db("safety"), token("aal2"), "tickets"), null);
+  assert.ok(await verifyStaff(db("admin"), token("aal2"), "verify"));
+
+  // The same list as the database's staff_can().
+  assert.equal(staffCan("support", "partners"), true);
+  assert.equal(staffCan("safety", "customers"), true);
+  assert.equal(staffCan("verifier", "customers"), false);
+  assert.equal(staffCan("nobody", "tickets"), false);
 });
 
 test("staff check: without two-step, a staff member is not staff", async () => {

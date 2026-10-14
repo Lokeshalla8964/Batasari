@@ -5,7 +5,8 @@
 // POST /api/staff/remove-post - removes a reported post and its photo.
 // Travellers report posts from the feed; the report arrives as an urgent
 // Safety ticket naming the post, and the staff portal offers this button
-// on it. Any staff member may remove a post (signed in with two-step).
+// on it. The Safety team (and admins) remove posts, signed in with
+// two-step; every removal goes in the activity log.
 //
 // POST /api/staff/remove-secret-place and /api/staff/keep-secret-place -
 // the same for a secret place a traveller shared: remove it with its
@@ -18,7 +19,9 @@
 // database refuses their writes in the meantime (am_i_suspended() in
 // supabase/v3_moderation.sql), even before their sign-in token runs out.
 
-const { alertOwner, verifyStaff, serviceClient, serverError } = require("./alerts.js");
+const { alertOwner, verifyStaff, logStaff, serviceClient, serverError } = require("./alerts.js");
+
+const NOT_YOUR_JOB = "Only the Safety team can do this.";
 
 function registerModeration(app) {
   app.post("/api/staff/remove-post", async (req, res) => {
@@ -33,9 +36,9 @@ function registerModeration(app) {
       return res.status(500).json({ success: false, message: "Server not configured." });
     }
 
-    const staff = await verifyStaff(db, accessToken);
+    const staff = await verifyStaff(db, accessToken, "moderation");
     if (!staff) {
-      return res.status(403).json({ success: false, message: "Staff only." });
+      return res.status(403).json({ success: false, message: NOT_YOUR_JOB });
     }
 
     const { data: post, error: findErr } = await db
@@ -85,6 +88,7 @@ function registerModeration(app) {
     }
 
     console.log(`moderation: post ${post.id} removed by staff ${staff.id}`);
+    await logStaff(db, staff.id, "removed a reported post", post.author_id, post.id, null);
     return res.json({ success: true });
   });
 
@@ -107,9 +111,9 @@ function registerModeration(app) {
       return null;
     }
 
-    const staff = await verifyStaff(db, accessToken);
+    const staff = await verifyStaff(db, accessToken, "moderation");
     if (!staff) {
-      res.status(403).json({ success: false, message: "Staff only." });
+      res.status(403).json({ success: false, message: NOT_YOUR_JOB });
       return null;
     }
 
@@ -169,6 +173,7 @@ function registerModeration(app) {
     }
 
     console.log(`moderation: secret place ${place.id} removed by staff ${staff.id}`);
+    await logStaff(db, staff.id, "removed a secret place", place.author_id, place.id, place.name);
     return res.json({ success: true });
   });
 
@@ -188,6 +193,7 @@ function registerModeration(app) {
     await db.from("secret_place_reports").delete().eq("place_id", place.id);
 
     console.log(`moderation: secret place ${place.id} kept by staff ${staff.id}`);
+    await logStaff(db, staff.id, "kept a reported secret place", place.author_id, place.id, place.name);
     return res.json({ success: true });
   });
 
@@ -214,9 +220,9 @@ function registerModeration(app) {
       return res.status(500).json({ success: false, message: "Server not configured." });
     }
 
-    const staff = await verifyStaff(db, accessToken);
+    const staff = await verifyStaff(db, accessToken, "users");
     if (!staff) {
-      return res.status(403).json({ success: false, message: "Staff only." });
+      return res.status(403).json({ success: false, message: NOT_YOUR_JOB });
     }
 
     if (userId === staff.id) {
@@ -300,9 +306,9 @@ function registerModeration(app) {
       return res.status(500).json({ success: false, message: "Server not configured." });
     }
 
-    const staff = await verifyStaff(db, accessToken);
+    const staff = await verifyStaff(db, accessToken, "users");
     if (!staff) {
-      return res.status(403).json({ success: false, message: "Staff only." });
+      return res.status(403).json({ success: false, message: NOT_YOUR_JOB });
     }
 
     const { error: banErr } = await db.auth.admin.updateUserById(userId, { ban_duration: "none" });
