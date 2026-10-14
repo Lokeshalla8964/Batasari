@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../models/profile_basics.dart';
 import '../services/about_service.dart';
 import '../theme/app_theme.dart';
 
@@ -105,6 +106,8 @@ class _TravellerAboutViewState extends State<TravellerAboutView> {
           "${a.wouldTravelAgain} would travel with them again",
         ),
       if (a.age != null) _fact(Icons.cake_outlined, "${a.age}"),
+      if (Gender.label(a.gender) case final gender?)
+        _fact(Icons.person_outline, gender),
       if (a.occupation != null) _fact(Icons.work_outline, a.occupation!),
       if (a.homeCity != null) _fact(Icons.home_outlined, a.homeCity!),
       if (a.languages != null) _fact(Icons.translate, a.languages!),

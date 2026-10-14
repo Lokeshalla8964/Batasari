@@ -12,6 +12,9 @@ class TravellerAbout {
   final String? bio;
   final String? occupation;
   final int? age;
+
+  /// "woman", "man" or "unspecified" - always shown when known.
+  final String? gender;
   final String? homeCity;
   final String? languages;
   final String? travelInterests;
@@ -29,6 +32,7 @@ class TravellerAbout {
     this.bio,
     this.occupation,
     this.age,
+    this.gender,
     this.homeCity,
     this.languages,
     this.travelInterests,
@@ -41,6 +45,7 @@ class TravellerAbout {
       bio == null &&
       occupation == null &&
       age == null &&
+      gender == null &&
       homeCity == null &&
       languages == null &&
       travelInterests == null &&
@@ -58,6 +63,7 @@ class TravellerAbout {
       bio: text("bio"),
       occupation: text("occupation"),
       age: (json["age"] as num?)?.toInt(),
+      gender: text("gender"),
       homeCity: text("home_city"),
       languages: text("languages"),
       travelInterests: text("travel_interests"),

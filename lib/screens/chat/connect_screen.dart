@@ -29,10 +29,12 @@ import 'connections_screen.dart';
 /// green dot, and Online now shows only them.
 ///
 /// Who sees you (Lokesh: women feel unsafe when men can see them): All,
-/// or only your own group - Women, Men, or Prefer not to say, the group
-/// staff confirmed. In your own group you see only them and only they
-/// see you; the choice is saved until you change it. Someone there can
-/// still be found by their exact name or Batasari ID.
+/// or only your own group - Women, or Prefer not to say, the group staff
+/// confirmed. Men have no own group (Lokesh, 2026-10-14): they see and
+/// are seen in All. In your own group you see only them and only they
+/// see you; the choice is saved until you change it, and a woman's first
+/// visit starts on Women. Someone there can still be found by their
+/// exact name or Batasari ID.
 class ConnectScreen extends StatefulWidget {
   const ConnectScreen({super.key});
 
@@ -101,11 +103,23 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
   Future<void> _loadMode() async {
     final mode = await ConnectService.myMode();
-    if (mounted) setState(() => _mode = mode);
+    if (!mounted) return;
+    setState(() => _mode = mode);
+
+    // A woman's first visit starts on Women: only women see her until
+    // she taps All, as the line under the chips says.
+    if (mode.group == "woman" &&
+        !mode.own &&
+        await ConnectService.womenStartPending()) {
+      if (mounted && await _chooseOwn(true)) {
+        await ConnectService.markWomenStartDone();
+      }
+    }
   }
 
-  Future<void> _chooseOwn(bool own) async {
-    if (own == _mode.own) return;
+  /// False when it couldn't be changed (a message says why).
+  Future<bool> _chooseOwn(bool own) async {
+    if (own == _mode.own) return true;
 
     final before = _mode;
     setState(() => _mode = ConnectMode(own: own, group: before.group));
@@ -113,13 +127,13 @@ class _ConnectScreenState extends State<ConnectScreen> {
     try {
       await ConnectService.setOwnOnly(own);
     } on ConnectException catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
       setState(() => _mode = before);
 
       final cause = e.cause;
       if (cause is PostgrestException &&
           await VerifiedGate.handleConnectError(context, cause)) {
-        return;
+        return false;
       }
 
       if (mounted) {
@@ -127,10 +141,11 @@ class _ConnectScreenState extends State<ConnectScreen> {
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(content: Text(e.message)));
       }
-      return;
+      return false;
     }
 
     await _loadPeople();
+    return true;
   }
 
   void _typed(String text) {
@@ -464,9 +479,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
   /// who can see you.
   Widget _filters() {
     final group = _mode.group;
+    // Men have no own group: All and Online now only.
     final ownLabel = switch (group) {
       "woman" => "Women",
-      "man" => "Men",
       "unspecified" => "Prefer not to say",
       _ => null,
     };
@@ -492,34 +507,22 @@ class _ConnectScreenState extends State<ConnectScreen> {
       );
     }
 
-    final note = ownLabel == null
-        ? "Get the Verified tick to choose who sees you."
-        : _mode.own
-        ? switch (group) {
-            "woman" =>
-              "Only women see you here, can ask to connect or see when "
-                  "you're online - and you see only women. Tap All to see "
-                  "everyone.",
-            "man" =>
-              "Only men see you here, can ask to connect or see when "
-                  "you're online - and you see only men. Tap All to see "
-                  "everyone.",
-            _ =>
-              "Only people who preferred not to say see you, can ask to "
-                  "connect or see when you're online - and you see only "
-                  "them. Tap All to see everyone.",
-          }
-        : switch (group) {
-            "woman" =>
-              "Everyone can see you. Tap Women so only women can see you, "
-                  "ask to connect or see when you're online.",
-            "man" =>
-              "Everyone can see you. Tap Men to see and be seen only "
-                  "by men.",
-            _ =>
-              "Everyone can see you. Tap Prefer not to say to see and be "
-                  "seen only by them.",
-          };
+    final note = switch ((group, _mode.own && ownLabel != null)) {
+      (null, _) => "Get the Verified tick to choose who sees you.",
+      ("woman", true) =>
+        "Only women can see you. Tap All to be seen by everyone.",
+      ("woman", false) =>
+        "Everyone can see you. Tap Women so only women can see you.",
+      ("unspecified", true) =>
+        "Only people who chose Prefer not to say can see you. Tap All to "
+            "be seen by everyone.",
+      ("unspecified", false) =>
+        "Everyone can see you. Tap Prefer not to say so only they can see "
+            "you.",
+      _ =>
+        "Everyone in All can see you. Women who chose Women see only "
+            "women.",
+    };
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -565,7 +568,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              _mode.own ? Icons.lock_outline : Icons.visibility_outlined,
+              _mode.own && ownLabel != null
+                  ? Icons.lock_outline
+                  : Icons.visibility_outlined,
               size: 15,
               color: AppTheme.muted,
             ),

@@ -31,13 +31,17 @@ class Gender {
 
   /// The gender a profile row carries: the one chosen at sign-up, or
   /// for an account verified before sign-up asked, the one staff
-  /// confirmed with the tick. Null when neither is there.
+  /// confirmed with the tick - "Prefer not to say" when they confirmed
+  /// no gender, the group Connect already puts them in. Null when
+  /// neither is there.
   static String? of(Map<String, dynamic>? row) {
     final chosen = row?["gender"];
     if (isValid(chosen)) return chosen as String;
 
     final confirmed = row?["verified_gender"];
     if (confirmed == woman || confirmed == man) return confirmed as String;
+
+    if (row?["is_verified"] == true) return unspecified;
 
     return null;
   }

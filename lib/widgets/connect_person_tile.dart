@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/profile_basics.dart';
 import '../screens/profile/traveller_profile_screen.dart';
 import '../services/connect_service.dart';
 import '../services/verified_gate.dart';
@@ -411,7 +412,11 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
   Widget build(BuildContext context) {
     final p = _person;
     final going = headingLine(p.headingTo, p.headingFrom, p.headingUntil);
-    final where = [?p.homeCity, if (p.online) "Online now"].join(" · ");
+    final where = [
+      ?Gender.label(p.gender),
+      ?p.homeCity,
+      if (p.online) "Online now",
+    ].join(" · ");
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'traveller_search_service.dart';
@@ -33,6 +34,7 @@ class ConnectPerson {
     this.photo,
     this.homeCity,
     this.age,
+    this.gender,
     this.headingTo,
     this.headingFrom,
     this.headingUntil,
@@ -46,6 +48,10 @@ class ConnectPerson {
   final String? photo;
   final String? homeCity;
   final int? age;
+
+  /// "woman", "man" or "unspecified" - shown on the card as Female, Male
+  /// or Prefer not to say. Null from an older server.
+  final String? gender;
   final String? headingTo;
   final DateTime? headingFrom;
   final DateTime? headingUntil;
@@ -69,6 +75,8 @@ class ConnectPerson {
       photo: text("profile_image_url"),
       homeCity: text("home_city"),
       age: (row["age"] as num?)?.toInt(),
+      // connect_people sends it in its verified_gender column.
+      gender: text("gender") ?? text("verified_gender"),
       headingTo: text("heading_to"),
       headingFrom: date("heading_from"),
       headingUntil: date("heading_until"),
@@ -84,6 +92,7 @@ class ConnectPerson {
     photo: photo,
     homeCity: homeCity,
     age: age,
+    gender: gender,
     headingTo: headingTo,
     headingFrom: headingFrom,
     headingUntil: headingUntil,
@@ -250,6 +259,38 @@ class ConnectService {
       debugPrint("ConnectService.myMode: $e");
       return const ConnectMode(own: false);
     }
+  }
+
+  /// A woman's first Connect starts on "Women" (Lokesh, 2026-10-14):
+  /// only women see her until she taps All. True until that has been
+  /// done once for this account on this device.
+  static Future<bool> womenStartPending() async {
+    final key = _womenStartKey();
+    if (key == null) return false;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(key) != true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static Future<void> markWomenStartDone() async {
+    final key = _womenStartKey();
+    if (key == null) return;
+
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(key, true);
+    } catch (_) {}
+  }
+
+  static String? _womenStartKey() {
+    final me = debugRpc != null
+        ? "test"
+        : Supabase.instance.client.auth.currentUser?.id;
+    return me == null ? null : "connect_women_start_$me";
   }
 
   /// All (false) or only your own group (true). Throws [ConnectException].
