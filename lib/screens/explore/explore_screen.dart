@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../data/destination_data.dart';
 import '../../models/companion_trip_model.dart';
 import '../../models/destination_model.dart';
+import '../../models/trip_estimate.dart';
 import '../../services/companion_trip_service.dart';
 import '../../services/package_operator_service.dart';
 import '../../widgets/verified_badge_chip.dart';
@@ -43,13 +44,9 @@ class _Vibe {
   const _Vibe(this.label, this.icon, this.test);
 }
 
-int _budgetRupees(Destination d) {
-  final digits = RegExp(
-    r"\d+",
-  ).firstMatch(d.budget.replaceAll(",", ""))?.group(0);
-
-  return int.tryParse(digits ?? "") ?? 1 << 30;
-}
+/// The low end of what a trip there costs per person from where the
+/// traveller is (or the costs there, without their location).
+int _budgetRupees(Destination d) => d.budgetFromYou.total.$1;
 
 final List<_Vibe> _vibes = [
   _Vibe("All", Icons.apps, (_) => true),
@@ -201,15 +198,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// Budget Trips advertised "from ₹2500+" while holding two ₹1200+
   /// destinations, because Ananthagiri Hills happened to sort first.
   String _fromBudget(List<Destination> matches) {
-    // A budget with no digits in it must never win the comparison and
-    // silently become the headline price.
-    int rupees(Destination d) {
-      final digits = RegExp(r"\d+").firstMatch(d.budget)?.group(0);
-
-      return int.tryParse(digits ?? "") ?? 1 << 30;
-    }
-
-    return matches.reduce((a, b) => rupees(b) < rupees(a) ? b : a).budget;
+    final cheapest = matches.map(_budgetRupees).reduce((a, b) => a < b ? a : b);
+    return formatRupees(cheapest);
   }
 
   /// The destination whose photo represents a category tile.
@@ -848,7 +838,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    [?d.fromYouLabel, d.budget].join("\n"),
+                    [?d.fromYouLabel, d.budgetFromYou.label].join("\n"),
                     style: const TextStyle(
                       color: Colors.white70,
                       fontSize: 11.5,

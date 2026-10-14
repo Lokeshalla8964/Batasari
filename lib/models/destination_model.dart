@@ -1,3 +1,4 @@
+import 'guide_budget.dart';
 import '../services/user_location.dart';
 import 'nearby_place_model.dart';
 
@@ -72,6 +73,11 @@ class Destination {
   /// Estimated road km from the traveller, once their location is
   /// known.
   int? get kmFromYou => UserLocation.roadKmToGuide(name);
+
+  /// What a trip here costs per person from where the traveller is - or
+  /// the costs there, before their location is known (see GuideBudget).
+  /// Replaces the one typed-in [budget] figure on screen.
+  GuideBudget get budgetFromYou => GuideBudget.of(this, kmFromYou: kmFromYou);
 
   /// How far for rules like "a weekend trip": from the traveller when
   /// their location is known, else from Hyderabad as the guides record.

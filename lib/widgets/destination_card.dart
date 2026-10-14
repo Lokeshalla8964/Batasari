@@ -63,7 +63,7 @@ class DestinationCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      destination.budget,
+                      destination.budgetFromYou.label,
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,

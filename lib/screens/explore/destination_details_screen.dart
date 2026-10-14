@@ -8,6 +8,7 @@ import '../../widgets/going_there_section.dart';
 import '../nearby/live_nearby_screen.dart';
 import '../../widgets/network_photo.dart';
 import '../planner/plan_trip_screen.dart';
+import '../../widgets/guide_budget_sheet.dart';
 import '../../theme/app_theme.dart';
 
 /// Full page for one destination.
@@ -158,11 +159,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                           ),
                           _divider(),
                         ],
-                        _fact(
-                          Icons.account_balance_wallet_outlined,
-                          "Budget",
-                          destination.budget,
-                        ),
+                        _budgetFact(context),
                       ],
                     ),
                   ),
@@ -364,6 +361,52 @@ class DestinationDetailsScreen extends StatelessWidget {
             style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
           ),
         ],
+      ),
+    );
+  }
+
+  /// Worked out from where the traveller is, per person - tap to see how
+  /// (Lokesh's list, item 18).
+  Widget _budgetFact(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        onTap: () => showGuideBudget(context, destination),
+        borderRadius: BorderRadius.circular(12),
+        child: Column(
+          children: [
+            const Icon(
+              Icons.account_balance_wallet_outlined,
+              size: 19,
+              color: AppTheme.primary,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              "Budget",
+              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              destination.budgetFromYou.label,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 2),
+            const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  "per person",
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.primary,
+                  ),
+                ),
+                Icon(Icons.chevron_right, size: 14, color: AppTheme.primary),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }
