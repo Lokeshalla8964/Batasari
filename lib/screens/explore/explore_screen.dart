@@ -17,6 +17,9 @@ import '../../widgets/place_discovery.dart';
 import '../../widgets/famous_places.dart';
 import '../../services/user_location.dart';
 import '../../theme/look.dart';
+import '../../theme/place_colours.dart';
+import '../../widgets/look_widgets.dart';
+import '../../widgets/place_image.dart';
 
 /// Categories a user can browse.
 ///
@@ -241,67 +244,50 @@ class _ExploreScreenState extends State<ExploreScreen> {
     return Scaffold(
       backgroundColor: context.look.canvas,
 
-      appBar: AppBar(
-        backgroundColor: context.look.surface,
-        surfaceTintColor: context.look.surface,
-        elevation: 0,
-        centerTitle: true,
-        title: const Text(
-          "Explore",
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
-
+      // The page's own title, not a second bar under the app's.
       body: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
+        // Room at the end for Dari's floating button, so it never
+        // covers the last row.
+        padding: const EdgeInsets.only(bottom: 96),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            const LookPageTitle("Explore"),
+
             // ================================================
             // SEARCH
             // ================================================
-            TextField(
-              controller: searchController,
-              textInputAction: TextInputAction.search,
-              onChanged: (value) {
-                setState(() {
-                  query = value;
-                });
-              },
-              onSubmitted: (value) => setState(() {
-                _submittedQuery = value.trim();
-                _submitted++;
-              }),
-              decoration: InputDecoration(
-                hintText: "Search places, activities or budget...",
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                fillColor: context.look.surface,
-                suffixIcon: isSearching
-                    ? IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () {
-                          searchController.clear();
-                          setState(() {
-                            query = "";
-                          });
-                        },
-                      )
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(color: context.look.rule),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(color: context.look.rule),
-                ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+              child: LookSearchField(
+                controller: searchController,
+                hint: "Search places, activities or budget",
+                showClear: isSearching,
+                onChanged: (value) {
+                  setState(() {
+                    query = value;
+                  });
+                },
+                onSubmitted: (value) => setState(() {
+                  _submittedQuery = value.trim();
+                  _submitted++;
+                }),
+                onClear: () {
+                  searchController.clear();
+                  setState(() {
+                    query = "";
+                  });
+                },
               ),
             ),
 
-            const SizedBox(height: 20),
-
-            if (isSearching) _searchResults() else _browse(),
+            if (isSearching)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                child: _searchResults(),
+              )
+            else
+              _browse(),
           ],
         ),
       ),
@@ -340,7 +326,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
           Text(
             "${found.length} Batasari ${found.length == 1 ? "guide" : "guides"}",
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            style: LookText.heading(21, color: context.look.ink),
           ),
 
           const SizedBox(height: 14),
@@ -375,6 +361,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     // instead of drifting as the set fills up.
     _usedHeroes.clear();
 
+    final l = context.look;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -387,40 +375,33 @@ class _ExploreScreenState extends State<ExploreScreen> {
         // is the one thing on this screen nobody else can show.
 
         if (upcomingTrips != null && upcomingTrips!.isNotEmpty) ...[
-          const Text(
-            "Leaving soon",
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          const LookSection(
+            title: "Leaving soon",
+            hint: "Trips people have posted. Ask to join one.",
           ),
-          const SizedBox(height: 4),
-          Text(
-            "Trips people have posted. Ask to join one.",
-            style: TextStyle(fontSize: 12.5, color: context.look.soft),
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           SizedBox(
-            height: 112,
+            height: 140,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               itemCount: upcomingTrips!.length.clamp(0, 10),
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
+              separatorBuilder: (_, _) => const SizedBox(width: 14),
               itemBuilder: (context, index) => _tripChip(upcomingTrips![index]),
             ),
           ),
-          const SizedBox(height: 26),
         ],
 
         // ================================================
         // PICK A VIBE
         // ================================================
-        const Text(
-          "Pick a vibe",
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-        ),
-        const SizedBox(height: 12),
+        const LookSection(title: "Pick a vibe"),
+        const SizedBox(height: 14),
         SizedBox(
-          height: 40,
+          height: 42,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: _vibes.length,
             separatorBuilder: (_, _) => const SizedBox(width: 8),
             itemBuilder: (context, i) {
@@ -428,17 +409,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
               final on = i == _vibe;
 
               return ChoiceChip(
-                avatar: Icon(
-                  v.icon,
-                  size: 17,
-                  color: on ? Colors.white : context.look.navy,
-                ),
+                avatar: Icon(v.icon, size: 17, color: on ? l.onNavy : l.ink),
                 label: Text(v.label),
                 selected: on,
                 showCheckmark: false,
-                selectedColor: context.look.navy,
                 labelStyle: TextStyle(
-                  color: on ? Colors.white : context.look.ink,
+                  color: on ? l.onNavy : l.ink,
                   fontWeight: FontWeight.w600,
                 ),
                 onSelected: (_) => setState(() => _vibe = i),
@@ -446,29 +422,35 @@ class _ExploreScreenState extends State<ExploreScreen> {
             },
           ),
         ),
-        const SizedBox(height: 14),
-        _vibeGrid(),
-        const SizedBox(height: 26),
+        const SizedBox(height: 16),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: _vibeGrid(),
+        ),
 
         // ================================================
         // CATEGORIES
         // ================================================
-        const Text(
-          "Browse by category",
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-        ),
+        const LookSection(title: "Browse by category"),
 
         const SizedBox(height: 14),
 
-        ..._categories.map((category) {
-          final matches = _inCategory(category.name);
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Column(
+            children: [
+              ..._categories.map((category) {
+                final matches = _inCategory(category.name);
 
-          // A category with nothing in it would open a blank
-          // screen, so it is not offered at all.
-          if (matches.isEmpty) return const SizedBox.shrink();
+                // A category with nothing in it would open a blank
+                // screen, so it is not offered at all.
+                if (matches.isEmpty) return const SizedBox.shrink();
 
-          return _categoryTile(category, matches, _heroFor(matches));
-        }),
+                return _categoryTile(category, matches, _heroFor(matches));
+              }),
+            ],
+          ),
+        ),
 
         _privatePackages(),
       ],
@@ -500,75 +482,65 @@ class _ExploreScreenState extends State<ExploreScreen> {
     // destinations on, is noise.
     if (found == null) return const SizedBox.shrink();
 
+    final l = context.look;
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SizedBox(height: 26),
-
-        const Text(
-          "Private packages",
-          style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-        ),
-
-        const SizedBox(height: 4),
-
-        Text(
-          found.isEmpty
+        LookSection(
+          title: "Private packages",
+          hint: found.isEmpty
               ? "Tour operators who plan the whole trip for you."
               : "Tour operators on Batasari who plan the whole trip - "
                     "travel, stay and sightseeing together.",
-          style: TextStyle(fontSize: 12.5, color: context.look.soft),
         ),
 
         const SizedBox(height: 14),
 
-        if (found.isEmpty)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: context.look.surface,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: context.look.rule),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Icon(
-                      Icons.card_travel_outlined,
-                      size: 20,
-                      color: Colors.indigo.shade400,
-                    ),
-                    const SizedBox(width: 9),
-                    const Text(
-                      "No operators yet",
-                      style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ],
-                ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: found.isEmpty
+              ? LookCard(
+                  padding: const EdgeInsets.all(18),
+                  child: SizedBox(
+                    width: double.infinity,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.card_travel_outlined,
+                              size: 20,
+                              color: l.navy,
+                            ),
+                            const SizedBox(width: 9),
+                            Text(
+                              "No operators yet",
+                              style: LookText.heading(19, color: l.ink),
+                            ),
+                          ],
+                        ),
 
-                const SizedBox(height: 8),
+                        const SizedBox(height: 8),
 
-                Text(
-                  "We are signing up tour operators now. Until one is "
-                  "verified, plan your own trip from the destinations "
-                  "above - or find travellers already going your way.",
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.45,
-                    color: context.look.soft,
+                        Text(
+                          "We are signing up tour operators now. Until one "
+                          "is verified, plan your own trip from the "
+                          "destinations above - or find travellers already "
+                          "going your way.",
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            height: 1.45,
+                            color: l.soft,
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-          )
-        else
-          ...found.map(_operatorCard),
+                )
+              : Column(children: [...found.map(_operatorCard)]),
+        ),
       ],
     );
   }
@@ -582,24 +554,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
         operator.destinations!,
     ].join(" · ");
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
+    final l = context.look;
+
+    return LookCard(
+      margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: context.look.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.look.rule),
-      ),
       child: Row(
         children: [
           CircleAvatar(
-            radius: 21,
-            backgroundColor: Colors.indigo.shade50,
-            child: Icon(
-              Icons.card_travel,
-              size: 20,
-              color: Colors.indigo.shade400,
-            ),
+            radius: 22,
+            backgroundColor: l.wash,
+            child: Icon(Icons.card_travel, size: 20, color: l.navy),
           ),
 
           const SizedBox(width: 12),
@@ -610,18 +575,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
               children: [
                 Text(
                   operator.name,
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: LookText.heading(18, color: l.ink),
                 ),
 
                 if (where.isNotEmpty) ...[
                   const SizedBox(height: 3),
-                  Text(
-                    where,
-                    style: TextStyle(fontSize: 12.5, color: context.look.soft),
-                  ),
+                  Text(where, style: TextStyle(fontSize: 13, color: l.soft)),
                 ],
               ],
             ),
@@ -656,68 +615,82 @@ class _ExploreScreenState extends State<ExploreScreen> {
         ? trip.city
         : trip.destination!;
     final spots = trip.spotsTotal - trip.spotsFilled;
+    final date = "${trip.tripDate.day} ${months[trip.tripDate.month - 1]}";
 
-    return InkWell(
-      onTap: () => _openTrip(trip),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        width: 200,
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: context.look.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: context.look.rule),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  trip.category == "Bike Rides"
-                      ? Icons.two_wheeler
-                      : Icons.directions_walk,
-                  size: 16,
-                  color: context.look.navy,
+    // The trip in its place's colour, the place's photo fading in from
+    // the right.
+    return SizedBox(
+      width: 280,
+      child: Material(
+        color: placeColour(PlaceImage.guideFor(where)?.name ?? where),
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openTrip(trip),
+          child: Stack(
+            children: [
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: 150,
+                child: ShaderMask(
+                  shaderCallback: (rect) => const LinearGradient(
+                    colors: [Colors.transparent, Colors.black],
+                    stops: [0, 0.6],
+                  ).createShader(rect),
+                  blendMode: BlendMode.dstIn,
+                  child: PlaceImage(place: where),
                 ),
-                const SizedBox(width: 6),
-                Text(
-                  "${trip.tripDate.day} ${months[trip.tripDate.month - 1]}",
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w700,
-                    color: context.look.navy,
+              ),
+              Padding(
+                padding: const EdgeInsets.all(16),
+                child: SizedBox(
+                  width: 172,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(
+                            trip.category == "Bike Rides"
+                                ? Icons.two_wheeler
+                                : Icons.directions_walk,
+                            size: 15,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            date.toUpperCase(),
+                            style: LookText.caps(color: Colors.white),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        where,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: LookText.heading(21, color: Colors.white),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        "from ${trip.city}",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Colors.white.withValues(alpha: 0.88),
+                        ),
+                      ),
+                      const Spacer(),
+                      GlassPill(spots > 0 ? "$spots more can join" : "Full"),
+                    ],
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              where,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: context.look.ink,
               ),
-            ),
-            Text(
-              "from ${trip.city}",
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, color: context.look.soft),
-            ),
-            const Spacer(),
-            Text(
-              spots > 0 ? "$spots more can join" : "Full",
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: spots > 0 ? context.look.success : context.look.soft,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -761,23 +734,35 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   Widget _vibeTile(Destination d) {
     final going = _goingTo(d);
+    final l = context.look;
+
+    // The photo darkens into the place's own colour at the foot, where
+    // the name sits.
+    final colour = placeColour(d.name);
 
     return InkWell(
       onTap: () => openDestination(d),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(20),
         child: Stack(
           fit: StackFit.expand,
           children: [
-            NetworkPhoto(url: d.coverImage, radius: 0),
-            const DecoratedBox(
+            NetworkPhoto(
+              url: d.coverImage,
+              radius: 0,
+              placeholderColor: colour,
+            ),
+            DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.transparent, Color(0xCC02204D)],
-                  stops: [0.45, 1],
+                  colors: [
+                    colour.withValues(alpha: 0),
+                    colour.withValues(alpha: 0.94),
+                  ],
+                  stops: const [0.38, 0.92],
                 ),
               ),
             ),
@@ -786,25 +771,23 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 top: 10,
                 left: 10,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
+                  height: 26,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(
-                    color: context.look.surface,
-                    borderRadius: BorderRadius.circular(20),
+                    color: l.surface,
+                    borderRadius: BorderRadius.circular(999),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.people, size: 13, color: context.look.navy),
-                      const SizedBox(width: 4),
+                      Icon(Icons.people, size: 14, color: l.navy),
+                      const SizedBox(width: 5),
                       Text(
                         "$going going",
                         style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: context.look.navy,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: l.ink,
                         ),
                       ),
                     ],
@@ -812,9 +795,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 ),
               ),
             Positioned(
-              left: 12,
-              right: 12,
-              bottom: 12,
+              left: 14,
+              right: 14,
+              bottom: 14,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -822,19 +805,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     d.name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
+                    style: LookText.heading(
+                      19,
                       color: Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      height: 1.15,
+                      height: 1.12,
                     ),
                   ),
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 4),
                   Text(
                     [?d.fromYouLabel, d.budgetFromYou.label].join("\n"),
-                    style: const TextStyle(
-                      color: Colors.white70,
-                      fontSize: 11.5,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.88),
+                      fontSize: 12.5,
+                      height: 1.35,
                     ),
                   ),
                 ],
@@ -851,73 +834,62 @@ class _ExploreScreenState extends State<ExploreScreen> {
     List<Destination> matches,
     Destination hero,
   ) {
-    return GestureDetector(
+    final l = context.look;
+
+    return LookCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(10),
       onTap: () => openCategory(category.name),
-      child: Container(
-        height: 110,
-        margin: const EdgeInsets.only(bottom: 12),
-        decoration: BoxDecoration(
-          color: context.look.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: context.look.rule),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Row(
-          children: [
-            // A destination in the category doubles as the tile
-            // artwork, so tiles never need their own assets.
-            NetworkPhoto(
-              url: hero.coverImage,
-              height: 110,
-              width: 120,
-              radius: 0,
-              fallbackIcon: category.icon,
-            ),
+      child: Row(
+        children: [
+          // A destination in the category doubles as the tile
+          // artwork, so tiles never need their own assets.
+          NetworkPhoto(
+            url: hero.coverImage,
+            height: 92,
+            width: 108,
+            radius: 18,
+            fallbackIcon: category.icon,
+            placeholderColor: placeColour(hero.name),
+          ),
 
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(category.icon, size: 18, color: context.look.navy),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(category.icon, size: 17, color: l.navy),
 
-                        const SizedBox(width: 8),
+                      const SizedBox(width: 7),
 
-                        Expanded(
-                          child: Text(
-                            category.name,
-                            style: const TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
+                      Expanded(
+                        child: Text(
+                          category.name,
+                          style: LookText.heading(19, color: l.ink),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
+                  ),
 
-                    const SizedBox(height: 6),
+                  const SizedBox(height: 6),
 
-                    Text(
-                      "${matches.length} "
-                      "${matches.length == 1 ? "place" : "places"} · "
-                      "from ${_fromBudget(matches)}",
-                      style: TextStyle(fontSize: 12, color: context.look.soft),
-                    ),
-                  ],
-                ),
+                  Text(
+                    "${matches.length} "
+                    "${matches.length == 1 ? "place" : "places"} · "
+                    "from ${_fromBudget(matches)}",
+                    style: TextStyle(fontSize: 13, color: l.soft),
+                  ),
+                ],
               ),
             ),
+          ),
 
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: Icon(Icons.chevron_right, color: context.look.faint),
-            ),
-          ],
-        ),
+          Icon(Icons.chevron_right_rounded, color: l.faint),
+          const SizedBox(width: 2),
+        ],
       ),
     );
   }

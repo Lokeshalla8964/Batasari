@@ -1319,7 +1319,7 @@ class _SquadCard extends StatelessWidget {
                     stops: [0, 0.5],
                   ).createShader(rect),
                   blendMode: BlendMode.dstIn,
-                  child: PlaceImage(place: place, credit: false),
+                  child: PlaceImage(place: place),
                 ),
               ),
               Padding(

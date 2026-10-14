@@ -95,6 +95,125 @@ class LookSection extends StatelessWidget {
   }
 }
 
+/// A tab's own title, magazine style ("Connect"), with an optional italic
+/// line under it and something on the right (a button). Takes the place
+/// of a title bar, so the page has one heading, not two bands.
+class LookPageTitle extends StatelessWidget {
+  const LookPageTitle(
+    this.title, {
+    super.key,
+    this.hint,
+    this.trailing,
+    this.padding = const EdgeInsets.fromLTRB(20, 8, 20, 0),
+  });
+
+  final String title;
+  final String? hint;
+  final Widget? trailing;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.look;
+
+    return Padding(
+      padding: padding,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    title,
+                    style: LookText.heading(36, color: l.ink, height: 1.05),
+                  ),
+                ),
+                if (hint != null) ...[
+                  const SizedBox(height: 4),
+                  Text(hint!, style: LookText.hint(color: l.soft)),
+                ],
+              ],
+            ),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 10), trailing!],
+        ],
+      ),
+    );
+  }
+}
+
+/// The look's search box: a white pill on a soft shadow (a hairline in
+/// dark), with a clear button while [showClear] is on.
+class LookSearchField extends StatelessWidget {
+  const LookSearchField({
+    super.key,
+    required this.controller,
+    required this.hint,
+    this.onChanged,
+    this.onSubmitted,
+    this.onClear,
+    this.showClear = false,
+  });
+
+  final TextEditingController controller;
+  final String hint;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+  final VoidCallback? onClear;
+  final bool showClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.look;
+    final edge = l.isDark ? BorderSide(color: l.rule) : BorderSide.none;
+
+    OutlineInputBorder pill(BorderSide side) => OutlineInputBorder(
+      borderRadius: BorderRadius.circular(999),
+      borderSide: side,
+    );
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: l.isDark ? null : l.shadow,
+      ),
+      child: TextField(
+        controller: controller,
+        textInputAction: TextInputAction.search,
+        onChanged: onChanged,
+        onSubmitted: onSubmitted,
+        style: TextStyle(fontSize: 15.5, color: l.ink),
+        decoration: InputDecoration(
+          hintText: hint,
+          hintStyle: TextStyle(fontSize: 15.5, color: l.soft),
+          prefixIcon: Padding(
+            padding: const EdgeInsets.only(left: 6),
+            child: Icon(Icons.search_rounded, size: 22, color: l.ink),
+          ),
+          suffixIcon: showClear && onClear != null
+              ? IconButton(
+                  icon: const Icon(Icons.close, size: 18),
+                  color: l.soft,
+                  tooltip: "Clear",
+                  onPressed: onClear,
+                )
+              : null,
+          filled: true,
+          fillColor: l.isDark ? l.raised : l.surface,
+          contentPadding: const EdgeInsets.symmetric(vertical: 17),
+          border: pill(edge),
+          enabledBorder: pill(edge),
+          focusedBorder: pill(BorderSide(color: l.navy, width: 1.5)),
+        ),
+      ),
+    );
+  }
+}
+
 /// A card: white on a soft shadow in light, a hairline in dark; 24
 /// rounded. Tappable when [onTap] is set.
 class LookCard extends StatelessWidget {
@@ -269,7 +388,8 @@ class PillTabBar extends StatelessWidget {
               children: [
                 for (var i = 0; i < tabs.length; i++)
                   Expanded(
-                    flex: i == index ? 17 : 10,
+                    // The open tab's pill has room for its name.
+                    flex: i == index ? 22 : 9,
                     child: KeyedSubtree(
                       key: itemKeys != null && i < itemKeys!.length
                           ? itemKeys![i]
@@ -305,10 +425,13 @@ class _PillTabItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.look;
 
+    // One node per tab for screen readers: its name, selected or not, and
+    // a tap that switches to it.
     return Semantics(
       button: true,
       selected: selected,
       label: tab.label,
+      onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
@@ -328,8 +451,8 @@ class _PillTabItem extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(tab.selectedIcon, size: 22, color: l.onNavy),
-                      const SizedBox(width: 7),
+                      Icon(tab.selectedIcon, size: 21, color: l.onNavy),
+                      const SizedBox(width: 6),
                       Flexible(
                         child: Text(
                           tab.label,
