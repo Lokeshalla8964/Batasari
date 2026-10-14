@@ -522,18 +522,37 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                   "What's the plan?",
                   style: TextStyle(fontWeight: FontWeight.w700),
                 ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final a in CompanionTrip.activities)
-                      ChoiceChip(
-                        label: Text(a),
-                        selected: activity == a,
-                        onSelected: (_) => setState(() => activity = a),
-                      ),
-                  ],
+                // In groups, so the longer list stays easy to scan.
+                for (final (group, items) in CompanionTrip.activityGroups) ...[
+                  const SizedBox(height: 12),
+                  Text(
+                    group,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: Colors.grey.shade600,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final a in items)
+                        ChoiceChip(
+                          label: Text(a),
+                          selected: activity == a,
+                          onSelected: (_) => setState(() => activity = a),
+                        ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 12),
+                ChoiceChip(
+                  label: const Text("Something else"),
+                  selected: activity == "Something else",
+                  onSelected: (_) =>
+                      setState(() => activity = "Something else"),
                 ),
                 const SizedBox(height: 20),
               ],

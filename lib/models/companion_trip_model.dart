@@ -88,7 +88,8 @@ class CompanionTrip {
   static const String cityPlansCategory = "City Plans";
 
   /// What a day plan can be. Must match the activity check on
-  /// companion_trips (migration companion_city_plans).
+  /// companion_trips (migration companion_city_plans, widened in supabase
+  /// v11 for 1.0.7).
   static const List<String> activities = [
     "Roam the city",
     "Shopping",
@@ -97,7 +98,47 @@ class CompanionTrip {
     "Cafe hopping",
     "Sports",
     "Event or concert",
+    // 1.0.7 (Lokesh's list, item 19).
+    "Hangout spot",
+    "Park or lake",
+    "Gym",
+    "Morning ride or trek",
+    "Go-karting",
+    "Amusement or water park",
+    "Bowling or gaming",
+    "Local sightseeing",
+    "Temple visit",
+    "Museum",
+    "Photo walk",
     "Something else",
+  ];
+
+  /// The activities in groups, as Plan a day out shows them, so the
+  /// longer list stays easy to scan. "Something else" comes after them.
+  static const List<(String, List<String>)> activityGroups = [
+    (
+      "Fun",
+      [
+        "Movie",
+        "Event or concert",
+        "Go-karting",
+        "Amusement or water park",
+        "Bowling or gaming",
+      ],
+    ),
+    ("Food", ["Food walk", "Cafe hopping"]),
+    ("Chill", ["Hangout spot", "Park or lake", "Shopping"]),
+    ("Active", ["Sports", "Gym", "Morning ride or trek"]),
+    (
+      "Explore",
+      [
+        "Roam the city",
+        "Local sightseeing",
+        "Temple visit",
+        "Museum",
+        "Photo walk",
+      ],
+    ),
   ];
 
   /// The one-line title for a trip or plan, used on cards and the
@@ -133,7 +174,8 @@ class CompanionTrip {
       : destination!;
 
   /// How many more people can join; 0 when it's full.
-  int get canJoin => isFull ? 0 : (spotsTotal - spotsFilled).clamp(0, spotsTotal);
+  int get canJoin =>
+      isFull ? 0 : (spotsTotal - spotsFilled).clamp(0, spotsTotal);
 
   /// "1 going · 3 more can join", or "4 going · Full" - the organiser is
   /// one of those going, and both numbers move when the organiser accepts
