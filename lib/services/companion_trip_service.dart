@@ -52,7 +52,11 @@ class CompanionTripService {
     final day = today ?? todayInIndia;
     final from = day.weekday >= DateTime.friday
         ? DateTime(day.year, day.month, day.day)
-        : DateTime(day.year, day.month, day.day + DateTime.friday - day.weekday);
+        : DateTime(
+            day.year,
+            day.month,
+            day.day + DateTime.friday - day.weekday,
+          );
 
     return (
       from: from,
@@ -311,27 +315,30 @@ class CompanionTripService {
           (value ?? "").toLowerCase().contains(wanted.trim().toLowerCase());
 
       return [
-        for (final r in rows)
-          if (r is Map)
-            CompanionTrip.fromJson(
-              Map<String, dynamic>.from(r),
-            ).withCreatorProfile(
-              name: r["creator_name"]?.toString(),
-              avatarUrl: r["creator_avatar"]?.toString(),
-              verified: r["creator_verified"] == true,
-            ),
-      ].where((t) {
-        return (category == null ||
-                category.trim().isEmpty ||
-                t.category == category) &&
-            (whoCanJoin == null ||
-                whoCanJoin.trim().isEmpty ||
-                t.whoCanJoin == whoCanJoin) &&
-            has(t.city, city) &&
-            has(t.destination, destination) &&
-            !t.tripDate.isBefore(from) &&
-            (before == null || t.tripDate.isBefore(before));
-      }).take(limit).toList();
+            for (final r in rows)
+              if (r is Map)
+                CompanionTrip.fromJson(
+                  Map<String, dynamic>.from(r),
+                ).withCreatorProfile(
+                  name: r["creator_name"]?.toString(),
+                  avatarUrl: r["creator_avatar"]?.toString(),
+                  verified: r["creator_verified"] == true,
+                ),
+          ]
+          .where((t) {
+            return (category == null ||
+                    category.trim().isEmpty ||
+                    t.category == category) &&
+                (whoCanJoin == null ||
+                    whoCanJoin.trim().isEmpty ||
+                    t.whoCanJoin == whoCanJoin) &&
+                has(t.city, city) &&
+                has(t.destination, destination) &&
+                !t.tripDate.isBefore(from) &&
+                (before == null || t.tripDate.isBefore(before));
+          })
+          .take(limit)
+          .toList();
     } catch (_) {
       return const [];
     }

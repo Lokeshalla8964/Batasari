@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../models/passenger_model.dart';
 import '../../services/passenger_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
 
 class AddPassengerScreen extends StatefulWidget {
   /// The transport this passenger is travelling by. Decides which
@@ -277,19 +277,19 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
       hintText: hint,
       prefixIcon: Icon(icon),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: context.look.surface,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: Colors.grey.shade300),
+        borderSide: BorderSide(color: context.look.rule),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: Colors.grey.shade300),
+        borderSide: BorderSide(color: context.look.rule),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
+        borderSide: BorderSide(color: context.look.navy, width: 1.5),
       ),
       errorBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(14),
@@ -417,9 +417,9 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
         width: double.infinity,
         padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.look.surface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: context.look.rule),
         ),
 
         child: Column(
@@ -427,10 +427,10 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
           children: [
             Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.bookmark_added_outlined,
                   size: 18,
-                  color: AppTheme.primary,
+                  color: context.look.navy,
                 ),
 
                 const SizedBox(width: 8),
@@ -448,7 +448,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
 
             Text(
               "Tap a name to fill this form. The ✕ forgets them.",
-              style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 12, color: context.look.soft),
             ),
 
             const SizedBox(height: 12),
@@ -481,19 +481,17 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
       onDeleted: () => _confirmForget(saved),
       deleteIcon: const Icon(Icons.close, size: 16),
       deleteButtonTooltipMessage: "Forget this traveller",
-      backgroundColor: Colors.grey.shade100,
-      selectedColor: AppTheme.primary.withValues(alpha: 0.10),
-      side: BorderSide(
-        color: selected ? AppTheme.primaryTint : Colors.grey.shade300,
-      ),
+      backgroundColor: context.look.faint,
+      selectedColor: context.look.navy.withValues(alpha: 0.10),
+      side: BorderSide(color: selected ? context.look.wash : context.look.rule),
       avatar: CircleAvatar(
-        backgroundColor: AppTheme.primary.withValues(alpha: 0.14),
+        backgroundColor: context.look.brand.withValues(alpha: 0.14),
         child: Text(
           initial,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w800,
-            color: AppTheme.primary,
+            color: context.look.navy,
           ),
         ),
       ),
@@ -552,7 +550,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
 
         Text(
           subtitle,
-          style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+          style: TextStyle(fontSize: 12.5, color: context.look.soft),
         ),
 
         const SizedBox(height: 15),
@@ -621,14 +619,14 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.grey.shade100,
+        color: context.look.raised,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.grey.shade300),
+        border: Border.all(color: context.look.rule),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.info_outline, size: 20, color: Colors.grey.shade600),
+          Icon(Icons.info_outline, size: 20, color: context.look.soft),
 
           const SizedBox(width: 10),
 
@@ -638,7 +636,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
               style: TextStyle(
                 fontSize: 12,
                 height: 1.45,
-                color: Colors.grey.shade700,
+                color: context.look.soft,
               ),
             ),
           ),
@@ -775,7 +773,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(Icons.info_outline, size: 15, color: Colors.grey.shade600),
+                Icon(Icons.info_outline, size: 15, color: context.look.soft),
                 const SizedBox(width: 7),
                 Expanded(
                   child: Text(
@@ -785,7 +783,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                     style: TextStyle(
                       fontSize: 11.5,
                       height: 1.45,
-                      color: Colors.grey.shade600,
+                      color: context.look.soft,
                     ),
                   ),
                 ),
@@ -845,7 +843,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                           style: TextStyle(
                             fontSize: 15,
                             color: dateOfBirth == null
-                                ? Colors.grey.shade600
+                                ? context.look.soft
                                 : Colors.black,
                           ),
                         ),
@@ -983,11 +981,11 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
     final bool hasModeSection = widget.mode != TransportMode.none;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: context.look.canvas,
 
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        backgroundColor: context.look.surface,
+        surfaceTintColor: context.look.surface,
         elevation: 0,
         centerTitle: true,
         title: Column(
@@ -1004,7 +1002,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w500,
-                  color: Colors.grey.shade600,
+                  color: context.look.soft,
                 ),
               ),
           ],
@@ -1026,9 +1024,9 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(20),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: context.look.surface,
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.grey.shade200),
+                    border: Border.all(color: context.look.rule),
                   ),
                   child: Column(
                     children: [
@@ -1036,13 +1034,13 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                         width: 72,
                         height: 72,
                         decoration: BoxDecoration(
-                          color: AppTheme.primary.withValues(alpha: 0.08),
+                          color: context.look.brand.withValues(alpha: 0.08),
                           shape: BoxShape.circle,
                         ),
-                        child: const Icon(
+                        child: Icon(
                           Icons.person_outline,
                           size: 38,
-                          color: AppTheme.primary,
+                          color: context.look.navy,
                         ),
                       ),
 
@@ -1070,7 +1068,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                         style: TextStyle(
                           fontSize: 12.5,
                           height: 1.4,
-                          color: Colors.grey.shade600,
+                          color: context.look.soft,
                         ),
                       ),
 
@@ -1108,7 +1106,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
 
                 Text(
                   "Enter the passenger's name exactly as required for booking.",
-                  style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12.5, color: context.look.soft),
                 ),
 
                 const SizedBox(height: 15),
@@ -1175,7 +1173,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
 
                 Text(
                   "Used for booking communication when required.",
-                  style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12.5, color: context.look.soft),
                 ),
 
                 const SizedBox(height: 15),
@@ -1250,9 +1248,9 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                 // ========================================================
                 Container(
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: context.look.surface,
                     borderRadius: BorderRadius.circular(15),
-                    border: Border.all(color: Colors.grey.shade200),
+                    border: Border.all(color: context.look.rule),
                   ),
                   child: CheckboxListTile(
                     value: savePassenger,
@@ -1289,18 +1287,18 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: AppTheme.primary.withValues(alpha: 0.05),
+                    color: context.look.brand.withValues(alpha: 0.05),
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: AppTheme.primary.withValues(alpha: 0.12),
+                      color: context.look.navy.withValues(alpha: 0.12),
                     ),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.info_outline,
-                        color: AppTheme.primary,
+                        color: context.look.navy,
                         size: 20,
                       ),
 
@@ -1315,7 +1313,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                           style: TextStyle(
                             fontSize: 12,
                             height: 1.45,
-                            color: Colors.grey.shade700,
+                            color: context.look.soft,
                           ),
                         ),
                       ),
@@ -1344,7 +1342,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                       ),
                     ),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
+                      backgroundColor: context.look.brand,
                       foregroundColor: Colors.white,
                       elevation: 0,
                       shape: RoundedRectangleBorder(

@@ -10,7 +10,7 @@ import '../routing/payment_route_observer.dart';
 import '../routing/route_names.dart';
 import '../screens/support/support_chat_screen.dart';
 import '../services/auth_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 
 /// Mounted once in `main.dart`'s `MaterialApp.builder`, above the
 /// Navigator - visible only on the five main tabs (see
@@ -162,7 +162,7 @@ class _SupportChatBubbleState extends State<SupportChatBubble> {
               height: _size,
               child: FloatingActionButton(
                 heroTag: "support_chat_bubble",
-                backgroundColor: AppTheme.primary,
+                backgroundColor: context.look.brand,
                 onPressed: _openDari,
 
                 // Dari's own mark rather than a generic robot icon.

@@ -5,8 +5,8 @@ import '../models/profile_basics.dart';
 import '../screens/profile/traveller_profile_screen.dart';
 import '../services/connect_service.dart';
 import '../services/verified_gate.dart';
-import '../theme/app_theme.dart';
 import 'network_photo.dart';
+import '../theme/look.dart';
 
 const _months = [
   "Jan",
@@ -171,7 +171,7 @@ Future<bool> _confirm(BuildContext context, String text, String yes) async {
         ),
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, true),
-          style: TextButton.styleFrom(foregroundColor: AppTheme.danger),
+          style: TextButton.styleFrom(foregroundColor: context.look.danger),
           child: Text(yes),
         ),
       ],
@@ -212,8 +212,8 @@ class ConnectAvatar extends StatelessWidget {
                 )
               : CircleAvatar(
                   radius: radius,
-                  backgroundColor: AppTheme.primaryTint,
-                  foregroundColor: AppTheme.primary,
+                  backgroundColor: context.look.wash,
+                  foregroundColor: context.look.navy,
                   child: Text(
                     initials.isEmpty ? "?" : initials,
                     style: TextStyle(
@@ -230,7 +230,7 @@ class ConnectAvatar extends StatelessWidget {
                 width: radius * 0.55,
                 height: radius * 0.55,
                 decoration: BoxDecoration(
-                  color: AppTheme.success,
+                  color: context.look.success,
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 2),
                 ),
@@ -322,13 +322,13 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
               onTap: () => Navigator.pop(sheetContext, "profile"),
             ),
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.person_remove_outlined,
-                color: AppTheme.danger,
+                color: context.look.danger,
               ),
-              title: const Text(
+              title: Text(
                 "Remove connection",
-                style: TextStyle(color: AppTheme.danger),
+                style: TextStyle(color: context.look.danger),
               ),
               onTap: () => Navigator.pop(sheetContext, "remove"),
             ),
@@ -363,7 +363,7 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
         return FilledButton(
           onPressed: () => _act(connectTap),
           style: small.merge(
-            FilledButton.styleFrom(backgroundColor: AppTheme.primary),
+            FilledButton.styleFrom(backgroundColor: context.look.brand),
           ),
           child: const Text("Connect"),
         );
@@ -381,7 +381,7 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
             FilledButton(
               onPressed: () => _act(connectTap),
               style: small.merge(
-                FilledButton.styleFrom(backgroundColor: AppTheme.success),
+                FilledButton.styleFrom(backgroundColor: context.look.success),
               ),
               child: const Text("Accept"),
             ),
@@ -398,8 +398,8 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
           onPressed: _connectedMenu,
           style: small.merge(
             OutlinedButton.styleFrom(
-              foregroundColor: AppTheme.success,
-              side: const BorderSide(color: AppTheme.success),
+              foregroundColor: context.look.success,
+              side: BorderSide(color: context.look.success),
             ),
           ),
           icon: const Icon(Icons.check, size: 16),
@@ -421,7 +421,7 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -430,7 +430,7 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.grey.shade200),
+              border: Border.all(color: context.look.rule),
             ),
             child: Row(
               children: [
@@ -447,10 +447,10 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
                               p.age == null ? p.name : "${p.name}, ${p.age}",
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
-                                color: AppTheme.ink,
+                                color: context.look.ink,
                               ),
                             ),
                           ),
@@ -470,7 +470,9 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: p.online ? AppTheme.success : AppTheme.muted,
+                            color: p.online
+                                ? context.look.success
+                                : context.look.soft,
                           ),
                         ),
                       ],
@@ -478,10 +480,10 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
                         const SizedBox(height: 4),
                         Row(
                           children: [
-                            const Icon(
+                            Icon(
                               Icons.flight_takeoff,
                               size: 14,
-                              color: AppTheme.primary,
+                              color: context.look.navy,
                             ),
                             const SizedBox(width: 4),
                             Flexible(
@@ -489,10 +491,10 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
                                 going,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12.5,
                                   fontWeight: FontWeight.w600,
-                                  color: AppTheme.ink,
+                                  color: context.look.ink,
                                 ),
                               ),
                             ),

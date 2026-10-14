@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../services/premium_gate.dart';
 import '../../services/support_service.dart';
-import '../../theme/app_theme.dart';
 import '../profile/help_support_screen.dart';
+import '../../theme/look.dart';
 
 class _ChatMessage {
   final String text;
@@ -218,7 +218,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.look.canvas,
       appBar: AppBar(
         titleSpacing: 0,
         title: Row(
@@ -247,7 +247,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
                   "Batasari's travel assistant",
                   style: TextStyle(
                     fontSize: 11,
-                    color: AppTheme.muted,
+                    color: context.look.soft,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -298,8 +298,8 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
           return ActionChip(
             label: Text(q, style: const TextStyle(fontSize: 12.5)),
             onPressed: () => _askSuggested(q),
-            backgroundColor: Colors.white,
-            side: BorderSide(color: Colors.grey.shade300),
+            backgroundColor: context.look.surface,
+            side: BorderSide(color: context.look.rule),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(20),
             ),
@@ -313,12 +313,12 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     final Color background = message.isEscalationNotice
         ? Colors.amber.shade50
         : message.isMe
-        ? AppTheme.primary
+        ? context.look.navy
         : Colors.white;
 
     final Color textColor = message.isMe && !message.isEscalationNotice
         ? Colors.white
-        : AppTheme.ink;
+        : context.look.ink;
 
     final bubble = Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
@@ -375,7 +375,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   Widget _buildInput() {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      color: Colors.white,
+      color: context.look.surface,
       child: Row(
         children: [
           Expanded(
@@ -401,7 +401,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
           CircleAvatar(
             radius: 22,
-            backgroundColor: AppTheme.primary,
+            backgroundColor: context.look.brand,
             child: IconButton(
               onPressed: _isProcessing ? null : _send,
               icon: const Icon(Icons.send, color: Colors.white, size: 19),

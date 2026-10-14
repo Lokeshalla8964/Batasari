@@ -8,8 +8,8 @@ import '../../widgets/companion_trip_card.dart';
 import 'companion_trip_detail_screen.dart';
 import 'create_companion_trip_screen.dart';
 import 'destination_details_screen.dart';
-import '../../theme/app_theme.dart';
 import '../../services/verified_gate.dart';
+import '../../theme/look.dart';
 
 /// Now stateful (was stateless): a second tab, "Find Companions",
 /// needs a TabController alongside the original destination list,
@@ -42,11 +42,11 @@ class _CategoryScreenState extends State<CategoryScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: context.look.canvas,
 
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        backgroundColor: context.look.surface,
+        surfaceTintColor: context.look.surface,
         elevation: 0,
         centerTitle: true,
         title: Text(
@@ -55,9 +55,9 @@ class _CategoryScreenState extends State<CategoryScreen>
         ),
         bottom: TabBar(
           controller: _tabController,
-          labelColor: AppTheme.primary,
-          unselectedLabelColor: Colors.grey,
-          indicatorColor: AppTheme.primary,
+          labelColor: context.look.navy,
+          unselectedLabelColor: context.look.soft,
+          indicatorColor: context.look.navy,
           tabs: const [
             Tab(text: "Destinations"),
             Tab(text: "Find Companions"),
@@ -237,29 +237,31 @@ Widget _emptyState({
   required String title,
   required String body,
 }) {
-  return Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(icon, size: 60, color: Colors.grey.shade400),
-          const SizedBox(height: 14),
-          Text(
-            title,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.5,
-              color: Colors.grey.shade600,
+  return Builder(
+    builder: (context) => Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, size: 60, color: context.look.faint),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
             ),
-          ),
-        ],
+            const SizedBox(height: 8),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                height: 1.5,
+                color: context.look.soft,
+              ),
+            ),
+          ],
+        ),
       ),
     ),
   );

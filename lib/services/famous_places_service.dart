@@ -135,8 +135,7 @@ class FamousPlacesException implements Exception {
 class FamousPlacesService {
   FamousPlacesService._();
 
-  static const String failedMessage =
-      "Couldn't load famous places. Try again";
+  static const String failedMessage = "Couldn't load famous places. Try again";
 
   /// Replaced in tests.
   @visibleForTesting
@@ -155,14 +154,13 @@ class FamousPlacesService {
   /// The place called [query] and its famous sights. With the
   /// traveller's position, each sight also says how far it is from
   /// them.
-  static Future<FamousResult> search(
-    String query, {
-    double? lat,
-    double? lng,
-  }) {
+  static Future<FamousResult> search(String query, {double? lat, double? lng}) {
     return _get({
       "q": query.trim(),
-      if (lat != null && lng != null) ...{"lat": _coord(lat), "lng": _coord(lng)},
+      if (lat != null && lng != null) ...{
+        "lat": _coord(lat),
+        "lng": _coord(lng),
+      },
     });
   }
 
@@ -179,7 +177,10 @@ class FamousPlacesService {
 
     return _get({
       "id": id,
-      if (lat != null && lng != null) ...{"lat": _coord(lat), "lng": _coord(lng)},
+      if (lat != null && lng != null) ...{
+        "lat": _coord(lat),
+        "lng": _coord(lng),
+      },
     }, name: name);
   }
 

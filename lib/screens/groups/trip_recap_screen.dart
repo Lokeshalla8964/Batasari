@@ -7,7 +7,7 @@ import 'package:flutter/rendering.dart';
 import '../../models/squad_model.dart';
 import '../../services/share_service.dart';
 import '../../services/squad_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
 
 /// A card of the trip, made to be shared.
 ///
@@ -163,7 +163,7 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.look.canvas,
       appBar: AppBar(title: const Text("Trip recap")),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -175,7 +175,7 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
                     margin: const EdgeInsets.only(bottom: 14),
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryWash,
+                      color: context.look.wash,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Text(
@@ -340,7 +340,7 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
                     ),
                     child: CircleAvatar(
                       radius: 16,
-                      backgroundColor: Colors.white,
+                      backgroundColor: context.look.surface,
                       child: Text(
                         m.initials,
                         style: const TextStyle(

@@ -4,8 +4,8 @@ import '../models/companion_trip_model.dart';
 import '../services/auth_service.dart';
 import '../services/companion_trip_service.dart';
 import 'verified_badge_chip.dart';
-import '../theme/app_theme.dart';
 import 'trending_tag.dart';
+import '../theme/look.dart';
 
 /// One posted trip in a "Find Companions" list.
 ///
@@ -105,9 +105,9 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
         margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.look.surface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: context.look.rule),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -119,17 +119,13 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
               children: [
                 CircleAvatar(
                   radius: 18,
-                  backgroundColor: AppTheme.primaryWash,
+                  backgroundColor: context.look.wash,
                   backgroundImage: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
                       ? NetworkImage(trip.creatorAvatarUrl!)
                       : null,
                   child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
                       ? null
-                      : const Icon(
-                          Icons.person,
-                          color: AppTheme.primary,
-                          size: 18,
-                        ),
+                      : Icon(Icons.person, color: context.look.navy, size: 18),
                 ),
 
                 const SizedBox(width: 10),
@@ -182,15 +178,11 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
 
             Row(
               children: [
-                Icon(
-                  Icons.calendar_today,
-                  size: 13,
-                  color: Colors.grey.shade600,
-                ),
+                Icon(Icons.calendar_today, size: 13, color: context.look.soft),
                 const SizedBox(width: 5),
                 Text(
                   _dateLine,
-                  style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                  style: TextStyle(fontSize: 12.5, color: context.look.soft),
                 ),
               ],
             ),
@@ -202,21 +194,14 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
             // ------------------------------------------------------
             Row(
               children: [
-                Icon(
-                  Icons.people_outline,
-                  size: 16,
-                  color: Colors.grey.shade600,
-                ),
+                Icon(Icons.people_outline, size: 16, color: context.look.soft),
                 const SizedBox(width: 5),
                 Expanded(
                   child: Text(
                     trip.goingLine,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Colors.grey.shade600,
-                    ),
+                    style: TextStyle(fontSize: 12.5, color: context.look.soft),
                   ),
                 ),
 
@@ -241,17 +226,17 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
     }
 
     if (isMine) {
-      return _pill("Your trip", AppTheme.primary);
+      return _pill("Your trip", context.look.navy);
     }
 
     if (widget.trip.isFull) {
-      return _pill("Full", Colors.grey);
+      return _pill("Full", context.look.soft);
     }
 
     final request = myRequest;
 
     if (request == null) {
-      return _pill("Request to Join", AppTheme.primary, filled: true);
+      return _pill("Request to Join", context.look.navy, filled: true);
     }
 
     if (request.isPending) {
@@ -262,7 +247,7 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
       return _pill("Joined ✓", Colors.green);
     }
 
-    return _pill("Not accepted", Colors.grey);
+    return _pill("Not accepted", context.look.soft);
   }
 
   /// Takes a plain Color, not a MaterialColor.

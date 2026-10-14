@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
 import '../../services/premium_link.dart';
+import '../../theme/look.dart';
 
 /// Shown once, ever, right after a user's first login - see
 /// HomeScreen's justLoggedIn handling and PremiumUpsellService for
@@ -31,24 +31,24 @@ class PremiumUpsellDialog extends StatelessWidget {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: AppTheme.gold.withValues(alpha: 0.12),
+                color: context.look.gold.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(16),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.workspace_premium,
-                color: AppTheme.gold,
+                color: context.look.gold,
                 size: 28,
               ),
             ),
 
             const SizedBox(height: 16),
 
-            const Text(
+            Text(
               "Travel with more people",
               style: TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
             ),
 
@@ -59,7 +59,7 @@ class PremiumUpsellDialog extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: Colors.grey.shade600,
+                color: context.look.soft,
               ),
             ),
 
@@ -101,7 +101,7 @@ class PremiumUpsellDialog extends StatelessWidget {
                     PremiumLink.open(context);
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
+                    backgroundColor: context.look.brand,
                     foregroundColor: Colors.white,
                     minimumSize: const Size(0, 48),
                     shape: RoundedRectangleBorder(
@@ -144,17 +144,17 @@ class _Benefit extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.check_circle, color: AppTheme.success, size: 18),
+          Icon(Icons.check_circle, color: context.look.success, size: 18),
 
           const SizedBox(width: 8),
 
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 12.5,
                 height: 1.4,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
             ),
           ),

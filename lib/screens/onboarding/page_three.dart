@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
 
 class PageThree extends StatelessWidget {
   const PageThree({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return const Center(
+    return Center(
       child: Padding(
         padding: EdgeInsets.all(24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.shield, size: 120, color: AppTheme.primary),
+            Icon(Icons.shield, size: 120, color: context.look.navy),
             SizedBox(height: 30),
             Text(
               "Travel Safely",
@@ -23,7 +23,7 @@ class PageThree extends StatelessWidget {
             Text(
               "SOS, live location sharing, women safety features, emergency contacts, and AI assistance for every journey.",
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 18, color: Colors.grey),
+              style: TextStyle(fontSize: 18, color: context.look.soft),
             ),
           ],
         ),

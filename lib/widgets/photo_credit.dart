@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/launch_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 
 /// The free photos of places are other people's work, and their licences
 /// ask for a credit. Instead of "Photo: Wikimedia Commons" written over
@@ -28,9 +28,9 @@ class PhotoCreditBadge extends StatelessWidget {
           onTap: () => page != null
               ? LaunchService.openLink(page)
               : showPhotoCredits(context),
-          child: const Padding(
+          child: Padding(
             padding: EdgeInsets.all(5),
-            child: Icon(Icons.info_outline, size: 17, color: AppTheme.ink),
+            child: Icon(Icons.info_outline, size: 17, color: context.look.ink),
           ),
         ),
       ),
@@ -50,7 +50,7 @@ class PhotoCreditNote extends StatelessWidget {
         tooltip: "About these photos",
         visualDensity: VisualDensity.compact,
         iconSize: 17,
-        color: AppTheme.muted,
+        color: context.look.soft,
         onPressed: () => showPhotoCredits(context),
         icon: const Icon(Icons.info_outline),
       ),
@@ -62,7 +62,7 @@ Future<void> showPhotoCredits(BuildContext context) {
   return showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
-    builder: (context) => const Padding(
+    builder: (context) => Padding(
       padding: EdgeInsets.fromLTRB(22, 0, 22, 28),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -77,7 +77,11 @@ Future<void> showPhotoCredits(BuildContext context) {
             "They come from Wikimedia Commons, shared under free licences "
             "by the people who took them. Open a place and tap the ⓘ on "
             "its photo to see who took it and its licence.",
-            style: TextStyle(fontSize: 14.5, height: 1.5, color: AppTheme.ink),
+            style: TextStyle(
+              fontSize: 14.5,
+              height: 1.5,
+              color: context.look.ink,
+            ),
           ),
         ],
       ),

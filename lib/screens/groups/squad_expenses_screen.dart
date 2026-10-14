@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../../models/squad_model.dart';
 import '../../services/squad_service.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/upi_pay_warning.dart';
+import '../../theme/look.dart';
 
 /// Split the trip's cost and settle up.
 ///
@@ -140,10 +140,10 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 "So your squad can pay you back in one tap. Only people "
                 "in your squads can see it.",
-                style: TextStyle(fontSize: 13, color: AppTheme.muted),
+                style: TextStyle(fontSize: 13, color: context.look.soft),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -243,7 +243,7 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
     );
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.look.canvas,
       appBar: AppBar(title: const Text("Split costs")),
       floatingActionButton: _loading
           ? null
@@ -310,7 +310,7 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppTheme.primary,
+        color: context.look.brand,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -361,9 +361,12 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: const Color(0xFFF6D9A8)),
         ),
-        child: const Row(
+        child: Row(
           children: [
-            Icon(Icons.account_balance_wallet_outlined, color: AppTheme.gold),
+            Icon(
+              Icons.account_balance_wallet_outlined,
+              color: context.look.gold,
+            ),
             SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -381,10 +384,10 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
   Widget _heading(String text) {
     return Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.w800,
-        color: AppTheme.ink,
+        color: context.look.ink,
       ),
     );
   }
@@ -393,17 +396,13 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.line),
+        border: Border.all(color: context.look.rule),
       ),
       child: Text(
         text,
-        style: const TextStyle(
-          color: AppTheme.muted,
-          fontSize: 13,
-          height: 1.45,
-        ),
+        style: TextStyle(color: context.look.soft, fontSize: 13, height: 1.45),
       ),
     );
   }
@@ -422,7 +421,7 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
             ? const Color(0xFFEFFAF4)
             : Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.line),
+        border: Border.all(color: context.look.rule),
       ),
       child: Row(
         children: [
@@ -442,14 +441,14 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
                   const TextSpan(text: "  "),
                   TextSpan(
                     text: _money(s.amount),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontWeight: FontWeight.w800,
-                      color: AppTheme.ink,
+                      color: context.look.ink,
                     ),
                   ),
                 ],
               ),
-              style: const TextStyle(fontSize: 14, color: AppTheme.ink),
+              style: TextStyle(fontSize: 14, color: context.look.ink),
             ),
           ),
           if (iPay)
@@ -472,14 +471,14 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: AppTheme.line),
+        border: Border.all(color: context.look.rule),
       ),
       child: ListTile(
-        leading: const CircleAvatar(
-          backgroundColor: AppTheme.primaryWash,
-          child: Icon(Icons.receipt_long, color: AppTheme.primary, size: 20),
+        leading: CircleAvatar(
+          backgroundColor: context.look.wash,
+          child: Icon(Icons.receipt_long, color: context.look.navy, size: 20),
         ),
         title: Text(
           e.description,
@@ -491,10 +490,10 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
           children: [
             Text(
               _money(e.amount),
-              style: const TextStyle(
+              style: TextStyle(
                 fontWeight: FontWeight.w800,
                 fontSize: 15,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
             ),
             if (mine)
@@ -659,12 +658,12 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
 
           Text(
             "Split equally between all ${widget.members.length} people in the squad.",
-            style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+            style: TextStyle(fontSize: 12, color: context.look.soft),
           ),
 
           if (_error != null) ...[
             const SizedBox(height: 10),
-            Text(_error!, style: const TextStyle(color: AppTheme.danger)),
+            Text(_error!, style: TextStyle(color: context.look.danger)),
           ],
 
           const SizedBox(height: 16),

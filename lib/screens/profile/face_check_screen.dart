@@ -7,7 +7,7 @@ import 'package:flutter/material.dart';
 import '../../services/face_check/face_camera.dart';
 import '../../services/face_check/face_check_logic.dart';
 import '../../services/trust_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
 
 /// The photos from a face check, and what the phone saw.
 class FaceCheckResult {
@@ -397,16 +397,18 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
   Color get _ring {
     switch (_stage) {
       case _Stage.review:
-        return AppTheme.success;
+        return context.look.success;
       case _Stage.notReal:
       case _Stage.waiting:
-        return AppTheme.danger;
+        return context.look.danger;
       case _Stage.side:
-        return (_turn?.placed ?? false) ? AppTheme.success : AppTheme.danger;
+        return (_turn?.placed ?? false)
+            ? context.look.success
+            : context.look.danger;
       case _Stage.front:
-        if (_check.placed) return AppTheme.success;
+        if (_check.placed) return context.look.success;
         if (_check.step == FaceCheckStep.starting) return Colors.white38;
-        return AppTheme.danger;
+        return context.look.danger;
     }
   }
 

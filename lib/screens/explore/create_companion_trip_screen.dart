@@ -6,12 +6,12 @@ import '../../services/auth_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../premium/premium_upsell_dialog.dart';
 import 'companion_trip_detail_screen.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/place_search_field.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/count_picker.dart';
 import '../../services/verified_gate.dart';
 import '../../widgets/trip_safety.dart';
+import '../../theme/look.dart';
 
 /// Posting a "join me" trip, or editing one you already posted.
 ///
@@ -427,7 +427,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.check_circle, color: AppTheme.success, size: 48),
+        icon: Icon(Icons.check_circle, color: context.look.success, size: 48),
         title: Text(isCityPlan ? "Plan posted" : "Trip posted"),
         content: Text(
           "$what is live now. Travellers going the same way can ask to "
@@ -463,11 +463,11 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: context.look.canvas,
 
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        backgroundColor: context.look.surface,
+        surfaceTintColor: context.look.surface,
         elevation: 0,
         title: Text(
           isEditing
@@ -492,10 +492,10 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
             children: [
               Text(
                 isCityPlan ? "Day plan in your city" : widget.category,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: AppTheme.primary,
+                  color: context.look.navy,
                 ),
               ),
 
@@ -512,7 +512,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                           "join this."
                     : "Other travellers looking at ${widget.category} will "
                           "see this and can request to join.",
-                style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 12.5, color: context.look.soft),
               ),
 
               const SizedBox(height: 20),
@@ -530,7 +530,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: Colors.grey.shade600,
+                      color: context.look.soft,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -699,7 +699,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                 "Shown to travellers as a per-person estimate once "
                 "companions join. Nobody pays through the app for this - "
                 "everyone still books and pays their own way.",
-                style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+                style: TextStyle(fontSize: 11.5, color: context.look.soft),
               ),
 
               const SizedBox(height: 20),
@@ -732,7 +732,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w700,
-                  color: Colors.grey.shade700,
+                  color: context.look.soft,
                 ),
               ),
 
@@ -755,7 +755,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                             selected: whoCanJoin == option.value,
                             onSelected: (_) =>
                                 setState(() => whoCanJoin = option.value),
-                            backgroundColor: Colors.white,
+                            backgroundColor: context.look.surface,
                             showCheckmark: false,
                           ),
                         )
@@ -771,7 +771,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                 style: TextStyle(
                   fontSize: 11.5,
                   height: 1.4,
-                  color: Colors.grey.shade600,
+                  color: context.look.soft,
                 ),
               ),
 

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../services/affiliate_service.dart';
 import '../services/bus_booking_service.dart';
 import '../services/launch_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 
 /// Where a traveller actually books the bus.
 ///
@@ -148,12 +148,12 @@ class _BookBusSheetState extends State<BookBusSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               "Book this journey",
               style: TextStyle(
                 fontSize: 17,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
             ),
 
@@ -161,7 +161,7 @@ class _BookBusSheetState extends State<BookBusSheet> {
 
             Text(
               route,
-              style: const TextStyle(fontSize: 13, color: AppTheme.muted),
+              style: TextStyle(fontSize: 13, color: context.look.soft),
             ),
 
             const SizedBox(height: 10),
@@ -170,14 +170,14 @@ class _BookBusSheetState extends State<BookBusSheet> {
             // app; buses can't yet, because no bus company or aggregator
             // gives us their timetable. Saying so up front explains why
             // this goes straight to other sites.
-            const Text(
+            Text(
               "Live bus times and fares aren't in Batasari yet - bus "
               "companies don't share them with us. These sites show "
               "them for your route.",
               style: TextStyle(
                 fontSize: 12.5,
                 height: 1.4,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
             ),
 
@@ -204,13 +204,13 @@ class _BookBusSheetState extends State<BookBusSheet> {
                 ),
 
               if (_abhiBusUrl == null && _partners.isEmpty)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.symmetric(vertical: 20),
                   child: Text(
                     "No booking sites are available right now. Check "
                     "your connection and try again.",
                     textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 13, color: AppTheme.muted),
+                    style: TextStyle(fontSize: 13, color: context.look.soft),
                   ),
                 ),
             ],
@@ -220,7 +220,7 @@ class _BookBusSheetState extends State<BookBusSheet> {
             // Said plainly, because the fares on the previous screen are
             // demonstration data and the traveller is about to pay a
             // real one somewhere else.
-            const Text(
+            Text(
               "Batasari does not sell bus tickets. Booking and payment "
               "happen on the operator's own site, and we may earn a "
               "commission at no extra cost to you.",
@@ -228,7 +228,7 @@ class _BookBusSheetState extends State<BookBusSheet> {
               style: TextStyle(
                 fontSize: 11,
                 height: 1.45,
-                color: AppTheme.muted,
+                color: context.look.soft,
               ),
             ),
           ],
@@ -263,8 +263,8 @@ class _BookBusSheetState extends State<BookBusSheet> {
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: AppTheme.line),
+            color: context.look.surface,
+            border: Border.all(color: context.look.rule),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -275,25 +275,25 @@ class _BookBusSheetState extends State<BookBusSheet> {
                   children: [
                     Text(
                       name,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: AppTheme.ink,
+                        color: context.look.ink,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       detail,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11.5,
-                        color: AppTheme.muted,
+                        color: context.look.soft,
                       ),
                     ),
                   ],
                 ),
               ),
 
-              const Icon(Icons.open_in_new, size: 18, color: AppTheme.primary),
+              Icon(Icons.open_in_new, size: 18, color: context.look.navy),
             ],
           ),
         ),

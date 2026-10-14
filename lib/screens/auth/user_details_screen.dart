@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../models/profile_basics.dart';
 import '../../services/auth_service.dart';
-import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
 import '../splash/splash_screen.dart';
 import '../../routing/app_routes.dart';
+import '../../theme/look.dart';
 
 /// Asks a brand-new account for the details the rest of the app needs.
 ///
@@ -244,7 +244,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
 
   Widget _page(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.look.surface,
 
       body: SafeArea(
         child: SingleChildScrollView(
@@ -267,7 +267,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                 style: TextStyle(
                   fontSize: 13.5,
                   height: 1.5,
-                  color: Colors.grey.shade600,
+                  color: context.look.soft,
                 ),
               ),
 
@@ -300,10 +300,10 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                         ? const Icon(Icons.lock_outline, size: 18)
                         : null,
                     filled: true,
-                    fillColor: const Color(0xFFF7F8FC),
+                    fillColor: context.look.canvas,
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
+                      borderSide: BorderSide(color: context.look.rule),
                     ),
                   ),
                   child: Text(
@@ -313,8 +313,8 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                     style: TextStyle(
                       fontSize: 15,
                       color: dateOfBirth == null
-                          ? Colors.grey.shade600
-                          : Colors.black87,
+                          ? context.look.soft
+                          : context.look.ink,
                     ),
                   ),
                 ),
@@ -330,7 +330,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                 Chip(
                   avatar: const Icon(Icons.lock_outline, size: 16),
                   label: Text(Gender.label(gender)!),
-                  backgroundColor: AppTheme.primaryWash,
+                  backgroundColor: context.look.wash,
                   side: BorderSide.none,
                 )
               else
@@ -429,7 +429,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                 child: ElevatedButton(
                   onPressed: isSaving ? null : _save,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
+                    backgroundColor: context.look.brand,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -480,11 +480,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
   Widget _hint(String text) {
     return Text(
       text,
-      style: TextStyle(
-        fontSize: 12.5,
-        height: 1.45,
-        color: Colors.grey.shade600,
-      ),
+      style: TextStyle(fontSize: 12.5, height: 1.45, color: context.look.soft),
     );
   }
 
@@ -505,10 +501,10 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
         labelText: label,
         prefixIcon: Icon(icon),
         filled: true,
-        fillColor: const Color(0xFFF7F8FC),
+        fillColor: context.look.canvas,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Colors.grey.shade300),
+          borderSide: BorderSide(color: context.look.rule),
         ),
       ),
     );

@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/passenger_model.dart';
 import '../../services/passenger_service.dart';
 import '../payment/add_passenger_screen.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
 
 /// The address book behind AddPassengerScreen's "Saved travellers"
 /// strip, so entries can be corrected or removed without starting a
@@ -120,11 +120,11 @@ class _SavedTravellersScreenState extends State<SavedTravellersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: context.look.canvas,
 
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        backgroundColor: context.look.surface,
+        surfaceTintColor: context.look.surface,
         elevation: 0,
         centerTitle: true,
         title: const Text(
@@ -161,23 +161,23 @@ class _SavedTravellersScreenState extends State<SavedTravellersScreen> {
   Widget _card(Passenger traveller) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.look.rule),
       ),
 
       child: ListTile(
         contentPadding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
 
         leading: CircleAvatar(
-          backgroundColor: AppTheme.primary.withValues(alpha: 0.12),
+          backgroundColor: context.look.brand.withValues(alpha: 0.12),
           child: Text(
             traveller.fullName.trim().isEmpty
                 ? "?"
                 : traveller.fullName.trim()[0].toUpperCase(),
-            style: const TextStyle(
+            style: TextStyle(
               fontWeight: FontWeight.w800,
-              color: AppTheme.primary,
+              color: context.look.navy,
             ),
           ),
         ),
@@ -224,7 +224,7 @@ class _SavedTravellersScreenState extends State<SavedTravellersScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.bookmark_border, size: 54, color: Colors.grey.shade400),
+            Icon(Icons.bookmark_border, size: 54, color: context.look.faint),
 
             const SizedBox(height: 14),
 
@@ -243,7 +243,7 @@ class _SavedTravellersScreenState extends State<SavedTravellersScreen> {
               style: TextStyle(
                 fontSize: 13,
                 height: 1.45,
-                color: Colors.grey.shade600,
+                color: context.look.soft,
               ),
             ),
           ],
@@ -258,11 +258,7 @@ class _SavedTravellersScreenState extends State<SavedTravellersScreen> {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            Icons.info_outline_rounded,
-            size: 14,
-            color: Colors.grey.shade500,
-          ),
+          Icon(Icons.info_outline_rounded, size: 14, color: context.look.soft),
 
           const SizedBox(width: 7),
 
@@ -273,7 +269,7 @@ class _SavedTravellersScreenState extends State<SavedTravellersScreen> {
               style: TextStyle(
                 fontSize: 11.5,
                 height: 1.45,
-                color: Colors.grey.shade600,
+                color: context.look.soft,
               ),
             ),
           ),

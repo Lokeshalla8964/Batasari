@@ -29,6 +29,8 @@ class Look extends ThemeExtension<Look> {
     required this.rule,
     required this.navy,
     required this.onNavy,
+    required this.brand,
+    required this.brandSoft,
     required this.accent,
     required this.onAccent,
     required this.wash,
@@ -66,6 +68,11 @@ class Look extends ThemeExtension<Look> {
   final Color navy;
   final Color onNavy;
 
+  /// A deep navy card or band with white text on it: stays deep in dark,
+  /// where [navy] turns light. [brandSoft] is its gradient's far end.
+  final Color brand;
+  final Color brandSoft;
+
   /// Vermilion: a screen's main button, and small labels.
   final Color accent;
   final Color onAccent;
@@ -95,6 +102,8 @@ class Look extends ThemeExtension<Look> {
     rule: Color(0xFFDFE2E8),
     navy: Color(0xFF02204D),
     onNavy: Color(0xFFFFFFFF),
+    brand: Color(0xFF02204D),
+    brandSoft: Color(0xFF17458F),
     accent: Color(0xFFD9412B),
     onAccent: Color(0xFFFFFFFF),
     wash: Color(0xFFEDF1F8),
@@ -121,6 +130,8 @@ class Look extends ThemeExtension<Look> {
     rule: Color(0xFF2A3242),
     navy: Color(0xFFE7ECF5),
     onNavy: Color(0xFF0B0F17),
+    brand: Color(0xFF1B2D52),
+    brandSoft: Color(0xFF2A4475),
     accent: Color(0xFFEF5A42),
     onAccent: Color(0xFFFFFFFF),
     wash: Color(0xFF1A2333),
@@ -142,6 +153,8 @@ class Look extends ThemeExtension<Look> {
     Color? rule,
     Color? navy,
     Color? onNavy,
+    Color? brand,
+    Color? brandSoft,
     Color? accent,
     Color? onAccent,
     Color? wash,
@@ -161,6 +174,8 @@ class Look extends ThemeExtension<Look> {
       rule: rule ?? this.rule,
       navy: navy ?? this.navy,
       onNavy: onNavy ?? this.onNavy,
+      brand: brand ?? this.brand,
+      brandSoft: brandSoft ?? this.brandSoft,
       accent: accent ?? this.accent,
       onAccent: onAccent ?? this.onAccent,
       wash: wash ?? this.wash,
@@ -186,6 +201,8 @@ class Look extends ThemeExtension<Look> {
       rule: c(rule, other.rule),
       navy: c(navy, other.navy),
       onNavy: c(onNavy, other.onNavy),
+      brand: c(brand, other.brand),
+      brandSoft: c(brandSoft, other.brandSoft),
       accent: c(accent, other.accent),
       onAccent: c(onAccent, other.onAccent),
       wash: c(wash, other.wash),

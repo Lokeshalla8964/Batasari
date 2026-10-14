@@ -7,13 +7,13 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../../services/connect_service.dart';
 import '../../services/traveller_search_service.dart';
 import '../../services/verified_gate.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/connect_person_tile.dart';
 import '../../widgets/heading_sheet.dart';
 import '../../widgets/scam_alert.dart';
 import '../../widgets/traveller_search.dart';
 import '../../widgets/verify_banner.dart';
 import 'connections_screen.dart';
+import '../../theme/look.dart';
 
 /// Connect: people, not trips.
 ///
@@ -278,15 +278,15 @@ class _ConnectScreenState extends State<ConnectScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: context.look.canvas,
       appBar: AppBar(
         title: const Text(
           "Connect",
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         centerTitle: true,
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        backgroundColor: context.look.surface,
+        surfaceTintColor: context.look.surface,
         elevation: 0,
       ),
       body: RefreshIndicator(
@@ -314,15 +314,15 @@ class _ConnectScreenState extends State<ConnectScreen> {
                         onPressed: _clear,
                       ),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: context.look.surface,
                 contentPadding: const EdgeInsets.symmetric(vertical: 14),
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(color: Colors.grey.shade300),
+                  borderSide: BorderSide(color: context.look.rule),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(color: Colors.grey.shade300),
+                  borderSide: BorderSide(color: context.look.rule),
                 ),
               ),
             ),
@@ -352,7 +352,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
     }) {
       return Expanded(
         child: Material(
-          color: Colors.white,
+          color: context.look.surface,
           borderRadius: BorderRadius.circular(16),
           child: InkWell(
             onTap: onTap,
@@ -362,20 +362,20 @@ class _ConnectScreenState extends State<ConnectScreen> {
               decoration: BoxDecoration(
                 borderRadius: BorderRadius.circular(16),
                 border: Border.all(
-                  color: alert ? AppTheme.primary : Colors.grey.shade200,
+                  color: alert ? context.look.navy : context.look.rule,
                 ),
               ),
               child: Row(
                 children: [
-                  Icon(icon, color: AppTheme.primary),
+                  Icon(icon, color: context.look.navy),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       label,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
                         fontWeight: FontWeight.w700,
-                        color: AppTheme.ink,
+                        color: context.look.ink,
                       ),
                     ),
                   ),
@@ -385,14 +385,14 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: alert ? AppTheme.primary : AppTheme.primaryWash,
+                      color: alert ? context.look.navy : context.look.wash,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
                       "$count",
                       style: TextStyle(
                         fontWeight: FontWeight.w800,
-                        color: alert ? Colors.white : AppTheme.primary,
+                        color: alert ? Colors.white : context.look.navy,
                       ),
                     ),
                   ),
@@ -435,12 +435,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
       decoration: BoxDecoration(
-        color: AppTheme.primaryWash,
+        color: context.look.wash,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
         children: [
-          const Icon(Icons.flight_takeoff, color: AppTheme.primary),
+          Icon(Icons.flight_takeoff, color: context.look.navy),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -450,10 +450,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   line == null
                       ? "Where are you going next?"
                       : "You're ${line[0].toLowerCase()}${line.substring(1)}",
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: AppTheme.ink,
+                    color: context.look.ink,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -461,7 +461,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   line == null
                       ? "Add it so travellers going the same way can find you."
                       : "Travellers going the same way can find you.",
-                  style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+                  style: TextStyle(fontSize: 12.5, color: context.look.soft),
                 ),
               ],
             ),
@@ -495,13 +495,13 @@ class _ConnectScreenState extends State<ConnectScreen> {
           label: Text(label),
           selected: selected,
           showCheckmark: false,
-          selectedColor: AppTheme.primary,
+          selectedColor: context.look.navy,
           labelStyle: TextStyle(
-            color: selected ? Colors.white : AppTheme.ink,
+            color: selected ? Colors.white : context.look.ink,
             fontWeight: FontWeight.w600,
           ),
-          backgroundColor: Colors.white,
-          side: BorderSide(color: Colors.grey.shade300),
+          backgroundColor: context.look.surface,
+          side: BorderSide(color: context.look.rule),
           onSelected: (_) => _chooseOwn(own),
         ),
       );
@@ -538,8 +538,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 avatar: Container(
                   width: 10,
                   height: 10,
-                  decoration: const BoxDecoration(
-                    color: AppTheme.success,
+                  decoration: BoxDecoration(
+                    color: context.look.success,
                     shape: BoxShape.circle,
                   ),
                 ),
@@ -548,12 +548,12 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 showCheckmark: false,
                 selectedColor: const Color(0xFFCDEFE0),
                 labelStyle: TextStyle(
-                  color: _onlineOnly ? AppTheme.success : AppTheme.ink,
+                  color: _onlineOnly ? context.look.success : context.look.ink,
                   fontWeight: FontWeight.w600,
                 ),
-                backgroundColor: Colors.white,
+                backgroundColor: context.look.surface,
                 side: BorderSide(
-                  color: _onlineOnly ? AppTheme.success : Colors.grey.shade300,
+                  color: _onlineOnly ? context.look.success : context.look.rule,
                 ),
                 onSelected: (value) {
                   setState(() => _onlineOnly = value);
@@ -572,16 +572,16 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   ? Icons.lock_outline
                   : Icons.visibility_outlined,
               size: 15,
-              color: AppTheme.muted,
+              color: context.look.soft,
             ),
             const SizedBox(width: 6),
             Expanded(
               child: Text(
                 note,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   height: 1.35,
-                  color: AppTheme.muted,
+                  color: context.look.soft,
                 ),
               ),
             ),
@@ -611,7 +611,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
           child: Text(
             _error!,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppTheme.muted),
+            style: TextStyle(color: context.look.soft),
           ),
         ),
       ];
@@ -660,7 +660,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       padding: const EdgeInsets.only(top: 30),
       child: Column(
         children: [
-          Icon(Icons.travel_explore, size: 52, color: Colors.grey.shade400),
+          Icon(Icons.travel_explore, size: 52, color: context.look.faint),
           const SizedBox(height: 14),
           Text(
             _isId
@@ -686,7 +686,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
             style: TextStyle(
               fontSize: 12.5,
               height: 1.5,
-              color: Colors.grey.shade600,
+              color: context.look.soft,
             ),
           ),
           const SizedBox(height: 16),

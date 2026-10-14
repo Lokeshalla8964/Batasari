@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../services/connect_service.dart';
-import '../theme/app_theme.dart';
 import 'connect_person_tile.dart';
 import 'place_search_field.dart';
+import '../theme/look.dart';
 
 /// "Where are you going next?" - set, change or clear the trip other
 /// travellers see in Connect. Only the place and dates; never where you
@@ -120,13 +120,13 @@ class _HeadingSheetState extends State<_HeadingSheet> {
               style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               "Travellers going the same way see it in Connect and can ask "
               "to connect. Only the place and dates - never where you are.",
               style: TextStyle(
                 fontSize: 13,
                 height: 1.45,
-                color: AppTheme.muted,
+                color: context.look.soft,
               ),
             ),
             const SizedBox(height: 16),
@@ -149,7 +149,7 @@ class _HeadingSheetState extends State<_HeadingSheet> {
             ),
             if (_error != null) ...[
               const SizedBox(height: 10),
-              Text(_error!, style: const TextStyle(color: AppTheme.danger)),
+              Text(_error!, style: TextStyle(color: context.look.danger)),
             ],
             const SizedBox(height: 16),
             ElevatedButton(
@@ -165,7 +165,9 @@ class _HeadingSheetState extends State<_HeadingSheet> {
             if (widget.current != null)
               TextButton(
                 onPressed: _saving ? null : () => _save(clear: true),
-                style: TextButton.styleFrom(foregroundColor: AppTheme.danger),
+                style: TextButton.styleFrom(
+                  foregroundColor: context.look.danger,
+                ),
                 child: const Text("I'm not going anywhere now"),
               ),
           ],

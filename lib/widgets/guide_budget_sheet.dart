@@ -4,7 +4,7 @@ import '../models/destination_model.dart';
 import '../models/guide_budget.dart';
 import '../models/trip_estimate.dart';
 import '../screens/planner/plan_trip_screen.dart';
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 
 /// How the trip guide's Budget is worked out: one line per cost, the
 /// total, and the optional extras that aren't in it (Lokesh's list, item
@@ -91,31 +91,31 @@ class _Breakdown extends StatelessWidget {
       children: [
         Text(
           "Budget for ${destination.name}",
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.w800,
-            color: AppTheme.primary,
+            color: context.look.navy,
           ),
         ),
         const SizedBox(height: 4),
         Text(
           who,
-          style: const TextStyle(
+          style: TextStyle(
             fontSize: 13.5,
             height: 1.4,
-            color: AppTheme.muted,
+            color: context.look.soft,
           ),
         ),
         const SizedBox(height: 14),
         for (final (icon, label, value) in rows)
           Container(
             padding: const EdgeInsets.symmetric(vertical: 11),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: AppTheme.line)),
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: context.look.rule)),
             ),
             child: Row(
               children: [
-                Icon(icon, size: 20, color: AppTheme.primary),
+                Icon(icon, size: 20, color: context.look.navy),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(label, style: const TextStyle(fontSize: 14.5)),
@@ -202,10 +202,10 @@ class _Breakdown extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 10),
-        const Text(
+        Text(
           "A rough guide from typical prices, not a quote.",
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12, color: AppTheme.muted),
+          style: TextStyle(fontSize: 12, color: context.look.soft),
         ),
       ],
     );

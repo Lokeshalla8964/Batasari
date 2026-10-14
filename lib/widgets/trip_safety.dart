@@ -7,7 +7,7 @@ import '../services/launch_service.dart';
 import '../services/live_location_service.dart';
 import '../services/safe_mode_service.dart';
 import '../services/verified_gate.dart';
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 
 /// Before a woman posts or joins a trip: an emergency contact, and Safe
 /// Mode on (Lokesh, 10 Oct 2026). Men and everyone else go straight on.
@@ -36,7 +36,7 @@ class TripSafetyGate {
       final step = await showModalBottomSheet<String>(
         context: context,
         isScrollControlled: true,
-        backgroundColor: Colors.white,
+        backgroundColor: context.look.surface,
         shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
         ),
@@ -90,7 +90,7 @@ class _Checklist extends StatelessWidget {
           children: [
             Icon(
               done ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: done ? AppTheme.success : AppTheme.muted,
+              color: done ? context.look.success : context.look.soft,
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -104,10 +104,10 @@ class _Checklist extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     about,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13,
                       height: 1.4,
-                      color: AppTheme.muted,
+                      color: context.look.soft,
                     ),
                   ),
                 ],
@@ -134,13 +134,13 @@ class _Checklist extends StatelessWidget {
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               "For your safety, women travelling with Batasari keep an "
               "emergency contact and Safe Mode on. It takes a minute.",
               style: TextStyle(
                 fontSize: 14,
                 height: 1.45,
-                color: AppTheme.muted,
+                color: context.look.soft,
               ),
             ),
             const SizedBox(height: 18),
@@ -209,9 +209,9 @@ class ConductNote {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        icon: const Icon(
+        icon: Icon(
           Icons.volunteer_activism_outlined,
-          color: AppTheme.primary,
+          color: context.look.navy,
           size: 36,
         ),
         title: const Text("Travelling with women"),
@@ -257,7 +257,7 @@ class SosSheet {
   static Future<void> show(BuildContext context) async {
     final choice = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: context.look.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
       ),
@@ -268,21 +268,21 @@ class SosSheet {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(12, 0, 12, 8),
                 child: Text(
                   "SOS",
                   style: TextStyle(
                     fontSize: 20,
                     fontWeight: FontWeight.w800,
-                    color: AppTheme.danger,
+                    color: context.look.danger,
                   ),
                 ),
               ),
               ListTile(
-                leading: const CircleAvatar(
+                leading: CircleAvatar(
                   backgroundColor: Color(0xFFFEE2E2),
-                  child: Icon(Icons.call, color: AppTheme.danger),
+                  child: Icon(Icons.call, color: context.look.danger),
                 ),
                 title: const Text("Call 112"),
                 subtitle: const Text(

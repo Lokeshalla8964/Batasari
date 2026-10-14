@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/transport_model.dart';
+import '../theme/look.dart';
 
 /// The "this is demo data" banner, extracted from
 /// TransportSelectionScreen so Choose Transport and the compare screen
@@ -49,7 +50,7 @@ class DemoDataNotice extends StatelessWidget {
               style: TextStyle(
                 fontSize: 11.5,
                 height: 1.4,
-                color: Colors.grey.shade700,
+                color: context.look.soft,
               ),
             ),
           ),

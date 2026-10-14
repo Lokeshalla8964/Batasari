@@ -5,10 +5,10 @@ import 'package:flutter/material.dart';
 import '../data/india_places.dart';
 import '../screens/explore/place_trips_screen.dart';
 import '../services/famous_places_service.dart';
-import '../theme/app_theme.dart';
 import 'famous_places.dart';
 import 'network_photo.dart';
 import 'photo_credit.dart';
+import '../theme/look.dart';
 
 /// Places in India matching a search, as each letter is typed - from
 /// the app's own list of about 4,000, so they appear at once ("ra":
@@ -167,7 +167,7 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
       if (looking) {
         return Padding(
           padding: widget.padding,
-          child: const Row(
+          child: Row(
             children: [
               SizedBox(
                 height: 16,
@@ -177,7 +177,7 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
               SizedBox(width: 10),
               Text(
                 "Looking for more places…",
-                style: TextStyle(fontSize: 12.5, color: AppTheme.muted),
+                style: TextStyle(fontSize: 12.5, color: context.look.soft),
               ),
             ],
           ),
@@ -191,26 +191,26 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
         child: Center(
           child: Column(
             children: [
-              Icon(Icons.search_off, size: 52, color: Colors.grey.shade400),
+              Icon(Icons.search_off, size: 52, color: context.look.faint),
               const SizedBox(height: 12),
               Text(
                 "Nothing matches \"$q\"",
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.ink,
+                  color: context.look.ink,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
+              Text(
                 "Try the name of a city, a state or a sight, like "
                 "\"Goa\", \"Ooty\" or \"Charminar\".",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 12.5,
                   height: 1.5,
-                  color: AppTheme.muted,
+                  color: context.look.soft,
                 ),
               ),
             ],
@@ -224,22 +224,22 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             "Places",
             style: TextStyle(
               fontSize: 12.5,
               fontWeight: FontWeight.w700,
-              color: AppTheme.muted,
+              color: context.look.soft,
             ),
           ),
           const SizedBox(height: 8),
           // A Material, not a coloured box: a tap's ripple is drawn on
           // the nearest Material, and a box's colour would hide it.
           Material(
-            color: Colors.white,
+            color: context.look.surface,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
-              side: const BorderSide(color: AppTheme.line),
+              side: BorderSide(color: context.look.rule),
             ),
             clipBehavior: Clip.antiAlias,
             child: Column(
@@ -257,11 +257,11 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
               child: Text("Show $more more ${more == 1 ? "place" : "places"}"),
             ),
           if (looking)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 8),
               child: Text(
                 "Looking for more places…",
-                style: TextStyle(fontSize: 12, color: AppTheme.muted),
+                style: TextStyle(fontSize: 12, color: context.look.soft),
               ),
             ),
           // The photos are other people's work, credited as their
@@ -289,15 +289,15 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
             )
           : CircleAvatar(
               radius: 19,
-              backgroundColor: AppTheme.primaryWash,
-              child: Icon(_iconFor(place), size: 18, color: AppTheme.primary),
+              backgroundColor: context.look.wash,
+              child: Icon(_iconFor(place), size: 18, color: context.look.navy),
             ),
       title: Text(
         place.name,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.w700,
-          color: AppTheme.ink,
+          color: context.look.ink,
         ),
       ),
       subtitle: Text(
@@ -306,9 +306,9 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
             : place.subtitle,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+        style: TextStyle(fontSize: 12, color: context.look.soft),
       ),
-      trailing: const Icon(Icons.chevron_right, color: AppTheme.muted),
+      trailing: Icon(Icons.chevron_right, color: context.look.soft),
       onTap: () => _open(place),
     );
   }

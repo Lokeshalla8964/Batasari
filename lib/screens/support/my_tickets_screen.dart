@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/support_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
 
 /// The other half of the support system.
 ///
@@ -87,9 +87,9 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.look.surface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: AppTheme.line),
+          border: Border.all(color: context.look.rule),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -100,10 +100,10 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
                 children: [
                   Text(
                     t["subject"]?.toString() ?? "Support ticket",
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
-                      color: AppTheme.ink,
+                      color: context.look.ink,
                     ),
                   ),
 
@@ -112,7 +112,7 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
                   Text(
                     "${t["category"] ?? "General"} · "
                     "${_when(t["created_at"])}",
-                    style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+                    style: TextStyle(fontSize: 12, color: context.look.soft),
                   ),
                 ],
               ),
@@ -151,30 +151,30 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
             Icon(
               Icons.confirmation_number_outlined,
               size: 56,
-              color: Colors.grey.shade400,
+              color: context.look.faint,
             ),
 
             const SizedBox(height: 14),
 
-            const Text(
+            Text(
               "No tickets yet",
               style: TextStyle(
                 fontSize: 16.5,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
             ),
 
             const SizedBox(height: 8),
 
-            const Text(
+            Text(
               "If something goes wrong on a trip, raise a ticket and "
               "our team will answer here.",
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 12.5,
                 height: 1.5,
-                color: AppTheme.muted,
+                color: context.look.soft,
               ),
             ),
           ],
@@ -281,10 +281,10 @@ class _TicketThreadState extends State<_TicketThread> {
                     children: [
                       Text(
                         widget.ticket["subject"]?.toString() ?? "",
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.w800,
-                          color: AppTheme.ink,
+                          color: context.look.ink,
                         ),
                       ),
 
@@ -339,9 +339,9 @@ class _TicketThreadState extends State<_TicketThread> {
               12,
               10 + MediaQuery.of(context).padding.bottom,
             ),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: AppTheme.line)),
+            decoration: BoxDecoration(
+              color: context.look.surface,
+              border: Border(top: BorderSide(color: context.look.rule)),
             ),
             child: Row(
               children: [
@@ -398,9 +398,9 @@ class _TicketThreadState extends State<_TicketThread> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: mine ? const Color(0xFFF3F4F6) : const Color(0xFFEFF6FF),
+        color: mine ? context.look.raised : context.look.wash,
         borderRadius: BorderRadius.circular(14),
-        border: mine ? null : Border.all(color: const Color(0xFFDBEAFE)),
+        border: mine ? null : Border.all(color: context.look.wash),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -410,7 +410,7 @@ class _TicketThreadState extends State<_TicketThread> {
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w800,
-              color: mine ? AppTheme.muted : const Color(0xFF1D4ED8),
+              color: mine ? context.look.soft : const Color(0xFF1D4ED8),
             ),
           ),
 
@@ -418,10 +418,10 @@ class _TicketThreadState extends State<_TicketThread> {
 
           Text(
             body,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
               height: 1.55,
-              color: AppTheme.ink,
+              color: context.look.ink,
             ),
           ),
         ],

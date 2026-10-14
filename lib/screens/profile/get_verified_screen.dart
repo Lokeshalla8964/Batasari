@@ -6,9 +6,9 @@ import '../../models/profile_basics.dart';
 import '../../services/auth_service.dart';
 import '../../services/trust_service.dart';
 import '../../services/verified_gate.dart';
-import '../../theme/app_theme.dart';
 import '../auth/user_details_screen.dart';
 import 'face_check_screen.dart';
+import '../../theme/look.dart';
 
 /// Getting the Verified tick.
 ///
@@ -151,7 +151,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
         Text(
           body,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppTheme.muted, height: 1.5),
+          style: TextStyle(color: context.look.soft, height: 1.5),
         ),
       ],
     );
@@ -165,7 +165,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
         children: [
           CircleAvatar(
             radius: 13,
-            backgroundColor: AppTheme.primary,
+            backgroundColor: context.look.brand,
             child: Text(
               "$n",
               style: const TextStyle(
@@ -193,14 +193,14 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
     } else if (widget.alreadyVerified || latest?.status == "approved") {
       body = _state(
         Icons.verified,
-        AppTheme.success,
+        context.look.success,
         "You're verified",
         "Other travellers see the Verified tick next to your name.",
       );
     } else if (latest?.status == "pending") {
       body = _state(
         Icons.hourglass_top,
-        AppTheme.gold,
+        context.look.gold,
         "We're checking your photos",
         "A person on our team checks them by hand - usually within 1-2 "
             "days. The tick appears on its own once it's approved.",
@@ -260,21 +260,21 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             "It shows other travellers you're a real person - the one in "
             "your profile photo. No ID documents needed.",
-            style: TextStyle(color: AppTheme.muted, height: 1.45),
+            style: TextStyle(color: context.look.soft, height: 1.45),
           ),
           const SizedBox(height: 20),
           Container(
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: AppTheme.primaryWash,
+              color: context.look.wash,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               children: [
-                const Icon(Icons.person_outline, color: AppTheme.primary),
+                Icon(Icons.person_outline, color: context.look.navy),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -320,7 +320,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             const SizedBox(height: 12),
           ],
           if (_error != null) ...[
-            Text(_error!, style: const TextStyle(color: AppTheme.danger)),
+            Text(_error!, style: TextStyle(color: context.look.danger)),
             const SizedBox(height: 12),
           ],
           ElevatedButton.icon(
@@ -346,7 +346,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             ),
           ),
           const SizedBox(height: 16),
-          const Text(
+          Text(
             "Your photos stay private. Only our verification team sees "
             "them, and every look is recorded; women's photos are checked "
             "by women on the team whenever one is available. If you're "
@@ -355,7 +355,11 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             "delete them with your account. The face check itself runs on "
             "your device.",
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 12, color: AppTheme.muted, height: 1.45),
+            style: TextStyle(
+              fontSize: 12,
+              color: context.look.soft,
+              height: 1.45,
+            ),
           ),
         ],
       );

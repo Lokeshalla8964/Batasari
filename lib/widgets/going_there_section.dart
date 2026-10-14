@@ -4,9 +4,9 @@ import '../models/companion_trip_model.dart';
 import '../screens/explore/companion_trip_detail_screen.dart';
 import '../screens/explore/create_companion_trip_screen.dart';
 import '../services/companion_trip_service.dart';
-import '../theme/app_theme.dart';
 import 'companion_trip_card.dart';
 import '../services/verified_gate.dart';
+import '../theme/look.dart';
 
 /// "Who's going to Tirupati" - on every destination's page.
 ///
@@ -106,10 +106,14 @@ class _GoingThereSectionState extends State<GoingThereSection> {
 
         const SizedBox(height: 4),
 
-        const Text(
+        Text(
           "Ask to join someone's trip. Once they accept, you're in a squad "
           "together - chat, share the plan, split the cost.",
-          style: TextStyle(fontSize: 12.5, color: AppTheme.muted, height: 1.4),
+          style: TextStyle(
+            fontSize: 12.5,
+            color: context.look.soft,
+            height: 1.4,
+          ),
         ),
 
         const SizedBox(height: 12),
@@ -124,27 +128,27 @@ class _GoingThereSectionState extends State<GoingThereSection> {
             width: double.infinity,
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: AppTheme.primaryWash,
+              color: context.look.wash,
               borderRadius: BorderRadius.circular(16),
             ),
             child: Column(
               children: [
-                const Icon(Icons.hiking, color: AppTheme.primary, size: 32),
+                Icon(Icons.hiking, color: context.look.navy, size: 32),
                 const SizedBox(height: 8),
                 Text(
                   "Nobody's posted a trip to ${widget.destination} yet.",
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.ink,
+                    color: context.look.ink,
                   ),
                 ),
                 const SizedBox(height: 4),
-                const Text(
+                Text(
                   "Post yours and let travellers heading the same way ask "
                   "to join.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12.5, color: AppTheme.muted),
+                  style: TextStyle(fontSize: 12.5, color: context.look.soft),
                 ),
                 const SizedBox(height: 12),
                 ElevatedButton.icon(

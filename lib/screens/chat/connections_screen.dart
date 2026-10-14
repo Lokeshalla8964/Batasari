@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../services/connect_service.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/connect_person_tile.dart';
+import '../../theme/look.dart';
 
 /// Your connections - how many, and who - and the requests: ones people
 /// sent you to accept or decline, and yours still waiting.
@@ -72,7 +72,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
               padding: const EdgeInsets.only(bottom: 12),
               child: Text(
                 _error!,
-                style: const TextStyle(color: AppTheme.danger),
+                style: TextStyle(color: context.look.danger),
               ),
             ),
           ...children,
@@ -86,7 +86,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
       padding: const EdgeInsets.only(top: 40),
       child: Column(
         children: [
-          Icon(icon, size: 52, color: Colors.grey.shade400),
+          Icon(icon, size: 52, color: context.look.faint),
           const SizedBox(height: 12),
           Text(
             title,
@@ -96,10 +96,10 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
           Text(
             body,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13,
               height: 1.45,
-              color: AppTheme.muted,
+              color: context.look.soft,
             ),
           ),
         ],
@@ -126,7 +126,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
       length: 2,
       initialIndex: widget.requestsFirst ? 1 : 0,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF7F8FC),
+        backgroundColor: context.look.canvas,
         appBar: AppBar(
           title: const Text("My connections"),
           bottom: TabBar(

@@ -3,12 +3,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/squad_model.dart';
 import '../../services/squad_service.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/join_squad_sheet.dart';
 import '../groups/create_group_screen.dart';
 import '../groups/squad_chat_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../../services/verified_gate.dart';
+import '../../theme/look.dart';
 
 /// Every conversation the traveller is part of.
 ///
@@ -208,7 +208,7 @@ class _ChatScreenState extends State<ChatScreen>
             padding: const EdgeInsets.symmetric(horizontal: 15),
             child: Container(
               decoration: BoxDecoration(
-                color: Colors.grey.shade200,
+                color: context.look.raised,
                 borderRadius: BorderRadius.circular(30),
               ),
               child: TabBar(
@@ -216,11 +216,11 @@ class _ChatScreenState extends State<ChatScreen>
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
                 indicator: BoxDecoration(
-                  color: AppTheme.primary,
+                  color: context.look.brand,
                   borderRadius: BorderRadius.circular(30),
                 ),
                 labelColor: Colors.white,
-                unselectedLabelColor: AppTheme.ink,
+                unselectedLabelColor: context.look.ink,
                 tabs: const [
                   Tab(text: "Squads"),
                   Tab(text: "Discover"),
@@ -329,11 +329,11 @@ class _ChatScreenState extends State<ChatScreen>
           return _tile(
             leading: CircleAvatar(
               radius: 24,
-              backgroundColor: AppTheme.primaryWash,
+              backgroundColor: context.look.wash,
               child: Text(
                 name.isEmpty ? "?" : name[0].toUpperCase(),
-                style: const TextStyle(
-                  color: AppTheme.primary,
+                style: TextStyle(
+                  color: context.look.navy,
                   fontWeight: FontWeight.w800,
                 ),
               ),
@@ -390,20 +390,20 @@ class _ChatScreenState extends State<ChatScreen>
               ),
               child: const Text("Join"),
             )
-          : const Tooltip(
+          : Tooltip(
               message: "Ask the organiser for the invite code",
-              child: Icon(Icons.lock_outline, color: AppTheme.muted),
+              child: Icon(Icons.lock_outline, color: context.look.soft),
             );
     }
 
     return _tile(
       leading: CircleAvatar(
         radius: 24,
-        backgroundColor: AppTheme.primaryWash,
+        backgroundColor: context.look.wash,
         // A group, private or not - "Private" is in the line below. A
         // lock here read as a chat you couldn't open (Lokesh, 10 Oct
         // 2026).
-        child: const Icon(Icons.groups, color: AppTheme.primary),
+        child: Icon(Icons.groups, color: context.look.navy),
       ),
       title: s.name,
       subtitle: parts.join(" · "),
@@ -424,9 +424,9 @@ class _ChatScreenState extends State<ChatScreen>
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.line),
+        border: Border.all(color: context.look.rule),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -443,7 +443,7 @@ class _ChatScreenState extends State<ChatScreen>
                 subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+                style: TextStyle(fontSize: 12.5, color: context.look.soft),
               ),
         trailing: trailing,
         onTap: onTap,
@@ -465,7 +465,7 @@ class _ChatScreenState extends State<ChatScreen>
             padding: const EdgeInsets.fromLTRB(32, 60, 32, 32),
             child: Column(
               children: [
-                Icon(icon, size: 50, color: Colors.grey.shade400),
+                Icon(icon, size: 50, color: context.look.faint),
                 const SizedBox(height: 14),
                 Text(
                   title,
@@ -481,7 +481,7 @@ class _ChatScreenState extends State<ChatScreen>
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.5,
-                    color: Colors.grey.shade600,
+                    color: context.look.soft,
                   ),
                 ),
                 if (action != null) ...[const SizedBox(height: 10), action],

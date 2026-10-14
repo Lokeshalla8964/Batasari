@@ -3,13 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../../services/auth_service.dart';
-import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
 import 'otp_screen.dart';
 import 'user_details_screen.dart';
 import '../../widgets/policy_links.dart';
 import '../../widgets/web_layout.dart';
 import '../../routing/app_routes.dart';
+import '../../theme/look.dart';
 
 /// Sign in.
 ///
@@ -364,12 +364,12 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             "Sign in or sign up",
             style: TextStyle(
               fontSize: 23,
               fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
+              color: context.look.ink,
               letterSpacing: -0.3,
             ),
           ),
@@ -382,10 +382,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       "to remember."
                 : "We will text you a sign-in code. No password "
                       "to remember.",
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 13.5,
               height: 1.5,
-              color: AppTheme.muted,
+              color: context.look.soft,
             ),
           ),
 
@@ -401,7 +401,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
+                color: context.look.raised,
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
@@ -446,17 +446,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 }
               },
               onSubmitted: (_) => _sendCode(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
               decoration: InputDecoration(
                 hintText: "you@example.com",
-                prefixIcon: const Icon(
+                prefixIcon: Icon(
                   Icons.alternate_email,
                   size: 20,
-                  color: Color(0xFF9CA3AF),
+                  color: context.look.faint,
                 ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -485,15 +485,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 }
               },
               onSubmitted: (_) => _sendCode(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
               decoration: InputDecoration(
                 counterText: "",
                 hintText: "98765 43210",
-                prefixIcon: const Padding(
+                prefixIcon: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12),
                   child: Align(
                     widthFactor: 1,
@@ -502,7 +502,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: AppTheme.ink,
+                        color: context.look.ink,
                       ),
                     ),
                   ),
@@ -580,7 +580,7 @@ class _LoginScreenState extends State<LoginScreen> {
               style: TextStyle(
                 fontSize: 11.5,
                 height: 1.5,
-                color: Colors.grey.shade500,
+                color: context.look.soft,
               ),
             ),
           ),
@@ -593,7 +593,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.look.surface,
 
       // On a wide browser window the brand panel and the form sit side
       // by side, as a website's sign-in does; on a phone, stacked.
@@ -651,7 +651,7 @@ class _LoginScreenState extends State<LoginScreen> {
             Icon(
               icon,
               size: 16,
-              color: selected ? AppTheme.primary : Colors.grey.shade500,
+              color: selected ? context.look.navy : context.look.soft,
             ),
             const SizedBox(width: 6),
             Text(
@@ -659,7 +659,7 @@ class _LoginScreenState extends State<LoginScreen> {
               style: TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                color: selected ? AppTheme.ink : Colors.grey.shade500,
+                color: selected ? context.look.ink : context.look.soft,
               ),
             ),
           ],
@@ -675,11 +675,11 @@ class _LoginScreenState extends State<LoginScreen> {
         Container(
           width: 34,
           height: 34,
-          decoration: const BoxDecoration(
-            color: Color(0xFFEFF6FF),
+          decoration: BoxDecoration(
+            color: context.look.wash,
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, size: 17, color: AppTheme.primary),
+          child: Icon(icon, size: 17, color: context.look.navy),
         ),
 
         const SizedBox(width: 12),
@@ -690,19 +690,19 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               Text(
                 title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.ink,
+                  color: context.look.ink,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 body,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   height: 1.45,
-                  color: AppTheme.muted,
+                  color: context.look.soft,
                 ),
               ),
             ],

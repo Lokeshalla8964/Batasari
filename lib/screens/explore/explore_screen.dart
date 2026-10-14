@@ -12,11 +12,11 @@ import '../../widgets/network_photo.dart';
 import 'category_screen.dart';
 import 'companion_trip_detail_screen.dart';
 import 'destination_details_screen.dart';
-import '../../theme/app_theme.dart';
 import '../../data/india_places.dart';
 import '../../widgets/place_discovery.dart';
 import '../../widgets/famous_places.dart';
 import '../../services/user_location.dart';
+import '../../theme/look.dart';
 
 /// Categories a user can browse.
 ///
@@ -239,11 +239,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: context.look.canvas,
 
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        backgroundColor: context.look.surface,
+        surfaceTintColor: context.look.surface,
         elevation: 0,
         centerTitle: true,
         title: const Text(
@@ -276,7 +276,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 hintText: "Search places, activities or budget...",
                 prefixIcon: const Icon(Icons.search),
                 filled: true,
-                fillColor: Colors.white,
+                fillColor: context.look.surface,
                 suffixIcon: isSearching
                     ? IconButton(
                         icon: const Icon(Icons.close),
@@ -290,11 +290,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     : null,
                 border: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(color: Colors.grey.shade300),
+                  borderSide: BorderSide(color: context.look.rule),
                 ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(color: Colors.grey.shade300),
+                  borderSide: BorderSide(color: context.look.rule),
                 ),
               ),
             ),
@@ -394,7 +394,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           const SizedBox(height: 4),
           Text(
             "Trips people have posted. Ask to join one.",
-            style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 12.5, color: context.look.soft),
           ),
           const SizedBox(height: 12),
           SizedBox(
@@ -431,14 +431,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 avatar: Icon(
                   v.icon,
                   size: 17,
-                  color: on ? Colors.white : AppTheme.primary,
+                  color: on ? Colors.white : context.look.navy,
                 ),
                 label: Text(v.label),
                 selected: on,
                 showCheckmark: false,
-                selectedColor: AppTheme.primary,
+                selectedColor: context.look.navy,
                 labelStyle: TextStyle(
-                  color: on ? Colors.white : AppTheme.ink,
+                  color: on ? Colors.white : context.look.ink,
                   fontWeight: FontWeight.w600,
                 ),
                 onSelected: (_) => setState(() => _vibe = i),
@@ -517,7 +517,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ? "Tour operators who plan the whole trip for you."
               : "Tour operators on Batasari who plan the whole trip - "
                     "travel, stay and sightseeing together.",
-          style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+          style: TextStyle(fontSize: 12.5, color: context.look.soft),
         ),
 
         const SizedBox(height: 14),
@@ -527,9 +527,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
             width: double.infinity,
             padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.look.surface,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.grey.shade200),
+              border: Border.all(color: context.look.rule),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,7 +561,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   style: TextStyle(
                     fontSize: 13,
                     height: 1.45,
-                    color: Colors.grey.shade600,
+                    color: context.look.soft,
                   ),
                 ),
               ],
@@ -586,9 +586,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.look.rule),
       ),
       child: Row(
         children: [
@@ -620,10 +620,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   const SizedBox(height: 3),
                   Text(
                     where,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      color: Colors.grey.shade600,
-                    ),
+                    style: TextStyle(fontSize: 12.5, color: context.look.soft),
                   ),
                 ],
               ],
@@ -667,9 +664,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
         width: 200,
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.look.surface,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.line),
+          border: Border.all(color: context.look.rule),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -681,15 +678,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       ? Icons.two_wheeler
                       : Icons.directions_walk,
                   size: 16,
-                  color: AppTheme.primary,
+                  color: context.look.navy,
                 ),
                 const SizedBox(width: 6),
                 Text(
                   "${trip.tripDate.day} ${months[trip.tripDate.month - 1]}",
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.primary,
+                    color: context.look.navy,
                   ),
                 ),
               ],
@@ -699,17 +696,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
               where,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
             ),
             Text(
               "from ${trip.city}",
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+              style: TextStyle(fontSize: 12, color: context.look.soft),
             ),
             const Spacer(),
             Text(
@@ -717,7 +714,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w700,
-                color: spots > 0 ? AppTheme.success : AppTheme.muted,
+                color: spots > 0 ? context.look.success : context.look.soft,
               ),
             ),
           ],
@@ -738,7 +735,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         child: Text(
           "No Batasari guide matches that near you yet. Search any place "
           "above to see its famous sights.",
-          style: TextStyle(height: 1.4, color: Colors.grey.shade600),
+          style: TextStyle(height: 1.4, color: context.look.soft),
         ),
       );
     }
@@ -794,24 +791,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: context.look.surface,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
-                        Icons.people,
-                        size: 13,
-                        color: AppTheme.primary,
-                      ),
+                      Icon(Icons.people, size: 13, color: context.look.navy),
                       const SizedBox(width: 4),
                       Text(
                         "$going going",
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w800,
-                          color: AppTheme.primary,
+                          color: context.look.navy,
                         ),
                       ),
                     ],
@@ -864,9 +857,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
         height: 110,
         margin: const EdgeInsets.only(bottom: 12),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: context.look.surface,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.grey.shade200),
+          border: Border.all(color: context.look.rule),
         ),
         clipBehavior: Clip.antiAlias,
         child: Row(
@@ -890,7 +883,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                   children: [
                     Row(
                       children: [
-                        Icon(category.icon, size: 18, color: AppTheme.primary),
+                        Icon(category.icon, size: 18, color: context.look.navy),
 
                         const SizedBox(width: 8),
 
@@ -912,10 +905,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       "${matches.length} "
                       "${matches.length == 1 ? "place" : "places"} · "
                       "from ${_fromBudget(matches)}",
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Colors.grey.shade600,
-                      ),
+                      style: TextStyle(fontSize: 12, color: context.look.soft),
                     ),
                   ],
                 ),
@@ -924,7 +914,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
             Padding(
               padding: const EdgeInsets.only(right: 12),
-              child: Icon(Icons.chevron_right, color: Colors.grey.shade400),
+              child: Icon(Icons.chevron_right, color: context.look.faint),
             ),
           ],
         ),

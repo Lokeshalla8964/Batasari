@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../data/destination_data.dart';
 import '../../data/india_places.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/famous_places.dart';
 import '../../widgets/going_there_section.dart';
 import '../../widgets/network_photo.dart';
@@ -11,6 +10,7 @@ import '../../widgets/secret_places.dart';
 import '../../widgets/trending_tag.dart';
 import '../nearby/live_nearby_screen.dart';
 import 'destination_details_screen.dart';
+import '../../theme/look.dart';
 
 /// Any place in India - its famous sights, who's going there, and
 /// posting a trip there.
@@ -39,7 +39,7 @@ class PlaceTripsScreen extends StatelessWidget {
         .firstOrNull;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.look.canvas,
       appBar: AppBar(title: Text(place)),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -69,7 +69,7 @@ class PlaceTripsScreen extends StatelessWidget {
               info.worldHeritage
                   ? "${info.subtitle} · World Heritage"
                   : info.subtitle,
-              style: const TextStyle(color: AppTheme.muted),
+              style: TextStyle(color: context.look.soft),
             ),
 
           Align(
@@ -120,7 +120,7 @@ class PlaceTripsScreen extends StatelessWidget {
               ),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(46),
-                backgroundColor: Colors.white,
+                backgroundColor: context.look.surface,
               ),
               icon: const Icon(Icons.travel_explore, size: 18),
               label: Text("See all places around $place"),

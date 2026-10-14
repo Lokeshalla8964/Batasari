@@ -9,7 +9,7 @@ import '../nearby/live_nearby_screen.dart';
 import '../../widgets/network_photo.dart';
 import '../planner/plan_trip_screen.dart';
 import '../../widgets/guide_budget_sheet.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
 
 /// Full page for one destination.
 ///
@@ -56,7 +56,7 @@ class DestinationDetailsScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: context.look.canvas,
 
       body: CustomScrollView(
         slivers: [
@@ -66,8 +66,8 @@ class DestinationDetailsScreen extends StatelessWidget {
           SliverAppBar(
             expandedHeight: 270,
             pinned: true,
-            backgroundColor: Colors.white,
-            surfaceTintColor: Colors.white,
+            backgroundColor: context.look.surface,
+            surfaceTintColor: context.look.surface,
             flexibleSpace: FlexibleSpaceBar(
               background: PhotoGallery(
                 photos: destination.galleryImages,
@@ -92,10 +92,10 @@ class DestinationDetailsScreen extends StatelessWidget {
                       Expanded(
                         child: Text(
                           destination.name,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 25,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF172033),
+                            color: context.look.ink,
                           ),
                         ),
                       ),
@@ -117,7 +117,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: AppTheme.primaryWash,
+                          color: context.look.wash,
                           borderRadius: BorderRadius.circular(20),
                         ),
                         child: Text(
@@ -125,7 +125,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w700,
-                            color: AppTheme.primary,
+                            color: context.look.navy,
                           ),
                         ),
                       );
@@ -140,9 +140,9 @@ class DestinationDetailsScreen extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.symmetric(vertical: 16),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: context.look.surface,
                       borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.grey.shade200),
+                      border: Border.all(color: context.look.rule),
                     ),
                     child: Row(
                       children: [
@@ -183,7 +183,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 13.5,
                       height: 1.6,
-                      color: Colors.grey.shade700,
+                      color: context.look.soft,
                     ),
                   ),
 
@@ -241,7 +241,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                             vertical: 3,
                           ),
                           decoration: BoxDecoration(
-                            color: AppTheme.primaryWash,
+                            color: context.look.wash,
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -249,7 +249,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                             style: TextStyle(
                               fontSize: 11.5,
                               fontWeight: FontWeight.w800,
-                              color: AppTheme.primary,
+                              color: context.look.navy,
                             ),
                           ),
                         ),
@@ -318,7 +318,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                         ),
                       ),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
+                        backgroundColor: context.look.brand,
                         foregroundColor: Colors.white,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
@@ -341,26 +341,28 @@ class DestinationDetailsScreen extends StatelessWidget {
   // ============================================================
 
   Widget _fact(IconData icon, String label, String value) {
-    return Expanded(
-      child: Column(
-        children: [
-          Icon(icon, size: 19, color: AppTheme.primary),
+    return Builder(
+      builder: (context) => Expanded(
+        child: Column(
+          children: [
+            Icon(icon, size: 19, color: context.look.navy),
 
-          const SizedBox(height: 6),
+            const SizedBox(height: 6),
 
-          Text(
-            label,
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-          ),
+            Text(
+              label,
+              style: TextStyle(fontSize: 11, color: context.look.soft),
+            ),
 
-          const SizedBox(height: 3),
+            const SizedBox(height: 3),
 
-          Text(
-            value,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
-          ),
-        ],
+            Text(
+              value,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -374,15 +376,15 @@ class DestinationDetailsScreen extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
         child: Column(
           children: [
-            const Icon(
+            Icon(
               Icons.account_balance_wallet_outlined,
               size: 19,
-              color: AppTheme.primary,
+              color: context.look.navy,
             ),
             const SizedBox(height: 6),
             Text(
               "Budget",
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+              style: TextStyle(fontSize: 11, color: context.look.soft),
             ),
             const SizedBox(height: 3),
             Text(
@@ -391,7 +393,7 @@ class DestinationDetailsScreen extends StatelessWidget {
               style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 2),
-            const Row(
+            Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
@@ -399,10 +401,10 @@ class DestinationDetailsScreen extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.primary,
+                    color: context.look.navy,
                   ),
                 ),
-                Icon(Icons.chevron_right, size: 14, color: AppTheme.primary),
+                Icon(Icons.chevron_right, size: 14, color: context.look.navy),
               ],
             ),
           ],
@@ -412,16 +414,19 @@ class DestinationDetailsScreen extends StatelessWidget {
   }
 
   Widget _divider() {
-    return Container(height: 42, width: 1, color: Colors.grey.shade200);
+    return Builder(
+      builder: (context) =>
+          Container(height: 42, width: 1, color: context.look.raised),
+    );
   }
 
   Widget _placeRow(BuildContext context, NearbyPlace place) {
     return Container(
       margin: const EdgeInsets.only(bottom: 11),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.look.rule),
       ),
       clipBehavior: Clip.antiAlias,
       child: Row(
@@ -455,10 +460,7 @@ class DestinationDetailsScreen extends StatelessWidget {
 
                   Text(
                     "${place.type} · ${place.distance}",
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: Colors.grey.shade600,
-                    ),
+                    style: TextStyle(fontSize: 11.5, color: context.look.soft),
                   ),
 
                   const SizedBox(height: 6),
@@ -488,7 +490,7 @@ class DestinationDetailsScreen extends StatelessWidget {
               context,
               place: place.address.isNotEmpty ? place.address : place.name,
             ),
-            icon: Icon(Icons.map_outlined, size: 20, color: AppTheme.primary),
+            icon: Icon(Icons.map_outlined, size: 20, color: context.look.navy),
           ),
         ],
       ),

@@ -12,9 +12,9 @@ import '../screens/planner/plan_trip_screen.dart';
 import '../services/famous_places_service.dart';
 import '../services/launch_service.dart';
 import '../services/user_location.dart';
-import '../theme/app_theme.dart';
 import 'network_photo.dart';
 import 'photo_credit.dart';
+import '../theme/look.dart';
 
 /// Shown under every list of famous places: the photos are other
 /// people's work, credited as their licences ask.
@@ -74,7 +74,7 @@ class _HeritageTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: AppTheme.gold,
+        color: context.look.gold,
         borderRadius: BorderRadius.circular(20),
       ),
       child: const Row(
@@ -115,7 +115,7 @@ class FamousPlaceCard extends StatelessWidget {
       width: width,
       height: height,
       child: Material(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(18),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -127,7 +127,7 @@ class FamousPlaceCard extends StatelessWidget {
           child: Ink(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: Colors.grey.shade200),
+              border: Border.all(color: context.look.rule),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -159,11 +159,11 @@ class FamousPlaceCard extends StatelessWidget {
                           place.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14.5,
                             height: 1.25,
                             fontWeight: FontWeight.w800,
-                            color: AppTheme.ink,
+                            color: context.look.ink,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -186,10 +186,10 @@ class FamousPlaceCard extends StatelessWidget {
                                 summary,
                                 maxLines: lines,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 12,
                                   height: 1.35,
-                                  color: AppTheme.muted,
+                                  color: context.look.soft,
                                 ),
                               );
                             },
@@ -201,7 +201,7 @@ class FamousPlaceCard extends StatelessWidget {
                             Icon(
                               famousKindIcon(place.kind),
                               size: 14,
-                              color: AppTheme.primarySoft,
+                              color: context.look.navy,
                             ),
                             const SizedBox(width: 5),
                             Flexible(
@@ -209,10 +209,10 @@ class FamousPlaceCard extends StatelessWidget {
                                 place.kind,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w700,
-                                  color: AppTheme.primarySoft,
+                                  color: context.look.navy,
                                 ),
                               ),
                             ),
@@ -220,9 +220,9 @@ class FamousPlaceCard extends StatelessWidget {
                             Text(
                               "${FamousPlace.kmLabel(place.distanceKm)} away",
                               maxLines: 1,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 11.5,
-                                color: AppTheme.muted,
+                                color: context.look.soft,
                               ),
                             ),
                           ],
@@ -258,7 +258,7 @@ class FamousPlaceTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -266,7 +266,7 @@ class FamousPlaceTile extends StatelessWidget {
           child: Ink(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.grey.shade200),
+              border: Border.all(color: context.look.rule),
             ),
             padding: const EdgeInsets.all(10),
             child: Row(
@@ -287,11 +287,11 @@ class FamousPlaceTile extends StatelessWidget {
                         place.name,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 14,
                           height: 1.25,
                           fontWeight: FontWeight.w800,
-                          color: AppTheme.ink,
+                          color: context.look.ink,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -305,17 +305,17 @@ class FamousPlaceTile extends StatelessWidget {
                         ].join(" · "),
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           height: 1.35,
-                          color: AppTheme.muted,
+                          color: context.look.soft,
                         ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 4),
-                const Icon(Icons.chevron_right, color: AppTheme.muted),
+                Icon(Icons.chevron_right, color: context.look.soft),
               ],
             ),
           ),
@@ -358,18 +358,18 @@ class _RetryCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.look.rule),
       ),
       child: Row(
         children: [
-          const Icon(Icons.cloud_off_outlined, color: AppTheme.muted),
+          Icon(Icons.cloud_off_outlined, color: context.look.soft),
           const SizedBox(width: 12),
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(fontSize: 13, color: AppTheme.ink),
+              style: TextStyle(fontSize: 13, color: context.look.ink),
             ),
           ),
           TextButton(onPressed: onRetry, child: const Text("Retry")),
@@ -488,7 +488,7 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
             padding: const EdgeInsets.only(left: 16, right: 4),
             child: Row(
               children: [
-                const Expanded(
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -497,13 +497,16 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.w800,
-                          color: AppTheme.ink,
+                          color: context.look.ink,
                         ),
                       ),
                       SizedBox(height: 3),
                       Text(
                         "The best-known sights around you, from forts to beaches.",
-                        style: TextStyle(fontSize: 11.5, color: AppTheme.muted),
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: context.look.soft,
+                        ),
                       ),
                     ],
                   ),
@@ -569,11 +572,11 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
         final places = _result?.places ?? const <FamousPlace>[];
 
         if (places.isEmpty) {
-          return const Padding(
+          return Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: Text(
               "No well-known sights within 120 km of you yet.",
-              style: TextStyle(fontSize: 12.5, color: AppTheme.muted),
+              style: TextStyle(fontSize: 12.5, color: context.look.soft),
             ),
           );
         }
@@ -643,46 +646,43 @@ class _LocationCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.primaryWash,
+        color: context.look.wash,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.primaryTint),
+        border: Border.all(color: context.look.wash),
       ),
       child: Row(
         children: [
           Container(
             height: 42,
             width: 42,
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: context.look.surface,
               shape: BoxShape.circle,
             ),
-            child: const Icon(
-              Icons.location_on_outlined,
-              color: AppTheme.primary,
-            ),
+            child: Icon(Icons.location_on_outlined, color: context.look.navy),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   "Turn on location to see famous places near you",
                   style: TextStyle(
                     fontSize: 13.5,
                     height: 1.3,
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.ink,
+                    color: context.look.ink,
                   ),
                 ),
                 if (hint != null) ...[
                   const SizedBox(height: 4),
                   Text(
                     hint,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 12,
                       height: 1.35,
-                      color: AppTheme.muted,
+                      color: context.look.soft,
                     ),
                   ),
                 ],
@@ -690,7 +690,7 @@ class _LocationCard extends StatelessWidget {
                 FilledButton(
                   onPressed: onPressed,
                   style: FilledButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
+                    backgroundColor: context.look.brand,
                     visualDensity: VisualDensity.compact,
                   ),
                   child: Text(button),
@@ -895,15 +895,15 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.travel_explore, size: 20, color: AppTheme.muted),
+              Icon(Icons.travel_explore, size: 20, color: context.look.soft),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   error.message,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 12.5,
                     height: 1.4,
-                    color: AppTheme.muted,
+                    color: context.look.soft,
                   ),
                 ),
               ),
@@ -932,7 +932,7 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
         padding: const EdgeInsets.only(bottom: 10),
         child: Text(
           "No famous sights found around $name yet.",
-          style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+          style: TextStyle(fontSize: 12.5, color: context.look.soft),
         ),
       );
     }
@@ -952,10 +952,10 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
       padding: const EdgeInsets.only(top: 4, bottom: 12),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 15,
           fontWeight: FontWeight.w800,
-          color: AppTheme.ink,
+          color: context.look.ink,
         ),
       ),
     );
@@ -978,7 +978,7 @@ Future<void> showFamousPlaceSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    backgroundColor: Colors.white,
+    backgroundColor: context.look.surface,
     constraints: const BoxConstraints(maxWidth: 640),
     builder: (sheetContext) => _FamousPlaceSheet(
       place: place,
@@ -1060,11 +1060,11 @@ class _FamousPlaceSheet extends StatelessWidget {
             const SizedBox(height: 14),
             Text(
               place.name,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 21,
                 height: 1.2,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
             ),
             const SizedBox(height: 10),
@@ -1079,7 +1079,7 @@ class _FamousPlaceSheet extends StatelessWidget {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: AppTheme.primaryWash,
+                    color: context.look.wash,
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
@@ -1088,15 +1088,15 @@ class _FamousPlaceSheet extends StatelessWidget {
                       Icon(
                         famousKindIcon(place.kind),
                         size: 14,
-                        color: AppTheme.primary,
+                        color: context.look.navy,
                       ),
                       const SizedBox(width: 5),
                       Text(
                         place.kind,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
-                          color: AppTheme.primary,
+                          color: context.look.navy,
                         ),
                       ),
                     ],
@@ -1107,17 +1107,17 @@ class _FamousPlaceSheet extends StatelessWidget {
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(
+                      Icon(
                         Icons.near_me_outlined,
                         size: 14,
-                        color: AppTheme.muted,
+                        color: context.look.soft,
                       ),
                       const SizedBox(width: 4),
                       Text(
                         distance!,
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12.5,
-                          color: AppTheme.muted,
+                          color: context.look.soft,
                         ),
                       ),
                     ],
@@ -1128,10 +1128,10 @@ class _FamousPlaceSheet extends StatelessWidget {
               const SizedBox(height: 14),
               Text(
                 summary,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   height: 1.5,
-                  color: AppTheme.ink,
+                  color: context.look.ink,
                 ),
               ),
             ],
@@ -1235,7 +1235,7 @@ class _SheetButton extends StatelessWidget {
         ? FilledButton(
             onPressed: onTap,
             style: style.copyWith(
-              backgroundColor: const WidgetStatePropertyAll(AppTheme.primary),
+              backgroundColor: WidgetStatePropertyAll(context.look.navy),
             ),
             child: child,
           )

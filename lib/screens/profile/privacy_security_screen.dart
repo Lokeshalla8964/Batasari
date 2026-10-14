@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import '../../services/launch_service.dart';
 import '../../services/traveller_search_service.dart';
 import '../../services/support_service.dart';
-import '../../theme/app_theme.dart';
 import 'community_guidelines_screen.dart';
 import 'privacy_policy_screen.dart';
 import 'terms_conditions_screen.dart';
 import 'blocked_people_screen.dart';
+import '../../theme/look.dart';
 
 /// Privacy & Security: how a member's details are actually protected,
 /// the policies, and a way to have the account deleted.
@@ -40,7 +40,7 @@ class PrivacySecurityScreen extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: AppTheme.danger),
+            style: TextButton.styleFrom(foregroundColor: context.look.danger),
             child: const Text("Request deletion"),
           ),
         ],
@@ -71,61 +71,65 @@ class PrivacySecurityScreen extends StatelessWidget {
   }
 
   Widget _fact(IconData icon, String title, String body) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: AppTheme.primary, size: 22),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.ink,
+    return Builder(
+      builder: (context) => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: context.look.navy, size: 22),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: context.look.ink,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  body,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    color: AppTheme.muted,
-                    height: 1.4,
+                  const SizedBox(height: 3),
+                  Text(
+                    body,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      color: context.look.soft,
+                      height: 1.4,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   Widget _card(String heading, List<Widget> children) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Text(
-              heading,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+    return Builder(
+      builder: (context) => Card(
+        margin: const EdgeInsets.only(bottom: 20),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text(
+                heading,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: context.look.ink,
+                ),
               ),
             ),
-          ),
-          ...children,
-        ],
+            ...children,
+          ],
+        ),
       ),
     );
   }
@@ -190,7 +194,7 @@ class PrivacySecurityScreen extends StatelessWidget {
 
           _card("Your data", [
             ListTile(
-              leading: const Icon(Icons.delete_outline, color: AppTheme.danger),
+              leading: Icon(Icons.delete_outline, color: context.look.danger),
               title: const Text("Delete my account"),
               subtitle: const Text("Removes your account and your data"),
               trailing: const Icon(Icons.arrow_forward_ios, size: 18),

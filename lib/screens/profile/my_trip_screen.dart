@@ -3,11 +3,11 @@ import 'package:flutter/material.dart';
 import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/companion_trip_service.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../explore/companion_trip_detail_screen.dart';
 import '../explore/create_companion_trip_screen.dart';
 import '../../services/verified_gate.dart';
+import '../../theme/look.dart';
 
 /// Your trips: the ones you posted and the ones you asked to join.
 ///
@@ -84,7 +84,7 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     return DefaultTabController(
       length: 2,
       child: Scaffold(
-        backgroundColor: AppTheme.background,
+        backgroundColor: context.look.canvas,
         appBar: AppBar(
           title: const Text("My trips"),
           bottom: const TabBar(
@@ -188,10 +188,10 @@ class _Heading extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Text(
         text,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 17,
           fontWeight: FontWeight.w800,
-          color: AppTheme.ink,
+          color: context.look.ink,
         ),
       ),
     );
@@ -218,22 +218,22 @@ class _Message extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 48, color: AppTheme.primary),
+          Icon(icon, size: 48, color: context.look.navy),
           const SizedBox(height: 14),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
+              color: context.look.ink,
             ),
           ),
           const SizedBox(height: 6),
           Text(
             body,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppTheme.muted, height: 1.45),
+            style: TextStyle(color: context.look.soft, height: 1.45),
           ),
           if (action != null) ...[const SizedBox(height: 18), action!],
         ],

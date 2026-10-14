@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/profile/get_verified_screen.dart';
 import '../services/verified_gate.dart';
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 
 /// "Get the Verified tick to connect": what someone sees when they try
 /// to join, post or chat without the tick - and where the banners and
@@ -49,7 +49,7 @@ class GetVerifiedSheet extends StatelessWidget {
     switch (status.step) {
       case VerifiedStep.waiting:
         icon = Icons.hourglass_top;
-        tint = AppTheme.gold;
+        tint = context.look.gold;
         title = "We're checking your selfie";
         body =
             "You'll get a notification when it's approved, usually within "
@@ -63,7 +63,7 @@ class GetVerifiedSheet extends StatelessWidget {
 
       case VerifiedStep.rejected:
         icon = Icons.error_outline;
-        tint = AppTheme.danger;
+        tint = context.look.danger;
         title = "Your selfie wasn't approved";
         final note = status.note?.trim() ?? "";
         body = note.isEmpty ? null : note;
@@ -78,7 +78,7 @@ class GetVerifiedSheet extends StatelessWidget {
       case VerifiedStep.notVerified:
       case VerifiedStep.verified:
         icon = Icons.verified_outlined;
-        tint = AppTheme.primary;
+        tint = context.look.navy;
         title = "Get the Verified tick to connect";
         body =
             "To keep everyone safe, only verified travellers can join trips, "
@@ -111,10 +111,10 @@ class GetVerifiedSheet extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 19,
                 fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
             ),
             if (body != null) ...[
@@ -122,10 +122,10 @@ class GetVerifiedSheet extends StatelessWidget {
               Text(
                 body,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 14,
                   height: 1.5,
-                  color: AppTheme.muted,
+                  color: context.look.soft,
                 ),
               ),
             ],

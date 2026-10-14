@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import '../theme/app_theme.dart';
 import 'request_popup.dart';
+import '../theme/look.dart';
 
 /// One step of the tour: the tab it points at, and what to say.
 typedef TourStep = ({IconData icon, String title, String text});
@@ -235,7 +235,7 @@ class _TourOverlayState extends State<_TourOverlay>
         child: Container(
           padding: const EdgeInsets.fromLTRB(22, 26, 22, 14),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.look.surface,
             borderRadius: BorderRadius.circular(24),
           ),
           child: Column(
@@ -244,34 +244,34 @@ class _TourOverlayState extends State<_TourOverlay>
               Container(
                 width: 64,
                 height: 64,
-                decoration: const BoxDecoration(
-                  color: AppTheme.primaryWash,
+                decoration: BoxDecoration(
+                  color: context.look.wash,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   Icons.waving_hand_outlined,
                   size: 30,
-                  color: AppTheme.primary,
+                  color: context.look.navy,
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
+              Text(
                 "Welcome to Batasari",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 22,
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.primary,
+                  color: context.look.navy,
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 "A 30-second tour of how to find people to travel with.",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 15,
                   height: 1.45,
-                  color: AppTheme.ink,
+                  color: context.look.ink,
                 ),
               ),
               const SizedBox(height: 20),
@@ -281,7 +281,7 @@ class _TourOverlayState extends State<_TourOverlay>
                 child: ElevatedButton.icon(
                   onPressed: _next,
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
+                    backgroundColor: context.look.brand,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     shape: RoundedRectangleBorder(
@@ -325,7 +325,7 @@ class _TourOverlayState extends State<_TourOverlay>
       constraints: const BoxConstraints(maxWidth: 380),
       padding: const EdgeInsets.fromLTRB(18, 16, 12, 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: const [
           BoxShadow(
@@ -357,14 +357,14 @@ class _TourOverlayState extends State<_TourOverlay>
           const SizedBox(height: 10),
           Row(
             children: [
-              Icon(step.icon, size: 22, color: AppTheme.primary),
+              Icon(step.icon, size: 22, color: context.look.navy),
               const SizedBox(width: 8),
               Text(
                 step.title,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.primary,
+                  color: context.look.navy,
                 ),
               ),
             ],
@@ -374,10 +374,10 @@ class _TourOverlayState extends State<_TourOverlay>
             padding: const EdgeInsets.only(right: 6),
             child: Text(
               step.text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 height: 1.45,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
             ),
           ),
@@ -393,7 +393,7 @@ class _TourOverlayState extends State<_TourOverlay>
                   height: 7,
                   decoration: BoxDecoration(
                     color: i == _step
-                        ? AppTheme.primary
+                        ? context.look.navy
                         : const Color(0xFFCFD6E2),
                     borderRadius: BorderRadius.circular(99),
                   ),
@@ -410,7 +410,7 @@ class _TourOverlayState extends State<_TourOverlay>
               ElevatedButton.icon(
                 onPressed: _next,
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primary,
+                  backgroundColor: context.look.brand,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   padding: const EdgeInsets.symmetric(horizontal: 18),

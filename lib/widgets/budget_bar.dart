@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/trip_plan_model.dart';
+import '../theme/look.dart';
 
 /// Shows how much of the traveller's budget a trip has used.
 ///
@@ -41,10 +42,10 @@ class BudgetBar extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
-          color: over ? colour.withValues(alpha: 0.4) : Colors.grey.shade200,
+          color: over ? colour.withValues(alpha: 0.4) : context.look.rule,
         ),
       ),
       child: Column(
@@ -58,7 +59,7 @@ class BudgetBar extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
-                    color: Colors.grey.shade700,
+                    color: context.look.soft,
                   ),
                 ),
               ),
@@ -80,7 +81,7 @@ class BudgetBar extends StatelessWidget {
             child: LinearProgressIndicator(
               value: used,
               minHeight: 8,
-              backgroundColor: Colors.grey.shade200,
+              backgroundColor: context.look.faint,
               valueColor: AlwaysStoppedAnimation<Color>(colour),
             ),
           ),

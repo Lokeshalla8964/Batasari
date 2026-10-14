@@ -5,11 +5,11 @@ import '../../models/companion_trip_model.dart';
 import '../../services/companion_trip_service.dart';
 import '../../services/connect_service.dart';
 import '../../services/verified_gate.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../../widgets/connect_person_tile.dart';
 import 'companion_trip_detail_screen.dart';
 import 'create_companion_trip_screen.dart';
+import '../../theme/look.dart';
 
 /// "Going to Charminar": who is going to a place (Lokesh's list, item
 /// 17) - posted trips to ask to join, travellers heading there, and
@@ -152,7 +152,7 @@ class _GoingToPlaceScreenState extends State<GoingToPlaceScreen> {
     final town = _town;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.look.canvas,
       appBar: AppBar(title: Text("Going to ${widget.place}")),
       body: RefreshIndicator(
         onRefresh: _load,
@@ -164,10 +164,10 @@ class _GoingToPlaceScreenState extends State<GoingToPlaceScreen> {
                   ? "Trips and travellers heading to ${widget.place}."
                   : "Trips and travellers heading to ${widget.place} or "
                         "$town.",
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 height: 1.45,
-                color: AppTheme.muted,
+                color: context.look.soft,
               ),
             ),
 
@@ -190,14 +190,14 @@ class _GoingToPlaceScreenState extends State<GoingToPlaceScreen> {
             ..._people(_locals, "No travellers from $_city on Batasari yet."),
 
             const SizedBox(height: 24),
-            const Text(
+            Text(
               "Only what people chose to share: their trips, where they're "
               "going next and their home city. Never anyone's live "
               "location.",
               style: TextStyle(
                 fontSize: 12.5,
                 height: 1.45,
-                color: AppTheme.muted,
+                color: context.look.soft,
               ),
             ),
           ],
@@ -209,15 +209,15 @@ class _GoingToPlaceScreenState extends State<GoingToPlaceScreen> {
   Widget _heading(IconData icon, String text) {
     return Row(
       children: [
-        Icon(icon, size: 20, color: AppTheme.primary),
+        Icon(icon, size: 20, color: context.look.navy),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
             text,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
+              color: context.look.ink,
             ),
           ),
         ),
@@ -241,27 +241,27 @@ class _GoingToPlaceScreenState extends State<GoingToPlaceScreen> {
           width: double.infinity,
           padding: const EdgeInsets.all(20),
           decoration: BoxDecoration(
-            color: AppTheme.primaryWash,
+            color: context.look.wash,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
             children: [
-              const Icon(Icons.hiking, color: AppTheme.primary, size: 32),
+              Icon(Icons.hiking, color: context.look.navy, size: 32),
               const SizedBox(height: 10),
-              const Text(
+              Text(
                 "Nobody's going yet - be the first.",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: AppTheme.ink,
+                  color: context.look.ink,
                 ),
               ),
               const SizedBox(height: 4),
-              const Text(
+              Text(
                 "Post a trip and let travellers heading the same way ask to "
                 "join.",
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, color: AppTheme.muted),
+                style: TextStyle(fontSize: 12.5, color: context.look.soft),
               ),
               const SizedBox(height: 14),
               ElevatedButton.icon(
@@ -289,10 +289,7 @@ class _GoingToPlaceScreenState extends State<GoingToPlaceScreen> {
 
     if (people.isEmpty) {
       return [
-        Text(
-          none,
-          style: const TextStyle(fontSize: 13.5, color: AppTheme.muted),
-        ),
+        Text(none, style: TextStyle(fontSize: 13.5, color: context.look.soft)),
       ];
     }
 

@@ -6,11 +6,11 @@ import '../../services/premium_gate.dart';
 import '../../widgets/companion_trip_card.dart';
 import 'companion_trip_detail_screen.dart';
 import '../../widgets/scam_alert.dart';
-import '../../theme/app_theme.dart';
 import 'create_companion_trip_screen.dart';
 import '../../widgets/place_search_field.dart';
 import '../../services/verified_gate.dart';
 import '../../widgets/verify_banner.dart';
+import '../../theme/look.dart';
 
 /// Every open companion trip, across all four categories - what Home's
 /// "This weekend" opens with See all.
@@ -120,18 +120,18 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
                 avatar: Icon(
                   k.icon,
                   size: 17,
-                  color: _kind == k.value ? Colors.white : AppTheme.primary,
+                  color: _kind == k.value ? Colors.white : context.look.navy,
                 ),
                 label: Text(k.label),
                 selected: _kind == k.value,
                 showCheckmark: false,
-                selectedColor: AppTheme.primary,
+                selectedColor: context.look.navy,
                 labelStyle: TextStyle(
-                  color: _kind == k.value ? Colors.white : AppTheme.ink,
+                  color: _kind == k.value ? Colors.white : context.look.ink,
                   fontWeight: FontWeight.w600,
                 ),
-                backgroundColor: Colors.white,
-                side: BorderSide(color: Colors.grey.shade300),
+                backgroundColor: context.look.surface,
+                side: BorderSide(color: context.look.rule),
                 onSelected: (_) => setState(() => _kind = k.value),
               ),
             ),
@@ -215,7 +215,7 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: context.look.canvas,
 
       appBar: AppBar(
         title: const Text(
@@ -223,8 +223,8 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
           style: TextStyle(fontWeight: FontWeight.w800),
         ),
         centerTitle: true,
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        backgroundColor: context.look.surface,
+        surfaceTintColor: context.look.surface,
         elevation: 0,
       ),
 
@@ -373,16 +373,16 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
       hintText: "Anywhere",
       prefixIcon: Icon(icon, size: 19),
       filled: true,
-      fillColor: Colors.white,
+      fillColor: context.look.surface,
       isDense: true,
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
-        borderSide: BorderSide(color: Colors.grey.shade300),
+        borderSide: BorderSide(color: context.look.rule),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(13),
-        borderSide: BorderSide(color: Colors.grey.shade300),
+        borderSide: BorderSide(color: context.look.rule),
       ),
     );
 
@@ -464,8 +464,8 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
           setState(() => whoCanJoin = selected ? null : value);
           _load();
         },
-        backgroundColor: Colors.white,
-        side: BorderSide(color: Colors.grey.shade300),
+        backgroundColor: context.look.surface,
+        side: BorderSide(color: context.look.rule),
         showCheckmark: false,
       ),
     );
@@ -480,7 +480,7 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
       padding: const EdgeInsets.only(top: 30),
       child: Column(
         children: [
-          Icon(Icons.groups_outlined, size: 52, color: Colors.grey.shade400),
+          Icon(Icons.groups_outlined, size: 52, color: context.look.faint),
 
           const SizedBox(height: 14),
 
@@ -508,7 +508,7 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
             style: TextStyle(
               fontSize: 12.5,
               height: 1.5,
-              color: Colors.grey.shade600,
+              color: context.look.soft,
             ),
           ),
           const SizedBox(height: 16),

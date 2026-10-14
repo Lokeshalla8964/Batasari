@@ -6,7 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/squad_service.dart';
 import '../../services/update_notifier.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
 
 /// Settings that actually do something.
 ///
@@ -90,10 +90,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
+              Text(
                 "So your squads can pay you back in one tap. Only people "
                 "in your squads see it.",
-                style: TextStyle(fontSize: 13, color: AppTheme.muted),
+                style: TextStyle(fontSize: 13, color: context.look.soft),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -167,7 +167,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.look.canvas,
       appBar: AppBar(title: const Text("Settings"), centerTitle: true),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
@@ -242,11 +242,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
       child: Text(
         title.toUpperCase(),
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11.5,
           letterSpacing: 1.2,
           fontWeight: FontWeight.w700,
-          color: AppTheme.muted,
+          color: context.look.soft,
         ),
       ),
     );

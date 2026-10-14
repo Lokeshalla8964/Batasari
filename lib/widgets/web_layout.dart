@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../routing/app_routes.dart';
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 
 /// How the app lays itself out as a website on a wide browser window.
 ///
@@ -113,7 +113,7 @@ class WebPageTransitionsBuilder extends PageTransitionsBuilder {
       final height = (size.height - 96).clamp(420.0, 760.0);
 
       return ColoredBox(
-        color: AppTheme.primaryWash,
+        color: context.look.wash,
         child: Center(
           child: SizedBox(
             width: WebLayout.formWidth,
@@ -136,13 +136,13 @@ class WebPageTransitionsBuilder extends PageTransitionsBuilder {
     }
 
     return ColoredBox(
-      color: AppTheme.background,
+      color: context.look.canvas,
       child: WebWidth(
         maxWidth: WebLayout.pageWidth,
         child: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             border: Border.symmetric(
-              vertical: BorderSide(color: AppTheme.line),
+              vertical: BorderSide(color: context.look.rule),
             ),
           ),
           child: faded,
@@ -189,8 +189,8 @@ class WebNavItem extends StatelessWidget {
         icon: Icon(icon, size: 19),
         label: Text(label),
         style: TextButton.styleFrom(
-          foregroundColor: selected ? AppTheme.primary : AppTheme.ink,
-          backgroundColor: selected ? AppTheme.primaryWash : null,
+          foregroundColor: selected ? context.look.navy : context.look.ink,
+          backgroundColor: selected ? context.look.wash : null,
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(10),

@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../emergency_contacts_screen.dart';
 import '../../services/safe_mode_service.dart';
 import '../../services/verified_gate.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/trip_safety.dart';
+import '../../theme/look.dart';
 
 /// Safe Mode, for real (Lokesh, 10 Oct 2026).
 ///
@@ -44,16 +44,16 @@ class _SafeModeScreenState extends State<SafeModeScreen> {
     final contacts = _contacts;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.look.canvas,
       appBar: AppBar(title: const Text("Safe Mode")),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.look.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.grey.shade200),
+              border: Border.all(color: context.look.rule),
             ),
             child: ValueListenableBuilder<bool>(
               valueListenable: SafeModeService.on,
@@ -76,7 +76,7 @@ class _SafeModeScreenState extends State<SafeModeScreen> {
             Container(
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: AppTheme.primaryWash,
+                color: context.look.wash,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: const Text(
@@ -89,9 +89,9 @@ class _SafeModeScreenState extends State<SafeModeScreen> {
           const SizedBox(height: 16),
           Container(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.look.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.grey.shade200),
+              border: Border.all(color: context.look.rule),
             ),
             child: Column(
               children: [
@@ -118,7 +118,7 @@ class _SafeModeScreenState extends State<SafeModeScreen> {
                 ),
                 const Divider(height: 1),
                 ListTile(
-                  leading: const Icon(Icons.sos, color: AppTheme.danger),
+                  leading: Icon(Icons.sos, color: context.look.danger),
                   title: const Text("SOS"),
                   subtitle: const Text(
                     "Call 112, or message your emergency contacts where you "
@@ -150,12 +150,12 @@ class _SafeModeScreenState extends State<SafeModeScreen> {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Padding(
+                  Padding(
                     padding: EdgeInsets.only(top: 2),
                     child: Icon(
                       Icons.check_circle_outline,
                       size: 18,
-                      color: AppTheme.primary,
+                      color: context.look.navy,
                     ),
                   ),
                   const SizedBox(width: 10),

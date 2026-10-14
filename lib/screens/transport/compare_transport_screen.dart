@@ -6,7 +6,7 @@ import '../../services/companion_trip_service.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../../widgets/demo_data_notice.dart';
 import '../explore/companion_trip_detail_screen.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
 
 /// Side-by-side comparison of 2-5 transport options.
 ///
@@ -53,8 +53,8 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
   // squeezing. Two columns fit any phone; five never will.
   static const double _minColumnWidth = 128;
 
-  static const Color _blue = AppTheme.primary;
-  static const Color _stripe = Color(0xFFF7F8FC);
+  Color get _blue => context.look.navy;
+  Color get _stripe => context.look.canvas;
 
   List<CompanionTrip>? companions;
 
@@ -102,8 +102,8 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
       backgroundColor: _stripe,
 
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        backgroundColor: context.look.surface,
+        surfaceTintColor: context.look.surface,
         elevation: 0,
         centerTitle: true,
         title: Column(
@@ -123,7 +123,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
-                color: Colors.grey.shade600,
+                color: context.look.soft,
               ),
             ),
           ],
@@ -205,7 +205,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
       ),
       child: Row(
         children: [
-          const Icon(Icons.compare_arrows_rounded, size: 19, color: _blue),
+          Icon(Icons.compare_arrows_rounded, size: 19, color: _blue),
 
           const SizedBox(width: 10),
 
@@ -250,9 +250,9 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
 
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.look.rule),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -337,7 +337,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
               ),
               child: Text(
                 "$_kind ${i + 1}",
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
                   color: _blue,
@@ -366,7 +366,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
             style: TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: Colors.grey.shade600,
+              color: context.look.soft,
             ),
           ),
         ),
@@ -414,7 +414,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
           decoration: BoxDecoration(
             color: option.isGovernment
                 ? Colors.green.withValues(alpha: 0.09)
-                : AppTheme.primary.withValues(alpha: 0.08),
+                : context.look.navy.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(6),
           ),
           child: Text(
@@ -422,7 +422,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
             style: TextStyle(
               fontSize: 9.5,
               fontWeight: FontWeight.w700,
-              color: option.isGovernment ? Colors.green : AppTheme.primary,
+              color: option.isGovernment ? Colors.green : context.look.navy,
             ),
           ),
         ),
@@ -433,10 +433,10 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
   Widget _value(String text) {
     return Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 12.5,
         fontWeight: FontWeight.w600,
-        color: Colors.black87,
+        color: context.look.ink,
       ),
     );
   }
@@ -450,7 +450,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
           style: TextStyle(
             fontSize: 16,
             fontWeight: FontWeight.w900,
-            color: best ? const Color(0xFF15803D) : Colors.black87,
+            color: best ? const Color(0xFF15803D) : context.look.ink,
           ),
         ),
 
@@ -483,7 +483,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
       style: TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.w700,
-        color: Colors.grey.shade400,
+        color: context.look.faint,
       ),
     );
   }
@@ -532,7 +532,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(Icons.info_outline_rounded, size: 14, color: Colors.grey.shade500),
+        Icon(Icons.info_outline_rounded, size: 14, color: context.look.soft),
 
         const SizedBox(width: 7),
 
@@ -544,7 +544,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
             style: TextStyle(
               fontSize: 11.5,
               height: 1.45,
-              color: Colors.grey.shade600,
+              color: context.look.soft,
             ),
           ),
         ),
@@ -577,7 +577,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
                 color: _blue.withValues(alpha: 0.09),
                 borderRadius: BorderRadius.circular(9),
               ),
-              child: const Icon(Icons.groups_rounded, size: 17, color: _blue),
+              child: Icon(Icons.groups_rounded, size: 17, color: _blue),
             ),
 
             const SizedBox(width: 10),
@@ -601,7 +601,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
           style: TextStyle(
             fontSize: 12,
             height: 1.45,
-            color: Colors.grey.shade600,
+            color: context.look.soft,
           ),
         ),
 

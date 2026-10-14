@@ -8,12 +8,12 @@ import '../../routing/route_names.dart';
 import '../../services/auth_service.dart';
 import '../../services/squad_service.dart';
 import '../premium/premium_upsell_dialog.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/count_picker.dart';
 import '../../services/verified_gate.dart';
 import '../profile/community_guidelines_screen.dart';
 import '../../widgets/trip_safety.dart';
+import '../../theme/look.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   const CreateGroupScreen({
@@ -165,10 +165,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               // No photo picker here: it used to say "Add Group Photo"
               // above an icon that did nothing when tapped, and squads
               // have nowhere to store one.
-              const Text(
+              Text(
                 'A squad is the people going on one trip together - '
                 'with its own chat and a shared cost split.',
-                style: TextStyle(color: AppTheme.muted, height: 1.4),
+                style: TextStyle(color: context.look.soft, height: 1.4),
               ),
 
               const SizedBox(height: 20),
@@ -246,7 +246,9 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                   child: Text(
                     tripDates == null ? 'Pick dates' : _formatRange(tripDates!),
                     style: TextStyle(
-                      color: tripDates == null ? AppTheme.muted : AppTheme.ink,
+                      color: tripDates == null
+                          ? context.look.soft
+                          : context.look.ink,
                     ),
                   ),
                 ),
@@ -386,8 +388,8 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                       TextSpan(
                         text: "Batasari Community Guidelines",
                         recognizer: _guidelinesTap,
-                        style: const TextStyle(
-                          color: AppTheme.primary,
+                        style: TextStyle(
+                          color: context.look.navy,
                           fontWeight: FontWeight.w700,
                           decoration: TextDecoration.underline,
                         ),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../routing/app_routes.dart';
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 
 /// Shown instead of a create screen to someone who isn't signed in.
 ///
@@ -22,7 +22,7 @@ class SignInRequired extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.look.canvas,
       appBar: AppBar(title: Text(title)),
       body: Center(
         child: Padding(
@@ -32,27 +32,23 @@ class SignInRequired extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(
-                  Icons.lock_outline,
-                  size: 52,
-                  color: AppTheme.primary,
-                ),
+                Icon(Icons.lock_outline, size: 52, color: context.look.navy),
                 const SizedBox(height: 16),
                 Text(
                   reason,
                   textAlign: TextAlign.center,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.w800,
-                    color: AppTheme.ink,
+                    color: context.look.ink,
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Text(
+                Text(
                   "It takes a minute - we send you a code by email or text, no password. "
                   "Your trips, squads and chats stay with your account.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppTheme.muted, height: 1.45),
+                  style: TextStyle(color: context.look.soft, height: 1.45),
                 ),
                 const SizedBox(height: 22),
                 SizedBox(

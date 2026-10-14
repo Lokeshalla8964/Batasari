@@ -9,8 +9,8 @@ import '../../models/squad_model.dart';
 import '../../services/squad_service.dart';
 import '../groups/create_group_screen.dart';
 import '../groups/squad_chat_screen.dart';
-import '../../theme/app_theme.dart';
 import '../../services/verified_gate.dart';
+import '../../theme/look.dart';
 
 /// The companion-trip category this tab reads and writes.
 ///
@@ -58,11 +58,11 @@ class _BikersScreenState extends State<BikersScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: context.look.canvas,
 
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        backgroundColor: context.look.surface,
+        surfaceTintColor: context.look.surface,
         elevation: 0,
         centerTitle: true,
         title: const Text(
@@ -71,9 +71,9 @@ class _BikersScreenState extends State<BikersScreen>
         ),
         bottom: TabBar(
           controller: _tabController,
-          labelColor: AppTheme.primary,
-          unselectedLabelColor: Colors.grey,
-          indicatorColor: AppTheme.primary,
+          labelColor: context.look.navy,
+          unselectedLabelColor: context.look.soft,
+          indicatorColor: context.look.navy,
           tabs: const [
             Tab(text: "Rides"),
             Tab(text: "Clubs"),
@@ -279,7 +279,7 @@ class _ClubsTabState extends State<_ClubsTab> {
                   margin: const EdgeInsets.only(bottom: 12),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: Colors.grey.shade200),
+                    side: BorderSide(color: context.look.rule),
                   ),
                   child: ListTile(
                     contentPadding: const EdgeInsets.symmetric(
@@ -287,8 +287,8 @@ class _ClubsTabState extends State<_ClubsTab> {
                       vertical: 6,
                     ),
                     leading: CircleAvatar(
-                      backgroundColor: AppTheme.primaryWash,
-                      child: const Icon(Icons.groups, color: AppTheme.primary),
+                      backgroundColor: context.look.wash,
+                      child: Icon(Icons.groups, color: context.look.navy),
                     ),
                     title: Text(
                       club.name,
@@ -301,7 +301,7 @@ class _ClubsTabState extends State<_ClubsTab> {
                       ].join(" · "),
                       style: TextStyle(
                         fontSize: 12.5,
-                        color: Colors.grey.shade600,
+                        color: context.look.soft,
                       ),
                     ),
                     trailing: const Icon(Icons.chevron_right),
@@ -369,7 +369,7 @@ class _RentalsTab extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11.5,
                     height: 1.4,
-                    color: Colors.grey.shade700,
+                    color: context.look.soft,
                   ),
                 ),
               ),
@@ -422,7 +422,7 @@ class _EmptyState extends StatelessWidget {
     final content = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 52, color: Colors.grey.shade400),
+        Icon(icon, size: 52, color: context.look.faint),
 
         const SizedBox(height: 14),
 
@@ -441,7 +441,7 @@ class _EmptyState extends StatelessWidget {
             style: TextStyle(
               fontSize: 13,
               height: 1.45,
-              color: Colors.grey.shade600,
+              color: context.look.soft,
             ),
           ),
         ),

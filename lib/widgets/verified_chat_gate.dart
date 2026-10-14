@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../services/verified_gate.dart';
-import '../theme/app_theme.dart';
 import 'get_verified_sheet.dart';
+import '../theme/look.dart';
 
 /// Squad chat's composer, or - for someone without the Verified tick -
 /// a bar saying how to get it. The messages above stay readable either
@@ -35,25 +35,25 @@ class _VerifiedChatGateState extends State<VerifiedChatGate> {
           top: false,
           child: Container(
             padding: const EdgeInsets.fromLTRB(16, 10, 10, 10),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(top: BorderSide(color: AppTheme.line)),
+            decoration: BoxDecoration(
+              color: context.look.surface,
+              border: Border(top: BorderSide(color: context.look.rule)),
             ),
             child: Row(
               children: [
-                const Icon(
+                Icon(
                   Icons.verified_outlined,
                   size: 20,
-                  color: AppTheme.primary,
+                  color: context.look.navy,
                 ),
                 const SizedBox(width: 10),
-                const Expanded(
+                Expanded(
                   child: Text(
                     "Get the Verified tick to send messages",
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w600,
-                      color: AppTheme.ink,
+                      color: context.look.ink,
                     ),
                   ),
                 ),

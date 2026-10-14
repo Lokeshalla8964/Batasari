@@ -6,6 +6,7 @@ import '../../services/photo_picker_service.dart';
 import '../../services/post_service.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../services/auth_service.dart';
+import '../../theme/look.dart';
 
 /// Photo + caption, nothing else - matches the "freeform, not tied to
 /// a trip" scope this feature was asked for. Pops `true` on a
@@ -94,10 +95,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         _pickedBytes != null && _captionController.text.trim().isNotEmpty;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: context.look.canvas,
       appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
+        backgroundColor: context.look.surface,
+        surfaceTintColor: context.look.surface,
         elevation: 0,
         title: const Text(
           "New post",
@@ -113,9 +114,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               height: 230,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: context.look.surface,
                 borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Colors.grey.shade300),
+                border: Border.all(color: context.look.rule),
               ),
               clipBehavior: Clip.antiAlias,
               child: _pickedBytes == null
@@ -125,12 +126,12 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                         Icon(
                           Icons.add_photo_alternate_outlined,
                           size: 40,
-                          color: Colors.grey.shade500,
+                          color: context.look.soft,
                         ),
                         const SizedBox(height: 8),
                         Text(
                           "Tap to add a photo",
-                          style: TextStyle(color: Colors.grey.shade600),
+                          style: TextStyle(color: context.look.soft),
                         ),
                       ],
                     )
@@ -155,10 +156,10 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             decoration: InputDecoration(
               hintText: "Write a caption about your trip...",
               filled: true,
-              fillColor: Colors.white,
+              fillColor: context.look.surface,
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: Colors.grey.shade300),
+                borderSide: BorderSide(color: context.look.rule),
               ),
             ),
           ),
@@ -173,7 +174,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
               style: ElevatedButton.styleFrom(
                 backgroundColor: const Color(0xFFBE185D),
                 foregroundColor: Colors.white,
-                disabledBackgroundColor: Colors.grey.shade400,
+                disabledBackgroundColor: context.look.faint,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),

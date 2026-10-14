@@ -1223,32 +1223,46 @@ class HomeTripCard extends StatelessWidget {
                                 : null,
                           ),
                           const SizedBox(width: 7),
-                          Flexible(
-                            child: Text(
-                              name,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 13.5,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.white,
-                              ),
+                          // The name and the pill share what's left; at
+                          // large text the pill shrinks a little rather
+                          // than spill over.
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ),
+                                if (trip.creatorVerified) ...[
+                                  const SizedBox(width: 3),
+                                  const Icon(
+                                    Icons.verified,
+                                    size: 15,
+                                    color: Colors.white,
+                                  ),
+                                ],
+                              ],
                             ),
                           ),
-                          if (trip.creatorVerified) ...[
-                            const SizedBox(width: 3),
-                            const Icon(
-                              Icons.verified,
-                              size: 15,
-                              color: Colors.white,
-                            ),
-                          ],
                           const SizedBox(width: 8),
-                          const Spacer(),
-                          GlassPill(
-                            trip.canJoin > 0
-                                ? "${trip.canJoin} more can join"
-                                : "Full",
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: GlassPill(
+                                trip.canJoin > 0
+                                    ? "${trip.canJoin} more can join"
+                                    : "Full",
+                              ),
+                            ),
                           ),
                         ],
                       ),

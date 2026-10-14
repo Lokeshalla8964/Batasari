@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../services/block_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
 
 /// The people you've blocked, with Unblock. Real rows from user_blocks -
 /// it replaced a Blocked Users screen that listed two invented people.
@@ -52,7 +52,7 @@ class _BlockedPeopleScreenState extends State<BlockedPeopleScreen> {
       body: people == null
           ? const Center(child: CircularProgressIndicator())
           : people.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
                 child: Text(
@@ -60,7 +60,7 @@ class _BlockedPeopleScreenState extends State<BlockedPeopleScreen> {
                   "menu on their trip, their join request, or in a squad's "
                   "member list.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: AppTheme.muted, height: 1.5),
+                  style: TextStyle(color: context.look.soft, height: 1.5),
                 ),
               ),
             )
@@ -74,13 +74,13 @@ class _BlockedPeopleScreenState extends State<BlockedPeopleScreen> {
                 return Card(
                   child: ListTile(
                     leading: CircleAvatar(
-                      backgroundColor: AppTheme.primaryWash,
+                      backgroundColor: context.look.wash,
                       backgroundImage: (p.avatarUrl?.isNotEmpty ?? false)
                           ? NetworkImage(p.avatarUrl!)
                           : null,
                       child: (p.avatarUrl?.isNotEmpty ?? false)
                           ? null
-                          : const Icon(Icons.person, color: AppTheme.primary),
+                          : Icon(Icons.person, color: context.look.navy),
                     ),
                     title: Text(p.name),
                     trailing: TextButton(

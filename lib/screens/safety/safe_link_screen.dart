@@ -5,7 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../services/launch_service.dart';
 import '../../services/live_location_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
 
 /// What family see when they open the private link a traveller sent
 /// them (app.batasariapp.com/safe/<link>, supabase/v10): first name, the
@@ -75,7 +75,7 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.look.canvas,
       appBar: AppBar(
         title: const Text("Batasari · Live location"),
         automaticallyImplyLeading: false,
@@ -97,9 +97,9 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade200),
+        border: Border.all(color: context.look.rule),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -118,16 +118,16 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
 
     if (_failed) {
       return _card([
-        const Icon(Icons.cloud_off, size: 36, color: AppTheme.muted),
+        Icon(Icons.cloud_off, size: 36, color: context.look.soft),
         const SizedBox(height: 12),
         const Text(
           "Couldn't load this link",
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           "Check your internet connection. This page tries again by itself.",
-          style: TextStyle(color: AppTheme.muted, height: 1.4),
+          style: TextStyle(color: context.look.soft, height: 1.4),
         ),
       ]);
     }
@@ -136,21 +136,17 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
 
     if (_ended || data == null) {
       return _card([
-        const Icon(
-          Icons.location_off_outlined,
-          size: 36,
-          color: AppTheme.muted,
-        ),
+        Icon(Icons.location_off_outlined, size: 36, color: context.look.soft),
         const SizedBox(height: 12),
         const Text(
           "This link has ended",
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 6),
-        const Text(
+        Text(
           "Sharing was stopped, or the trip is over. If you're worried, "
           "call them - or 112 in an emergency.",
-          style: TextStyle(color: AppTheme.muted, height: 1.4),
+          style: TextStyle(color: context.look.soft, height: 1.4),
         ),
         const SizedBox(height: 16),
         OutlinedButton.icon(
@@ -176,16 +172,16 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
           Container(
             width: 12,
             height: 12,
-            decoration: const BoxDecoration(
-              color: AppTheme.success,
+            decoration: BoxDecoration(
+              color: context.look.success,
               shape: BoxShape.circle,
             ),
           ),
           const SizedBox(width: 8),
-          const Text(
+          Text(
             "Sharing live",
             style: TextStyle(
-              color: AppTheme.success,
+              color: context.look.success,
               fontWeight: FontWeight.w700,
             ),
           ),
@@ -198,10 +194,7 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
       ),
       if (trip.isNotEmpty) ...[
         const SizedBox(height: 4),
-        Text(
-          "On a trip to $trip",
-          style: const TextStyle(color: AppTheme.muted),
-        ),
+        Text("On a trip to $trip", style: TextStyle(color: context.look.soft)),
       ],
       const SizedBox(height: 14),
       if (updated != null)
@@ -225,7 +218,7 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
       if (until != null)
         Text(
           "Until ${liveUntil(until.toLocal())}",
-          style: const TextStyle(color: AppTheme.muted),
+          style: TextStyle(color: context.look.soft),
         ),
       const SizedBox(height: 18),
       if (lat != null && lng != null)
@@ -249,10 +242,10 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
         ),
       ),
       const SizedBox(height: 14),
-      const Text(
+      Text(
         "This page updates by itself. Only people with this link can see "
         "it, and it stops working when sharing stops.",
-        style: TextStyle(fontSize: 12.5, color: AppTheme.muted, height: 1.4),
+        style: TextStyle(fontSize: 12.5, color: context.look.soft, height: 1.4),
       ),
     ]);
   }
