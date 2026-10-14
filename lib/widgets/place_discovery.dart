@@ -8,6 +8,7 @@ import '../services/famous_places_service.dart';
 import '../theme/app_theme.dart';
 import 'famous_places.dart';
 import 'network_photo.dart';
+import 'photo_credit.dart';
 
 /// Places in India matching a search, as each letter is typed - from
 /// the app's own list of about 4,000, so they appear at once ("ra":
@@ -265,14 +266,7 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
             ),
           // The photos are other people's work, credited as their
           // licences ask.
-          if (places.any((p) => p.photo != null))
-            const Padding(
-              padding: EdgeInsets.only(top: 6),
-              child: Text(
-                "Photos: Wikimedia Commons",
-                style: TextStyle(fontSize: 10.5, color: AppTheme.muted),
-              ),
-            ),
+          if (places.any((p) => p.photo != null)) const PhotoCreditNote(),
         ],
       ),
     );

@@ -6,7 +6,7 @@ import 'package:geolocator/geolocator.dart';
 
 import '../data/india_places.dart';
 import '../data/place_coordinates.dart';
-import '../screens/explore/create_companion_trip_screen.dart';
+import '../screens/explore/going_to_place_screen.dart';
 import '../screens/nearby/live_nearby_screen.dart';
 import '../screens/planner/plan_trip_screen.dart';
 import '../services/famous_places_service.dart';
@@ -14,11 +14,10 @@ import '../services/launch_service.dart';
 import '../services/user_location.dart';
 import '../theme/app_theme.dart';
 import 'network_photo.dart';
-import '../services/verified_gate.dart';
+import 'photo_credit.dart';
 
 /// Shown under every list of famous places: the photos are other
 /// people's work, credited as their licences ask.
-const String _photoCredit = "Photos: Wikimedia Commons";
 
 IconData famousKindIcon(String kind) {
   switch (kind) {
@@ -384,12 +383,7 @@ class _Credit extends StatelessWidget {
   const _Credit();
 
   @override
-  Widget build(BuildContext context) {
-    return const Text(
-      _photoCredit,
-      style: TextStyle(fontSize: 10.5, color: AppTheme.muted),
-    );
-  }
+  Widget build(BuildContext context) => const PhotoCreditNote();
 }
 
 // ============================================================
@@ -1046,31 +1040,24 @@ class _FamousPlaceSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            NetworkPhoto(
-              url: place.image,
-              height: 210,
-              width: double.infinity,
-              radius: 16,
-              fallbackIcon: famousKindIcon(place.kind),
-            ),
-            if (place.imagePage != null)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: () => LaunchService.openLink(place.imagePage),
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppTheme.muted,
-                    visualDensity: VisualDensity.compact,
-                  ),
-                  icon: const Icon(Icons.open_in_new, size: 13),
-                  label: const Text(
-                    "Photo: Wikimedia Commons",
-                    style: TextStyle(fontSize: 11.5),
-                  ),
+            Stack(
+              children: [
+                NetworkPhoto(
+                  url: place.image,
+                  height: 210,
+                  width: double.infinity,
+                  radius: 16,
+                  fallbackIcon: famousKindIcon(place.kind),
                 ),
-              )
-            else
-              const SizedBox(height: 12),
+                if (place.image != null)
+                  Positioned(
+                    right: 8,
+                    bottom: 8,
+                    child: PhotoCreditBadge(page: place.imagePage),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 14),
             Text(
               place.name,
               style: const TextStyle(
@@ -1180,19 +1167,14 @@ class _FamousPlaceSheet extends StatelessWidget {
                   child: _SheetButton(
                     icon: Icons.group_add_outlined,
                     label: "Find people going",
-                    onTap: () async {
-                      if (!await VerifiedGate.ensureVerified(context) ||
-                          !context.mounted) {
-                        return;
-                      }
-                      _then(
-                        context,
-                        CreateCompanionTripScreen(
-                          category: "Weekend Trips",
-                          initialDestination: place.name,
-                        ),
-                      );
-                    },
+                    onTap: () => _then(
+                      context,
+                      GoingToPlaceScreen(
+                        place: place.name,
+                        lat: place.lat,
+                        lng: place.lng,
+                      ),
+                    ),
                   ),
                 ),
                 const SizedBox(width: 10),

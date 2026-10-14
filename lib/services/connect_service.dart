@@ -198,6 +198,12 @@ class ConnectService {
   static Future<List<ConnectPerson>> mine() async =>
       _people(await _rpc("my_connections"));
 
+  /// People whose home city is [city], or who said they're in it now -
+  /// what they chose to share, never a live location. Same rules as the
+  /// rest of Connect (see connect_locals(), supabase v11).
+  static Future<List<ConnectPerson>> locals(String city) async =>
+      _people(await _rpc("connect_locals", {"p_city": city.trim()}));
+
   /// Asks [id] to connect. Connected straight away when they had asked you.
   static Future<ConnectState> request(String id) =>
       _act("connect_request", {"p_other": id});

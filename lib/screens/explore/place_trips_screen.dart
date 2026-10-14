@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 
 import '../../data/destination_data.dart';
 import '../../data/india_places.dart';
-import '../../services/launch_service.dart';
 import '../../theme/app_theme.dart';
 import '../../widgets/famous_places.dart';
 import '../../widgets/going_there_section.dart';
 import '../../widgets/network_photo.dart';
+import '../../widgets/photo_credit.dart';
 import '../../widgets/secret_places.dart';
 import '../../widgets/trending_tag.dart';
 import '../nearby/live_nearby_screen.dart';
@@ -45,28 +45,23 @@ class PlaceTripsScreen extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
         children: [
           if (info?.photoUrl(640) case final photo?) ...[
-            NetworkPhoto(
-              url: photo,
-              height: 190,
-              width: double.infinity,
-              radius: 16,
-              fallbackIcon: Icons.landscape_outlined,
-            ),
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton.icon(
-                onPressed: () => LaunchService.openLink(info!.photoPage),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppTheme.muted,
-                  visualDensity: VisualDensity.compact,
+            Stack(
+              children: [
+                NetworkPhoto(
+                  url: photo,
+                  height: 190,
+                  width: double.infinity,
+                  radius: 16,
+                  fallbackIcon: Icons.landscape_outlined,
                 ),
-                icon: const Icon(Icons.open_in_new, size: 13),
-                label: const Text(
-                  "Photo: Wikimedia Commons",
-                  style: TextStyle(fontSize: 11.5),
+                Positioned(
+                  right: 8,
+                  bottom: 8,
+                  child: PhotoCreditBadge(page: info!.photoPage),
                 ),
-              ),
+              ],
             ),
+            const SizedBox(height: 12),
           ],
 
           if (info != null)
