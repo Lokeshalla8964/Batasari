@@ -712,6 +712,11 @@ as $$
     and exists (select 1 from linked);
 $$;
 
+-- A paused Verified tick (items 14 and 15, below) tells the traveller
+-- here too, so its columns exist before my_updates reads them.
+alter table public.profiles add column if not exists verified_paused_at timestamptz;
+alter table public.profiles add column if not exists verified_pause_reason text;
+
 -- Notifications: a muted request doesn't tell the organiser.
 create or replace function public.my_updates(p_since timestamp with time zone)
 returns json
@@ -780,6 +785,13 @@ as $$
     where v.reviewed_at is not null
       and v.reviewed_at > p_since
       and v.status in ('approved', 'rejected')
+  ),
+  paused as (
+    select p.verified_paused_at, p.verified_pause_reason
+    from public.profiles p
+    join me on p.id = me.id
+    where p.verified_paused_at > p_since
+      and not coalesce(p.is_verified, false)
   ),
   replies as (
     select t.id as ticket_id, t.subject,
@@ -854,6 +866,15 @@ as $$
                        else coalesce(nullif(rtrim(btrim(note), '.'), '') || '. ', '') ||
                             'Open Profile to try again.' end
         ) from verification
+        union all
+        select json_build_object(
+          'kind', 'verification',
+          'id', 'pause-' || extract(epoch from verified_paused_at)::bigint,
+          'at', verified_paused_at,
+          'title', 'Your Verified tick is paused',
+          'body', coalesce(nullif(rtrim(btrim(verified_pause_reason), '.'), '') || '. ', '') ||
+                  'Take a new face check in Profile to get it back.'
+        ) from paused
         union all
         select json_build_object(
           'kind', 'support', 'id', 'sup-' || ticket_id || '-' || extract(epoch from last_at)::bigint,
