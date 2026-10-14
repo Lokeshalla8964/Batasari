@@ -1081,3 +1081,89 @@ $$;
 
 revoke all on function public.my_nudge() from public, anon;
 grant execute on function public.my_nudge() to authenticated;
+
+-- ---------------------------------------------------------------------
+-- Item 17. "Going to <place>": locals
+-- ---------------------------------------------------------------------
+-- Lokesh, 2026-10-14: "Find people going" on a famous place opens who is
+-- going there - posted trips, travellers heading there (connect_people)
+-- and LOCALS: people whose home city is that city, or who said they are
+-- in it now (in the last 3 days). Only what people chose to share -
+-- never a live location. Same rules as Connect: verified, findable, not
+-- blocked or suspended, and someone in their own group (Women, or Prefer
+-- not to say) is shown only to that group.
+
+create or replace function public.connect_locals(
+  p_city text,
+  p_limit integer default 40
+)
+returns table (
+  id uuid, full_name text, profile_image_url text, home_city text,
+  age integer, verified_gender text, heading_to text, heading_from date,
+  heading_until date, online boolean, connection text
+)
+language sql
+stable
+security definer
+set search_path to ''
+as $$
+  with me as (
+    select p.id,
+           coalesce(p.is_verified, false) as verified,
+           coalesce(p.verified_gender, 'unspecified') as grp,
+           p.connect_mode
+    from public.profiles p
+    where p.id = (select auth.uid())
+  ),
+  wanted as (
+    select nullif(lower(btrim(split_part(coalesce(p_city, ''), ',', 1))), '') as city
+  ),
+  people as (
+    select p.*,
+           case when p.heading_to is not null
+                 and coalesce(p.heading_until, p.heading_from, current_date) >= current_date
+                then p.heading_to end as going,
+           (p.last_seen_at > now() - interval '5 minutes') as is_online
+    from public.profiles p, me, wanted w
+    where w.city is not null
+      and p.id <> me.id
+      and coalesce(p.is_verified, false)
+      and p.searchable
+      and not public.is_blocked_between(me.id, p.id)
+      and not public.is_suspended(p.id)
+      and (p.connect_mode = 'all'
+           or (me.verified and coalesce(p.verified_gender, 'unspecified') = me.grp))
+      and (me.connect_mode = 'all'
+           or coalesce(p.verified_gender, 'unspecified') = me.grp)
+      and (lower(btrim(split_part(coalesce(p.home_city, ''), ',', 1))) = w.city
+           or (p.current_city_at > now() - interval '3 days'
+               and lower(btrim(split_part(coalesce(p.current_city, ''), ',', 1))) = w.city))
+  )
+  select pe.id,
+         nullif(btrim(pe.full_name), ''),
+         pe.profile_image_url,
+         nullif(btrim(pe.home_city), ''),
+         extract(year from age(pe.date_of_birth))::int,
+         public.shown_gender(pe.verified_gender, pe.is_verified, pe.gender),
+         pe.going,
+         case when pe.going is not null then pe.heading_from end,
+         case when pe.going is not null then pe.heading_until end,
+         me.verified and coalesce(pe.is_online, false),
+         coalesce((
+           select case
+                    when c.status = 'accepted' then 'connected'
+                    when c.requester = me.id then 'sent'
+                    else 'received'
+                  end
+           from public.connections c
+           where least(c.requester, c.addressee) = least(me.id, pe.id)
+             and greatest(c.requester, c.addressee) = greatest(me.id, pe.id)
+         ), 'none')
+  from people pe, me
+  order by (me.verified and coalesce(pe.is_online, false)) desc,
+           pe.last_seen_at desc nulls last
+  limit least(greatest(coalesce(p_limit, 40), 1), 100);
+$$;
+
+revoke all on function public.connect_locals(text, integer) from public, anon;
+grant execute on function public.connect_locals(text, integer) to authenticated;
