@@ -13,7 +13,8 @@ import '../../services/auth_service.dart';
 import '../../services/premium_upsell_service.dart';
 import '../../widgets/user_avatar.dart';
 import '../../widgets/web_layout.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_widgets.dart';
 import '../../services/update_notifier.dart';
 import '../auth/user_details_screen.dart';
 import '../../services/premium_link.dart';
@@ -50,9 +51,9 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// up as a card (see RequestPopup).
   Timer? _requestsTimer;
 
-  /// Where the tabs are, for the app tour's spotlight: the phone's
-  /// bottom bar, or each tab in the website's header.
-  final _bottomBar = GlobalKey();
+  /// Where the tabs are, for the app tour's spotlight: each tab of the
+  /// phone's floating bar, or each tab in the website's header.
+  final _barTabs = List.generate(5, (_) => GlobalKey());
   final _headerTabs = List.generate(5, (_) => GlobalKey());
 
   static Rect? _rectOf(GlobalKey key) {
@@ -63,16 +64,21 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
   /// Each tab's place on screen, in the bar's order.
   List<Rect?> _tabRects() {
-    final bar = _rectOf(_bottomBar);
-    if (bar == null) return [for (final key in _headerTabs) _rectOf(key)];
-
-    // The bar shares its width equally between the five tabs; its own
-    // height is 70 (any space under it is the phone's gesture area).
-    final slot = bar.width / 5;
-    return [
-      for (var i = 0; i < 5; i++)
-        Rect.fromLTWH(bar.left + slot * i + 8, bar.top + 8, slot - 16, 54),
-    ];
+    final onBar = [for (final key in _barTabs) _rectOf(key)];
+    if (onBar.any((r) => r != null)) {
+      // The tab's own slot, trimmed to the pill's height.
+      return [
+        for (final r in onBar)
+          r == null
+              ? null
+              : Rect.fromCenter(
+                  center: r.center,
+                  width: r.width - 4,
+                  height: 54,
+                ),
+      ];
+    }
+    return [for (final key in _headerTabs) _rectOf(key)];
   }
 
   bool _touring = false;
@@ -277,6 +283,15 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     (label: "Chat", icon: Icons.chat_bubble_outline),
   ];
 
+  /// The phone's floating tab bar: the same five tabs.
+  static const List<PillTab> _pillTabs = [
+    PillTab("Home", Icons.home_outlined, Icons.home_rounded),
+    PillTab("Explore", Icons.explore_outlined, Icons.explore),
+    PillTab("Connect", Icons.people_outline, Icons.people),
+    PillTab("Create", Icons.add_circle_outline, Icons.add_circle),
+    PillTab("Chat", Icons.chat_bubble_outline, Icons.chat_bubble),
+  ];
+
   void _select(int index) {
     setState(() => _show(index));
     _checkRequests();
@@ -297,12 +312,14 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   /// across the top where a website keeps its navigation, and the
   /// account on the right. Replaces the phone's bottom bar there.
   PreferredSizeWidget _webHeader() {
+    final l = context.look;
+
     return PreferredSize(
       preferredSize: const Size.fromHeight(68),
       child: Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(bottom: BorderSide(color: AppTheme.line)),
+        decoration: BoxDecoration(
+          color: l.surface,
+          border: Border(bottom: BorderSide(color: l.rule)),
         ),
         child: Center(
           child: ConstrainedBox(
@@ -318,20 +335,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
                       padding: const EdgeInsets.all(6),
                       child: Row(
                         children: [
-                          Image.asset(
-                            "assets/brand/logo_trimmed.png",
-                            height: 30,
-                            filterQuality: FilterQuality.high,
-                          ),
+                          const BrandLogo(height: 30),
                           const SizedBox(width: 10),
-                          const Text(
+                          Text(
                             "Batasari",
-                            style: TextStyle(
-                              fontSize: 21,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.primary,
-                              letterSpacing: -0.3,
-                            ),
+                            style: LookText.heading(24, color: l.ink),
                           ),
                         ],
                       ),
@@ -400,6 +408,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final wide = WebLayout.isWide(context);
+    final l = context.look;
     _opened.add(_selectedIndex);
 
     return PopScope(
@@ -413,7 +422,7 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
       },
 
       child: Scaffold(
-        backgroundColor: const Color(0xFFF5F7FA),
+        backgroundColor: l.canvas,
 
         appBar: wide
             ? _webHeader()
@@ -421,17 +430,17 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
             ? null
             : AppBar(
                 elevation: 0,
-                backgroundColor: Colors.white,
-                foregroundColor: Colors.black,
-                centerTitle: true,
+                backgroundColor: l.canvas,
+                foregroundColor: l.ink,
+                centerTitle: false,
 
-                title: const Text(
-                  "Batasari",
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
-                    color: AppTheme.primary,
-                  ),
+                title: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const BrandLogo(height: 26),
+                    const SizedBox(width: 9),
+                    Text("Batasari", style: LookText.heading(22, color: l.ink)),
+                  ],
                 ),
 
                 actions: [
@@ -474,47 +483,11 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
         // ======================================================
         bottomNavigationBar: wide
             ? null
-            : NavigationBar(
-                key: _bottomBar,
-                height: 70,
-                selectedIndex: _selectedIndex,
-
-                backgroundColor: Colors.white,
-                indicatorColor: AppTheme.primaryTint,
-
-                onDestinationSelected: _select,
-
-                destinations: const [
-                  NavigationDestination(
-                    icon: Icon(Icons.home_outlined),
-                    selectedIcon: Icon(Icons.home),
-                    label: "Home",
-                  ),
-
-                  NavigationDestination(
-                    icon: Icon(Icons.explore_outlined),
-                    selectedIcon: Icon(Icons.explore),
-                    label: "Explore",
-                  ),
-
-                  NavigationDestination(
-                    icon: Icon(Icons.people_outline),
-                    selectedIcon: Icon(Icons.people),
-                    label: "Connect",
-                  ),
-
-                  NavigationDestination(
-                    icon: Icon(Icons.add_circle_outline),
-                    selectedIcon: Icon(Icons.add_circle),
-                    label: "Create",
-                  ),
-
-                  NavigationDestination(
-                    icon: Icon(Icons.chat_bubble_outline),
-                    selectedIcon: Icon(Icons.chat),
-                    label: "Chat",
-                  ),
-                ],
+            : PillTabBar(
+                tabs: _pillTabs,
+                index: _selectedIndex,
+                onSelect: _select,
+                itemKeys: _barTabs,
               ),
       ),
     );

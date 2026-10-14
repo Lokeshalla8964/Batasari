@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/membership_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 import '../services/premium_link.dart';
 
 const _months = [
@@ -58,7 +58,10 @@ class _PremiumRenewBannerState extends State<PremiumRenewBanner> {
   Widget build(BuildContext context) {
     final s = _status;
 
-    if (!PremiumLink.canBuyHere || s == null || !s.needsRenewal || s.expiresAt == null) {
+    if (!PremiumLink.canBuyHere ||
+        s == null ||
+        !s.needsRenewal ||
+        s.expiresAt == null) {
       return const SizedBox.shrink();
     }
 
@@ -73,42 +76,33 @@ class _PremiumRenewBannerState extends State<PremiumRenewBanner> {
         : "Renew now to keep your extras. Renewing adds to the time you "
               "have left, so you lose no days.";
 
+    final l = context.look;
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: AppTheme.gold.withValues(alpha: 0.10),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: AppTheme.gold.withValues(alpha: 0.4)),
+          color: l.gold.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: l.gold.withValues(alpha: 0.45)),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
               children: [
-                const Icon(Icons.workspace_premium, color: AppTheme.gold),
-                const SizedBox(width: 8),
+                Icon(Icons.workspace_premium, color: l.gold),
+                const SizedBox(width: 9),
                 Expanded(
-                  child: Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.ink,
-                    ),
-                  ),
+                  child: Text(title, style: LookText.heading(20, color: l.ink)),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(
               body,
-              style: const TextStyle(
-                fontSize: 13,
-                color: AppTheme.ink,
-                height: 1.4,
-              ),
+              style: TextStyle(fontSize: 14, color: l.ink, height: 1.45),
             ),
             const SizedBox(height: 12),
             SizedBox(

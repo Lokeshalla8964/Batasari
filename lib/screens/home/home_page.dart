@@ -27,7 +27,8 @@ import '../profile/my_trip_screen.dart';
 import '../planner/plan_trip_screen.dart';
 import '../safety/safety_screen.dart';
 import '../profile/profile_screen.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
+import '../../theme/place_colours.dart';
 import '../../widgets/premium_renew_banner.dart';
 import '../../data/india_places.dart';
 import '../../widgets/place_discovery.dart';
@@ -35,6 +36,8 @@ import '../../widgets/trending_tag.dart';
 import '../../widgets/famous_places.dart';
 import '../../services/user_location.dart';
 import '../../widgets/verify_banner.dart';
+import '../../widgets/look_widgets.dart';
+import '../../widgets/place_image.dart';
 
 /// What Home lists, fetched together.
 typedef _HomeLists = ({
@@ -43,8 +46,6 @@ typedef _HomeLists = ({
   List<CompanionTrip> upcoming,
   List<Squad> squads,
 });
-
-const Color _bg = Color(0xFFF7F8FC);
 
 const _weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const _monthNames = [
@@ -65,9 +66,6 @@ const _monthNames = [
 /// "Sat 10 Oct".
 String _shortDay(DateTime d) =>
     "${_weekdays[d.weekday - 1]} ${d.day} ${_monthNames[d.month - 1]}";
-const Color _ink = Color(0xFF172033);
-const Color _primary = AppTheme.primary;
-const Color _muted = Color(0xFF6B7280);
 
 class HomePage extends StatefulWidget {
   /// Bumped when the traveller comes back to the Home tab: Home is kept
@@ -280,11 +278,11 @@ class _HomePageState extends State<HomePage> {
     final hour = DateTime.now().hour;
 
     if (hour < 12) {
-      return "Good morning 👋";
+      return "Good morning,";
     } else if (hour < 17) {
-      return "Good afternoon ☀️";
+      return "Good afternoon,";
     } else {
-      return "Good evening 🌙";
+      return "Good evening,";
     }
   }
 
@@ -335,7 +333,7 @@ class _HomePageState extends State<HomePage> {
     final searching = query.trim().isNotEmpty;
 
     return Container(
-      color: _bg,
+      color: context.look.canvas,
       child: ListView(
         // Room at the end for Dari's floating button, so it never
         // covers the last row.
@@ -355,20 +353,20 @@ class _HomePageState extends State<HomePage> {
 
   Widget _header() {
     final unread = NotificationService.unreadCount;
+    final l = context.look;
 
-    return Container(
-      color: Colors.white,
+    return Padding(
       padding: EdgeInsets.fromLTRB(
-        16,
-        MediaQuery.of(context).padding.top + 14,
-        16,
-        16,
+        20,
+        MediaQuery.of(context).padding.top + 16,
+        20,
+        4,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Expanded(
                 child: Column(
@@ -376,10 +374,10 @@ class _HomePageState extends State<HomePage> {
                   children: [
                     Text(
                       getGreeting(),
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: _muted,
+                      style: TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w500,
+                        color: l.soft,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -391,65 +389,67 @@ class _HomePageState extends State<HomePage> {
                       valueListenable: AuthService.profileName,
                       builder: (context, _, _) => Text(
                         userName,
-                        style: const TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: _ink,
-                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: LookText.heading(34, color: l.ink, height: 1.05),
                       ),
                     ),
                   ],
                 ),
               ),
 
+              const SizedBox(width: 10),
+
               // ------------------------------------------------
               // BELL
               // ------------------------------------------------
-              InkWell(
-                onTap: () => _openAndRefresh(const NotificationsScreen()),
-                borderRadius: BorderRadius.circular(22),
-                child: Container(
-                  width: 44,
-                  height: 44,
-                  alignment: Alignment.center,
+              Semantics(
+                button: true,
+                label: unread > 0
+                    ? "Notifications, $unread new"
+                    : "Notifications",
+                child: InkWell(
+                  onTap: () => _openAndRefresh(const NotificationsScreen()),
+                  customBorder: const CircleBorder(),
                   child: Stack(
                     clipBehavior: Clip.none,
                     children: [
                       Container(
-                        width: 40,
-                        height: 40,
+                        width: 44,
+                        height: 44,
                         decoration: BoxDecoration(
-                          color: _bg,
+                          color: l.surface,
                           shape: BoxShape.circle,
-                          border: Border.all(color: Colors.grey.shade200),
+                          boxShadow: l.isDark ? null : l.shadow,
+                          border: l.isDark ? Border.all(color: l.rule) : null,
                         ),
-                        child: const Icon(
-                          Icons.notifications_none,
-                          size: 20,
-                          color: _ink,
+                        child: Icon(
+                          Icons.notifications_none_rounded,
+                          size: 22,
+                          color: l.ink,
                         ),
                       ),
 
                       if (unread > 0)
                         Positioned(
-                          top: -2,
-                          right: -2,
+                          top: -3,
+                          right: -3,
                           child: Container(
-                            constraints: const BoxConstraints(minWidth: 18),
-                            height: 18,
+                            constraints: const BoxConstraints(minWidth: 19),
+                            height: 19,
                             padding: const EdgeInsets.symmetric(horizontal: 5),
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFDC2626),
-                              borderRadius: BorderRadius.circular(9),
-                              border: Border.all(color: Colors.white, width: 2),
+                              color: l.accent,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: l.canvas, width: 2),
                             ),
                             child: Text(
                               "$unread",
-                              style: const TextStyle(
-                                color: Colors.white,
+                              style: TextStyle(
+                                color: l.onAccent,
                                 fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -459,82 +459,81 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
 
-              const SizedBox(width: 4),
+              const SizedBox(width: 10),
 
               // ------------------------------------------------
               // AVATAR
               // ------------------------------------------------
               InkWell(
                 onTap: () => _openAndRefresh(const ProfileScreen()),
-                borderRadius: BorderRadius.circular(20),
-                child: Container(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: const Color(0xFFBFDBFE)),
-                  ),
-                  // Shows the user's real photo once they set one, and
-                  // falls back to their initials until then.
-                  child: const UserAvatar(radius: 20),
-                ),
+                customBorder: const CircleBorder(),
+                // Shows the user's real photo once they set one, and
+                // falls back to their initials until then.
+                child: const UserAvatar(radius: 22),
               ),
             ],
           ),
 
-          const SizedBox(height: 14),
+          const SizedBox(height: 18),
 
           // --------------------------------------------------
           // SEARCH — a real controller, not decoration
           // --------------------------------------------------
-          TextField(
-            controller: searchController,
-            textInputAction: TextInputAction.search,
-            onChanged: (value) => setState(() => query = value),
-            onSubmitted: (value) => setState(() {
-              _submittedQuery = value.trim();
-              _submitted++;
-            }),
-            style: const TextStyle(fontSize: 13, color: _ink),
-            decoration: InputDecoration(
-              hintText: "Search places, activities or budget…",
-              hintStyle: const TextStyle(
-                fontSize: 13,
-                color: Color(0xFF9CA3AF),
-              ),
-              prefixIcon: const Icon(
-                Icons.search,
-                size: 20,
-                color: Color(0xFF9CA3AF),
-              ),
-              suffixIcon: query.isEmpty
-                  ? null
-                  : IconButton(
-                      icon: const Icon(Icons.close, size: 18),
-                      color: _muted,
-                      onPressed: () {
-                        searchController.clear();
-                        setState(() => query = "");
-                      },
-                    ),
-              filled: true,
-              fillColor: _bg,
-              isDense: true,
-              contentPadding: const EdgeInsets.symmetric(vertical: 13),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(15),
-                borderSide: BorderSide(color: Colors.grey.shade200),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(15),
-                borderSide: BorderSide(color: Colors.grey.shade200),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(15),
-                borderSide: const BorderSide(color: _primary),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(999),
+              boxShadow: l.isDark ? null : l.shadow,
+            ),
+            child: TextField(
+              controller: searchController,
+              textInputAction: TextInputAction.search,
+              onChanged: (value) => setState(() => query = value),
+              onSubmitted: (value) => setState(() {
+                _submittedQuery = value.trim();
+                _submitted++;
+              }),
+              style: TextStyle(fontSize: 15.5, color: l.ink),
+              decoration: InputDecoration(
+                hintText: "Search places, activities or budget",
+                hintStyle: TextStyle(fontSize: 15.5, color: l.soft),
+                prefixIcon: Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: Icon(Icons.search_rounded, size: 22, color: l.ink),
+                ),
+                suffixIcon: query.isEmpty
+                    ? null
+                    : IconButton(
+                        icon: const Icon(Icons.close, size: 18),
+                        color: l.soft,
+                        onPressed: () {
+                          searchController.clear();
+                          setState(() => query = "");
+                        },
+                      ),
+                filled: true,
+                fillColor: l.isDark ? l.raised : l.surface,
+                contentPadding: const EdgeInsets.symmetric(vertical: 17),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: l.isDark
+                      ? BorderSide(color: l.rule)
+                      : BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: l.isDark
+                      ? BorderSide(color: l.rule)
+                      : BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(999),
+                  borderSide: BorderSide(color: l.navy, width: 1.5),
+                ),
               ),
             ),
           ),
 
-          const VerifyBanner(margin: EdgeInsets.only(top: 12)),
+          const VerifyBanner(margin: EdgeInsets.only(top: 14)),
         ],
       ),
     );
@@ -563,27 +562,22 @@ class _HomePageState extends State<HomePage> {
       // Raipur and Rameswaram at once.
       PlaceSuggestionList(
         query: query,
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
         otherResults: results.isNotEmpty || famous,
       ),
 
       if (results.isNotEmpty) ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
-          child: Text(
+          padding: const EdgeInsets.fromLTRB(20, 24, 20, 0),
+          child: CapsLabel(
             results.length == 1
                 ? "1 Batasari guide"
                 : "${results.length} Batasari guides",
-            style: const TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: _muted,
-            ),
           ),
         ),
 
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           child: Column(
             children: [
               for (final d in results)
@@ -599,7 +593,7 @@ class _HomePageState extends State<HomePage> {
       // The place's famous sights - "Goa", "Ooty", "Rajasthan".
       Padding(
         key: const ValueKey("famous-search"),
-        padding: const EdgeInsets.fromLTRB(16, 18, 16, 0),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
         child: FamousSearchResults(
           query: query,
           submitted: _submitted,
@@ -669,60 +663,42 @@ class _HomePageState extends State<HomePage> {
       return const SizedBox.shrink();
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  title,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                    color: _ink,
-                  ),
-                ),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LookSection(
+          title: title,
+          hint: about,
+          action: "See all",
+          onAction: () => _openAndRefresh(const OpenTripsScreen()),
+        ),
 
-              TextButton(
-                onPressed: () => _openAndRefresh(const OpenTripsScreen()),
-                child: const Text("See all"),
-              ),
-            ],
+        const SizedBox(height: 14),
+
+        // Tall enough for the card's lines at large text (130%): the
+        // photo, the place, the day, the cost and who's organising.
+        SizedBox(
+          height: HomeTripCard.heightFor(context),
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            clipBehavior: Clip.none,
+            itemCount: trips.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 14),
+            itemBuilder: (context, index) {
+              final trip = trips[index];
+
+              return HomeTripCard(
+                trip: trip,
+                onTap: () =>
+                    _openAndRefresh(CompanionTripDetailScreen(tripId: trip.id)),
+              );
+            },
           ),
+        ),
 
-          Text(about, style: const TextStyle(fontSize: 12.5, color: _muted)),
-
-          const SizedBox(height: 12),
-
-          // Tall enough for the card's lines at large text: 128 overflowed
-          // by 14px, and the date (with Trending) and "3 more can join"
-          // now have a line each (9 Oct 2026).
-          SizedBox(
-            height: 172,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: trips.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                final trip = trips[index];
-
-                return HomeTripCard(
-                  trip: trip,
-                  onTap: () => _openAndRefresh(
-                    CompanionTripDetailScreen(tripId: trip.id),
-                  ),
-                );
-              },
-            ),
-          ),
-
-          const SizedBox(height: 22),
-        ],
-      ),
+        const SizedBox(height: 8),
+      ],
     );
   }
 
@@ -769,94 +745,41 @@ class _HomePageState extends State<HomePage> {
       return "${d.day} ${months[d.month - 1]}";
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            "Your squads",
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: _ink,
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const LookSection(title: "Your squads"),
+
+        const SizedBox(height: 14),
+
+        SizedBox(
+          height: 132,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: mySquads.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 14),
+            itemBuilder: (context, index) {
+              final squad = mySquads[index];
+              final label = when(squad);
+              final place = squad.destination ?? squad.name;
+
+              return _SquadCard(
+                squad: squad,
+                place: place,
+                label: label,
+                onTap: () async {
+                  await SquadChatScreen.open(context, squad);
+
+                  if (mounted) _load();
+                },
+              );
+            },
           ),
+        ),
 
-          const SizedBox(height: 10),
-
-          SizedBox(
-            height: 78,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: mySquads.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 10),
-              itemBuilder: (context, index) {
-                final squad = mySquads[index];
-                final label = when(squad);
-
-                return InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () async {
-                    await SquadChatScreen.open(context, squad);
-
-                    if (mounted) _load();
-                  },
-                  child: Container(
-                    width: 200,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: AppTheme.primary,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Row(
-                      children: [
-                        const CircleAvatar(
-                          radius: 18,
-                          backgroundColor: Colors.white24,
-                          child: Icon(
-                            Icons.groups,
-                            color: Colors.white,
-                            size: 20,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                squad.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                label ?? (squad.destination ?? "Open chat"),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white70,
-                                  fontSize: 12,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+        const SizedBox(height: 8),
+      ],
     );
   }
 
@@ -868,90 +791,80 @@ class _HomePageState extends State<HomePage> {
   /// and "what will this trip cost?" is the question people come with
   /// before they go anywhere.
   Widget _planTripCard() {
+    // Saffron, as in the look's sample: a warm card that isn't a place.
+    const saffron = Color(0xFFC86A1E);
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-      child: Container(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [AppTheme.primary, AppTheme.primarySoft],
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.primary.withValues(alpha: 0.22),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: () => _openAndRefresh(const PlanTripScreen()),
-            borderRadius: BorderRadius.circular(20),
-            child: Stack(
+      padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
+      child: Material(
+        color: saffron,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _openAndRefresh(const PlanTripScreen()),
+          child: Padding(
+            padding: const EdgeInsets.all(20),
+            child: Row(
               children: [
-                Positioned(
-                  right: -18,
-                  top: -14,
-                  child: Icon(
-                    Icons.travel_explore,
-                    size: 120,
-                    color: Colors.white.withValues(alpha: 0.07),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.14),
-                              shape: BoxShape.circle,
+                      Text(
+                        "What will it cost?",
+                        style: LookText.heading(
+                          25,
+                          color: Colors.white,
+                        ).copyWith(fontStyle: FontStyle.italic),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        "Plan a trip: travel, stay and food, per person - "
+                        "in seconds.",
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.45,
+                          color: Colors.white.withValues(alpha: 0.93),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      Container(
+                        height: 38,
+                        padding: const EdgeInsets.symmetric(horizontal: 15),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: const Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              "Plan a trip",
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF0E1726),
+                              ),
                             ),
-                            child: const Icon(
-                              Icons.calculate_outlined,
-                              color: Colors.white,
+                            SizedBox(width: 6),
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 17,
+                              color: Color(0xFF0E1726),
                             ),
-                          ),
-                          const SizedBox(width: 13),
-                          const Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  "Plan a trip",
-                                  style: TextStyle(
-                                    fontSize: 17,
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                                SizedBox(height: 3),
-                                Text(
-                                  "What will it cost? Travel, stay and food - "
-                                  "per person, in seconds.",
-                                  style: TextStyle(
-                                    fontSize: 12.5,
-                                    height: 1.35,
-                                    color: Colors.white70,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const Icon(Icons.chevron_right, color: Colors.white),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
+                ),
+                const SizedBox(width: 14),
+                const PlaceImage(
+                  place: "Ananthagiri Hills",
+                  width: 100,
+                  height: 124,
+                  radius: 18,
+                  credit: false,
                 ),
               ],
             ),
@@ -970,40 +883,40 @@ class _HomePageState extends State<HomePage> {
       shortcuts: [
         (
           label: "Safety",
-          icon: Icons.shield_outlined,
-          tint: const Color(0xFFFEE2E2),
-          fg: const Color(0xFFDC2626),
+          icon: Icons.verified_user_rounded,
+          tint: const Color(0xFF1F7A55),
+          fg: Colors.white,
           onTap: () => _openAndRefresh(const SafetyScreen()),
         ),
         (
           label: "Nearby",
-          icon: Icons.near_me_outlined,
-          tint: const Color(0xFFECFDF5),
-          fg: const Color(0xFF059669),
+          icon: Icons.near_me_rounded,
+          tint: const Color(0xFFC4552F),
+          fg: Colors.white,
           onTap: _openNearby,
         ),
         // Opens Travel Humour, which now has a "+" for creating a real
         // post as well as the curated feed.
         (
           label: "Post",
-          icon: Icons.auto_awesome_outlined,
-          tint: const Color(0xFFFDF2F8),
-          fg: const Color(0xFFBE185D),
+          icon: Icons.auto_awesome_rounded,
+          tint: const Color(0xFFD99327),
+          fg: Colors.white,
           onTap: () => _openAndRefresh(const MemeFeedScreen()),
         ),
         (
           label: "My trips",
-          icon: Icons.luggage_outlined,
-          tint: const Color(0xFFFEF3C7),
-          fg: const Color(0xFFB45309),
+          icon: Icons.luggage_rounded,
+          tint: const Color(0xFFB03A6A),
+          fg: Colors.white,
           onTap: () => _openAndRefresh(const MyTripsScreen()),
         ),
         // Rides, clubs and rentals in one place - see bikers_screen.dart.
         (
           label: "Bikers",
-          icon: Icons.two_wheeler_outlined,
-          tint: const Color(0xFFEEF2FF),
-          fg: const Color(0xFF4F46E5),
+          icon: Icons.two_wheeler_rounded,
+          tint: const Color(0xFF1D3F86),
+          fg: Colors.white,
           onTap: () => _openAndRefresh(const BikersScreen()),
         ),
       ],
@@ -1024,7 +937,7 @@ class _HomePageState extends State<HomePage> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 22, 16, 0),
+      padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
       child: SizedBox(
         height: 268,
         child: PageView.builder(
@@ -1039,12 +952,11 @@ class _HomePageState extends State<HomePage> {
   Widget _meme(TravelMeme meme) {
     return InkWell(
       onTap: () => _openAndRefresh(const MemeFeedScreen()),
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(24),
       child: Container(
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.grey.shade200),
+          color: context.look.surface,
+          borderRadius: BorderRadius.circular(24),
         ),
         clipBehavior: Clip.antiAlias,
         child: Stack(
@@ -1059,24 +971,20 @@ class _HomePageState extends State<HomePage> {
             ),
 
             Positioned(
-              top: 11,
-              left: 11,
+              top: 12,
+              left: 12,
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
+                  horizontal: 11,
+                  vertical: 5,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.black.withValues(alpha: 0.62),
-                  borderRadius: BorderRadius.circular(20),
+                  color: Colors.black.withValues(alpha: 0.55),
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
-                  meme.category,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  meme.category.toUpperCase(),
+                  style: LookText.caps(color: Colors.white, size: 10.5),
                 ),
               ),
             ),
@@ -1099,11 +1007,10 @@ class _HomePageState extends State<HomePage> {
                 ),
                 child: Text(
                   meme.caption,
-                  style: const TextStyle(
+                  style: LookText.heading(
+                    18,
                     color: Colors.white,
-                    fontSize: 14.5,
-                    height: 1.42,
-                    fontWeight: FontWeight.w700,
+                    height: 1.25,
                   ),
                 ),
               ),
@@ -1133,45 +1040,30 @@ class _HomePageState extends State<HomePage> {
     final popular = [...destinations]
       ..sort((a, b) => (a.tripKm ?? 9999).compareTo(b.tripKm ?? 9999));
 
+    final l = context.look;
+
     return Padding(
-      padding: const EdgeInsets.only(top: 22),
+      padding: const EdgeInsets.only(top: 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  "Batasari trip guides",
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: _ink,
-                  ),
-                ),
-                SizedBox(height: 3),
-                // Gulbarga is in Karnataka, so not "Telangana & Andhra
-                // Pradesh" alone.
-                Text(
-                  "Day-by-day guides: Telangana, Andhra Pradesh and nearby.",
-                  style: TextStyle(fontSize: 11.5, color: _muted),
-                ),
-              ],
-            ),
+          // Gulbarga is in Karnataka, so not "Telangana & Andhra Pradesh"
+          // alone.
+          const LookSection(
+            title: "Batasari trip guides",
+            hint: "Day-by-day guides: Telangana, Andhra Pradesh and nearby.",
           ),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
           SizedBox(
             height: 232,
             child: ListView.separated(
               controller: _popularScrollController,
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               itemCount: popular.length,
-              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              separatorBuilder: (_, _) => const SizedBox(width: 14),
               itemBuilder: (context, index) {
                 final d = popular[index];
 
@@ -1185,7 +1077,7 @@ class _HomePageState extends State<HomePage> {
           ),
 
           if (popular.length > 1) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
 
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
@@ -1198,7 +1090,7 @@ class _HomePageState extends State<HomePage> {
                   width: active ? 18 : 6,
                   height: 6,
                   decoration: BoxDecoration(
-                    color: active ? _primary : _primary.withValues(alpha: 0.2),
+                    color: active ? l.navy : l.navy.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(3),
                   ),
                 );
@@ -1211,10 +1103,18 @@ class _HomePageState extends State<HomePage> {
   }
 }
 
-/// One trip in Home's This weekend / Upcoming trips rows: who, where, when,
-/// how many more can join, and the rough cost each.
+/// One trip in Home's This weekend / Upcoming trips rows: a photo of the
+/// place over its deep colour, the place, when, the rough cost each, who
+/// is organising and how many more can join.
 class HomeTripCard extends StatelessWidget {
   const HomeTripCard({super.key, required this.trip, required this.onTap});
+
+  /// The row's height: the photo, and the lines under it at the
+  /// phone's text size (272 at 100%, 294 at 130%).
+  static double heightFor(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+    return 200 + 72 * scale;
+  }
 
   final CompanionTrip trip;
   final VoidCallback onTap;
@@ -1229,118 +1129,223 @@ class HomeTripCard extends StatelessWidget {
         ? trip.creatorAvatarUrl
         : null;
 
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        width: 210,
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade200),
+    final colour = placeColour(PlaceImage.guideFor(where)?.name ?? where);
+    final name = trip.creatorName ?? "A traveller";
+
+    return SizedBox(
+      width: 262,
+      child: Material(
+        color: colour,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        elevation: 0,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              PlaceImage(place: where, height: 132),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 13, 16, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        where,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: LookText.heading(21, color: Colors.white),
+                      ),
+
+                      const SizedBox(height: 4),
+
+                      // "Sat 10 Oct", not "10/10": beside a count it read as
+                      // "10 out of 10" (Lokesh, 9 Oct 2026). Trending goes
+                      // here, so it never cuts the place's name short.
+                      Row(
+                        children: [
+                          Text(
+                            _shortDay(trip.tripDate),
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              color: Colors.white.withValues(alpha: 0.88),
+                            ),
+                          ),
+                          Flexible(
+                            child: TrendingTag(
+                              place: trip.trendPlace,
+                              padding: const EdgeInsets.only(left: 6),
+                            ),
+                          ),
+                        ],
+                      ),
+
+                      if (trip.costPerPerson > 0) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          "About ₹${trip.costPerPerson.round()} each",
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+
+                      const Spacer(),
+
+                      Row(
+                        children: [
+                          // UserAvatar renders the signed-in user
+                          // specifically, so it cannot show somebody else -
+                          // this matches how CompanionTripCard draws a
+                          // poster's avatar.
+                          CircleAvatar(
+                            radius: 13,
+                            backgroundColor: Colors.white.withValues(
+                              alpha: 0.25,
+                            ),
+                            backgroundImage: photo == null
+                                ? null
+                                : NetworkImage(photo),
+                            child: photo == null
+                                ? Text(
+                                    name.characters.first.toUpperCase(),
+                                    style: LookText.heading(
+                                      13,
+                                      color: Colors.white,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                          const SizedBox(width: 7),
+                          Flexible(
+                            child: Text(
+                              name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                          if (trip.creatorVerified) ...[
+                            const SizedBox(width: 3),
+                            const Icon(
+                              Icons.verified,
+                              size: 15,
+                              color: Colors.white,
+                            ),
+                          ],
+                          const SizedBox(width: 8),
+                          const Spacer(),
+                          GlassPill(
+                            trip.canJoin > 0
+                                ? "${trip.canJoin} more can join"
+                                : "Full",
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                // UserAvatar renders the signed-in user specifically,
-                // so it cannot show somebody else - this matches how
-                // CompanionTripCard draws a poster's avatar.
-                CircleAvatar(
-                  radius: 15,
-                  backgroundColor: AppTheme.primaryWash,
-                  backgroundImage: photo == null ? null : NetworkImage(photo),
-                  child: photo == null
-                      ? const Icon(
-                          Icons.person,
-                          color: AppTheme.primary,
-                          size: 16,
-                        )
-                      : null,
+      ),
+    );
+  }
+}
+
+/// A squad you're in, on Home: its place's photo over the place's deep
+/// colour, when it leaves, and its name.
+class _SquadCard extends StatelessWidget {
+  const _SquadCard({
+    required this.squad,
+    required this.place,
+    required this.label,
+    required this.onTap,
+  });
+
+  final Squad squad;
+  final String place;
+  final String? label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colour = placeColour(PlaceImage.guideFor(place)?.name ?? place);
+
+    return SizedBox(
+      width: 320,
+      child: Material(
+        color: colour,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(
+            children: [
+              // The photo fades into the colour from the left.
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: 190,
+                child: ShaderMask(
+                  shaderCallback: (rect) => const LinearGradient(
+                    colors: [Colors.transparent, Colors.black],
+                    stops: [0, 0.5],
+                  ).createShader(rect),
+                  blendMode: BlendMode.dstIn,
+                  child: PlaceImage(place: place, credit: false),
                 ),
-
-                const SizedBox(width: 8),
-
-                Expanded(
-                  child: Text(
-                    trip.creatorName ?? "A traveller",
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: _ink,
-                    ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(18),
+                child: SizedBox(
+                  width: 200,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      GlassPill(label ?? "Open chat"),
+                      const SizedBox(height: 9),
+                      Text(
+                        squad.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: LookText.heading(
+                          21,
+                          color: Colors.white,
+                          height: 1.12,
+                        ),
+                      ),
+                      if ((squad.destination ?? "").trim().isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          squad.destination!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            color: Colors.white.withValues(alpha: 0.88),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
-
-                if (trip.creatorVerified)
-                  const Icon(Icons.verified, size: 15, color: _primary),
-              ],
-            ),
-
-            const SizedBox(height: 10),
-
-            Text(
-              where,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: _ink,
               ),
-            ),
-
-            const SizedBox(height: 3),
-
-            // "Sat 10 Oct", not "10/10": beside a count it read as "10 out
-            // of 10" (Lokesh, 9 Oct 2026). Trending goes here, so it never
-            // cuts the place's name short.
-            Row(
-              children: [
-                Text(
-                  _shortDay(trip.tripDate),
-                  maxLines: 1,
-                  style: const TextStyle(fontSize: 11.5, color: _muted),
-                ),
-                Flexible(
-                  child: TrendingTag(
-                    place: trip.trendPlace,
-                    padding: const EdgeInsets.only(left: 6),
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 2),
-
-            Text(
-              trip.canJoin > 0 ? "${trip.canJoin} more can join" : "Full",
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: trip.canJoin > 0 ? AppTheme.success : _muted,
-              ),
-            ),
-
-            const Spacer(),
-
-            if (trip.costPerPerson > 0)
-              Text(
-                "About ₹${trip.costPerPerson.round()} each",
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
-                  color: _primary,
-                ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -1376,45 +1381,50 @@ class HomeShortcuts extends StatelessWidget {
 
   Widget _tiles() {
     return Padding(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 26, 20, 0),
       child: Row(
         children: [
           for (var i = 0; i < shortcuts.length; i++) ...[
-            if (i > 0) const SizedBox(width: 10),
-            Expanded(child: _tile(shortcuts[i])),
+            if (i > 0) const SizedBox(width: 14),
+            Expanded(
+              child: Builder(
+                builder: (context) => _tile(context, shortcuts[i]),
+              ),
+            ),
           ],
         ],
       ),
     );
   }
 
-  Widget _tile(HomeShortcut s) {
+  Widget _tile(BuildContext context, HomeShortcut s) {
+    final l = context.look;
+
     return InkWell(
       onTap: s.onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(24),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
+        padding: const EdgeInsets.fromLTRB(8, 16, 8, 14),
+        decoration: l.card(),
         child: Column(
           children: [
             Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(color: s.tint, shape: BoxShape.circle),
-              child: Icon(s.icon, size: 20, color: s.fg),
+              width: 52,
+              height: 52,
+              decoration: BoxDecoration(
+                color: s.tint,
+                borderRadius: BorderRadius.circular(18),
+              ),
+              child: Icon(s.icon, size: 25, color: s.fg),
             ),
-            const SizedBox(height: 7),
+            const SizedBox(height: 9),
             Text(
               s.label,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 10.5,
-                fontWeight: FontWeight.w700,
-                color: _ink,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: l.ink,
               ),
             ),
           ],
@@ -1423,63 +1433,62 @@ class HomeShortcuts extends StatelessWidget {
     );
   }
 
+  /// A phone: five coloured squares on the page, a label under each.
   Widget _panel() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        child: Row(
-          children: [
-            for (final s in shortcuts)
-              Expanded(
-                child: InkWell(
-                  onTap: s.onTap,
-                  borderRadius: BorderRadius.circular(14),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 46,
-                          height: 46,
-                          decoration: BoxDecoration(
-                            color: s.tint,
-                            shape: BoxShape.circle,
+    return Builder(
+      builder: (context) {
+        final l = context.look;
+
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(12, 26, 12, 0),
+          child: Row(
+            children: [
+              for (final s in shortcuts)
+                Expanded(
+                  child: InkWell(
+                    onTap: s.onTap,
+                    borderRadius: BorderRadius.circular(18),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              color: s.tint,
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Icon(s.icon, size: 26, color: s.fg),
                           ),
-                          child: Icon(s.icon, size: 23, color: s.fg),
-                        ),
-                        const SizedBox(height: 8),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 2),
-                          // One line always: shrinks a little at large
-                          // text instead of breaking.
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text(
-                              s.label,
-                              maxLines: 1,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: _ink,
+                          const SizedBox(height: 8),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            // One line always: shrinks a little at large
+                            // text instead of breaking.
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                s.label,
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: l.ink,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

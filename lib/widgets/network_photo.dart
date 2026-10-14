@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/look.dart';
+
 /// An image that always has a loading state and a fallback.
 ///
 /// Handles both remote URLs and bundled assets. That second case is
@@ -25,6 +27,10 @@ class NetworkPhoto extends StatelessWidget {
   /// Shown while loading and when the image fails.
   final IconData fallbackIcon;
 
+  /// The colour behind that; the look's raised grey when not set. A
+  /// place's photo waits on the place's own colour.
+  final Color? placeholderColor;
+
   const NetworkPhoto({
     super.key,
     required this.url,
@@ -33,6 +39,7 @@ class NetworkPhoto extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.radius = 15,
     this.fallbackIcon = Icons.image_outlined,
+    this.placeholderColor,
   });
 
   /// A bundled asset rather than something to fetch. Anything that is
@@ -53,14 +60,15 @@ class NetworkPhoto extends StatelessWidget {
         height: height,
         width: width,
         child: image == null || image.trim().isEmpty
-            ? _placeholder()
+            ? _placeholder(context)
             : _isAsset(image)
             ? Image.asset(
                 image,
                 height: height,
                 width: width,
                 fit: fit,
-                errorBuilder: (context, error, stackTrace) => _placeholder(),
+                errorBuilder: (context, error, stackTrace) =>
+                    _placeholder(context),
               )
             : Image.network(
                 image,
@@ -75,6 +83,7 @@ class NetworkPhoto extends StatelessWidget {
                   if (progress == null) return child;
 
                   return _placeholder(
+                    context,
                     child: Center(
                       child: SizedBox(
                         height: 22,
@@ -90,24 +99,30 @@ class NetworkPhoto extends StatelessWidget {
                     ),
                   );
                 },
-                errorBuilder: (context, error, stackTrace) => _placeholder(),
+                errorBuilder: (context, error, stackTrace) =>
+                    _placeholder(context),
               ),
       ),
     );
   }
 
-  Widget _placeholder({Widget? child}) {
+  Widget _placeholder(BuildContext context, {Widget? child}) {
+    final l = context.look;
+    final on = placeholderColor;
+
     return Container(
       height: height,
       width: width,
-      color: Colors.blueGrey.shade50,
+      color: on ?? l.raised,
       child:
           child ??
           Center(
             child: Icon(
               fallbackIcon,
               size: 40,
-              color: Colors.blueGrey.shade200,
+              color: on == null
+                  ? l.faint
+                  : Colors.white.withValues(alpha: 0.35),
             ),
           ),
     );

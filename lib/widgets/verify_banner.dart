@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/verified_gate.dart';
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 import 'get_verified_sheet.dart';
 
 /// The reminder on Home and Connect for people without the Verified
@@ -73,24 +73,25 @@ class _VerifyBannerState extends State<VerifyBanner> {
         }
 
         final waiting = status.step == VerifiedStep.waiting;
+        final l = context.look;
 
         return Padding(
           padding: widget.margin,
           child: Container(
-            padding: const EdgeInsets.fromLTRB(14, 10, 4, 10),
+            padding: const EdgeInsets.fromLTRB(16, 12, 6, 12),
             decoration: BoxDecoration(
-              color: AppTheme.primaryWash,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: const Color(0xFFBFDBFE)),
+              color: l.wash,
+              borderRadius: BorderRadius.circular(20),
+              border: l.isDark ? Border.all(color: l.rule) : null,
             ),
             child: Row(
               children: [
                 Icon(
-                  waiting ? Icons.hourglass_top : Icons.verified_outlined,
-                  size: 20,
-                  color: AppTheme.primary,
+                  waiting ? Icons.hourglass_top_rounded : Icons.verified,
+                  size: 22,
+                  color: l.navy,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Text(
                     waiting
@@ -98,25 +99,33 @@ class _VerifyBannerState extends State<VerifyBanner> {
                               "soon."
                         : "Get the Verified tick to join trips and meet "
                               "travellers",
-                    style: const TextStyle(
-                      fontSize: 13,
-                      height: 1.35,
-                      fontWeight: FontWeight.w600,
-                      color: AppTheme.ink,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      height: 1.4,
+                      fontWeight: FontWeight.w500,
+                      color: l.ink,
                     ),
                   ),
                 ),
                 if (!waiting)
                   TextButton(
                     onPressed: () => GetVerifiedSheet.show(context, status),
-                    child: const Text("Get verified"),
+                    style: TextButton.styleFrom(foregroundColor: l.ink),
+                    child: Text(
+                      "Get verified",
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        decoration: TextDecoration.underline,
+                        decorationColor: l.ink,
+                      ),
+                    ),
                   ),
                 IconButton(
                   tooltip: "Hide for today",
                   visualDensity: VisualDensity.compact,
                   onPressed: _hideForToday,
-                  icon: const Icon(Icons.close, size: 18),
-                  color: AppTheme.muted,
+                  icon: const Icon(Icons.close_rounded, size: 18),
+                  color: l.soft,
                 ),
               ],
             ),

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/auth_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 
 /// The signed-in user's avatar, used everywhere their face should
 /// appear (home header, home app bar, profile, edit profile).
@@ -40,8 +40,11 @@ class UserAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bg = backgroundColor ?? const Color(0xFFEFF6FF);
-    final fg = foregroundColor ?? AppTheme.primary;
+    // Navy with a white initial, as in the look; a light circle with a
+    // dark initial in dark.
+    final l = context.look;
+    final bg = backgroundColor ?? l.navy;
+    final fg = foregroundColor ?? l.onNavy;
 
     final avatar = ValueListenableBuilder<String?>(
       valueListenable: AuthService.avatarUrl,
@@ -58,11 +61,7 @@ class UserAvatar extends StatelessWidget {
           onForegroundImageError: hasPhoto ? (_, _) {} : null,
           child: Text(
             AuthService.initials,
-            style: TextStyle(
-              fontSize: radius * 0.7,
-              fontWeight: FontWeight.w800,
-              color: fg,
-            ),
+            style: LookText.heading(radius * 0.86, color: fg, height: 1),
           ),
         );
       },
@@ -85,14 +84,14 @@ class UserAvatar extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(6),
               decoration: BoxDecoration(
-                color: AppTheme.primary,
+                color: l.accent,
                 shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 2),
+                border: Border.all(color: l.surface, width: 2),
               ),
               child: Icon(
                 Icons.photo_camera,
                 size: radius * 0.42,
-                color: Colors.white,
+                color: l.onAccent,
               ),
             ),
           ),

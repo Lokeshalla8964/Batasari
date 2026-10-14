@@ -121,9 +121,9 @@ void main() {
         child: MaterialApp(
           home: Scaffold(
             body: Center(
-              // Home's row is 172 tall.
+              // Home's row: as tall as HomeTripCard.heightFor at 130%.
               child: SizedBox(
-                height: 172,
+                height: 294,
                 child: HomeTripCard(trip: costly, onTap: () {}),
               ),
             ),
