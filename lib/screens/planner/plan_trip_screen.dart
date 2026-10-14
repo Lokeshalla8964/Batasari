@@ -911,24 +911,34 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     _loadSaved();
   }
 
-  Future<void> _savePlan() async {
-    final ok = await SavedPlans.save(
-      SavedPlan(
-        from: _routeFrom,
-        to: _routeTo,
-        plan: _plan.text.trim(),
-        start: _dates.start,
-        end: _dates.end,
-        travellers: _travellers,
-        way: _way?.name,
-        stay: _stay,
-        food: _food,
-        local: _local,
-        skippedPlaces: _skipped.toList(),
-        perPerson: _perPerson.round(),
-        savedAt: DateTime.now(),
-      ),
-    );
+  SavedPlan _currentPlan() => SavedPlan(
+    from: _routeFrom,
+    to: _routeTo,
+    plan: _plan.text.trim(),
+    start: _dates.start,
+    end: _dates.end,
+    travellers: _travellers,
+    way: _way?.name,
+    stay: _stay,
+    food: _food,
+    local: _local,
+    skippedPlaces: _skipped.toList(),
+    perPerson: _perPerson.round(),
+    savedAt: DateTime.now(),
+  );
+
+  /// Save plan is a toggle (Lokesh's list, item 9): the first tap saves,
+  /// tapping "Saved" again unsaves - with Undo, in case it was a slip.
+  Future<void> _toggleSave() async {
+    if (_savedNow) {
+      await _unsavePlan();
+    } else {
+      await _savePlan();
+    }
+  }
+
+  Future<void> _savePlan({bool quiet = false}) async {
+    final ok = await SavedPlans.save(_currentPlan());
 
     if (!mounted) return;
 
@@ -939,7 +949,30 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
     setState(() => _savedNow = true);
     _loadSaved();
-    _snack("Saved. It's at the top of Plan a trip whenever you come back.");
+    if (!quiet) {
+      _snack("Saved. It's at the top of Plan a trip whenever you come back.");
+    }
+  }
+
+  Future<void> _unsavePlan() async {
+    await SavedPlans.remove(_currentPlan().id);
+
+    if (!mounted) return;
+
+    setState(() => _savedNow = false);
+    _loadSaved();
+
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text("Removed from saved plans."),
+          action: SnackBarAction(
+            label: "Undo",
+            onPressed: () => _savePlan(quiet: true),
+          ),
+        ),
+      );
   }
 
   // Trip details --------------------------------------------------------
@@ -1818,7 +1851,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                 child: SizedBox(
                   height: 48,
                   child: OutlinedButton.icon(
-                    onPressed: _savePlan,
+                    onPressed: _toggleSave,
                     icon: Icon(
                       _savedNow ? Icons.bookmark : Icons.bookmark_add_outlined,
                       size: 18,
