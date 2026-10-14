@@ -1167,3 +1167,27 @@ $$;
 
 revoke all on function public.connect_locals(text, integer) from public, anon;
 grant execute on function public.connect_locals(text, integer) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- Item 19. More things to do on a day out
+-- ---------------------------------------------------------------------
+-- Lokesh, 2026-10-14: Plan a day out gets more activities - hangout
+-- spots, parks and lakes, the gym, a morning ride or trek, go-karting,
+-- an amusement or water park, bowling or gaming, local sightseeing, a
+-- temple visit, a museum, a photo walk. The app shows them in groups
+-- (Fun, Food, Chill, Active, Explore). The 8 old ones stay, so every
+-- plan already posted is still allowed. Must match
+-- CompanionTrip.activities in the app.
+alter table public.companion_trips
+  drop constraint if exists companion_trips_activity_check;
+
+alter table public.companion_trips
+  add constraint companion_trips_activity_check
+  check (activity is null or activity = any (array[
+    'Roam the city', 'Shopping', 'Movie', 'Food walk', 'Cafe hopping',
+    'Sports', 'Event or concert',
+    'Hangout spot', 'Park or lake', 'Gym', 'Morning ride or trek',
+    'Go-karting', 'Amusement or water park', 'Bowling or gaming',
+    'Local sightseeing', 'Temple visit', 'Museum', 'Photo walk',
+    'Something else'
+  ]));
