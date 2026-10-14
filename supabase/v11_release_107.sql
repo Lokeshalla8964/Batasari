@@ -880,3 +880,204 @@ as $$
     ), '[]'::json)
   );
 $$;
+
+-- ---------------------------------------------------------------------
+-- Item 5B. Fun notifications, once a week
+-- ---------------------------------------------------------------------
+-- Lokesh, 2026-10-14: playful lines in the style of food-app nudges,
+-- but ORIGINAL (never copied). At most one a week per person, to every
+-- user who hasn't turned Fun reminders off in the app; English for
+-- everyone plus Telugu-English or Hindi-English lines for people who
+-- speak those (profiles.languages); a different line per person, never
+-- the same line twice; built on real live trips (how many leave this
+-- weekend, where people are heading). Only between 10 am and 8 pm India
+-- time. The app asks with my_nudge() and shows the result.
+--
+-- Lines are data: edit, add or switch them off (active = false) here or
+-- in the SQL Editor without an app update. Placeholders: {n} = open
+-- trips leaving this coming weekend, {place} = where most upcoming trips
+-- are going. A line that needs them is used only when they're real.
+
+create table if not exists public.nudge_lines (
+  id integer primary key,
+  lang text not null check (lang in ('en', 'te', 'hi')),
+  needs text not null default 'none' check (needs in ('none', 'trips', 'place')),
+  title text not null check (char_length(title) <= 60),
+  body text not null check (char_length(body) <= 140),
+  active boolean not null default true
+);
+
+comment on table public.nudge_lines is
+  'Fun weekly notifications (1.0.7 item 5). Original lines only. '
+  '{n} = trips leaving this weekend, {place} = where most trips are going.';
+
+create table if not exists public.nudge_sent (
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  line_id integer not null references public.nudge_lines(id) on delete cascade,
+  sent_at timestamptz not null default now(),
+  primary key (user_id, line_id)
+);
+
+create index if not exists nudge_sent_recent on public.nudge_sent (user_id, sent_at desc);
+
+alter table public.nudge_lines enable row level security;
+alter table public.nudge_sent enable row level security;
+-- No policies: only my_nudge() (security definer) reads and writes them.
+
+insert into public.nudge_lines (id, lang, needs, title, body) values
+  -- English
+  (1,  'en', 'none',  'Your bag called', 'It says it has been in the cupboard too long. Find a weekend trip on Batasari.'),
+  (2,  'en', 'none',  'Monday''s problem, Saturday''s fix', 'A short trip fixes most things. See who is heading out this weekend.'),
+  (3,  'en', 'none',  'Plot twist: you, on a hill', 'Weekend trips leave every Friday. Yours could be one of them.'),
+  (4,  'en', 'none',  'Swap the sofa for a sunrise', 'People near you are planning short trips. Take a look.'),
+  (5,  'en', 'none',  'Less scrolling, more strolling', 'Find people going your way and go somewhere new.'),
+  (6,  'en', 'none',  'Your camera roll needs a mountain', 'Or a waterfall. Or a fort. Weekend trips are waiting.'),
+  (7,  'en', 'none',  'Chai tastes better at a view point', 'Plan a day out or a weekend away with people near you.'),
+  (8,  'en', 'none',  'Weekend plans: loading...', 'Pick a place, see who is going, and ask to join.'),
+  (9,  'en', 'none',  'The road is calling', 'Short trips, new people, shared costs. Open Batasari.'),
+  (10, 'en', 'none',  'No passport needed', 'India has enough hills, beaches and temples for a lot of weekends.'),
+  (11, 'en', 'none',  'Fun fact: weekends are 2 days long', 'That is enough for a trip. See what is leaving near you.'),
+  (12, 'en', 'none',  'A plan, but no people?', 'Post your trip and let travellers going your way join you.'),
+  (13, 'en', 'none',  'Split the bill, not the fun', 'Travel with others and share the cost per person.'),
+  (14, 'en', 'none',  'Your city, but an adventure', 'Plan a day out: a food walk, a fort, a cafe hop.'),
+  (15, 'en', 'trips', '{n} trips leave this weekend', 'One of them might have your name on it. Take a look.'),
+  (16, 'en', 'trips', 'This weekend: {n} trips, 1 of you', 'See who is going and ask to join.'),
+  (17, 'en', 'trips', '{n} groups are packing bags', 'Their trips leave this weekend. Want a seat?'),
+  (18, 'en', 'trips', 'Weekend forecast: {n} trips', 'Chance of fun: very high. See them on Batasari.'),
+  (19, 'en', 'trips', '{n} reasons not to stay home', 'That is how many trips leave this weekend.'),
+  (20, 'en', 'place', 'Everyone is talking about {place}', 'More trips are heading there than anywhere else. See who is going.'),
+  (21, 'en', 'place', '{place} is busy this month', 'Travellers are planning trips there. Join one, or post your own.'),
+  (22, 'en', 'place', '{place} is on a lot of lists', 'See who is going and ask to join their trip.'),
+  (23, 'en', 'place', '{place}, anyone?', 'People are planning trips there right now.'),
+  -- Telugu in English letters
+  (40, 'te', 'none',  'Weekend ki plan undha?', 'Lekapothe Batasari lo chudu, chala trips ready ga unnayi.'),
+  (41, 'te', 'none',  'Intlo bore kodutundha?', 'Oka chinna trip veyyi. Daggara vallu plans chestunnaru.'),
+  (42, 'te', 'none',  'Chalo, oka trip!', 'Kotha places, kotha friends, cost share. Batasari open chey.'),
+  (43, 'te', 'none',  'Sofa ki rest ivvu', 'Ee weekend oka hill ki, oka waterfall ki vellu.'),
+  (44, 'te', 'none',  'Gallery lo mountain miss ayyindi', 'Weekend trip plan chey, gallery fill chey.'),
+  (45, 'te', 'none',  'Plan cheyyadam easy', 'Place choose chey, cost chudu, travellers tho vellu.'),
+  (46, 'te', 'none',  'View point lo chai?', 'Day out plan chey. Mee city lone kotha spots unnayi.'),
+  (47, 'te', 'none',  'Group lo trip, double fun', 'Cost share, ekkuva safety, inka manchi memories.'),
+  (48, 'te', 'trips', '{n} trips ee weekend bayaluderutunnayi', 'Nuvvu kuda join avvochu. Okasari chudu.'),
+  (49, 'te', 'trips', 'Ee Saturday free na?', '{n} trips ready ga unnayi. Oka seat teesuko.'),
+  (50, 'te', 'place', 'Andaru {place} ki veltunnaru', 'Evaru veltunnaro chusi join avvu.'),
+  (51, 'te', 'place', '{place} trending lo undhi', 'Ee month akkadiki chala trips unnayi.'),
+  -- Hindi in English letters
+  (70, 'hi', 'none',  'Weekend ka plan bana?', 'Nahi bana toh Batasari pe dekho, trips taiyaar hain.'),
+  (71, 'hi', 'none',  'Ghar pe bore ho rahe ho?', 'Ek chhota sa trip karo. Aas-paas log plan kar rahe hain.'),
+  (72, 'hi', 'none',  'Chalo, kahin chalte hain!', 'Nayi jagah, naye dost, kharcha share. Batasari kholo.'),
+  (73, 'hi', 'none',  'Sofa ko chhutti do', 'Is weekend kisi pahaad ya jharne ki taraf chalo.'),
+  (74, 'hi', 'none',  'Gallery mein pahaad ki kami hai', 'Weekend trip plan karo aur photos bharo.'),
+  (75, 'hi', 'none',  'Plan banana aasaan hai', 'Jagah chuno, kharcha dekho, saathiyon ke saath jao.'),
+  (76, 'hi', 'none',  'View point pe chai?', 'Day out plan karo. Apne shehar mein bhi nayi jagahein hain.'),
+  (77, 'hi', 'none',  'Group mein trip, double mazaa', 'Kharcha share, safety zyada, yaadein behtar.'),
+  (78, 'hi', 'trips', 'Is weekend {n} trips nikal rahe hain', 'Tum bhi join kar sakte ho. Ek baar dekho.'),
+  (79, 'hi', 'trips', 'Is Saturday free ho?', '{n} trips taiyaar hain. Ek seat le lo.'),
+  (80, 'hi', 'place', 'Sab {place} ja rahe hain', 'Kaun ja raha hai dekho aur join karo.'),
+  (81, 'hi', 'place', '{place} ka craze chal raha hai', 'Is mahine wahan bahut trips ja rahe hain.')
+on conflict (id) do update
+  set lang = excluded.lang, needs = excluded.needs,
+      title = excluded.title, body = excluded.body;
+
+create or replace function public.my_nudge()
+returns json
+language plpgsql
+volatile
+security definer
+set search_path to ''
+as $$
+declare
+  me uuid := (select auth.uid());
+  local_now timestamp := now() at time zone 'Asia/Kolkata';
+  today date := (now() at time zone 'Asia/Kolkata')::date;
+  langs text;
+  joined timestamptz;
+  friday date;
+  weekend_trips integer;
+  top_place text;
+  line public.nudge_lines%rowtype;
+begin
+  if me is null then
+    return null;
+  end if;
+
+  -- Polite hours only: 10 am to 8 pm in India.
+  if extract(hour from local_now) < 10 or extract(hour from local_now) >= 20 then
+    return null;
+  end if;
+
+  -- At most one a week.
+  if exists (
+    select 1 from public.nudge_sent s
+    where s.user_id = me and s.sent_at > now() - interval '7 days'
+  ) then
+    return null;
+  end if;
+
+  select lower(coalesce(p.languages, '')), p.created_at
+    into langs, joined
+  from public.profiles p
+  where p.id = me;
+
+  -- Not in someone's first two days.
+  if joined is null or joined > now() - interval '2 days' then
+    return null;
+  end if;
+
+  -- The coming weekend: Friday to Sunday (this week's, until Sunday).
+  friday := today + ((5 - extract(isodow from today)::int + 7) % 7);
+  if extract(isodow from today)::int in (6, 7) then
+    friday := today - (extract(isodow from today)::int - 5);
+  end if;
+
+  select count(*) into weekend_trips
+  from public.companion_trips t
+  where t.trip_date between greatest(friday, today) and friday + 2
+    and t.status = 'open';
+
+  select t.destination into top_place
+  from public.companion_trips t
+  where t.trip_date between today and today + 21
+    and t.status = 'open'
+    and nullif(btrim(t.destination), '') is not null
+  group by t.destination
+  having count(*) >= 2
+  order by count(*) desc, t.destination
+  limit 1;
+
+  select l.* into line
+  from public.nudge_lines l
+  where l.active
+    and (l.lang = 'en'
+         or (l.lang = 'te' and langs like '%telugu%')
+         or (l.lang = 'hi' and langs like '%hindi%'))
+    and (l.needs = 'none'
+         or (l.needs = 'trips' and weekend_trips >= 2)
+         or (l.needs = 'place' and top_place is not null))
+    and not exists (
+      select 1 from public.nudge_sent s
+      where s.user_id = me and s.line_id = l.id
+    )
+  -- Lines built on live trips come up more often.
+  order by case when l.needs = 'none' then random() else random() * 0.6 end
+  limit 1;
+
+  if not found then
+    return null;
+  end if;
+
+  insert into public.nudge_sent (user_id, line_id) values (me, line.id);
+
+  return json_build_object(
+    'id', 'nudge-' || line.id,
+    'kind', 'nudge',
+    'title', replace(replace(line.title, '{n}', weekend_trips::text), '{place}', coalesce(top_place, '')),
+    'body', replace(replace(line.body, '{n}', weekend_trips::text), '{place}', coalesce(top_place, '')),
+    'place', case when line.needs = 'place' then top_place end,
+    'at', now()
+  );
+end;
+$$;
+
+revoke all on function public.my_nudge() from public, anon;
+grant execute on function public.my_nudge() to authenticated;
