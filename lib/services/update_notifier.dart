@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -6,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:workmanager/workmanager.dart';
 
+import 'notification_router.dart';
 import 'supabase_config.dart';
 
 const String _taskName = "batasari-updates";
@@ -46,6 +48,11 @@ void updatesCallbackDispatcher() {
 ///
 /// Each update is shown once. The first check after installing only
 /// sets the starting point, so nobody is flooded with old news.
+///
+/// Tapping one opens exactly what it's about (NotificationRouter). And
+/// at most once a week, unless Fun reminders is off in Settings, a light
+/// note about trips leaving near you (my_nudge(), supabase v11) - only
+/// between 10 am and 8 pm.
 class UpdateNotifier {
   const UpdateNotifier._();
 
@@ -71,6 +78,22 @@ class UpdateNotifier {
     priority: Priority.high,
   );
 
+  /// Its own channel, so it can also be turned off in Android's settings.
+  static const AndroidNotificationDetails _funAndroid =
+      AndroidNotificationDetails(
+        "fun_reminders",
+        "Fun reminders",
+        channelDescription:
+            "A light note, at most once a week, about trips leaving near you",
+        importance: Importance.defaultImportance,
+        priority: Priority.defaultPriority,
+      );
+
+  /// Settings > Notifications > Fun reminders. On unless turned off.
+  static const String funRemindersKey = "batasari.fun_reminders";
+
+  static const String _nudgeAskedKey = "batasari.nudge.asked";
+
   static Future<void> _init() async {
     if (_ready) return;
 
@@ -78,9 +101,35 @@ class UpdateNotifier {
       settings: const InitializationSettings(
         android: AndroidInitializationSettings("@mipmap/ic_launcher"),
       ),
+      // A tap while the app is open or in the background.
+      onDidReceiveNotificationResponse: _tapped,
     );
 
     _ready = true;
+  }
+
+  static void _tapped(NotificationResponse response) {
+    NotificationRouter.open(response.payload);
+  }
+
+  static bool _launchHandled = false;
+
+  /// When a tap on a notification started the app: opens what it was
+  /// about, once. HomeScreen calls this when it's ready.
+  static Future<void> openLaunchTap() async {
+    if (_launchHandled) return;
+    _launchHandled = true;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+    try {
+      await _init();
+      final launch = await _plugin.getNotificationAppLaunchDetails();
+      if (launch?.didNotificationLaunchApp == true) {
+        await NotificationRouter.open(launch!.notificationResponse?.payload);
+      }
+    } catch (e) {
+      debugPrint("UpdateNotifier.openLaunchTap: $e");
+    }
   }
 
   /// Call once the person is signed in (HomeScreen does). Asks for
@@ -223,6 +272,7 @@ class UpdateNotifier {
             "Only verified travellers can join trips, post trips and chat. "
             "It takes a minute.",
         notificationDetails: const NotificationDetails(android: _android),
+        payload: jsonEncode({"kind": "verify_reminder"}),
       );
     } catch (e) {
       debugPrint("UpdateNotifier.remindToVerify: $e");
@@ -274,6 +324,7 @@ class UpdateNotifier {
             title: e["title"]?.toString() ?? "Batasari",
             body: e["body"]?.toString(),
             notificationDetails: const NotificationDetails(android: _android),
+            payload: NotificationRouter.payloadFor(e),
           );
 
           seen.add(id);
@@ -287,10 +338,40 @@ class UpdateNotifier {
           ? seen.sublist(seen.length - 200)
           : seen;
       await prefs.setStringList(_seenKey, trimmed);
+
+      if (since != null) await _maybeNudge(client, prefs);
     } catch (e) {
       debugPrint("UpdateNotifier.checkNow: $e");
     } finally {
       _checking = false;
     }
+  }
+
+  /// The weekly fun note. The server decides whether one is due (once a
+  /// week, 10 am - 8 pm, a line this person hasn't had); the app only
+  /// asks every few hours, and not at all with Fun reminders off.
+  static Future<void> _maybeNudge(
+    SupabaseClient client,
+    SharedPreferences prefs,
+  ) async {
+    if (prefs.getBool(funRemindersKey) == false) return;
+
+    final asked = DateTime.tryParse(prefs.getString(_nudgeAskedKey) ?? "");
+    if (asked != null &&
+        DateTime.now().difference(asked) < const Duration(hours: 4)) {
+      return;
+    }
+    await prefs.setString(_nudgeAskedKey, DateTime.now().toIso8601String());
+
+    final nudge = await client.rpc("my_nudge");
+    if (nudge is! Map) return;
+
+    await _plugin.show(
+      id: (nudge["id"]?.toString() ?? "nudge").hashCode & 0x7fffffff,
+      title: nudge["title"]?.toString() ?? "Batasari",
+      body: nudge["body"]?.toString(),
+      notificationDetails: const NotificationDetails(android: _funAndroid),
+      payload: NotificationRouter.payloadFor(nudge),
+    );
   }
 }

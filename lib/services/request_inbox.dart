@@ -125,16 +125,20 @@ class RequestInbox {
     return me == null ? null : "request_popup_later_$me";
   }
 
-  /// Waiting requests that haven't been put off with Later. Empty when
-  /// signed out, on an older server, or on failure.
-  static Future<List<IncomingRequest>> waiting() async {
+  /// Waiting requests that haven't been put off with Later - or all of
+  /// them, with [includeLater] (a tapped notification shows its request
+  /// whatever was chosen before). Empty when signed out, on an older
+  /// server, or on failure.
+  static Future<List<IncomingRequest>> waiting({
+    bool includeLater = false,
+  }) async {
     if (_me == null) return const [];
 
     try {
       final rows = await _rpc("my_incoming_requests");
       if (rows is! List) return const [];
 
-      final later = await _laterKeys();
+      final later = includeLater ? const <String>{} : await _laterKeys();
 
       return [
         for (final row in rows)

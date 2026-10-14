@@ -71,6 +71,25 @@ class RequestPopup extends StatefulWidget {
     if (showing || paused.value) return;
     if (ModalRoute.of(context)?.isCurrent == false) return;
 
+    await _present(context, requests);
+  }
+
+  /// From a tapped notification: every waiting request, the one it was
+  /// about first - even one put off with Later.
+  static Future<void> openFor(BuildContext context, {String? key}) async {
+    if (showing) return;
+
+    final requests = await RequestInbox.waiting(includeLater: true);
+    if (requests.isEmpty || !context.mounted || showing) return;
+
+    final first = requests.where((r) => r.key == key);
+    await _present(context, [...first, ...requests.where((r) => r.key != key)]);
+  }
+
+  static Future<void> _present(
+    BuildContext context,
+    List<IncomingRequest> requests,
+  ) async {
     showing = true;
     try {
       await showGeneralDialog<void>(

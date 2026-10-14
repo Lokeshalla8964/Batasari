@@ -142,7 +142,13 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
 
     // Trip notifications - join requests, accepted trips, new squad
     // messages. Android only; see UpdateNotifier.
-    if (AuthService.isSignedIn) UpdateNotifier.start();
+    if (AuthService.isSignedIn) {
+      UpdateNotifier.start();
+      // A tap on a notification that opened the app: open what it's about.
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => UpdateNotifier.openLaunchTap(),
+      );
+    }
 
     if (PremiumLink.isPending) {
       // Sent here by the Android app's Premium button: straight to it.

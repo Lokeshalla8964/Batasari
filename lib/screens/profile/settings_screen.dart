@@ -1,8 +1,11 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:share_plus/share_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/squad_service.dart';
+import '../../services/update_notifier.dart';
 import '../../theme/app_theme.dart';
 
 /// Settings that actually do something.
@@ -13,7 +16,8 @@ import '../../theme/app_theme.dart';
 /// "Dark Mode - Coming Soon" for a theme that does not exist; and
 /// "Rate Batasari", for an app not yet on the Play Store. Each looked
 /// like a setting and was a promise. They are gone rather than faked.
-/// What is left all works.
+/// What is left all works - including Fun reminders (1.0.7), which
+/// UpdateNotifier reads before asking for the weekly fun note.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -29,6 +33,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void initState() {
     super.initState();
     _loadUpi();
+    _loadFun();
   }
 
   Future<void> _loadUpi() async {
@@ -40,6 +45,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
       upiId = value;
       loadingUpi = false;
     });
+  }
+
+  /// Notifications only exist in the Android app.
+  static bool get _hasNotifications =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  bool funReminders = true;
+
+  Future<void> _loadFun() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final on = prefs.getBool(UpdateNotifier.funRemindersKey) ?? true;
+      if (mounted) setState(() => funReminders = on);
+    } catch (_) {}
+  }
+
+  Future<void> _setFun(bool on) async {
+    setState(() => funReminders = on);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(UpdateNotifier.funRemindersKey, on);
+    } catch (_) {}
   }
 
   void _snack(String message) {
@@ -159,6 +186,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             trailing: const Icon(Icons.chevron_right),
             onTap: loadingUpi ? null : _editUpi,
           ),
+
+          if (_hasNotifications) ...[
+            _section("Notifications"),
+            SwitchListTile(
+              secondary: const Icon(Icons.celebration_outlined),
+              title: const Text("Fun reminders"),
+              subtitle: const Text(
+                "A light note, at most once a week, about trips leaving "
+                "near you. Never at night.",
+              ),
+              value: funReminders,
+              onChanged: _setFun,
+            ),
+          ],
 
           _section("Privacy"),
           ListTile(
