@@ -34,9 +34,10 @@ TERMS = [
      "Batasari helps travellers find each other, plan trips, chat in squads, "
      "split costs and stay safe. We don't organise trips, sell tickets or "
      "stays, or act as a travel agent. Who you meet or travel with is your "
-     "own decision. We can't check everyone: the Verified tick means our team "
-     "checked a live selfie from the app's face check against the person's "
-     "profile photo - not that a person is safe or honest."),
+     "own decision. We can't check everyone: the Verified tick means a person "
+     "on our team checked two live photos from the app's face check, and that "
+     "a face in the person's profile photo is theirs - not that a person is "
+     "safe or honest."),
 
     ("Bookings on other sites",
      "Book buttons open other websites and apps, such as IRCTC and bus, "
@@ -143,8 +144,9 @@ PRIVACY = [
      "(for Online now); your live location on a trip, if you share it "
      "(only the latest place); if you're a man in a chat with women "
      "travellers, when you tapped I understand on our note about respect; "
-     "your UPI ID if you add one for Split costs; a selfie from the app's face check, "
-     "if you ask to be verified; your Premium payments (handled by Razorpay - we never "
+     "your UPI ID if you add one for Split costs; two photos from the app's face "
+     "check (the front of your face and one side), if you ask to be verified; "
+     "your Premium payments (handled by Razorpay - we never "
      "see your card or UPI PIN); and any feedback or support messages you "
      "send."),
 
@@ -173,9 +175,16 @@ PRIVACY = [
      "name, photo, age, gender, home city, where you're going next if you "
      "add it, and whether you're online now. Turn off “Let others find me” in "
      "Privacy & Security and you're not shown in Connect or found by name "
-     "(your Batasari ID still finds you). The face check finds your face "
-     "and a blink on your own device; only the selfie you upload is sent. "
-     "It is seen only by our team and deleted as soon as they have decided. Your gender "
+     "(your Batasari ID still finds you). The face check finds your face, "
+     "a blink and a turn of your head on your own device; only the two "
+     "photos you upload are sent. Only our verification team sees them, and "
+     "every look is recorded; women's photos are checked by women on the "
+     "team whenever one is available. If you're verified, we keep them while "
+     "you have your account - to check that a face in a new profile photo is "
+     "still you - and delete them with your account; if not, they're deleted "
+     "as soon as our team has decided. If the face check sees a photo or a "
+     "screen instead of a live face three times in a day, it waits 24 hours "
+     "and lets our safety team know. Your gender "
      "is shown on your profile and on your cards in Connect and on trips "
      "(Female, Male or Prefer not to say), so travellers know who they "
      "are meeting; it can't be changed once saved, except by our team if "
