@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
@@ -188,6 +189,10 @@ class _LoginScreenState extends State<LoginScreen> {
   /// Email and password, for the few accounts that have one - such as
   /// the account Razorpay's reviewers are given. Everyone else uses a
   /// code, which is why this is a small link and not a tab.
+  /// A password sign-in just failed: the main button offers the code
+  /// instead (most accounts have no password).
+  bool passwordFailed = false;
+
   Future<void> _passwordSignIn() async {
     final email = TextEditingController(text: emailController.text.trim());
     final password = TextEditingController();
@@ -271,9 +276,18 @@ class _LoginScreenState extends State<LoginScreen> {
     } catch (e) {
       if (!mounted) return;
 
+      final wrongPassword =
+          e is AuthException &&
+          e.message.toLowerCase().contains("invalid login credentials");
+
       setState(() {
         isLoading = false;
         error = AuthService.readableError(e);
+        if (wrongPassword) {
+          // The code goes to the email they just typed.
+          emailController.text = emailText;
+          passwordFailed = true;
+        }
       });
     }
   }
@@ -424,8 +438,11 @@ class _LoginScreenState extends State<LoginScreen> {
               autocorrect: false,
               enabled: !isLoading,
               onChanged: (_) {
-                if (error != null) {
-                  setState(() => error = null);
+                if (error != null || passwordFailed) {
+                  setState(() {
+                    error = null;
+                    passwordFailed = false;
+                  });
                 }
               },
               onSubmitted: (_) => _sendCode(),
@@ -460,8 +477,11 @@ class _LoginScreenState extends State<LoginScreen> {
               maxLength: 10,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               onChanged: (_) {
-                if (error != null) {
-                  setState(() => error = null);
+                if (error != null || passwordFailed) {
+                  setState(() {
+                    error = null;
+                    passwordFailed = false;
+                  });
                 }
               },
               onSubmitted: (_) => _sendCode(),
@@ -512,7 +532,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: Colors.white,
                       ),
                     )
-                  : const Text("Continue"),
+                  : Text(
+                      passwordFailed && useEmail
+                          ? "Email me a code"
+                          : "Continue",
+                    ),
             ),
           ),
 

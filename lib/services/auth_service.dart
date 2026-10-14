@@ -495,6 +495,13 @@ class AuthService {
         return "That code is not right. Check it and try again.";
       }
 
+      // Password sign-in: most accounts were made with a code and have no
+      // password at all, so say so (Lokesh's list, item 6).
+      if (message.contains("invalid login credentials")) {
+        return "That email and password don't match. Most accounts don't "
+            "have a password - get a sign-in code by email instead.";
+      }
+
       if (message.contains("expired")) {
         return "That code has expired. Send a new one.";
       }
