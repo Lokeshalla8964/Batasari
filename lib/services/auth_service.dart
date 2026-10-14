@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../models/profile_basics.dart';
 import 'update_notifier.dart';
 
 /// Real authentication, replacing the fake login.
@@ -210,13 +211,13 @@ class AuthService {
   /// account is created, so this should not be null for a signed-in
   /// user - but it is treated as nullable rather than assumed.
   static Future<Map<String, dynamic>?> profile() async {
-    final id = user?.id;
-
-    if (id == null) {
-      return null;
-    }
-
     try {
+      final id = user?.id;
+
+      if (id == null) {
+        return null;
+      }
+
       return await _client.from("profiles").select().eq("id", id).maybeSingle();
     } catch (_) {
       return null;
@@ -235,17 +236,22 @@ class AuthService {
     return DateTime(now.year - minimumAge, now.month, now.day);
   }
 
-  /// Whether a signed-in account still has to finish sign-up: a name,
-  /// and a date of birth. Checked after sign-in and on every Home
-  /// visit, so an account made before the age rule is asked once.
+  /// Whether a signed-in account still has to finish sign-up: a name, a
+  /// date of birth, a gender and at least one language. Checked after
+  /// sign-in and on every Home visit, so an account made before one of
+  /// them was asked is asked once. A gender staff confirmed with the
+  /// Verified tick counts as chosen.
   static bool needsDetails(Map<String, dynamic>? row) {
     final name = row?["full_name"];
     final born = row?["date_of_birth"];
+    final languages = row?["languages"];
 
     return name is! String ||
         name.trim().isEmpty ||
         born == null ||
-        "$born".trim().isEmpty;
+        "$born".trim().isEmpty ||
+        Gender.of(row) == null ||
+        Languages.parse(languages is String ? languages : null).isEmpty;
   }
 
   static Future<bool> updateProfile({
@@ -254,6 +260,8 @@ class AuthService {
     String? phone,
     String? profileImageUrl,
     DateTime? dateOfBirth,
+    String? gender,
+    String? languages,
   }) async {
     final id = user?.id;
 
@@ -268,6 +276,8 @@ class AuthService {
       "phone": ?phone,
       "profile_image_url": ?profileImageUrl,
       "date_of_birth": ?dateOfBirth?.toIso8601String().substring(0, 10),
+      "gender": ?gender,
+      "languages": ?languages,
     };
 
     try {

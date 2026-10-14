@@ -2,9 +2,12 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 
+import '../../models/profile_basics.dart';
+import '../../services/auth_service.dart';
 import '../../services/trust_service.dart';
 import '../../services/verified_gate.dart';
 import '../../theme/app_theme.dart';
+import '../auth/user_details_screen.dart';
 import 'face_check_screen.dart';
 
 /// Getting the Verified tick.
@@ -32,14 +35,9 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
   bool _sending = false;
   String? _error;
 
-  /// "woman", "man" or "unspecified" - asked before the selfie.
+  /// "woman", "man" or "unspecified" - the one chosen at sign-up, sent
+  /// with the selfie so staff can check it. No longer asked here.
   String? _gender;
-
-  static const List<(String, String)> _genders = [
-    ("woman", "Female"),
-    ("man", "Male"),
-    ("unspecified", "Prefer not to say"),
-  ];
 
   @override
   void initState() {
@@ -54,24 +52,35 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
     super.dispose();
   }
 
-  bool _genderChosen() {
-    if (_gender != null) return true;
-    setState(() => _error = "Choose your gender first.");
-    return false;
-  }
-
   Future<void> _load() async {
     final latest = await TrustService.latestRequest();
+    final row = await AuthService.profile();
     if (!mounted) return;
     setState(() {
       _latest = latest;
+      _gender = Gender.of(row);
       _loading = false;
     });
   }
 
+  /// Only for an account that somehow has no gender yet: sign-up and
+  /// Home both ask for it first.
+  Future<void> _addDetails() async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const UserDetailsScreen(fromHome: true),
+      ),
+    );
+    if (mounted) await _load();
+  }
+
   /// The face check, then straight to the team: Upload there is the send.
   Future<void> _startFaceCheck() async {
-    if (!_genderChosen()) return;
+    if (_gender == null) {
+      await _addDetails();
+      return;
+    }
 
     setState(() => _error = null);
 
@@ -201,32 +210,28 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             style: TextStyle(color: AppTheme.muted, height: 1.45),
           ),
           const SizedBox(height: 20),
-          const Text(
-            "Your gender",
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (value, label) in _genders)
-                ChoiceChip(
-                  label: Text(label),
-                  selected: _gender == value,
-                  onSelected: (_) => setState(() {
-                    _gender = value;
-                    if (_error == "Choose your gender first.") _error = null;
-                  }),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: AppTheme.primaryWash,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.person_outline, color: AppTheme.primary),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _gender == null
+                        ? "Add your gender first - it's part of your profile."
+                        : "Your gender: ${Gender.label(_gender)}. It comes "
+                              "from your profile, and our team checks it "
+                              "against your selfie.",
+                    style: const TextStyle(height: 1.45),
+                  ),
                 ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          const Text(
-            "Only used for women-only and men-only trips. Our team checks "
-            "it against your selfie. To change it later you'll need to "
-            "verify again.",
-            style: TextStyle(fontSize: 12, height: 1.45, color: AppTheme.muted),
+              ],
+            ),
           ),
           const SizedBox(height: 20),
           _step(1, "Make sure your profile photo clearly shows your face."),
@@ -269,6 +274,8 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
             label: Text(
               _sending
                   ? "Sending your photo…"
+                  : _gender == null
+                  ? "Add your details"
                   : _error == null
                   ? "Start face check"
                   : "Try again",

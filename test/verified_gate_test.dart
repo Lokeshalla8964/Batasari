@@ -348,38 +348,22 @@ void main() {
   });
 
   group("gender step", () {
-    testWidgets("is asked before the selfie, and is required", (t) async {
+    testWidgets("comes from the profile now, and isn't asked here", (t) async {
       await t.pumpWidget(
         const MaterialApp(home: GetVerifiedScreen(alreadyVerified: false)),
       );
       await t.pumpAndSettle();
 
-      expect(find.text("Your gender"), findsOneWidget);
-      expect(find.text("Female"), findsOneWidget);
-      expect(find.text("Male"), findsOneWidget);
-      expect(find.text("Prefer not to say"), findsOneWidget);
+      // Sign-up asks for gender (1.0.7), so Get Verified no longer does.
+      expect(find.text("Your gender"), findsNothing);
+      expect(find.byType(ChoiceChip), findsNothing);
+
+      // With no gender on the profile yet, it sends them to add it first.
       expect(
-        find.text(
-          "Only used for women-only and men-only trips. Our team checks it "
-          "against your selfie. To change it later you'll need to verify "
-          "again.",
-        ),
+        find.text("Add your gender first - it's part of your profile."),
         findsOneWidget,
       );
-
-      await t.ensureVisible(find.text("Start face check"));
-      await t.tap(find.text("Start face check"));
-      await t.pump();
-      expect(find.text("Choose your gender first."), findsOneWidget);
-
-      await t.ensureVisible(find.text("Prefer not to say"));
-      await t.tap(find.text("Prefer not to say"));
-      await t.pump();
-      expect(find.text("Choose your gender first."), findsNothing);
-      final chip = t.widget<ChoiceChip>(
-        find.widgetWithText(ChoiceChip, "Prefer not to say"),
-      );
-      expect(chip.selected, isTrue);
+      expect(find.text("Add your details"), findsOneWidget);
     });
   });
 

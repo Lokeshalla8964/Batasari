@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../models/profile_basics.dart';
 import '../../services/auth_service.dart';
 import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
@@ -14,11 +15,16 @@ import '../../routing/app_routes.dart';
 /// before the "@", which is why the app greeted people as
 /// "lokeshalla8964" and showed a one-letter avatar.
 ///
-/// The name and date of birth are required - the date because
-/// Batasari is 18+ (see [AuthService.minimumAge]). City and phone are
-/// genuinely optional and can be filled in later from Edit Profile.
-/// Phone is worth asking for here because the payment screen pre-fills
-/// Razorpay with it.
+/// The name, date of birth, gender and at least one language are
+/// required - the date because Batasari is 18+ (see
+/// [AuthService.minimumAge]), gender and languages because they show on
+/// every profile card so travellers know who they're meeting. City and
+/// phone are genuinely optional and can be filled in later from Edit
+/// Profile. Phone is worth asking for here because the payment screen
+/// pre-fills Razorpay with it.
+///
+/// The date of birth and gender can't be changed once saved (only staff
+/// can correct them), so a saved one is shown, not offered again.
 ///
 /// There is no "Skip for now" any more: it skipped the age check too.
 /// Someone who doesn't want to continue can sign out instead.
@@ -26,7 +32,7 @@ class UserDetailsScreen extends StatefulWidget {
   const UserDetailsScreen({super.key, this.fromHome = false});
 
   /// Opened over Home for an account that is missing a detail (made
-  /// before the age rule): saving goes back to Home rather than
+  /// before one was asked): saving goes back to Home rather than
   /// starting it again, and Back can't skip it.
   final bool fromHome;
 
@@ -40,6 +46,24 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
   final TextEditingController phoneController = TextEditingController();
 
   DateTime? dateOfBirth;
+
+  /// Already saved, so shown but not changeable here.
+  bool dateOfBirthSaved = false;
+
+  /// "woman", "man" or "unspecified".
+  String? gender;
+
+  /// Already saved (or confirmed by staff with the tick), so shown but
+  /// not changeable here.
+  bool genderSaved = false;
+
+  /// In the profile's own gender column. A gender only confirmed with
+  /// the tick (before sign-up asked) still has to be written there.
+  bool genderStored = false;
+
+  /// In the order they were picked; any not offered as a chip (added in
+  /// Edit Profile) are kept.
+  final List<String> languages = [];
 
   bool isSaving = false;
   String? error;
@@ -59,11 +83,28 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
 
     String text(String key) => (row[key] as String?)?.trim() ?? "";
 
+    final savedBirth = DateTime.tryParse(text("date_of_birth"));
+    final savedGender = Gender.of(row);
+
     setState(() {
       if (nameController.text.isEmpty) nameController.text = text("full_name");
       if (cityController.text.isEmpty) cityController.text = text("home_city");
       if (phoneController.text.isEmpty) phoneController.text = text("phone");
-      dateOfBirth ??= DateTime.tryParse(text("date_of_birth"));
+
+      if (savedBirth != null) {
+        dateOfBirth = savedBirth;
+        dateOfBirthSaved = true;
+      }
+
+      if (savedGender != null) {
+        gender = savedGender;
+        genderSaved = true;
+        genderStored = Gender.isValid(row["gender"]);
+      }
+
+      if (languages.isEmpty) {
+        languages.addAll(Languages.parse(text("languages")));
+      }
     });
   }
 
@@ -80,6 +121,13 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
     );
 
     if (picked != null) setState(() => dateOfBirth = picked);
+  }
+
+  void _toggleLanguage(String language) {
+    setState(() {
+      if (!languages.remove(language)) languages.add(language);
+      if (languages.isNotEmpty && error == _languagesError) error = null;
+    });
   }
 
   Future<void> _signOut() async {
@@ -101,6 +149,10 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
     super.dispose();
   }
 
+  static const String _genderError = "Please choose your gender.";
+  static const String _languagesError =
+      "Please pick at least one language you speak.";
+
   Future<void> _save() async {
     final name = nameController.text.trim();
 
@@ -120,10 +172,20 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
       return;
     }
 
-    if (born.isAfter(AuthService.latestAllowedBirthDate)) {
+    if (!dateOfBirthSaved && born.isAfter(AuthService.latestAllowedBirthDate)) {
       setState(
         () => error = "Sorry - you need to be 18 or older to use Batasari.",
       );
+      return;
+    }
+
+    if (!Gender.isValid(gender)) {
+      setState(() => error = _genderError);
+      return;
+    }
+
+    if (languages.isEmpty) {
+      setState(() => error = _languagesError);
       return;
     }
 
@@ -136,7 +198,11 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
       displayName: name,
       homeCity: cityController.text.trim(),
       phone: phoneController.text.trim(),
-      dateOfBirth: born,
+      // Saved ones are locked in the database; sending them again would
+      // only risk tripping that lock.
+      dateOfBirth: dateOfBirthSaved ? null : born,
+      gender: genderStored ? null : gender,
+      languages: Languages.join(languages),
     );
 
     if (!mounted) {
@@ -195,9 +261,9 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
               const SizedBox(height: 8),
 
               Text(
-                "Tell us what to call you, and confirm you're 18 or "
-                "older. You can change your name and city later from "
-                "your profile.",
+                "A few details so travellers know who they're going with. "
+                "You must be 18 or older. You can change your name and "
+                "city later from your profile.",
                 style: TextStyle(
                   fontSize: 13.5,
                   height: 1.5,
@@ -218,16 +284,21 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
               const SizedBox(height: 14),
 
               InkWell(
-                onTap: _pickDateOfBirth,
+                onTap: dateOfBirthSaved ? null : _pickDateOfBirth,
                 borderRadius: BorderRadius.circular(14),
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: "Date of birth",
-                    helperText:
-                        "You must be 18 or older. Only your age is shown "
-                        "to others, never the date.",
+                    helperText: dateOfBirthSaved
+                        ? "Saved. It can't be changed - ask support if "
+                              "it's wrong. Only your age is shown."
+                        : "You must be 18 or older. Only your age is shown "
+                              "to others, never the date.",
                     helperMaxLines: 2,
                     prefixIcon: const Icon(Icons.cake_outlined),
+                    suffixIcon: dateOfBirthSaved
+                        ? const Icon(Icons.lock_outline, size: 18)
+                        : null,
                     filled: true,
                     fillColor: const Color(0xFFF7F8FC),
                     border: OutlineInputBorder(
@@ -249,7 +320,81 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                 ),
               ),
 
-              const SizedBox(height: 14),
+              const SizedBox(height: 24),
+
+              _label("Gender"),
+
+              const SizedBox(height: 10),
+
+              if (genderSaved)
+                Chip(
+                  avatar: const Icon(Icons.lock_outline, size: 16),
+                  label: Text(Gender.label(gender)!),
+                  backgroundColor: AppTheme.primaryWash,
+                  side: BorderSide.none,
+                )
+              else
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final value in Gender.values)
+                      ChoiceChip(
+                        label: Text(Gender.label(value)!),
+                        selected: gender == value,
+                        onSelected: (_) => setState(() {
+                          gender = value;
+                          if (error == _genderError) error = null;
+                        }),
+                      ),
+                  ],
+                ),
+
+              const SizedBox(height: 8),
+
+              _hint(
+                genderSaved
+                    ? "Shown on your profile. It can't be changed - ask "
+                          "support if it's wrong."
+                    : "Shown on your profile. It can't be changed later, "
+                          "so please choose carefully.",
+              ),
+
+              const SizedBox(height: 24),
+
+              _label("Languages you speak"),
+
+              const SizedBox(height: 10),
+
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final language in Languages.offered)
+                    FilterChip(
+                      label: Text(language),
+                      selected: languages.contains(language),
+                      onSelected: (_) => _toggleLanguage(language),
+                    ),
+                  // Ones added in Edit Profile that aren't offered here.
+                  for (final language in languages)
+                    if (!Languages.offered.contains(language))
+                      FilterChip(
+                        label: Text(language),
+                        selected: true,
+                        onSelected: (_) => _toggleLanguage(language),
+                      ),
+                ],
+              ),
+
+              const SizedBox(height: 8),
+
+              _hint(
+                "Pick at least one. Shown on your profile, so travellers "
+                "know you can talk. Add others later in Edit Profile.",
+              ),
+
+              const SizedBox(height: 24),
 
               _field(
                 controller: cityController,
@@ -321,6 +466,24 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _label(String text) {
+    return Text(
+      text,
+      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+    );
+  }
+
+  Widget _hint(String text) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: 12.5,
+        height: 1.45,
+        color: Colors.grey.shade600,
       ),
     );
   }
