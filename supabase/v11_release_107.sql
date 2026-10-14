@@ -1191,3 +1191,139 @@ alter table public.companion_trips
     'Local sightseeing', 'Temple visit', 'Museum', 'Photo walk',
     'Something else'
   ]));
+
+-- ---------------------------------------------------------------------
+-- Item 13. Dari: a Safety note on the third abusive message in a day
+-- ---------------------------------------------------------------------
+-- Lokesh, 2026-10-14: Dari answers abusive words with a sweet warning
+-- (backend/dari-guard.js). On the third strong one in 24 hours, a
+-- Safety note goes to the staff portal for a PERSON to decide - nothing
+-- happens to the account automatically. Signed-in travellers only: the
+-- backend checks the app's access token with Supabase before it counts
+-- anything, so nobody can be counted in someone else's name.
+--
+-- safety_notes is the staff portal's Safety inbox (item 14 adds more
+-- kinds). Staff read it and mark notes handled; nobody else sees it.
+create table if not exists public.safety_notes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  kind text not null,
+  detail text not null,
+  status text not null default 'new',
+  handled_by uuid references auth.users(id) on delete set null,
+  handled_at timestamptz,
+  staff_note text,
+  created_at timestamptz not null default now()
+);
+
+alter table public.safety_notes drop constraint if exists safety_notes_kind_check;
+alter table public.safety_notes add constraint safety_notes_kind_check
+  check (kind = any (array['dari_abuse']));
+alter table public.safety_notes drop constraint if exists safety_notes_status_check;
+alter table public.safety_notes add constraint safety_notes_status_check
+  check (status = any (array['new', 'handled']));
+alter table public.safety_notes drop constraint if exists safety_notes_detail_check;
+alter table public.safety_notes add constraint safety_notes_detail_check
+  check (char_length(detail) <= 4000);
+alter table public.safety_notes drop constraint if exists safety_notes_staff_note_check;
+alter table public.safety_notes add constraint safety_notes_staff_note_check
+  check (staff_note is null or char_length(staff_note) <= 1000);
+
+create index if not exists safety_notes_new
+  on public.safety_notes (created_at desc) where status = 'new';
+create index if not exists safety_notes_user
+  on public.safety_notes (user_id, created_at desc);
+
+alter table public.safety_notes enable row level security;
+revoke all on public.safety_notes from anon, authenticated;
+grant select on public.safety_notes to authenticated;
+grant update (status, handled_by, handled_at, staff_note)
+  on public.safety_notes to authenticated;
+
+drop policy if exists "Staff read safety notes" on public.safety_notes;
+create policy "Staff read safety notes" on public.safety_notes
+  for select to authenticated
+  using ((select public.is_staff()));
+
+-- Marked handled in their own name only.
+drop policy if exists "Staff handle safety notes" on public.safety_notes;
+create policy "Staff handle safety notes" on public.safety_notes
+  for update to authenticated
+  using ((select public.is_staff()))
+  with check ((select public.is_staff())
+              and (handled_by is null or handled_by = (select auth.uid())));
+
+-- Each strong abusive message to Dari, kept two days: enough to count a
+-- day and to show staff what was said. Only dari_abuse_seen() (and the
+-- SQL Editor) touch it.
+create table if not exists public.dari_abuse_log (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  excerpt text not null,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists dari_abuse_log_user
+  on public.dari_abuse_log (user_id, created_at desc);
+
+alter table public.dari_abuse_log enable row level security;
+revoke all on public.dari_abuse_log from anon, authenticated;
+
+-- Called by the backend (service role) for each strong abusive message
+-- from a signed-in traveller. Returns how many in the last 24 hours.
+create or replace function public.dari_abuse_seen(p_user uuid, p_excerpt text)
+returns integer
+language plpgsql
+security definer
+set search_path to ''
+as $function$
+declare
+  n integer;
+begin
+  if p_user is null then
+    return 0;
+  end if;
+
+  delete from public.dari_abuse_log where created_at < now() - interval '2 days';
+
+  select count(*) into n
+  from public.dari_abuse_log
+  where user_id = p_user and created_at > now() - interval '24 hours';
+
+  -- Plenty to go on already, and a script can't grow the table.
+  if n >= 20 then
+    return n;
+  end if;
+
+  insert into public.dari_abuse_log (user_id, excerpt)
+  values (p_user, left(coalesce(p_excerpt, ''), 300));
+  n := n + 1;
+
+  -- One note a day, from the third message.
+  if n >= 3 and not exists (
+    select 1 from public.safety_notes
+    where user_id = p_user
+      and kind = 'dari_abuse'
+      and created_at > now() - interval '24 hours'
+  ) then
+    insert into public.safety_notes (user_id, kind, detail)
+    select p_user, 'dari_abuse',
+           'Abusive words to Dari, ' || n || ' times in 24 hours. Dari warned '
+           || 'them each time. Nothing has been done to the account - a '
+           || 'person decides.' || E'\n\n'
+           || string_agg('- ' || l.excerpt, E'\n' order by l.created_at)
+    from (
+      select excerpt, created_at
+      from public.dari_abuse_log
+      where user_id = p_user and created_at > now() - interval '24 hours'
+      order by created_at desc
+      limit 5
+    ) l;
+  end if;
+
+  return n;
+end;
+$function$;
+
+revoke execute on function public.dari_abuse_seen(uuid, text) from public, anon, authenticated;
+grant execute on function public.dari_abuse_seen(uuid, text) to service_role;
