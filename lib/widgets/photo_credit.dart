@@ -70,7 +70,7 @@ Future<void> showPhotoCredits(BuildContext context) {
         children: [
           Text(
             "About these photos",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            style: LookText.heading(24, color: context.look.ink),
           ),
           SizedBox(height: 8),
           Text(

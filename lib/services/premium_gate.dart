@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'auth_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 import 'premium_link.dart';
 
 /// One place that decides what a free account may and may not do.
@@ -112,10 +112,7 @@ class PremiumGate {
 
               Text(
                 "Premium unlocks $feature",
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: LookText.heading(26, color: context.look.ink),
               ),
 
               const SizedBox(height: 8),
@@ -123,9 +120,9 @@ class PremiumGate {
               Text(
                 benefit,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 14.5,
                   height: 1.55,
-                  color: Colors.grey.shade700,
+                  color: context.look.soft,
                 ),
               ),
 
@@ -152,21 +149,7 @@ class PremiumGate {
 
                       PremiumLink.open(context);
                     },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: AppTheme.primary,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: const Text(
-                      "See Premium",
-                      style: TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                    child: const Text("See Premium"),
                   ),
                 ),
 

@@ -8,6 +8,8 @@ import '../../models/trip_estimate.dart';
 import '../../services/share_service.dart';
 import 'plan_widgets.dart';
 import '../../theme/look.dart';
+import '../../theme/place_colours.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Everything the share card shows.
 class PlanShareData {
@@ -151,16 +153,12 @@ class _PlanShareSheetState extends State<PlanShareSheet> {
             const SizedBox(height: 16),
             Text(
               "Share your plan",
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: context.look.ink,
-              ),
+              style: LookText.heading(26, color: context.look.ink),
             ),
             const SizedBox(height: 4),
             Text(
               "Send it to the group - or post it and see who wants in.",
-              style: TextStyle(fontSize: 13, color: context.look.soft),
+              style: LookText.hint(color: context.look.soft),
             ),
             const SizedBox(height: 16),
             Center(
@@ -223,16 +221,13 @@ class PlanShareCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const width = 320.0;
+    final colour = placeColour(data.to);
 
     return Container(
       width: width,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [context.look.brand, context.look.brandSoft],
-        ),
+        borderRadius: BorderRadius.circular(26),
+        color: colour,
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -246,18 +241,18 @@ class PlanShareCard extends StatelessWidget {
                 if (data.coverAsset != null)
                   Image.asset(data.coverAsset!, fit: BoxFit.cover)
                 else
-                  ColoredBox(color: context.look.brandSoft),
-                const DecoratedBox(
+                  ColoredBox(color: colour),
+                DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Color(0x55000000),
-                        Color(0x00000000),
-                        Color(0xEE02204D),
+                        const Color(0x55000000),
+                        const Color(0x00000000),
+                        colour,
                       ],
-                      stops: [0, 0.45, 1],
+                      stops: const [0, 0.45, 1],
                     ),
                   ),
                 ),
@@ -269,30 +264,37 @@ class PlanShareCard extends StatelessWidget {
                 const Positioned(
                   right: 16,
                   top: 18,
-                  child: Text(
-                    "TRIP PLAN",
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      letterSpacing: 1.4,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
-                  ),
+                  child: CapsLabel("Trip plan", color: Colors.white),
                 ),
+                // The place in the serif; where from in the sans (the
+                // serif's arrow is a flourish).
                 Positioned(
                   left: 18,
                   right: 18,
-                  bottom: 12,
-                  child: Text(
-                    "${data.from} → ${data.to}",
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 22,
-                      height: 1.15,
-                      fontWeight: FontWeight.w800,
-                      color: Colors.white,
-                    ),
+                  bottom: 10,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        "from ${data.from}",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: LookText.hint(
+                          size: 14,
+                          color: Colors.white.withValues(alpha: 0.85),
+                        ),
+                      ),
+                      Text(
+                        data.to,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: LookText.heading(
+                          28,
+                          color: Colors.white,
+                          height: 1.1,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -395,8 +397,8 @@ class PlanShareCard extends StatelessWidget {
                 Container(
                   padding: const EdgeInsets.symmetric(vertical: 9),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
+                    color: Colors.white.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                   child: const Text(
                     "Plan yours free · batasariapp.com",

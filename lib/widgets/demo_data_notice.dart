@@ -25,18 +25,20 @@ class DemoDataNotice extends StatelessWidget {
     final bool allLive = options.every((t) => t.isLive);
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
+      // A gold tint: a note, not an alarm - and it reads in dark mode.
       decoration: BoxDecoration(
-        color: Colors.orange.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.orange.withValues(alpha: 0.18)),
+        color: context.look.gold.withValues(
+          alpha: context.look.isDark ? 0.14 : 0.10,
+        ),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.info_outline, color: Colors.orange, size: 20),
+          Icon(Icons.info_outline, color: context.look.gold, size: 20),
 
-          const SizedBox(width: 9),
+          const SizedBox(width: 10),
 
           Expanded(
             child: Text(
@@ -48,9 +50,9 @@ class DemoDataNotice extends StatelessWidget {
                         "prices. Check the booking site before you plan "
                         "around them.",
               style: TextStyle(
-                fontSize: 11.5,
-                height: 1.4,
-                color: context.look.soft,
+                fontSize: 13,
+                height: 1.45,
+                color: context.look.ink,
               ),
             ),
           ),

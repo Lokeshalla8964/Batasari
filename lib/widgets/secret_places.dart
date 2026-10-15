@@ -31,7 +31,9 @@ class _RiskLine extends StatelessWidget {
             style: TextStyle(
               fontSize: fontSize,
               height: 1.35,
-              color: const Color(0xFF8A5A00),
+              color: context.look.isDark
+                  ? context.look.gold
+                  : const Color(0xFF8A5A00),
             ),
           ),
         ),
@@ -51,74 +53,74 @@ class SecretPlaceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The look's card: a soft shadow in light, a hairline in dark.
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: context.look.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: context.look.rule),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () =>
-              showSecretPlaceSheet(context, place, onChanged: onChanged),
-          child: Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                NetworkPhoto(
-                  url: place.photoUrl,
-                  height: 76,
-                  width: 76,
-                  radius: 12,
-                  fallbackIcon: Icons.landscape_outlined,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        place.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.25,
-                          fontWeight: FontWeight.w800,
-                          color: context.look.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        [
-                          if (place.distanceM > 0) place.distanceLabel,
-                          "by ${place.authorName}",
-                        ].join(" · "),
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: context.look.soft,
-                        ),
-                      ),
-                      if (place.hidden && place.isMine) ...[
-                        const SizedBox(height: 4),
+      child: DecoratedBox(
+        decoration: context.look.card(radius: 20),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(20),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () =>
+                showSecretPlaceSheet(context, place, onChanged: onChanged),
+            child: Padding(
+              padding: const EdgeInsets.all(10),
+              child: Row(
+                children: [
+                  NetworkPhoto(
+                    url: place.photoUrl,
+                    height: 76,
+                    width: 76,
+                    radius: 12,
+                    fallbackIcon: Icons.landscape_outlined,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Text(
-                          "Hidden after reports - our team will look",
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            color: context.look.danger,
+                          place.name,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: LookText.heading(
+                            17,
+                            color: context.look.ink,
+                            height: 1.2,
                           ),
                         ),
-                      ] else if (place.risks.isNotEmpty) ...[
                         const SizedBox(height: 4),
-                        _RiskLine(place.risks, fontSize: 11.5),
+                        Text(
+                          [
+                            if (place.distanceM > 0) place.distanceLabel,
+                            "by ${place.authorName}",
+                          ].join(" · "),
+                          style: TextStyle(
+                            fontSize: 12,
+                            color: context.look.soft,
+                          ),
+                        ),
+                        if (place.hidden && place.isMine) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            "Hidden after reports - our team will look",
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: context.look.danger,
+                            ),
+                          ),
+                        ] else if (place.risks.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          _RiskLine(place.risks, fontSize: 11.5),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-                Icon(Icons.chevron_right, color: context.look.soft),
-              ],
+                  Icon(Icons.chevron_right, color: context.look.soft),
+                ],
+              ),
             ),
           ),
         ),
@@ -205,8 +207,8 @@ class _SecretPlacesListState extends State<SecretPlacesList> {
                 height: 96,
                 margin: const EdgeInsets.only(bottom: 10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE9ECF2),
-                  borderRadius: BorderRadius.circular(16),
+                  color: context.look.raised,
+                  borderRadius: BorderRadius.circular(20),
                 ),
               )
           else if (_failed && places == null)
@@ -237,13 +239,9 @@ class _SecretPlacesListState extends State<SecretPlacesList> {
               places.length == 1
                   ? "1 place shared by travellers"
                   : "${places.length} places shared by travellers",
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: context.look.soft,
-              ),
+              style: LookText.hint(size: 14, color: context.look.soft),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 12),
             for (final p in places) SecretPlaceTile(place: p, onChanged: _load),
           ],
         ],
@@ -253,11 +251,10 @@ class _SecretPlacesListState extends State<SecretPlacesList> {
 
   Widget _shareCard() {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: context.look.wash,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.look.wash),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Row(
         children: [
@@ -345,11 +342,7 @@ class _SecretPlacesNearState extends State<SecretPlacesNear> {
             Expanded(
               child: Text(
                 "Secret places near ${widget.placeName}",
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: context.look.ink,
-                ),
+                style: LookText.heading(21, color: context.look.ink),
               ),
             ),
             TextButton(
@@ -483,11 +476,7 @@ class _SecretPlaceSheet extends StatelessWidget {
           const SizedBox(height: 14),
           Text(
             place.name,
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: context.look.ink,
-            ),
+            style: LookText.heading(28, color: context.look.ink, height: 1.12),
           ),
           const SizedBox(height: 4),
           Text(
@@ -503,8 +492,10 @@ class _SecretPlaceSheet extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF6E5),
-                borderRadius: BorderRadius.circular(12),
+                color: context.look.gold.withValues(
+                  alpha: context.look.isDark ? 0.14 : 0.10,
+                ),
+                borderRadius: BorderRadius.circular(18),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,

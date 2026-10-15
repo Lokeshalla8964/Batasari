@@ -91,11 +91,7 @@ class _Breakdown extends StatelessWidget {
       children: [
         Text(
           "Budget for ${destination.name}",
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.w800,
-            color: context.look.navy,
-          ),
+          style: LookText.heading(26, color: context.look.ink),
         ),
         const SizedBox(height: 4),
         Text(

@@ -1264,11 +1264,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         children: [
           Text(
             "Working out your trip…",
-            style: TextStyle(
-              fontSize: 15.5,
-              fontWeight: FontWeight.w800,
-              color: context.look.ink,
-            ),
+            style: LookText.heading(20, color: context.look.ink),
           ),
           const SizedBox(height: 12),
           step("Live train fares", _trainDone),

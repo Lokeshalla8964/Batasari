@@ -258,11 +258,7 @@ class _TourOverlayState extends State<_TourOverlay>
               Text(
                 "Welcome to Batasari",
                 textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w800,
-                  color: context.look.navy,
-                ),
+                style: LookText.heading(28, color: context.look.ink),
               ),
               const SizedBox(height: 8),
               Text(
@@ -361,11 +357,7 @@ class _TourOverlayState extends State<_TourOverlay>
               const SizedBox(width: 8),
               Text(
                 step.title,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: context.look.navy,
-                ),
+                style: LookText.heading(22, color: context.look.ink),
               ),
             ],
           ),

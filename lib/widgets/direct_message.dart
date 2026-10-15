@@ -197,10 +197,7 @@ Future<ConnectState?> _connectFirst(
               ),
             ),
             const SizedBox(height: 16),
-            Text(
-              title,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-            ),
+            Text(title, style: LookText.heading(24, color: context.look.ink)),
             const SizedBox(height: 8),
             Text(
               body,

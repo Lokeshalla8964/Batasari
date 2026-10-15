@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../models/passenger_model.dart';
 import '../../services/passenger_service.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 class AddPassengerScreen extends StatefulWidget {
   /// The transport this passenger is travelling by. Decides which
@@ -276,29 +278,6 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
       labelText: label,
       hintText: hint,
       prefixIcon: Icon(icon),
-      filled: true,
-      fillColor: context.look.surface,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 16),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: context.look.rule),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: context.look.rule),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: context.look.navy, width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Colors.red, width: 1.2),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Colors.red, width: 1.5),
-      ),
     );
   }
 
@@ -415,12 +394,8 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
       padding: const EdgeInsets.only(top: 25),
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-        decoration: BoxDecoration(
-          color: context.look.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: context.look.rule),
-        ),
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 18),
+        decoration: context.look.card(radius: 22),
 
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -435,10 +410,10 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
 
                 const SizedBox(width: 8),
 
-                const Expanded(
+                Expanded(
                   child: Text(
                     "Saved travellers",
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+                    style: LookText.heading(19, color: context.look.ink),
                   ),
                 ),
               ],
@@ -448,7 +423,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
 
             Text(
               "Tap a name to fill this form. The ✕ forgets them.",
-              style: TextStyle(fontSize: 12, color: context.look.soft),
+              style: TextStyle(fontSize: 13, color: context.look.soft),
             ),
 
             const SizedBox(height: 12),
@@ -481,18 +456,16 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
       onDeleted: () => _confirmForget(saved),
       deleteIcon: const Icon(Icons.close, size: 16),
       deleteButtonTooltipMessage: "Forget this traveller",
-      backgroundColor: context.look.faint,
-      selectedColor: context.look.navy.withValues(alpha: 0.10),
-      side: BorderSide(color: selected ? context.look.wash : context.look.rule),
+      backgroundColor: context.look.isDark
+          ? context.look.raised
+          : context.look.surface,
+      selectedColor: context.look.wash,
+      side: BorderSide(color: selected ? context.look.navy : context.look.rule),
       avatar: CircleAvatar(
-        backgroundColor: context.look.brand.withValues(alpha: 0.14),
+        backgroundColor: context.look.wash,
         child: Text(
           initial,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
-            color: context.look.navy,
-          ),
+          style: LookText.heading(12, color: context.look.navy),
         ),
       ),
       label: Text(
@@ -520,7 +493,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
 
             TextButton(
               onPressed: () => Navigator.pop(dialogContext, true),
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
+              style: TextButton.styleFrom(foregroundColor: context.look.danger),
               child: const Text("Forget"),
             ),
           ],
@@ -538,23 +511,11 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
   // ============================================================
 
   Widget _heading(String title, String subtitle) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-        ),
-
-        const SizedBox(height: 6),
-
-        Text(
-          subtitle,
-          style: TextStyle(fontSize: 12.5, color: context.look.soft),
-        ),
-
-        const SizedBox(height: 15),
-      ],
+    return LookSection(
+      title: title,
+      hint: subtitle,
+      size: 22,
+      padding: const EdgeInsets.only(bottom: 16),
     );
   }
 
@@ -578,21 +539,18 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              label,
-              style: const TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-              ),
+              label.toUpperCase(),
+              style: LookText.caps(color: context.look.soft),
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
 
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: options.map((option) {
                 return ChoiceChip(
-                  label: Text(option, style: const TextStyle(fontSize: 12)),
+                  label: Text(option),
                   selected: value == option,
                   onSelected: (_) {
                     onSelected(option);
@@ -606,7 +564,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
               const SizedBox(height: 6),
               Text(
                 state.errorText ?? "",
-                style: TextStyle(fontSize: 12, color: Colors.red.shade700),
+                style: TextStyle(fontSize: 12.5, color: context.look.danger),
               ),
             ],
           ],
@@ -617,11 +575,10 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
 
   Widget _infoTile(String message) {
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: context.look.raised,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.look.rule),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -844,7 +801,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                             fontSize: 15,
                             color: dateOfBirth == null
                                 ? context.look.soft
-                                : Colors.black,
+                                : context.look.ink,
                           ),
                         ),
                       ),
@@ -855,8 +812,8 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                       Text(
                         state.errorText ?? "",
                         style: TextStyle(
-                          fontSize: 12,
-                          color: Colors.red.shade700,
+                          fontSize: 12.5,
+                          color: context.look.danger,
                         ),
                       ),
                     ],
@@ -981,135 +938,56 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
     final bool hasModeSection = widget.mode != TransportMode.none;
 
     return Scaffold(
-      backgroundColor: context.look.canvas,
-
-      appBar: AppBar(
-        backgroundColor: context.look.surface,
-        surfaceTintColor: context.look.surface,
-        elevation: 0,
-        centerTitle: true,
-        title: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              isEditing ? "Edit Passenger" : "Add Passenger",
-              style: const TextStyle(fontWeight: FontWeight.w700),
-            ),
-
-            if (widget.passengerNumber != null)
-              Text(
-                "Passenger ${widget.passengerNumber}",
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: context.look.soft,
-                ),
-              ),
-          ],
-        ),
-      ),
+      appBar: const LookBar(),
 
       body: SafeArea(
         child: Form(
           key: _formKey,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 35),
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 35),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 // ========================================================
                 // HEADER
                 // ========================================================
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: context.look.surface,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: context.look.rule),
+                if (widget.passengerNumber != null)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: CapsLabel("Passenger ${widget.passengerNumber}"),
                   ),
-                  child: Column(
-                    children: [
-                      Container(
-                        width: 72,
-                        height: 72,
-                        decoration: BoxDecoration(
-                          color: context.look.brand.withValues(alpha: 0.08),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.person_outline,
-                          size: 38,
-                          color: context.look.navy,
-                        ),
-                      ),
 
-                      const SizedBox(height: 14),
-
-                      Text(
-                        isEditing
-                            ? "Update passenger details"
-                            : "Add passenger details",
-                        style: const TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-
-                      const SizedBox(height: 6),
-
-                      Text(
-                        hasModeSection
-                            ? "Collecting the details required for your "
-                                  "${widget.mode.label} booking."
-                            : "These details can be reused for supported "
-                                  "transport and booking services.",
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          height: 1.4,
-                          color: context.look.soft,
-                        ),
-                      ),
-
-                      if (hasModeSection) ...[
-                        const SizedBox(height: 12),
-
-                        Chip(
-                          avatar: Icon(widget.mode.icon, size: 18),
-                          label: Text(
-                            widget.mode.label,
-                            style: const TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                LookPageTitle(
+                  isEditing ? "Edit Passenger" : "Add Passenger",
+                  hint: hasModeSection
+                      ? "Collecting the details required for your "
+                            "${widget.mode.label} booking."
+                      : "These details can be reused for supported "
+                            "transport and booking services.",
+                  padding: EdgeInsets.zero,
                 ),
+
+                if (hasModeSection) ...[
+                  const SizedBox(height: 12),
+
+                  Chip(
+                    avatar: Icon(widget.mode.icon, size: 18),
+                    label: Text(widget.mode.label),
+                  ),
+                ],
 
                 _savedTravellersSection(),
 
-                const SizedBox(height: 25),
+                const SizedBox(height: 26),
 
                 // ========================================================
                 // PERSONAL DETAILS
                 // ========================================================
-                const Text(
+                _heading(
                   "Personal Details",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  "Enter the passenger's name exactly as required for "
+                      "booking.",
                 ),
-
-                const SizedBox(height: 6),
-
-                Text(
-                  "Enter the passenger's name exactly as required for booking.",
-                  style: TextStyle(fontSize: 12.5, color: context.look.soft),
-                ),
-
-                const SizedBox(height: 15),
 
                 // FIRST NAME
                 TextFormField(
@@ -1159,24 +1037,15 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                   },
                 ),
 
-                const SizedBox(height: 25),
+                const SizedBox(height: 26),
 
                 // ========================================================
                 // CONTACT DETAILS
                 // ========================================================
-                const Text(
+                _heading(
                   "Contact Details",
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                ),
-
-                const SizedBox(height: 6),
-
-                Text(
                   "Used for booking communication when required.",
-                  style: TextStyle(fontSize: 12.5, color: context.look.soft),
                 ),
-
-                const SizedBox(height: 15),
 
                 // PHONE
                 TextFormField(
@@ -1247,11 +1116,8 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                 // SAVE FOR FUTURE
                 // ========================================================
                 Container(
-                  decoration: BoxDecoration(
-                    color: context.look.surface,
-                    borderRadius: BorderRadius.circular(15),
-                    border: Border.all(color: context.look.rule),
-                  ),
+                  clipBehavior: Clip.antiAlias,
+                  decoration: context.look.card(radius: 20),
                   child: CheckboxListTile(
                     value: savePassenger,
                     contentPadding: const EdgeInsets.symmetric(
@@ -1269,7 +1135,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                     subtitle: const Text(
                       "Fill this form with one tap next time. Saved on "
                       "this device only.",
-                      style: TextStyle(fontSize: 11.5),
+                      style: TextStyle(fontSize: 12.5),
                     ),
                     onChanged: (value) {
                       setState(() {
@@ -1285,13 +1151,10 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                 // INFORMATION
                 // ========================================================
                 Container(
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: context.look.brand.withValues(alpha: 0.05),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(
-                      color: context.look.navy.withValues(alpha: 0.12),
-                    ),
+                    color: context.look.wash,
+                    borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1311,9 +1174,9 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                           "will only be requested when a selected "
                           "booking provider requires them.",
                           style: TextStyle(
-                            fontSize: 12,
+                            fontSize: 13,
                             height: 1.45,
-                            color: context.look.soft,
+                            color: context.look.ink,
                           ),
                         ),
                       ),
@@ -1336,18 +1199,6 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                     ),
                     label: Text(
                       isEditing ? "Update Passenger" : "Save Passenger",
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: context.look.brand,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
                     ),
                   ),
                 ),
@@ -1365,18 +1216,7 @@ class _AddPassengerScreenState extends State<AddPassengerScreen> {
                       Navigator.pop(context);
                     },
                     icon: const Icon(Icons.close),
-                    label: const Text(
-                      "Cancel",
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    style: OutlinedButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
+                    label: const Text("Cancel"),
                   ),
                 ),
               ],

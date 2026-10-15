@@ -115,9 +115,9 @@ class _HeadingSheetState extends State<_HeadingSheet> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text(
+            Text(
               "Where are you going next?",
-              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800),
+              style: LookText.heading(26, color: context.look.ink),
             ),
             const SizedBox(height: 6),
             Text(

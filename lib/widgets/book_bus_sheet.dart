@@ -150,11 +150,7 @@ class _BookBusSheetState extends State<BookBusSheet> {
           children: [
             Text(
               "Book this journey",
-              style: TextStyle(
-                fontSize: 17,
-                fontWeight: FontWeight.w800,
-                color: context.look.ink,
-              ),
+              style: LookText.heading(24, color: context.look.ink),
             ),
 
             const SizedBox(height: 4),
@@ -259,13 +255,15 @@ class _BookBusSheetState extends State<BookBusSheet> {
       padding: const EdgeInsets.only(bottom: 8),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(18),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
           decoration: BoxDecoration(
-            color: context.look.surface,
+            color: context.look.isDark
+                ? context.look.raised
+                : context.look.surface,
             border: Border.all(color: context.look.rule),
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(18),
           ),
           child: Row(
             children: [
@@ -276,8 +274,8 @@ class _BookBusSheetState extends State<BookBusSheet> {
                     Text(
                       name,
                       style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w600,
                         color: context.look.ink,
                       ),
                     ),
@@ -285,7 +283,7 @@ class _BookBusSheetState extends State<BookBusSheet> {
                     Text(
                       detail,
                       style: TextStyle(
-                        fontSize: 11.5,
+                        fontSize: 12.5,
                         color: context.look.soft,
                       ),
                     ),

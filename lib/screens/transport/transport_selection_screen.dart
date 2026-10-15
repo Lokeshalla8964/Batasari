@@ -9,6 +9,8 @@ import '../../services/transport_service.dart';
 import '../../widgets/demo_data_notice.dart';
 import 'compare_transport_screen.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 class TransportSelectionScreen extends StatefulWidget {
   // ============================================================
@@ -395,17 +397,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.look.canvas,
-
-      appBar: AppBar(
-        backgroundColor: context.look.surface,
-        surfaceTintColor: context.look.surface,
-        elevation: 0,
-        centerTitle: true,
-        title: Text(
-          compareMode ? "Select to compare" : "${widget.transportType} fares",
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
+      appBar: LookBar(
+        title: compareMode
+            ? "Select to compare"
+            : "${widget.transportType} fares",
         // Comparing a single option is not a comparison, so the toggle
         // only appears once there is something to compare.
         actions: [
@@ -444,30 +439,16 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                     ),
                   ],
                 ),
+                // The screen's main button: the look's vermilion pill.
                 child: SizedBox(
                   width: double.infinity,
-                  height: 55,
+                  height: 54,
                   child: ElevatedButton.icon(
                     onPressed: compareSelection.length >= 2
                         ? _openCompare
                         : null,
                     icon: const Icon(Icons.compare_arrows),
-                    label: Text(
-                      "Compare (${compareSelection.length})",
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: context.look.brand,
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: context.look.faint,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(15),
-                      ),
-                    ),
+                    label: Text("Compare (${compareSelection.length})"),
                   ),
                 ),
               ),
@@ -507,7 +488,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Icon(Icons.error_outline, size: 50, color: Colors.red),
+              Icon(Icons.error_outline, size: 50, color: context.look.danger),
 
               const SizedBox(height: 12),
 
@@ -533,7 +514,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
     }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(18, 18, 18, 25),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 25),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -549,17 +530,17 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
           const SizedBox(height: 20),
 
-          Text(
-            "Available ${switch (widget.transportType) {
-              "Train" => "trains",
-              "Flight" => "flights",
-              "Bus" => "buses",
-              _ => "options",
-            }}",
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          LookSection(
+            title:
+                "Available ${switch (widget.transportType) {
+                  "Train" => "trains",
+                  "Flight" => "flights",
+                  "Bus" => "buses",
+                  _ => "options",
+                }}",
+            size: 22,
+            padding: const EdgeInsets.only(top: 4, bottom: 14),
           ),
-
-          const SizedBox(height: 12),
 
           if (_showOperatorFilter) ...[
             _buildOperatorFilter(),
@@ -619,7 +600,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
         style: TextStyle(
           fontSize: 12.5,
           fontWeight: FontWeight.w700,
-          color: selected ? Colors.white : context.look.soft,
+          color: selected ? context.look.onNavy : context.look.ink,
         ),
       ),
       selected: selected,
@@ -645,8 +626,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         color: context.look.raised,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.look.rule),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
         children: [
@@ -684,16 +664,8 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   Widget _buildRouteCard() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFEEF4FF), Colors.white],
-        ),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFFDCE6FA)),
-      ),
+      padding: const EdgeInsets.all(20),
+      decoration: context.look.card(radius: 24),
       child: Column(
         children: [
           Row(
@@ -705,10 +677,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
               Expanded(
                 child: Text(
                   widget.fromCity,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: LookText.heading(21, color: context.look.ink),
                 ),
               ),
             ],
@@ -718,23 +687,24 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             padding: const EdgeInsets.only(left: 11),
             child: Align(
               alignment: Alignment.centerLeft,
-              child: Container(width: 1, height: 18, color: context.look.wash),
+              child: Container(
+                width: 1.5,
+                height: 20,
+                color: context.look.rule,
+              ),
             ),
           ),
 
           Row(
             children: [
-              const Icon(Icons.location_on, color: Colors.red),
+              Icon(Icons.location_on, color: context.look.accent),
 
               const SizedBox(width: 10),
 
               Expanded(
                 child: Text(
                   widget.destination,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: LookText.heading(21, color: context.look.ink),
                 ),
               ),
             ],
@@ -743,10 +713,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
           const SizedBox(height: 15),
 
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
-              color: context.look.surface,
-              borderRadius: BorderRadius.circular(12),
+              color: context.look.wash,
+              borderRadius: BorderRadius.circular(999),
             ),
             child: Row(
               children: [
@@ -762,9 +732,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                   child: Text(
                     "${formatDate(widget.departureDate)} → "
                     "${formatDate(widget.returnDate)}",
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+                    style: TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: context.look.ink,
                     ),
                   ),
                 ),
@@ -787,8 +758,8 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: context.look.brand.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(12),
+            color: context.look.wash,
+            shape: BoxShape.circle,
           ),
           child: Icon(
             _transportIcon(widget.transportType),
@@ -804,17 +775,14 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             children: [
               Text(
                 widget.transportType,
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: LookText.heading(24, color: context.look.ink),
               ),
 
               const SizedBox(height: 3),
 
               Text(
                 "Book opens ${widget.transportType == "Train" ? "IRCTC" : "the booking site"} - Batasari doesn't sell tickets.",
-                style: TextStyle(fontSize: 12, color: context.look.soft),
+                style: TextStyle(fontSize: 13, color: context.look.soft),
               ),
             ],
           ),
@@ -830,22 +798,20 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
   Widget _buildPassengerSummary() {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(15),
-      decoration: BoxDecoration(
-        color: context.look.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.look.rule),
-      ),
+      padding: const EdgeInsets.all(16),
+      decoration: context.look.card(radius: 20),
       child: Row(
         children: [
           Container(
             width: 42,
             height: 42,
             decoration: BoxDecoration(
-              color: Colors.green.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(12),
+              color: context.look.success.withValues(
+                alpha: context.look.isDark ? 0.16 : 0.10,
+              ),
+              shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.people_outline, color: Colors.green),
+            child: Icon(Icons.people_outline, color: context.look.success),
           ),
 
           const SizedBox(width: 12),
@@ -854,9 +820,13 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   "Travellers",
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w600,
+                    color: context.look.ink,
+                  ),
                 ),
 
                 const SizedBox(height: 3),
@@ -866,13 +836,13 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                       ? "Fares are per person"
                       : "$passengerCount travellers - each card shows the "
                             "total for everyone",
-                  style: TextStyle(fontSize: 12, color: context.look.soft),
+                  style: TextStyle(fontSize: 13, color: context.look.soft),
                 ),
               ],
             ),
           ),
 
-          const Icon(Icons.check_circle, color: Colors.green, size: 21),
+          Icon(Icons.check_circle, color: context.look.success, size: 21),
         ],
       ),
     );
@@ -934,12 +904,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
       margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: selected
-            ? context.look.navy.withValues(alpha: 0.05)
-            : Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        color: selected ? context.look.wash : context.look.surface,
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: selected ? context.look.navy : context.look.rule,
           width: selected ? 1.5 : 1,
@@ -956,14 +924,12 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                 width: 48,
                 height: 48,
                 decoration: BoxDecoration(
-                  color: selected
-                      ? context.look.navy
-                      : context.look.navy.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(13),
+                  color: selected ? context.look.navy : context.look.wash,
+                  shape: BoxShape.circle,
                 ),
                 child: Icon(
                   _transportIcon(widget.transportType),
-                  color: selected ? Colors.white : context.look.navy,
+                  color: selected ? context.look.onNavy : context.look.navy,
                 ),
               ),
 
@@ -975,10 +941,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                   children: [
                     Text(
                       transport.operatorName,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: LookText.heading(18, color: context.look.ink),
                     ),
 
                     const SizedBox(height: 4),
@@ -1002,9 +965,9 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                           ),
                           decoration: BoxDecoration(
                             color: transport.isGovernment
-                                ? Colors.green.withValues(alpha: 0.09)
-                                : context.look.navy.withValues(alpha: 0.08),
-                            borderRadius: BorderRadius.circular(6),
+                                ? context.look.success.withValues(alpha: 0.12)
+                                : context.look.wash,
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           child: Text(
                             operatorType,
@@ -1012,7 +975,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                               fontSize: 9.5,
                               fontWeight: FontWeight.w700,
                               color: transport.isGovernment
-                                  ? Colors.green
+                                  ? context.look.success
                                   : context.look.navy,
                             ),
                           ),
@@ -1027,8 +990,8 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.teal.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(6),
+                              color: Colors.teal.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(999),
                             ),
                             child: const Text(
                               "Live",
@@ -1105,9 +1068,9 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
                     ? "Price later"
                     : "₹${transport.price.round()}",
                 style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: context.look.navy,
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                  color: context.look.ink,
                 ),
               ),
             ],
@@ -1138,10 +1101,10 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(10),
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
               decoration: BoxDecoration(
                 color: context.look.raised,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(14),
               ),
               child: Row(
                 children: [
@@ -1175,23 +1138,19 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
             SizedBox(
               width: double.infinity,
-              height: 46,
-              child: ElevatedButton.icon(
+              height: 48,
+              child: FilledButton.icon(
                 onPressed: () => _openProviderBooking(transport),
                 icon: const Icon(Icons.open_in_new, size: 16),
-                label: Text(
-                  _bookLabel(transport),
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: context.look.brand,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                label: Text(_bookLabel(transport)),
+                style: FilledButton.styleFrom(
+                  backgroundColor: context.look.navy,
+                  foregroundColor: context.look.onNavy,
+                  shape: const StadiumBorder(),
+                  textStyle: const TextStyle(
+                    fontFamily: LookText.text,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -1210,13 +1169,20 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: TextStyle(fontSize: 10, color: context.look.soft)),
+        Text(
+          label.toUpperCase(),
+          style: LookText.caps(color: context.look.soft, size: 10),
+        ),
 
-        const SizedBox(height: 3),
+        const SizedBox(height: 4),
 
         Text(
           value,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+          style: TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: context.look.ink,
+          ),
         ),
 
         if (place != null && place.trim().isNotEmpty) ...[
@@ -1247,11 +1213,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: context.look.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.look.rule),
-      ),
+      decoration: context.look.card(radius: 24),
       child: Column(
         children: [
           Icon(
@@ -1264,11 +1226,8 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
           Text(
             "We don't have live bus fares",
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: context.look.ink,
-            ),
+            textAlign: TextAlign.center,
+            style: LookText.heading(22, color: context.look.ink),
           ),
 
           const SizedBox(height: 8),
@@ -1327,11 +1286,7 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        color: context.look.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: context.look.rule),
-      ),
+      decoration: context.look.card(radius: 24),
       child: Column(
         children: [
           Icon(Icons.search_off, size: 45, color: context.look.faint),
@@ -1340,11 +1295,8 @@ class _TransportSelectionScreenState extends State<TransportSelectionScreen> {
 
           Text(
             "No $mode on this route",
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w800,
-              color: context.look.ink,
-            ),
+            textAlign: TextAlign.center,
+            style: LookText.heading(22, color: context.look.ink),
           ),
 
           const SizedBox(height: 8),

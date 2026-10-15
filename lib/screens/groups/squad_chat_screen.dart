@@ -292,11 +292,11 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 6),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                   child: Text(
                     "Your location",
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                    style: LookText.heading(24, color: context.look.ink),
                   ),
                 ),
                 SwitchListTile(

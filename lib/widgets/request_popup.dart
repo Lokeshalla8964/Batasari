@@ -436,11 +436,7 @@ class _RequestPopupState extends State<RequestPopup> {
                         r.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                          color: context.look.ink,
-                        ),
+                        style: LookText.heading(24, color: context.look.ink),
                       ),
                     ),
                     if (r.verified) ...[
