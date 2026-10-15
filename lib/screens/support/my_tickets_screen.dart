@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../services/support_service.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// The other half of the support system.
 ///
@@ -46,21 +48,37 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Your tickets")),
+      appBar: const LookBar(),
 
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : tickets.isEmpty
-          ? _empty()
-          : RefreshIndicator(
-              onRefresh: _load,
-              child: ListView.separated(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-                itemCount: tickets.length,
-                separatorBuilder: (_, _) => const SizedBox(height: 10),
-                itemBuilder: (context, i) => _row(tickets[i]),
-              ),
+      body: RefreshIndicator(
+        onRefresh: _load,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+          children: [
+            const LookPageTitle(
+              "Your tickets",
+              hint: "Our team's replies come here.",
+              padding: EdgeInsets.zero,
             ),
+
+            const SizedBox(height: 20),
+
+            if (loading)
+              const Padding(
+                padding: EdgeInsets.only(top: 40),
+                child: Center(child: CircularProgressIndicator()),
+              )
+            else if (tickets.isEmpty)
+              _empty()
+            else
+              for (final t in tickets)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _row(t),
+                ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -71,9 +89,9 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
   Widget _row(Map<String, dynamic> t) {
     final status = t["status"]?.toString() ?? "open";
 
-    final (fg, bg) = _statusColours(status);
+    final (fg, bg) = _statusColours(context.look, status);
 
-    return InkWell(
+    return LookCard(
       onTap: () async {
         await Navigator.push(
           context,
@@ -83,103 +101,58 @@ class _MyTicketsScreenState extends State<MyTicketsScreen> {
         // The reply may have moved it to "Being looked at".
         _load();
       },
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: context.look.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: context.look.rule),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    t["subject"]?.toString() ?? "Support ticket",
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: context.look.ink,
-                    ),
-                  ),
-
-                  const SizedBox(height: 4),
-
-                  Text(
-                    "${t["category"] ?? "General"} · "
-                    "${_when(t["created_at"])}",
-                    style: TextStyle(fontSize: 12, color: context.look.soft),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(width: 10),
-
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(
-                color: bg,
-                borderRadius: BorderRadius.circular(20),
-              ),
-              child: Text(
-                SupportService.statusLabel(status),
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w800,
-                  color: fg,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  t["subject"]?.toString() ?? "Support ticket",
+                  style: LookText.heading(19, color: context.look.ink),
                 ),
+
+                const SizedBox(height: 5),
+
+                Text(
+                  "${t["category"] ?? "General"} · "
+                  "${_when(t["created_at"])}",
+                  style: TextStyle(fontSize: 12.5, color: context.look.soft),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(width: 10),
+
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: bg,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              SupportService.statusLabel(status),
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: fg,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
   Widget _empty() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.confirmation_number_outlined,
-              size: 56,
-              color: context.look.faint,
-            ),
-
-            const SizedBox(height: 14),
-
-            Text(
-              "No tickets yet",
-              style: TextStyle(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w800,
-                color: context.look.ink,
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            Text(
-              "If something goes wrong on a trip, raise a ticket and "
-              "our team will answer here.",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12.5,
-                height: 1.5,
-                color: context.look.soft,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return const LookEmpty(
+      icon: Icons.confirmation_number_outlined,
+      title: "No tickets yet",
+      hint:
+          "If something goes wrong on a trip, raise a ticket and "
+          "our team will answer here.",
     );
   }
 }
@@ -269,7 +242,7 @@ class _TicketThreadState extends State<_TicketThread> {
     final closed = status == "resolved" || status == "closed";
 
     return Scaffold(
-      appBar: AppBar(title: const Text("Ticket")),
+      appBar: const LookBar(),
 
       body: Column(
         children: [
@@ -277,18 +250,29 @@ class _TicketThreadState extends State<_TicketThread> {
             child: loading
                 ? const Center(child: CircularProgressIndicator())
                 : ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
                     children: [
-                      Text(
-                        widget.ticket["subject"]?.toString() ?? "",
-                        style: TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w800,
-                          color: context.look.ink,
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          widget.ticket["subject"]?.toString() ?? "",
+                          style: LookText.heading(
+                            28,
+                            color: context.look.ink,
+                            height: 1.12,
+                          ),
                         ),
                       ),
 
-                      const SizedBox(height: 14),
+                      const SizedBox(height: 6),
+
+                      Text(
+                        "${widget.ticket["category"] ?? "General"} · "
+                        "${SupportService.statusLabel(status)}",
+                        style: LookText.hint(color: context.look.soft),
+                      ),
+
+                      const SizedBox(height: 18),
 
                       // The opening message is the ticket body itself.
                       _bubble(
@@ -309,18 +293,20 @@ class _TicketThreadState extends State<_TicketThread> {
                       if (closed) ...[
                         const SizedBox(height: 10),
                         Container(
-                          padding: const EdgeInsets.all(13),
+                          padding: const EdgeInsets.all(14),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFECFDF5),
-                            borderRadius: BorderRadius.circular(14),
+                            color: context.look.success.withValues(
+                              alpha: context.look.isDark ? 0.16 : 0.10,
+                            ),
+                            borderRadius: BorderRadius.circular(18),
                           ),
-                          child: const Text(
+                          child: Text(
                             "This ticket is closed. Write below and it "
                             "reopens for the team.",
                             style: TextStyle(
-                              fontSize: 12.5,
+                              fontSize: 13,
                               height: 1.5,
-                              color: Color(0xFF166534),
+                              color: context.look.success,
                             ),
                           ),
                         ),
@@ -351,8 +337,23 @@ class _TicketThreadState extends State<_TicketThread> {
                     minLines: 1,
                     maxLines: 4,
                     textCapitalization: TextCapitalization.sentences,
-                    decoration: const InputDecoration(
+                    decoration: InputDecoration(
                       hintText: "Write a message…",
+                      isDense: true,
+                      filled: true,
+                      fillColor: context.look.canvas,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(24),
+                        borderSide: BorderSide.none,
+                      ),
                     ),
                   ),
                 ),
@@ -369,12 +370,12 @@ class _TicketThreadState extends State<_TicketThread> {
                       minimumSize: const Size(48, 48),
                     ),
                     child: sending
-                        ? const SizedBox(
+                        ? SizedBox(
                             height: 18,
                             width: 18,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: context.look.soft,
                             ),
                           )
                         : const Icon(Icons.arrow_upward, size: 20),
@@ -396,11 +397,10 @@ class _TicketThreadState extends State<_TicketThread> {
   }) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(13),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: mine ? context.look.raised : context.look.wash,
-        borderRadius: BorderRadius.circular(14),
-        border: mine ? null : Border.all(color: context.look.wash),
+        borderRadius: BorderRadius.circular(18),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -409,8 +409,8 @@ class _TicketThreadState extends State<_TicketThread> {
             "$from · ${_when(at)}",
             style: TextStyle(
               fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-              color: mine ? context.look.soft : const Color(0xFF1D4ED8),
+              fontWeight: FontWeight.w700,
+              color: mine ? context.look.soft : context.look.navy,
             ),
           ),
 
@@ -434,17 +434,17 @@ class _TicketThreadState extends State<_TicketThread> {
 // SHARED HELPERS
 // ============================================================
 
-(Color, Color) _statusColours(String status) {
-  switch (status) {
-    case "in_progress":
-      return (const Color(0xFFB45309), const Color(0xFFFEF3C7));
-    case "resolved":
-      return (const Color(0xFF166534), const Color(0xFFECFDF5));
-    case "closed":
-      return (const Color(0xFF475569), const Color(0xFFF1F5F9));
-    default:
-      return (const Color(0xFFDC2626), const Color(0xFFFEE2E2));
-  }
+/// A status's colour and its tint: open in the danger red, being looked
+/// at in amber, resolved in green, closed in grey.
+(Color, Color) _statusColours(Look l, String status) {
+  final fg = switch (status) {
+    "in_progress" => l.isDark ? l.gold : const Color(0xFFB45309),
+    "resolved" => l.success,
+    "closed" => l.soft,
+    _ => l.danger,
+  };
+
+  return (fg, fg.withValues(alpha: l.isDark ? 0.16 : 0.10));
 }
 
 String _when(Object? iso) {

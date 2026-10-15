@@ -6,6 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../services/launch_service.dart';
 import '../../services/live_location_service.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// What family see when they open the private link a traveller sent
 /// them (app.batasariapp.com/safe/<link>, supabase/v10): first name, the
@@ -76,15 +78,12 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.look.canvas,
-      appBar: AppBar(
-        title: const Text("Batasari · Live location"),
-        automaticallyImplyLeading: false,
-      ),
+      appBar: const LookBar(title: "Batasari · Live location"),
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 520),
           child: ListView(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(20, 8, 20, 28),
             shrinkWrap: true,
             children: [_body()],
           ),
@@ -94,13 +93,8 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
   }
 
   Widget _card(List<Widget> children) {
-    return Container(
+    return LookCard(
       padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: context.look.surface,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: context.look.rule),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: children,
@@ -120,9 +114,9 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
       return _card([
         Icon(Icons.cloud_off, size: 36, color: context.look.soft),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           "Couldn't load this link",
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          style: LookText.heading(24, color: context.look.ink),
         ),
         const SizedBox(height: 6),
         Text(
@@ -138,9 +132,9 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
       return _card([
         Icon(Icons.location_off_outlined, size: 36, color: context.look.soft),
         const SizedBox(height: 12),
-        const Text(
+        Text(
           "This link has ended",
-          style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+          style: LookText.heading(24, color: context.look.ink),
         ),
         const SizedBox(height: 6),
         Text(
@@ -190,11 +184,14 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
       const SizedBox(height: 12),
       Text(
         "$name is sharing where they are",
-        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+        style: LookText.heading(26, color: context.look.ink, height: 1.15),
       ),
       if (trip.isNotEmpty) ...[
         const SizedBox(height: 4),
-        Text("On a trip to $trip", style: TextStyle(color: context.look.soft)),
+        Text(
+          "On a trip to $trip",
+          style: LookText.hint(color: context.look.soft),
+        ),
       ],
       const SizedBox(height: 14),
       if (updated != null)
@@ -207,12 +204,17 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
       if (updated != null &&
           DateTime.now().difference(updated.toLocal()) >
               const Duration(minutes: 15))
-        const Padding(
-          padding: EdgeInsets.only(top: 4, bottom: 2),
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 2),
           child: Text(
             "Nothing new since then - their phone may be off or out of "
             "signal, or Batasari was closed.",
-            style: TextStyle(color: Color(0xFFB45309), height: 1.4),
+            style: TextStyle(
+              color: context.look.isDark
+                  ? context.look.gold
+                  : const Color(0xFFB45309),
+              height: 1.4,
+            ),
           ),
         ),
       if (until != null)
@@ -224,7 +226,7 @@ class _SafeLinkScreenState extends State<SafeLinkScreen> {
       if (lat != null && lng != null)
         SizedBox(
           width: double.infinity,
-          child: FilledButton.icon(
+          child: ElevatedButton.icon(
             onPressed: () => LaunchService.openLink(
               "https://www.google.com/maps/search/?api=1&query=$lat,$lng",
             ),

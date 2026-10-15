@@ -5,6 +5,8 @@ import '../../services/safe_mode_service.dart';
 import '../../services/verified_gate.dart';
 import '../../widgets/trip_safety.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Safe Mode, for real (Lokesh, 10 Oct 2026).
 ///
@@ -41,101 +43,89 @@ class _SafeModeScreenState extends State<SafeModeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.look;
     final contacts = _contacts;
 
     return Scaffold(
-      backgroundColor: context.look.canvas,
-      appBar: AppBar(title: const Text("Safe Mode")),
+      appBar: const LookBar(),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
         children: [
-          Container(
-            decoration: BoxDecoration(
-              color: context.look.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: context.look.rule),
-            ),
-            child: ValueListenableBuilder<bool>(
-              valueListenable: SafeModeService.on,
-              builder: (context, on, _) => SwitchListTile(
-                value: on,
-                onChanged: SafeModeService.set,
-                title: const Text(
-                  "Safe Mode",
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
-                subtitle: const Text(
-                  "Lets you send your family a private live link from your "
-                  "trip's chat, if you want to.",
-                ),
-              ),
-            ),
+          const LookPageTitle(
+            "Safe Mode",
+            hint: "A private live link for your family, when you want one.",
+            padding: EdgeInsets.zero,
           ),
-          if (_woman) ...[
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: context.look.wash,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: const Text(
-                "Women keep Safe Mode on and an emergency contact to post or "
-                "join a trip. You can switch it off during a trip.",
-                style: TextStyle(height: 1.4),
-              ),
-            ),
-          ],
-          const SizedBox(height: 16),
-          Container(
-            decoration: BoxDecoration(
-              color: context.look.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: context.look.rule),
-            ),
-            child: Column(
+          const SizedBox(height: 22),
+          ValueListenableBuilder<bool>(
+            valueListenable: SafeModeService.on,
+            builder: (context, on, _) => LookRowGroup(
               children: [
-                ListTile(
-                  leading: const Icon(Icons.people_outline),
-                  title: const Text("Emergency contacts"),
-                  subtitle: Text(
-                    contacts == null
-                        ? " "
-                        : contacts == 0
-                        ? "None yet - add someone you trust"
-                        : "$contacts saved on this phone",
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () async {
-                    await Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const EmergencyContactsScreen(),
-                      ),
-                    );
-                    _loadContacts();
-                  },
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: Icon(Icons.sos, color: context.look.danger),
-                  title: const Text("SOS"),
-                  subtitle: const Text(
-                    "Call 112, or message your emergency contacts where you "
-                    "are.",
-                  ),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => SosSheet.show(context),
+                LookRow(
+                  icon: Icons.shield_outlined,
+                  iconColor: l.success,
+                  title: "Safe Mode",
+                  subtitle:
+                      "Lets you send your family a private live link from "
+                      "your trip's chat, if you want to.",
+                  trailing: Switch(value: on, onChanged: SafeModeService.set),
+                  onTap: () => SafeModeService.set(!on),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: 22),
-          const Text(
-            "How it works",
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          if (_woman) ...[
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: l.wash,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Text(
+                "Women keep Safe Mode on and an emergency contact to post or "
+                "join a trip. You can switch it off during a trip.",
+                style: TextStyle(fontSize: 13.5, height: 1.45, color: l.ink),
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          LookRowGroup(
+            children: [
+              LookRow(
+                icon: Icons.people_outline,
+                title: "Emergency contacts",
+                subtitle: contacts == null
+                    ? " "
+                    : contacts == 0
+                    ? "None yet - add someone you trust"
+                    : "$contacts saved on this phone",
+                onTap: () async {
+                  await Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const EmergencyContactsScreen(),
+                    ),
+                  );
+                  _loadContacts();
+                },
+              ),
+              LookRow(
+                icon: Icons.sos,
+                iconColor: l.danger,
+                title: "SOS",
+                subtitle:
+                    "Call 112, or message your emergency contacts where you "
+                    "are.",
+                onTap: () => SosSheet.show(context),
+              ),
+            ],
           ),
-          const SizedBox(height: 10),
+          const LookSection(
+            title: "How it works",
+            size: 22,
+            padding: EdgeInsets.only(top: 26, bottom: 14),
+          ),
           for (final line in const [
             "With Safe Mode on, the location button in your trip's chat has "
                 "Family link: a private link to where you are, for your "
@@ -146,21 +136,24 @@ class _SafeModeScreenState extends State<SafeModeScreen> {
             "SOS is here whenever you need it.",
           ])
             Padding(
-              padding: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.only(bottom: 12),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Padding(
-                    padding: EdgeInsets.only(top: 2),
+                    padding: const EdgeInsets.only(top: 2),
                     child: Icon(
                       Icons.check_circle_outline,
                       size: 18,
-                      color: context.look.navy,
+                      color: l.success,
                     ),
                   ),
-                  const SizedBox(width: 10),
+                  const SizedBox(width: 12),
                   Expanded(
-                    child: Text(line, style: const TextStyle(height: 1.4)),
+                    child: Text(
+                      line,
+                      style: TextStyle(fontSize: 14, height: 1.5, color: l.ink),
+                    ),
                   ),
                 ],
               ),

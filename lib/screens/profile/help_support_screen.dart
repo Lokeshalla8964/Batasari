@@ -7,6 +7,8 @@ import '../../services/support_service.dart';
 import '../support/my_tickets_screen.dart';
 import '../../widgets/app_tour.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 class HelpSupportScreen extends StatelessWidget {
   const HelpSupportScreen({super.key});
@@ -28,22 +30,14 @@ class HelpSupportScreen extends StatelessWidget {
         return StatefulBuilder(
           builder: (context, setDialogState) {
             return AlertDialog(
-              title: const Text(
-                'Raise a Support Ticket',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
+              title: const Text('Raise a Support Ticket'),
               content: SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     DropdownButtonFormField<String>(
                       initialValue: selectedIssue,
-                      decoration: InputDecoration(
-                        labelText: 'Issue Type',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
+                      decoration: InputDecoration(labelText: 'Issue Type'),
                       // 'Safety' tickets are urgent - answered within 30
                       // minutes (see set_ticket_sla in the database).
                       isExpanded: true,
@@ -86,9 +80,6 @@ class HelpSupportScreen extends StatelessWidget {
                       decoration: InputDecoration(
                         labelText: 'Subject',
                         hintText: 'Enter your issue',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
                       ),
                     ),
 
@@ -100,9 +91,6 @@ class HelpSupportScreen extends StatelessWidget {
                       decoration: InputDecoration(
                         labelText: 'Describe your issue',
                         hintText: 'Explain your problem clearly',
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
                       ),
                     ),
                   ],
@@ -209,7 +197,7 @@ class HelpSupportScreen extends StatelessWidget {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        icon: const Icon(Icons.wifi_off, size: 44, color: Color(0xFFDC2626)),
+        icon: Icon(Icons.wifi_off, size: 44, color: context.look.danger),
         title: const Text('Could not send'),
         content: const Text(
           'Your ticket was not saved, so nobody has seen it.\n\n'
@@ -233,10 +221,10 @@ class HelpSupportScreen extends StatelessWidget {
       context: context,
       builder: (context) {
         return AlertDialog(
-          icon: const Icon(
+          icon: Icon(
             Icons.check_circle_outline,
             size: 50,
-            color: Color(0xFF059669),
+            color: context.look.success,
           ),
           title: const Text('Ticket raised'),
           content: const Text(
@@ -258,156 +246,128 @@ class HelpSupportScreen extends StatelessWidget {
     );
   }
 
+  void _openDari(BuildContext context) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const SupportChatScreen(),
+        settings: const RouteSettings(name: kSupportChatRouteName),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final l = context.look;
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Help & Support',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
+      appBar: const LookBar(),
 
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
         children: [
-          // Header
-          Card(
-            elevation: 2,
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                children: [
-                  const Icon(Icons.support_agent, size: 55),
-
-                  const SizedBox(height: 12),
-
-                  const Text(
-                    'How can we help you?',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  Text(
-                    'We are here to help with trips, squads, payments, '
-                    'accounts and other travel-related issues.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, color: context.look.soft),
-                  ),
-                ],
-              ),
-            ),
+          const LookPageTitle(
+            'Help & Support',
+            hint:
+                'Trips, squads, payments, your account - we are here to '
+                'help.',
+            padding: EdgeInsets.zero,
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
 
-          const Text(
-            'Get Help',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-
-          const SizedBox(height: 10),
-
-          // Ask Dari
-          Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: Colors.transparent,
-                child: ClipOval(
+          // Ask Dari: the quickest answer, so the biggest.
+          LookCard(
+            onTap: () => _openDari(context),
+            padding: const EdgeInsets.fromLTRB(18, 18, 14, 18),
+            child: Row(
+              children: [
+                ClipOval(
                   child: Image.asset(
                     'assets/brand/dari_avatar.png',
-                    width: 40,
-                    height: 40,
+                    width: 56,
+                    height: 56,
                   ),
                 ),
-              ),
-              title: const Text(
-                'Ask Dari',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text(
-                'Instant answers, any time - and anything it cannot '
-                'answer goes to our team',
-              ),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const SupportChatScreen(),
-                    settings: const RouteSettings(name: kSupportChatRouteName),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Ask Dari',
+                        style: LookText.heading(22, color: l.ink),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Instant answers, any time - and anything it cannot '
+                        'answer goes to our team',
+                        style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.4,
+                          color: l.soft,
+                        ),
+                      ),
+                    ],
                   ),
-                );
-              },
+                ),
+                const SizedBox(width: 8),
+                Icon(Icons.chevron_right_rounded, size: 22, color: l.faint),
+              ],
             ),
           ),
 
-          // Raise Ticket
-          Card(
-            child: ListTile(
-              leading: const CircleAvatar(
-                child: Icon(Icons.confirmation_number_outlined),
-              ),
-              title: const Text(
-                'Raise a Support Ticket',
-                style: TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text(
-                'A safety concern, a payment, your account or anything else',
-              ),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: () {
-                _showTicketDialog(context);
-              },
-            ),
+          const LookSection(
+            title: 'More help',
+            size: 22,
+            padding: EdgeInsets.only(top: 26, bottom: 14),
           ),
 
-          // App tour (1.0.7): replays the first-time tour from Home.
-          Card(
-            child: ListTile(
-              leading: const CircleAvatar(child: Icon(Icons.tour_outlined)),
-              title: const Text(
-                'App tour',
-                style: TextStyle(fontWeight: FontWeight.bold),
+          LookRowGroup(
+            children: [
+              LookRow(
+                icon: Icons.confirmation_number_outlined,
+                title: 'Raise a Support Ticket',
+                subtitle:
+                    'A safety concern, a payment, your account or anything '
+                    'else',
+                onTap: () => _showTicketDialog(context),
               ),
-              subtitle: const Text('A 30-second look at each tab'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: () {
-                if (!AuthService.isSignedIn) {
-                  _showSignInNeeded(context);
-                  return;
-                }
 
-                // Back to Home, where the tour runs over the tabs.
-                Navigator.popUntil(context, (route) => route.isFirst);
-                AppTour.replays.value++;
-              },
-            ),
-          ),
+              // App tour (1.0.7): replays the first-time tour from Home.
+              LookRow(
+                icon: Icons.tour_outlined,
+                title: 'App tour',
+                subtitle: 'A 30-second look at each tab',
+                onTap: () {
+                  if (!AuthService.isSignedIn) {
+                    _showSignInNeeded(context);
+                    return;
+                  }
 
-          // My Tickets
-          Card(
-            child: ListTile(
-              leading: const CircleAvatar(child: Icon(Icons.receipt_long)),
-              title: const Text(
-                'My Support Tickets',
-                style: TextStyle(fontWeight: FontWeight.bold),
+                  // Back to Home, where the tour runs over the tabs.
+                  Navigator.popUntil(context, (route) => route.isFirst);
+                  AppTour.replays.value++;
+                },
               ),
-              subtitle: const Text('See your tickets and our replies'),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: () {
-                if (!AuthService.isSignedIn) {
-                  _showSignInNeeded(context);
-                  return;
-                }
 
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const MyTicketsScreen()),
-                );
-              },
-            ),
+              LookRow(
+                icon: Icons.receipt_long,
+                title: 'My Support Tickets',
+                subtitle: 'See your tickets and our replies',
+                onTap: () {
+                  if (!AuthService.isSignedIn) {
+                    _showSignInNeeded(context);
+                    return;
+                  }
+
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MyTicketsScreen()),
+                  );
+                },
+              ),
+            ],
           ),
         ],
       ),

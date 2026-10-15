@@ -129,9 +129,9 @@ class _Checklist extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
+            Text(
               "Before your trip",
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+              style: LookText.heading(24, color: context.look.ink),
             ),
             const SizedBox(height: 6),
             Text(
@@ -272,16 +272,14 @@ class SosSheet {
                 padding: EdgeInsets.fromLTRB(12, 0, 12, 8),
                 child: Text(
                   "SOS",
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: context.look.danger,
-                  ),
+                  style: LookText.heading(24, color: context.look.danger),
                 ),
               ),
               ListTile(
                 leading: CircleAvatar(
-                  backgroundColor: Color(0xFFFEE2E2),
+                  backgroundColor: context.look.danger.withValues(
+                    alpha: context.look.isDark ? 0.18 : 0.10,
+                  ),
                   child: Icon(Icons.call, color: context.look.danger),
                 ),
                 title: const Text("Call 112"),
@@ -291,9 +289,11 @@ class SosSheet {
                 onTap: () => Navigator.pop(sheetContext, "112"),
               ),
               ListTile(
-                leading: const CircleAvatar(
-                  backgroundColor: Color(0xFFFEF3C7),
-                  child: Icon(Icons.sms_outlined, color: Color(0xFFB45309)),
+                leading: CircleAvatar(
+                  backgroundColor: context.look.gold.withValues(
+                    alpha: context.look.isDark ? 0.18 : 0.12,
+                  ),
+                  child: Icon(Icons.sms_outlined, color: context.look.gold),
                 ),
                 title: const Text("Message my emergency contacts"),
                 subtitle: const Text(

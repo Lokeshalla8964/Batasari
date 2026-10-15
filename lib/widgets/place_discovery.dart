@@ -9,6 +9,7 @@ import 'famous_places.dart';
 import 'network_photo.dart';
 import 'photo_credit.dart';
 import '../theme/look.dart';
+import 'look_page.dart';
 
 /// Places in India matching a search, as each letter is typed - from
 /// the app's own list of about 4,000, so they appear at once ("ra":
@@ -187,34 +188,13 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
       if (widget.otherResults) return const SizedBox.shrink();
 
       return Padding(
-        padding: widget.padding.add(const EdgeInsets.only(top: 34)),
-        child: Center(
-          child: Column(
-            children: [
-              Icon(Icons.search_off, size: 52, color: context.look.faint),
-              const SizedBox(height: 12),
-              Text(
-                "Nothing matches \"$q\"",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
-                  color: context.look.ink,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                "Try the name of a city, a state or a sight, like "
-                "\"Goa\", \"Ooty\" or \"Charminar\".",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.5,
-                  color: context.look.soft,
-                ),
-              ),
-            ],
-          ),
+        padding: widget.padding.add(const EdgeInsets.only(top: 10)),
+        child: LookEmpty(
+          icon: Icons.search_off,
+          title: "Nothing matches \"$q\"",
+          hint:
+              "Try the name of a city, a state or a sight, like "
+              "\"Goa\", \"Ooty\" or \"Charminar\".",
         ),
       );
     }
@@ -224,31 +204,36 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            "Places",
-            style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w700,
-              color: context.look.soft,
+          Semantics(
+            header: true,
+            child: Text(
+              "Places",
+              style: LookText.heading(21, color: context.look.ink),
             ),
           ),
-          const SizedBox(height: 8),
-          // A Material, not a coloured box: a tap's ripple is drawn on
-          // the nearest Material, and a box's colour would hide it.
-          Material(
-            color: context.look.surface,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-              side: BorderSide(color: context.look.rule),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Column(
-              children: [
-                for (var i = 0; i < places.length; i++) ...[
-                  if (i > 0) const Divider(height: 1),
-                  _tile(places[i]),
+          const SizedBox(height: 14),
+          // A see-through Material on the card: a tap's ripple is drawn
+          // on the nearest Material, and a box's colour would hide it.
+          DecoratedBox(
+            decoration: context.look.card(radius: 22),
+            child: Material(
+              type: MaterialType.transparency,
+              borderRadius: BorderRadius.circular(22),
+              clipBehavior: Clip.antiAlias,
+              child: Column(
+                children: [
+                  for (var i = 0; i < places.length; i++) ...[
+                    if (i > 0)
+                      Divider(
+                        height: 1,
+                        indent: 70,
+                        endIndent: 16,
+                        color: context.look.rule,
+                      ),
+                    _tile(places[i]),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
           if (!_expanded && more > 0)
@@ -276,27 +261,28 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
     final photo = place.photoUrl(120);
 
     return ListTile(
-      dense: true,
+      contentPadding: const EdgeInsets.only(left: 16, right: 12),
+      minVerticalPadding: 10,
       // Its photo where Wikimedia has one, so a name is never all there
       // is to go on.
       leading: photo != null
           ? NetworkPhoto(
               url: photo,
-              height: 38,
-              width: 38,
-              radius: 10,
+              height: 40,
+              width: 40,
+              radius: 12,
               fallbackIcon: _iconFor(place),
             )
           : CircleAvatar(
-              radius: 19,
+              radius: 20,
               backgroundColor: context.look.wash,
               child: Icon(_iconFor(place), size: 18, color: context.look.navy),
             ),
       title: Text(
         place.name,
         style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.w700,
+          fontSize: 15.5,
+          fontWeight: FontWeight.w600,
           color: context.look.ink,
         ),
       ),
@@ -306,9 +292,9 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
             : place.subtitle,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: TextStyle(fontSize: 12, color: context.look.soft),
+        style: TextStyle(fontSize: 13, color: context.look.soft),
       ),
-      trailing: Icon(Icons.chevron_right, color: context.look.soft),
+      trailing: Icon(Icons.chevron_right_rounded, color: context.look.faint),
       onTap: () => _open(place),
     );
   }

@@ -4,6 +4,7 @@ import '../../services/premium_gate.dart';
 import '../../services/support_service.dart';
 import '../profile/help_support_screen.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
 
 class _ChatMessage {
   final String text;
@@ -217,21 +218,33 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.look;
+
     return Scaffold(
-      backgroundColor: context.look.canvas,
+      backgroundColor: l.canvas,
       appBar: AppBar(
-        titleSpacing: 0,
+        toolbarHeight: 64,
+        automaticallyImplyLeading: false,
+        leadingWidth: 68,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: Center(child: LookBackButton()),
+        ),
+        titleSpacing: 4,
+        backgroundColor: l.canvas,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: Row(
           children: [
             ClipOval(
               child: Image.asset(
                 "assets/brand/dari_avatar.png",
-                width: 30,
-                height: 30,
+                width: 40,
+                height: 40,
               ),
             ),
 
-            const SizedBox(width: 10),
+            const SizedBox(width: 11),
 
             // The name, then what it is - someone opening this for the
             // first time should not have to guess who Dari is.
@@ -239,16 +252,17 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Text(
-                  "Dari",
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-                ),
+                Text("Dari", style: LookText.heading(19, color: l.ink)),
+                const SizedBox(height: 1),
                 Text(
                   "Batasari's travel assistant",
+                  // Its own weight, not the bar title's bold.
                   style: TextStyle(
-                    fontSize: 11,
-                    color: context.look.soft,
+                    fontFamily: LookText.text,
+                    fontSize: 12.5,
                     fontWeight: FontWeight.w500,
+                    letterSpacing: 0,
+                    color: l.soft,
                   ),
                 ),
               ],
@@ -260,7 +274,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         children: [
           Expanded(
             child: ListView.builder(
-              padding: const EdgeInsets.all(15),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
               itemCount: _messages.length,
               itemBuilder: (context, index) => _bubble(_messages[index]),
             ),
@@ -289,7 +303,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
       height: 44,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(15, 0, 15, 6),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
         itemCount: _suggestions.length,
         separatorBuilder: (_, _) => const SizedBox(width: 8),
         itemBuilder: (context, i) {
@@ -310,15 +324,17 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   }
 
   Widget _bubble(_ChatMessage message) {
+    final l = context.look;
+
     final Color background = message.isEscalationNotice
-        ? Colors.amber.shade50
+        ? l.gold.withValues(alpha: l.isDark ? 0.16 : 0.12)
         : message.isMe
-        ? context.look.navy
-        : Colors.white;
+        ? l.brand
+        : (l.isDark ? l.raised : l.surface);
 
     final Color textColor = message.isMe && !message.isEscalationNotice
         ? Colors.white
-        : context.look.ink;
+        : l.ink;
 
     final bubble = Container(
       margin: const EdgeInsets.symmetric(vertical: 6),
@@ -327,7 +343,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
       decoration: BoxDecoration(
         color: background,
         border: message.isEscalationNotice
-            ? Border.all(color: Colors.amber.shade200)
+            ? Border.all(color: l.gold.withValues(alpha: 0.35))
             : null,
         borderRadius: BorderRadius.only(
           topLeft: const Radius.circular(18),
@@ -335,13 +351,15 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
           bottomLeft: Radius.circular(message.isMe ? 18 : 4),
           bottomRight: Radius.circular(message.isMe ? 4 : 18),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.grey.withValues(alpha: 0.10),
-            blurRadius: 5,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: l.isDark || message.isMe
+            ? null
+            : const [
+                BoxShadow(
+                  color: Color(0x140E1726),
+                  blurRadius: 10,
+                  offset: Offset(0, 3),
+                ),
+              ],
       ),
       child: Text(
         message.text,
@@ -373,9 +391,19 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
   }
 
   Widget _buildInput() {
+    final l = context.look;
+
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      color: context.look.surface,
+      padding: EdgeInsets.fromLTRB(
+        12,
+        10,
+        12,
+        10 + MediaQuery.of(context).padding.bottom,
+      ),
+      decoration: BoxDecoration(
+        color: l.surface,
+        border: Border(top: BorderSide(color: l.rule)),
+      ),
       child: Row(
         children: [
           Expanded(
@@ -386,12 +414,24 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
               onSubmitted: (_) => _send(),
               decoration: InputDecoration(
                 hintText: "Ask about the app or your trip...",
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(30),
-                ),
+                isDense: true,
+                filled: true,
+                fillColor: l.canvas,
                 contentPadding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 10,
+                  horizontal: 16,
+                  vertical: 12,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide.none,
+                ),
+                disabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(24),
+                  borderSide: BorderSide.none,
                 ),
               ),
             ),
@@ -399,12 +439,14 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
           const SizedBox(width: 8),
 
+          // The screen's main button: vermilion.
           CircleAvatar(
             radius: 22,
-            backgroundColor: context.look.brand,
+            backgroundColor: l.accent,
             child: IconButton(
+              tooltip: "Send",
               onPressed: _isProcessing ? null : _send,
-              icon: const Icon(Icons.send, color: Colors.white, size: 19),
+              icon: Icon(Icons.send_rounded, color: l.onAccent, size: 19),
             ),
           ),
         ],

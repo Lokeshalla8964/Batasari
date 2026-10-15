@@ -15,6 +15,7 @@ import '../services/user_location.dart';
 import 'network_photo.dart';
 import 'photo_credit.dart';
 import '../theme/look.dart';
+import 'look_widgets.dart';
 
 /// Shown under every list of famous places: the photos are other
 /// people's work, credited as their licences ask.
@@ -114,20 +115,17 @@ class FamousPlaceCard extends StatelessWidget {
     return SizedBox(
       width: width,
       height: height,
-      child: Material(
-        color: context.look.surface,
-        borderRadius: BorderRadius.circular(18),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => showFamousPlaceSheet(
-            context,
-            place,
-            distance: "${FamousPlace.kmLabel(place.distanceKm)} away",
-          ),
-          child: Ink(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: context.look.rule),
+      child: DecoratedBox(
+        decoration: context.look.card(radius: 22),
+        child: Material(
+          type: MaterialType.transparency,
+          borderRadius: BorderRadius.circular(22),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => showFamousPlaceSheet(
+              context,
+              place,
+              distance: "${FamousPlace.kmLabel(place.distanceKm)} away",
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -159,11 +157,10 @@ class FamousPlaceCard extends StatelessWidget {
                           place.name,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 14.5,
-                            height: 1.25,
-                            fontWeight: FontWeight.w800,
+                          style: LookText.heading(
+                            17,
                             color: context.look.ink,
+                            height: 1.2,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -257,68 +254,56 @@ class FamousPlaceTile extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: context.look.surface,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => showFamousPlaceSheet(context, place, distance: fromYou),
-          child: Ink(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: context.look.rule),
+      child: LookCard(
+        radius: 20,
+        padding: const EdgeInsets.all(10),
+        onTap: () => showFamousPlaceSheet(context, place, distance: fromYou),
+        child: Row(
+          children: [
+            NetworkPhoto(
+              url: place.image,
+              height: 72,
+              width: 72,
+              radius: 14,
+              fallbackIcon: famousKindIcon(place.kind),
             ),
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                NetworkPhoto(
-                  url: place.image,
-                  height: 72,
-                  width: 72,
-                  radius: 12,
-                  fallbackIcon: famousKindIcon(place.kind),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        place.name,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.25,
-                          fontWeight: FontWeight.w800,
-                          color: context.look.ink,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        [
-                          place.worldHeritage &&
-                                  place.kind != "World Heritage Site"
-                              ? "${place.kind} · World Heritage"
-                              : place.kind,
-                          ?fromYou,
-                        ].join(" · "),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          height: 1.35,
-                          color: context.look.soft,
-                        ),
-                      ),
-                    ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    place.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: LookText.heading(
+                      17,
+                      color: context.look.ink,
+                      height: 1.2,
+                    ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                Icon(Icons.chevron_right, color: context.look.soft),
-              ],
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      place.worldHeritage && place.kind != "World Heritage Site"
+                          ? "${place.kind} · World Heritage"
+                          : place.kind,
+                      ?fromYou,
+                    ].join(" · "),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      height: 1.35,
+                      color: context.look.soft,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+            const SizedBox(width: 4),
+            Icon(Icons.chevron_right_rounded, color: context.look.faint),
+          ],
         ),
       ),
     );
@@ -339,7 +324,7 @@ class _Placeholder extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        color: const Color(0xFFE9ECF2),
+        color: context.look.raised,
         borderRadius: BorderRadius.circular(radius),
       ),
     );
@@ -357,11 +342,7 @@ class _RetryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-      decoration: BoxDecoration(
-        color: context.look.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.look.rule),
-      ),
+      decoration: context.look.card(radius: 20),
       child: Row(
         children: [
           Icon(Icons.cloud_off_outlined, color: context.look.soft),
@@ -484,50 +465,21 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(left: 16, right: 4),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "Famous places near you",
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: context.look.ink,
-                        ),
-                      ),
-                      SizedBox(height: 3),
-                      Text(
-                        "The best-known sights around you, from forts to beaches.",
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          color: context.look.soft,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Every place around, the small ones locals know too.
-                if (_phase == _Phase.ready)
-                  TextButton(
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => const LiveNearbyScreen.nearMe(
-                          initialCategory: "all",
-                        ),
-                      ),
-                    ),
-                    child: const Text("See all"),
-                  ),
-              ],
+          LookSection(
+            title: "Famous places near you",
+            hint: "The best-known sights around you, from forts to beaches.",
+            // Every place around, the small ones locals know too.
+            action: _phase == _Phase.ready ? "See all" : null,
+            onAction: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    const LiveNearbyScreen.nearMe(initialCategory: "all"),
+              ),
             ),
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 0),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           _body(),
         ],
       ),
@@ -543,7 +495,7 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
             physics: const NeverScrollableScrollPhysics(),
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             itemCount: 3,
             separatorBuilder: (_, _) => const SizedBox(width: 12),
             itemBuilder: (_, _) => const _Placeholder(
@@ -555,13 +507,13 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
 
       case _Phase.needsLocation:
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: _LocationCard(onAsk: () => _start(ask: true)),
         );
 
       case _Phase.failed:
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: _RetryCard(
             message: _error ?? FamousPlacesService.failedMessage,
             onRetry: _load,
@@ -573,7 +525,7 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
 
         if (places.isEmpty) {
           return Padding(
-            padding: EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text(
               "No well-known sights within 120 km of you yet.",
               style: TextStyle(fontSize: 12.5, color: context.look.soft),
@@ -588,14 +540,16 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
               height: FamousPlaceCard.height,
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                // The cards' shadows show past the strip's edge.
+                clipBehavior: Clip.none,
                 itemCount: places.length,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                separatorBuilder: (_, _) => const SizedBox(width: 14),
                 itemBuilder: (_, i) => FamousPlaceCard(place: places[i]),
               ),
             ),
             const Padding(
-              padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+              padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
               child: _Credit(),
             ),
           ],
@@ -644,11 +598,10 @@ class _LocationCard extends StatelessWidget {
     };
 
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: context.look.wash,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.look.wash),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Row(
         children: [
@@ -880,7 +833,7 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
           for (var i = 0; i < 3; i++)
             const Padding(
               padding: EdgeInsets.only(bottom: 10),
-              child: _Placeholder(height: 92, radius: 16),
+              child: _Placeholder(height: 92, radius: 20),
             ),
         ],
       );
@@ -949,14 +902,10 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
 
   Widget _header(String text) {
     return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 12),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 15,
-          fontWeight: FontWeight.w800,
-          color: context.look.ink,
-        ),
+      padding: const EdgeInsets.only(top: 6, bottom: 14),
+      child: Semantics(
+        header: true,
+        child: Text(text, style: LookText.heading(21, color: context.look.ink)),
       ),
     );
   }
@@ -1044,27 +993,26 @@ class _FamousPlaceSheet extends StatelessWidget {
               children: [
                 NetworkPhoto(
                   url: place.image,
-                  height: 210,
+                  height: 220,
                   width: double.infinity,
-                  radius: 16,
+                  radius: 22,
                   fallbackIcon: famousKindIcon(place.kind),
                 ),
                 if (place.image != null)
                   Positioned(
-                    right: 8,
-                    bottom: 8,
+                    right: 10,
+                    bottom: 10,
                     child: PhotoCreditBadge(page: place.imagePage),
                   ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             Text(
               place.name,
-              style: TextStyle(
-                fontSize: 21,
-                height: 1.2,
-                fontWeight: FontWeight.w800,
+              style: LookText.heading(
+                28,
                 color: context.look.ink,
+                height: 1.12,
               ),
             ),
             const SizedBox(height: 10),
@@ -1129,8 +1077,8 @@ class _FamousPlaceSheet extends StatelessWidget {
               Text(
                 summary,
                 style: TextStyle(
-                  fontSize: 14,
-                  height: 1.5,
+                  fontSize: 14.5,
+                  height: 1.55,
                   color: context.look.ink,
                 ),
               ),
@@ -1221,24 +1169,14 @@ class _SheetButton extends StatelessWidget {
       ],
     );
 
-    final style = ButtonStyle(
-      minimumSize: const WidgetStatePropertyAll(Size(0, 48)),
-      padding: const WidgetStatePropertyAll(
-        EdgeInsets.symmetric(horizontal: 8),
-      ),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
+    const style = ButtonStyle(
+      minimumSize: WidgetStatePropertyAll(Size(0, 50)),
+      padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 8)),
+      shape: WidgetStatePropertyAll(StadiumBorder()),
     );
 
     return filled
-        ? FilledButton(
-            onPressed: onTap,
-            style: style.copyWith(
-              backgroundColor: WidgetStatePropertyAll(context.look.navy),
-            ),
-            child: child,
-          )
+        ? ElevatedButton(onPressed: onTap, style: style, child: child)
         : OutlinedButton(onPressed: onTap, style: style, child: child);
   }
 }

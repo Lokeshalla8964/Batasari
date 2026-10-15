@@ -4,6 +4,8 @@ import '../../emergency_contacts_screen.dart';
 import '../../services/launch_service.dart';
 import '../profile/safe_mode_screen.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// One place for everything safety-related.
 ///
@@ -18,21 +20,33 @@ class SafetyScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.look;
+
     return Scaffold(
-      appBar: AppBar(title: const Text("Safety")),
+      appBar: const LookBar(),
 
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
         children: [
+          const LookPageTitle(
+            "Safety",
+            hint: "Help in an emergency, and what to set up before a trip.",
+            padding: EdgeInsets.zero,
+          ),
+
+          const SizedBox(height: 22),
+
           // ------------------------------------------------------
           // EMERGENCY DIAL
           // ------------------------------------------------------
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(18),
             decoration: BoxDecoration(
-              color: const Color(0xFFFFF7F7),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: const Color(0xFFFECACA)),
+              color: l.danger.withValues(alpha: l.isDark ? 0.12 : 0.06),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: l.danger.withValues(alpha: l.isDark ? 0.35 : 0.22),
+              ),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -40,27 +54,25 @@ class SafetyScreen extends StatelessWidget {
                 Row(
                   children: [
                     Container(
-                      width: 38,
-                      height: 38,
-                      decoration: const BoxDecoration(
-                        color: Color(0xFFFEE2E2),
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: l.danger.withValues(
+                          alpha: l.isDark ? 0.2 : 0.12,
+                        ),
                         shape: BoxShape.circle,
                       ),
                       child: Icon(
                         Icons.emergency_outlined,
                         size: 20,
-                        color: context.look.danger,
+                        color: l.danger,
                       ),
                     ),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
                         "In an emergency",
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w800,
-                          color: context.look.ink,
-                        ),
+                        style: LookText.heading(22, color: l.ink),
                       ),
                     ),
                   ],
@@ -71,21 +83,18 @@ class SafetyScreen extends StatelessWidget {
                 Text(
                   "112 reaches police, fire and ambulance anywhere in "
                   "India. It works without balance and without a SIM.",
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.5,
-                    color: context.look.soft,
-                  ),
+                  style: TextStyle(fontSize: 13.5, height: 1.5, color: l.soft),
                 ),
 
-                const SizedBox(height: 14),
+                const SizedBox(height: 16),
 
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
                     onPressed: () => LaunchService.call("112"),
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: context.look.danger,
+                      backgroundColor: l.danger,
+                      foregroundColor: l.isDark ? l.canvas : Colors.white,
                     ),
                     icon: const Icon(Icons.call, size: 18),
                     label: const Text("Call 112"),
@@ -95,139 +104,61 @@ class SafetyScreen extends StatelessWidget {
             ),
           ),
 
-          const SizedBox(height: 18),
-
-          Text(
-            "Before you travel",
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              color: context.look.ink,
-            ),
+          const LookSection(
+            title: "Before you travel",
+            size: 22,
+            padding: EdgeInsets.only(top: 26, bottom: 14),
           ),
 
-          const SizedBox(height: 12),
-
-          _tile(
-            context,
-            icon: Icons.contact_phone_outlined,
-            tint: context.look.wash,
-            fg: context.look.navy,
-            title: "Emergency contacts",
-            body: "Who SOS messages, and who your family link goes to.",
-            screen: const EmergencyContactsScreen(),
+          LookRowGroup(
+            children: [
+              LookRow(
+                icon: Icons.contact_phone_outlined,
+                title: "Emergency contacts",
+                subtitle: "Who SOS messages, and who your family link goes to.",
+                onTap: () => _open(context, const EmergencyContactsScreen()),
+              ),
+              LookRow(
+                icon: Icons.shield_outlined,
+                iconColor: l.success,
+                title: "Safe mode",
+                subtitle:
+                    "SOS, and a private live link for your family on trips.",
+                onTap: () => _open(context, const SafeModeScreen()),
+              ),
+            ],
           ),
 
-          const SizedBox(height: 10),
-
-          _tile(
-            context,
-            icon: Icons.shield_outlined,
-            tint: const Color(0xFFECFDF5),
-            fg: context.look.success,
-            title: "Safe mode",
-            body: "SOS, and a private live link for your family on trips.",
-            screen: const SafeModeScreen(),
-          ),
-
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
 
           // ------------------------------------------------------
           // THE PROMISE, STATED PLAINLY
           // ------------------------------------------------------
-          Container(
-            padding: const EdgeInsets.all(13),
-            decoration: BoxDecoration(
-              color: context.look.surface,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: context.look.rule),
-            ),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(Icons.info_outline, size: 17, color: context.look.soft),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    "Safety alerts are never delayed and never behind a "
-                    "subscription. Cancelled buses, closed roads and "
-                    "weather warnings reach every user instantly, paid "
-                    "or not.",
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.5,
-                      color: context.look.soft,
-                    ),
-                  ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 1),
+                child: Icon(Icons.info_outline, size: 17, color: l.soft),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  "Safety alerts are never delayed and never behind a "
+                  "subscription. Cancelled buses, closed roads and "
+                  "weather warnings reach every user instantly, paid "
+                  "or not.",
+                  style: TextStyle(fontSize: 12.5, height: 1.5, color: l.soft),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ],
       ),
     );
   }
 
-  Widget _tile(
-    BuildContext context, {
-    required IconData icon,
-    required Color tint,
-    required Color fg,
-    required String title,
-    required String body,
-    required Widget screen,
-  }) {
-    return InkWell(
-      onTap: () =>
-          Navigator.push(context, MaterialPageRoute(builder: (_) => screen)),
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: context.look.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: context.look.rule),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
-              child: Icon(icon, size: 21, color: fg),
-            ),
-
-            const SizedBox(width: 12),
-
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: context.look.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    body,
-                    style: TextStyle(
-                      fontSize: 12,
-                      height: 1.4,
-                      color: context.look.soft,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            Icon(Icons.chevron_right, size: 20, color: context.look.faint),
-          ],
-        ),
-      ),
-    );
+  void _open(BuildContext context, Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }
 }
