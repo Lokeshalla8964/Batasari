@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
-import 'theme/app_theme.dart';
+
+import 'widgets/look_page.dart';
+import 'widgets/look_widgets.dart';
 
 class AddContactScreen extends StatefulWidget {
   const AddContactScreen({super.key, this.initial});
@@ -59,19 +61,8 @@ class _AddContactScreenState extends State<AddContactScreen> {
   }
 
   InputDecoration inputDecoration(String label, IconData icon) {
-    return InputDecoration(
-      labelText: label,
-      prefixIcon: Icon(icon),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: BorderSide(color: Colors.grey.shade300),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
-        borderSide: const BorderSide(color: AppTheme.primary, width: 1.5),
-      ),
-    );
+    // The look's own fields (the theme).
+    return InputDecoration(labelText: label, prefixIcon: Icon(icon));
   }
 
   void saveContact() {
@@ -106,25 +97,21 @@ class _AddContactScreenState extends State<AddContactScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          editing ? "Edit Emergency Contact" : "Add Emergency Contact",
-          style: TextStyle(fontWeight: FontWeight.w600),
-        ),
-        centerTitle: true,
-      ),
+      appBar: const LookBar(),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
         child: Form(
           key: _formKey,
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const CircleAvatar(
-                radius: 45,
-                child: Icon(Icons.person, size: 45),
+              LookPageTitle(
+                editing ? "Edit Emergency Contact" : "Add Emergency Contact",
+                hint: "Someone you trust, to call or message in an emergency.",
+                padding: EdgeInsets.zero,
               ),
 
-              const SizedBox(height: 25),
+              const SizedBox(height: 24),
 
               // ============================================================
               // NAME
@@ -206,29 +193,23 @@ class _AddContactScreenState extends State<AddContactScreen> {
               // ============================================================
               SizedBox(
                 width: double.infinity,
-                height: 55,
                 child: ElevatedButton.icon(
-                  icon: const Icon(Icons.save),
-                  label: const Text(
-                    "Save Contact",
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
+                  icon: const Icon(Icons.check),
+                  label: const Text("Save Contact"),
                   onPressed: saveContact,
                 ),
               ),
 
-              const SizedBox(height: 15),
+              const SizedBox(height: 12),
 
               // ============================================================
               // CANCEL BUTTON
               // ============================================================
               SizedBox(
                 width: double.infinity,
-                height: 55,
-                child: OutlinedButton.icon(
-                  icon: const Icon(Icons.close),
-                  label: const Text("Cancel", style: TextStyle(fontSize: 16)),
+                child: OutlinedButton(
                   onPressed: cancel,
+                  child: const Text("Cancel"),
                 ),
               ),
             ],

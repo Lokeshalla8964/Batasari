@@ -3,12 +3,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../models/squad_model.dart';
 import '../../services/squad_service.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/join_squad_sheet.dart';
 import '../groups/create_group_screen.dart';
 import '../groups/squad_chat_screen.dart';
 import '../notifications/notifications_screen.dart';
 import '../../services/verified_gate.dart';
+import '../../theme/look.dart';
+import '../../theme/place_colours.dart';
+import '../../widgets/look_widgets.dart';
+import '../../widgets/place_image.dart';
 
 /// Every conversation the traveller is part of.
 ///
@@ -155,33 +158,15 @@ class _ChatScreenState extends State<ChatScreen>
 
   @override
   Widget build(BuildContext context) {
+    final l = context.look;
+    const tabText = TextStyle(
+      fontFamily: LookText.text,
+      fontSize: 14.5,
+      fontWeight: FontWeight.w600,
+    );
+
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          "Chats",
-          style: TextStyle(fontWeight: FontWeight.bold, fontSize: 26),
-        ),
-        actions: [
-          IconButton(
-            tooltip: "Notifications",
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const NotificationsScreen()),
-            ),
-            icon: const Icon(Icons.notifications_none),
-          ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              if (value == "join") _joinWithCode();
-              if (value == "create") _create();
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: "join", child: Text("Join with code")),
-              PopupMenuItem(value: "create", child: Text("Create a squad")),
-            ],
-          ),
-        ],
-      ),
+      backgroundColor: l.canvas,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _create,
         icon: const Icon(Icons.group_add),
@@ -189,38 +174,65 @@ class _ChatScreenState extends State<ChatScreen>
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(15, 12, 15, 10),
-            child: TextField(
-              controller: _search,
-              decoration: InputDecoration(
-                hintText: "Search chats",
-                prefixIcon: const Icon(Icons.search),
-                filled: true,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(30),
-                  borderSide: BorderSide.none,
+          // The page's own title, not a second bar under the app's.
+          LookPageTitle(
+            "Chats",
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: "Notifications",
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const NotificationsScreen(),
+                    ),
+                  ),
+                  icon: const Icon(Icons.notifications_none_rounded),
                 ),
-              ),
+                PopupMenuButton<String>(
+                  onSelected: (value) {
+                    if (value == "join") _joinWithCode();
+                    if (value == "create") _create();
+                  },
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: "join", child: Text("Join with code")),
+                    PopupMenuItem(
+                      value: "create",
+                      child: Text("Create a squad"),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 15),
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+            child: LookSearchField(controller: _search, hint: "Search chats"),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Container(
+              padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: Colors.grey.shade200,
-                borderRadius: BorderRadius.circular(30),
+                color: l.isDark ? l.raised : l.surface,
+                borderRadius: BorderRadius.circular(999),
+                boxShadow: l.isDark ? null : l.shadow,
+                border: l.isDark ? Border.all(color: l.rule) : null,
               ),
               child: TabBar(
                 controller: _tabs,
                 indicatorSize: TabBarIndicatorSize.tab,
                 dividerColor: Colors.transparent,
+                splashBorderRadius: BorderRadius.circular(999),
                 indicator: BoxDecoration(
-                  color: AppTheme.primary,
-                  borderRadius: BorderRadius.circular(30),
+                  color: l.navy,
+                  borderRadius: BorderRadius.circular(999),
                 ),
-                labelColor: Colors.white,
-                unselectedLabelColor: AppTheme.ink,
+                labelColor: l.onNavy,
+                unselectedLabelColor: l.ink,
+                labelStyle: tabText,
+                unselectedLabelStyle: tabText,
                 tabs: const [
                   Tab(text: "Squads"),
                   Tab(text: "Discover"),
@@ -229,7 +241,7 @@ class _ChatScreenState extends State<ChatScreen>
               ),
             ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Expanded(
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
@@ -327,15 +339,13 @@ class _ChatScreenState extends State<ChatScreen>
           final name = _directNames[s.id] ?? "…";
 
           return _tile(
+            // Each person keeps one deep colour of their own.
             leading: CircleAvatar(
               radius: 24,
-              backgroundColor: AppTheme.primaryWash,
+              backgroundColor: placeColour(name),
               child: Text(
                 name.isEmpty ? "?" : name[0].toUpperCase(),
-                style: const TextStyle(
-                  color: AppTheme.primary,
-                  fontWeight: FontWeight.w800,
-                ),
+                style: LookText.heading(20, color: Colors.white),
               ),
             ),
             title: name,
@@ -390,24 +400,29 @@ class _ChatScreenState extends State<ChatScreen>
               ),
               child: const Text("Join"),
             )
-          : const Tooltip(
+          : Tooltip(
               message: "Ask the organiser for the invite code",
-              child: Icon(Icons.lock_outline, color: AppTheme.muted),
+              child: Icon(Icons.lock_outline, color: context.look.soft),
             );
     }
 
     return _tile(
       leading: CircleAvatar(
         radius: 24,
-        backgroundColor: AppTheme.primaryWash,
+        // In the colour of the place the squad is going to.
+        backgroundColor: placeColour(
+          PlaceImage.guideFor(s.destination)?.name ?? s.destination ?? s.name,
+        ),
         // A group, private or not - "Private" is in the line below. A
         // lock here read as a chat you couldn't open (Lokesh, 10 Oct
         // 2026).
-        child: const Icon(Icons.groups, color: AppTheme.primary),
+        child: const Icon(Icons.groups_rounded, color: Colors.white),
       ),
       title: s.name,
       subtitle: parts.join(" · "),
-      trailing: trailing ?? const Icon(Icons.chevron_right),
+      trailing:
+          trailing ??
+          Icon(Icons.chevron_right_rounded, color: context.look.faint),
       onTap: mine
           ? () => _open(s)
           : (s.isOpenToJoin ? () => _joinOpen(s) : null),
@@ -421,32 +436,41 @@ class _ChatScreenState extends State<ChatScreen>
     Widget? trailing,
     VoidCallback? onTap,
   }) {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 15, vertical: 5),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.line),
-      ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-        leading: leading,
-        title: Text(
-          title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        subtitle: subtitle.isEmpty
-            ? null
-            : Text(
-                subtitle,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
-              ),
-        trailing: trailing,
-        onTap: onTap,
+    final l = context.look;
+
+    return LookCard(
+      margin: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      radius: 22,
+      onTap: onTap,
+      child: Row(
+        children: [
+          leading,
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: LookText.heading(18, color: l.ink),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 13, color: l.soft),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 10), trailing],
+        ],
       ),
     );
   }
@@ -465,23 +489,21 @@ class _ChatScreenState extends State<ChatScreen>
             padding: const EdgeInsets.fromLTRB(32, 60, 32, 32),
             child: Column(
               children: [
-                Icon(icon, size: 50, color: Colors.grey.shade400),
+                Icon(icon, size: 50, color: context.look.faint),
                 const SizedBox(height: 14),
                 Text(
                   title,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  textAlign: TextAlign.center,
+                  style: LookText.heading(21, color: context.look.ink),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   body,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    fontSize: 13,
+                    fontSize: 13.5,
                     height: 1.5,
-                    color: Colors.grey.shade600,
+                    color: context.look.soft,
                   ),
                 ),
                 if (action != null) ...[const SizedBox(height: 10), action],

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../data/destination_data.dart';
 import '../../data/india_places.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/famous_places.dart';
 import '../../widgets/going_there_section.dart';
 import '../../widgets/network_photo.dart';
@@ -11,6 +10,9 @@ import '../../widgets/secret_places.dart';
 import '../../widgets/trending_tag.dart';
 import '../nearby/live_nearby_screen.dart';
 import 'destination_details_screen.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Any place in India - its famous sights, who's going there, and
 /// posting a trip there.
@@ -39,38 +41,42 @@ class PlaceTripsScreen extends StatelessWidget {
         .firstOrNull;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(title: Text(place)),
+      backgroundColor: context.look.canvas,
+      appBar: const LookBar(),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
         children: [
+          LookPageTitle(
+            place,
+            hint: info == null
+                ? null
+                : info.worldHeritage
+                ? "${info.subtitle} · World Heritage"
+                : info.subtitle,
+            padding: EdgeInsets.zero,
+          ),
+
+          const SizedBox(height: 18),
+
           if (info?.photoUrl(640) case final photo?) ...[
             Stack(
               children: [
                 NetworkPhoto(
                   url: photo,
-                  height: 190,
+                  height: 200,
                   width: double.infinity,
-                  radius: 16,
+                  radius: 24,
                   fallbackIcon: Icons.landscape_outlined,
                 ),
                 Positioned(
-                  right: 8,
-                  bottom: 8,
+                  right: 10,
+                  bottom: 10,
                   child: PhotoCreditBadge(page: info!.photoPage),
                 ),
               ],
             ),
             const SizedBox(height: 12),
           ],
-
-          if (info != null)
-            Text(
-              info.worldHeritage
-                  ? "${info.subtitle} · World Heritage"
-                  : info.subtitle,
-              style: const TextStyle(color: AppTheme.muted),
-            ),
 
           Align(
             alignment: Alignment.centerLeft,
@@ -120,7 +126,7 @@ class PlaceTripsScreen extends StatelessWidget {
               ),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(46),
-                backgroundColor: Colors.white,
+                backgroundColor: context.look.surface,
               ),
               icon: const Icon(Icons.travel_explore, size: 18),
               label: Text("See all places around $place"),

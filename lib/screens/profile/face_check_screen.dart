@@ -7,7 +7,8 @@ import 'package:flutter/material.dart';
 import '../../services/face_check/face_camera.dart';
 import '../../services/face_check/face_check_logic.dart';
 import '../../services/trust_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
 
 /// The photos from a face check, and what the phone saw.
 class FaceCheckResult {
@@ -397,16 +398,18 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
   Color get _ring {
     switch (_stage) {
       case _Stage.review:
-        return AppTheme.success;
+        return context.look.success;
       case _Stage.notReal:
       case _Stage.waiting:
-        return AppTheme.danger;
+        return context.look.danger;
       case _Stage.side:
-        return (_turn?.placed ?? false) ? AppTheme.success : AppTheme.danger;
+        return (_turn?.placed ?? false)
+            ? context.look.success
+            : context.look.danger;
       case _Stage.front:
-        if (_check.placed) return AppTheme.success;
+        if (_check.placed) return context.look.success;
         if (_check.step == FaceCheckStep.starting) return Colors.white38;
-        return AppTheme.danger;
+        return context.look.danger;
     }
   }
 
@@ -500,11 +503,7 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
     final text = Text(
       title,
       textAlign: TextAlign.center,
-      style: const TextStyle(
-        color: Colors.white,
-        fontSize: 22,
-        fontWeight: FontWeight.w800,
-      ),
+      style: LookText.heading(26, color: Colors.white, height: 1.15),
     );
 
     if (arrow == null) return text;
@@ -598,12 +597,21 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
     return Scaffold(
       backgroundColor: _night,
       appBar: AppBar(
+        toolbarHeight: 64,
+        automaticallyImplyLeading: false,
+        leadingWidth: 68,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: Center(child: LookBackButton()),
+        ),
+        titleSpacing: 4,
         backgroundColor: _night,
         foregroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: const Text(
+        title: Text(
           "Face check",
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+          style: LookText.heading(21, color: Colors.white),
         ),
       ),
       body: SafeArea(
@@ -642,14 +650,13 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
                     ),
                   ] else ...[
                     _title(title),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Text(
                       hint,
                       textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white70,
-                        fontSize: 13.5,
-                        height: 1.4,
+                      style: LookText.hint(
+                        size: 15.5,
+                        color: Colors.white.withValues(alpha: 0.75),
                       ),
                     ),
                     const SizedBox(height: 22),

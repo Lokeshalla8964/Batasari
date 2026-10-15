@@ -9,8 +9,11 @@ import '../../models/squad_model.dart';
 import '../../services/squad_service.dart';
 import '../groups/create_group_screen.dart';
 import '../groups/squad_chat_screen.dart';
-import '../../theme/app_theme.dart';
 import '../../services/verified_gate.dart';
+import '../../theme/look.dart';
+import '../../theme/place_colours.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// The companion-trip category this tab reads and writes.
 ///
@@ -58,33 +61,30 @@ class _BikersScreenState extends State<BikersScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      appBar: const LookBar(),
 
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-        title: const Text(
-          "Bikers",
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: AppTheme.primary,
-          unselectedLabelColor: Colors.grey,
-          indicatorColor: AppTheme.primary,
-          tabs: const [
-            Tab(text: "Rides"),
-            Tab(text: "Clubs"),
-            Tab(text: "Rentals"),
-          ],
-        ),
-      ),
-
-      body: TabBarView(
-        controller: _tabController,
-        children: const [_RidesTab(), _ClubsTab(), _RentalsTab()],
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const LookPageTitle(
+            "Bikers",
+            hint: "Rides to join, clubs to ride with.",
+            padding: EdgeInsets.symmetric(horizontal: 20),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+            child: LookPillTabs(
+              controller: _tabController,
+              tabs: const ["Rides", "Clubs", "Rentals"],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: const [_RidesTab(), _ClubsTab(), _RentalsTab()],
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -168,7 +168,7 @@ class _RidesTabState extends State<_RidesTab> {
           RefreshIndicator(
             onRefresh: _load,
             child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 90),
               itemCount: rides!.length,
               itemBuilder: (context, index) {
                 final ride = rides![index];
@@ -269,43 +269,59 @@ class _ClubsTabState extends State<_ClubsTab> {
           RefreshIndicator(
             onRefresh: _load,
             child: ListView.builder(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 90),
               itemCount: _clubs.length,
               itemBuilder: (context, index) {
                 final club = _clubs[index];
 
-                return Card(
-                  elevation: 0,
+                return LookCard(
                   margin: const EdgeInsets.only(bottom: 12),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                    side: BorderSide(color: Colors.grey.shade200),
-                  ),
-                  child: ListTile(
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 6,
-                    ),
-                    leading: CircleAvatar(
-                      backgroundColor: AppTheme.primaryWash,
-                      child: const Icon(Icons.groups, color: AppTheme.primary),
-                    ),
-                    title: Text(
-                      club.name,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    subtitle: Text(
-                      [
-                        if (club.destination != null) club.destination!,
-                        club.isPublic ? "Public" : "Private",
-                      ].join(" · "),
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: Colors.grey.shade600,
+                  padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+                  onTap: () => _openClub(club),
+                  child: Row(
+                    children: [
+                      CircleAvatar(
+                        radius: 22,
+                        backgroundColor: placeColour(
+                          club.destination ?? club.name,
+                        ),
+                        child: const Icon(
+                          Icons.groups_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
                       ),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _openClub(club),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              club.name,
+                              style: LookText.heading(
+                                18,
+                                color: context.look.ink,
+                              ),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              [
+                                if (club.destination != null) club.destination!,
+                                club.isPublic ? "Public" : "Private",
+                              ].join(" · "),
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: context.look.soft,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        color: context.look.faint,
+                      ),
+                    ],
                   ),
                 );
               },
@@ -344,21 +360,22 @@ class _RentalsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
+      padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
       children: [
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.orange.withValues(alpha: 0.06),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.orange.withValues(alpha: 0.18)),
+            color: context.look.gold.withValues(
+              alpha: context.look.isDark ? 0.14 : 0.10,
+            ),
+            borderRadius: BorderRadius.circular(20),
           ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.info_outline, color: Colors.orange, size: 20),
+              Icon(Icons.info_outline, color: context.look.gold, size: 20),
 
-              const SizedBox(width: 9),
+              const SizedBox(width: 10),
 
               Expanded(
                 child: Text(
@@ -367,9 +384,9 @@ class _RentalsTab extends StatelessWidget {
                   "approved - better to show nothing than a list of bikes "
                   "you cannot actually book.",
                   style: TextStyle(
-                    fontSize: 11.5,
-                    height: 1.4,
-                    color: Colors.grey.shade700,
+                    fontSize: 13,
+                    height: 1.45,
+                    color: context.look.ink,
                   ),
                 ),
               ),
@@ -419,34 +436,7 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final content = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 52, color: Colors.grey.shade400),
-
-        const SizedBox(height: 14),
-
-        Text(
-          title,
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-        ),
-
-        const SizedBox(height: 6),
-
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 40),
-          child: Text(
-            body,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.45,
-              color: Colors.grey.shade600,
-            ),
-          ),
-        ),
-      ],
-    );
+    final content = LookEmpty(icon: icon, title: title, hint: body);
 
     return shrink ? content : Center(child: content);
   }

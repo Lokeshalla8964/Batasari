@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../../services/launch_service.dart';
 import '../../services/traveller_search_service.dart';
 import '../../services/support_service.dart';
-import '../../theme/app_theme.dart';
 import 'community_guidelines_screen.dart';
 import 'privacy_policy_screen.dart';
 import 'terms_conditions_screen.dart';
 import 'blocked_people_screen.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Privacy & Security: how a member's details are actually protected,
 /// the policies, and a way to have the account deleted.
@@ -40,7 +42,7 @@ class PrivacySecurityScreen extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            style: TextButton.styleFrom(foregroundColor: AppTheme.danger),
+            style: TextButton.styleFrom(foregroundColor: context.look.danger),
             child: const Text("Request deletion"),
           ),
         ],
@@ -70,176 +72,128 @@ class PrivacySecurityScreen extends StatelessWidget {
     );
   }
 
-  Widget _fact(IconData icon, String title, String body) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: AppTheme.primary, size: 22),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.ink,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  body,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    color: AppTheme.muted,
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+  /// A part of the page: its name in the serif, a hairline above all
+  /// but the first.
+  Widget _section(String title, {bool first = false}) {
+    return LookSection(
+      title: title,
+      size: 22,
+      rule: !first,
+      padding: EdgeInsets.only(top: first ? 22 : 26, bottom: 14),
     );
   }
 
-  Widget _card(String heading, List<Widget> children) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 20),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-            child: Text(
-              heading,
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
-              ),
-            ),
-          ),
-          ...children,
-        ],
-      ),
-    );
+  void _open(BuildContext context, Widget screen) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => screen));
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
-      appBar: AppBar(
-        title: const Text("Privacy & Security"),
-        centerTitle: true,
-      ),
+      appBar: const LookBar(),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
         children: [
-          _card("How your details are protected", [
-            _fact(
-              Icons.lock_outline,
-              "No password to steal",
-              "You sign in with a one-time code sent to your email or "
-                  "phone. Batasari never asks for your OTP, UPI PIN or "
-                  "bank details.",
-            ),
-            _fact(
-              Icons.phone_locked_outlined,
-              "Your number stays private",
-              "Other travellers see your phone number only after a "
-                  "request to join a trip has been accepted - never "
-                  "while just browsing.",
-            ),
-            _fact(
-              Icons.alternate_email,
-              "Your email is never shown",
-              "Other travellers see your name, photo, verified tick and "
-                  "the About me details you choose to add. Never your email, "
-                  "and never your date of birth - only your age.",
-            ),
-            _fact(
-              Icons.location_on_outlined,
-              "Location only when you share it",
-              "Nearby uses your location to find places around you. It "
-                  "goes to a squad only when you tap Share location in "
-                  "that squad's chat.",
-            ),
-            const SizedBox(height: 8),
-          ]),
+          const LookPageTitle(
+            "Privacy & Security",
+            hint: "How your details are kept safe, and what you control.",
+            padding: EdgeInsets.zero,
+          ),
 
-          _card("People", [
-            const _FindMeByName(),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.block),
-              title: const Text("Blocked people"),
-              subtitle: const Text("See who you've blocked, or unblock"),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const BlockedPeopleScreen()),
+          _section("How your details are protected", first: true),
+          const LookRowGroup(
+            children: [
+              LookRow(
+                icon: Icons.lock_outline,
+                title: "No password to steal",
+                subtitle:
+                    "You sign in with a one-time code sent to your email or "
+                    "phone. Batasari never asks for your OTP, UPI PIN or "
+                    "bank details.",
               ),
-            ),
-          ]),
-
-          _card("Your data", [
-            ListTile(
-              leading: const Icon(Icons.delete_outline, color: AppTheme.danger),
-              title: const Text("Delete my account"),
-              subtitle: const Text("Removes your account and your data"),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: () => _requestDeletion(context),
-            ),
-          ]),
-
-          _card("Policies", [
-            ListTile(
-              leading: const Icon(Icons.description_outlined),
-              title: const Text("Privacy Policy"),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const PrivacyPolicyScreen()),
+              LookRow(
+                icon: Icons.phone_locked_outlined,
+                title: "Your number stays private",
+                subtitle:
+                    "Other travellers see your phone number only after a "
+                    "request to join a trip has been accepted - never "
+                    "while just browsing.",
               ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.gavel_outlined),
-              title: const Text("Terms & Conditions"),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const TermsConditionsScreen(),
+              LookRow(
+                icon: Icons.alternate_email,
+                title: "Your email is never shown",
+                subtitle:
+                    "Other travellers see your name, photo, verified tick and "
+                    "the About me details you choose to add. Never your "
+                    "email, and never your date of birth - only your age.",
+              ),
+              LookRow(
+                icon: Icons.location_on_outlined,
+                title: "Location only when you share it",
+                subtitle:
+                    "Nearby uses your location to find places around you. It "
+                    "goes to a squad only when you tap Share location in "
+                    "that squad's chat.",
+              ),
+            ],
+          ),
+
+          _section("People"),
+          LookRowGroup(
+            children: [
+              const _FindMeByName(),
+              LookRow(
+                icon: Icons.block,
+                title: "Blocked people",
+                subtitle: "See who you've blocked, or unblock",
+                onTap: () => _open(context, const BlockedPeopleScreen()),
+              ),
+            ],
+          ),
+
+          _section("Your data"),
+          LookRowGroup(
+            children: [
+              LookRow(
+                icon: Icons.delete_outline,
+                danger: true,
+                title: "Delete my account",
+                subtitle: "Removes your account and your data",
+                onTap: () => _requestDeletion(context),
+              ),
+            ],
+          ),
+
+          _section("Policies"),
+          LookRowGroup(
+            children: [
+              LookRow(
+                icon: Icons.description_outlined,
+                title: "Privacy Policy",
+                onTap: () => _open(context, const PrivacyPolicyScreen()),
+              ),
+              LookRow(
+                icon: Icons.gavel_outlined,
+                title: "Terms & Conditions",
+                onTap: () => _open(context, const TermsConditionsScreen()),
+              ),
+              LookRow(
+                icon: Icons.handshake_outlined,
+                title: "Community Guidelines",
+                onTap: () => _open(context, const CommunityGuidelinesScreen()),
+              ),
+              LookRow(
+                icon: Icons.receipt_long_outlined,
+                title: "Refund & Cancellation",
+                trailing: Icon(
+                  Icons.open_in_new,
+                  size: 18,
+                  color: context.look.faint,
                 ),
+                onTap: () => LaunchService.policy("refund"),
               ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.handshake_outlined),
-              title: const Text("Community Guidelines"),
-              trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const CommunityGuidelinesScreen(),
-                ),
-              ),
-            ),
-            const Divider(height: 1),
-            ListTile(
-              leading: const Icon(Icons.receipt_long_outlined),
-              title: const Text("Refund & Cancellation"),
-              trailing: const Icon(Icons.open_in_new, size: 18),
-              onTap: () => LaunchService.policy("refund"),
-            ),
-          ]),
+            ],
+          ),
         ],
       ),
     );
@@ -308,15 +262,16 @@ class _FindMeByNameState extends State<_FindMeByName> {
 
   @override
   Widget build(BuildContext context) {
-    return SwitchListTile(
-      secondary: const Icon(Icons.person_search_outlined),
-      title: const Text("Let others find me"),
-      subtitle: const Text(
-        "By name, and in Connect. Anyone you give your Batasari ID to "
-        "can still find you.",
-      ),
-      value: _on ?? true,
-      onChanged: _on == null || _saving ? null : _set,
+    final ready = _on != null && !_saving;
+
+    return LookRow(
+      icon: Icons.person_search_outlined,
+      title: "Let others find me",
+      subtitle:
+          "By name, and in Connect. Anyone you give your Batasari ID to "
+          "can still find you.",
+      trailing: Switch(value: _on ?? true, onChanged: ready ? _set : null),
+      onTap: ready ? () => _set(!_on!) : null,
     );
   }
 }

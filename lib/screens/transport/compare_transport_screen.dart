@@ -6,7 +6,9 @@ import '../../services/companion_trip_service.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../../widgets/demo_data_notice.dart';
 import '../explore/companion_trip_detail_screen.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Side-by-side comparison of 2-5 transport options.
 ///
@@ -53,8 +55,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
   // squeezing. Two columns fit any phone; five never will.
   static const double _minColumnWidth = 128;
 
-  static const Color _blue = AppTheme.primary;
-  static const Color _stripe = Color(0xFFF7F8FC);
+  Color get _blue => context.look.navy;
 
   List<CompanionTrip>? companions;
 
@@ -99,40 +100,18 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _stripe,
-
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-        title: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              "Compare",
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-
-            const SizedBox(height: 2),
-
-            Text(
-              "${widget.fromCity} → ${widget.destination}",
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w500,
-                color: Colors.grey.shade600,
-              ),
-            ),
-          ],
-        ),
-      ),
+      appBar: const LookBar(),
 
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
         children: [
+          // The route in the sans: the serif's arrow is a flourish.
+          LookPageTitle(
+            "Compare",
+            hint: "${widget.fromCity} to ${widget.destination}",
+            padding: const EdgeInsets.only(bottom: 18),
+          ),
+
           _verdict(),
 
           const SizedBox(height: 14),
@@ -198,24 +177,24 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
     }
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
-        color: _blue.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(14),
+        color: context.look.wash,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         children: [
-          const Icon(Icons.compare_arrows_rounded, size: 19, color: _blue),
+          Icon(Icons.compare_arrows_rounded, size: 19, color: _blue),
 
           const SizedBox(width: 10),
 
           Expanded(
             child: Text(
               message,
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Color(0xFF1E3A8A),
+              style: TextStyle(
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: context.look.ink,
               ),
             ),
           ),
@@ -249,18 +228,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
         : -1;
 
     return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: Colors.grey.shade200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      decoration: context.look.card(radius: 24),
       padding: const EdgeInsets.all(12),
 
       child: Table(
@@ -332,16 +300,12 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
               alignment: Alignment.center,
               padding: const EdgeInsets.symmetric(vertical: 7),
               decoration: BoxDecoration(
-                color: _blue.withValues(alpha: 0.09),
-                borderRadius: BorderRadius.circular(9),
+                color: context.look.wash,
+                borderRadius: BorderRadius.circular(999),
               ),
               child: Text(
                 "$_kind ${i + 1}",
-                style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: _blue,
-                ),
+                style: LookText.heading(15, color: context.look.ink),
               ),
             ),
           ),
@@ -353,8 +317,8 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
     return TableRow(
       decoration: striped
           ? BoxDecoration(
-              color: _stripe,
-              borderRadius: BorderRadius.circular(9),
+              color: context.look.raised,
+              borderRadius: BorderRadius.circular(12),
             )
           : null,
 
@@ -362,12 +326,8 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(6, 11, 6, 11),
           child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: Colors.grey.shade600,
-            ),
+            label.toUpperCase(),
+            style: LookText.caps(color: context.look.soft, size: 10),
           ),
         ),
 
@@ -402,7 +362,11 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
           option.operatorName,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+            color: context.look.ink,
+          ),
         ),
 
         const SizedBox(height: 5),
@@ -413,16 +377,18 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
           decoration: BoxDecoration(
             color: option.isGovernment
-                ? Colors.green.withValues(alpha: 0.09)
-                : AppTheme.primary.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(6),
+                ? context.look.success.withValues(alpha: 0.12)
+                : context.look.wash,
+            borderRadius: BorderRadius.circular(999),
           ),
           child: Text(
             option.isGovernment ? "Government" : "Private",
             style: TextStyle(
               fontSize: 9.5,
               fontWeight: FontWeight.w700,
-              color: option.isGovernment ? Colors.green : AppTheme.primary,
+              color: option.isGovernment
+                  ? context.look.success
+                  : context.look.navy,
             ),
           ),
         ),
@@ -433,10 +399,10 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
   Widget _value(String text) {
     return Text(
       text,
-      style: const TextStyle(
+      style: TextStyle(
         fontSize: 12.5,
         fontWeight: FontWeight.w600,
-        color: Colors.black87,
+        color: context.look.ink,
       ),
     );
   }
@@ -449,8 +415,8 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
           "₹${option.price.round()}",
           style: TextStyle(
             fontSize: 16,
-            fontWeight: FontWeight.w900,
-            color: best ? const Color(0xFF15803D) : Colors.black87,
+            fontWeight: FontWeight.w700,
+            color: best ? context.look.success : context.look.ink,
           ),
         ),
 
@@ -460,15 +426,15 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
             decoration: BoxDecoration(
-              color: Colors.green.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(6),
+              color: context.look.success.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(999),
             ),
-            child: const Text(
+            child: Text(
               "Cheapest",
               style: TextStyle(
-                fontSize: 9.5,
-                fontWeight: FontWeight.w800,
-                color: Color(0xFF15803D),
+                fontSize: 10,
+                fontWeight: FontWeight.w700,
+                color: context.look.success,
               ),
             ),
           ),
@@ -483,7 +449,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
       style: TextStyle(
         fontSize: 15,
         fontWeight: FontWeight.w700,
-        color: Colors.grey.shade400,
+        color: context.look.faint,
       ),
     );
   }
@@ -495,12 +461,11 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
         onPressed: () => Navigator.pop(context, optionIndex),
         style: ElevatedButton.styleFrom(
           backgroundColor: _blue,
-          foregroundColor: Colors.white,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
+          foregroundColor: context.look.onNavy,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          minimumSize: const Size(0, 40),
           elevation: 0,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(11),
-          ),
+          shape: const StadiumBorder(),
         ),
 
         child: FittedBox(
@@ -532,7 +497,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(Icons.info_outline_rounded, size: 14, color: Colors.grey.shade500),
+        Icon(Icons.info_outline_rounded, size: 14, color: context.look.soft),
 
         const SizedBox(width: 7),
 
@@ -544,7 +509,7 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
             style: TextStyle(
               fontSize: 11.5,
               height: 1.45,
-              color: Colors.grey.shade600,
+              color: context.look.soft,
             ),
           ),
         ),
@@ -571,21 +536,10 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
       children: [
         Row(
           children: [
-            Container(
-              padding: const EdgeInsets.all(7),
-              decoration: BoxDecoration(
-                color: _blue.withValues(alpha: 0.09),
-                borderRadius: BorderRadius.circular(9),
-              ),
-              child: const Icon(Icons.groups_rounded, size: 17, color: _blue),
-            ),
-
-            const SizedBox(width: 10),
-
-            const Expanded(
+            Expanded(
               child: Text(
                 "Travellers going your way",
-                style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800),
+                style: LookText.heading(22, color: context.look.ink),
               ),
             ),
           ],
@@ -599,13 +553,13 @@ class _CompareTransportScreenState extends State<CompareTransportScreen> {
           "heading ${widget.fromCity} → ${widget.destination} around this "
           "time. Join them and split the cost instead of travelling alone.",
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 13.5,
             height: 1.45,
-            color: Colors.grey.shade600,
+            color: context.look.soft,
           ),
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
 
         ...list.map(
           (trip) => CompanionTripCard(

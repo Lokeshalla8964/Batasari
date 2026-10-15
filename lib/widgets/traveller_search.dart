@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../routing/app_routes.dart';
 import '../screens/profile/traveller_profile_screen.dart';
 import '../services/traveller_search_service.dart';
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 
 /// The box at the top of Connect: "Search travellers by name or
 /// Batasari ID". The parent owns the text, so it can swap the trips list
@@ -40,15 +40,15 @@ class TravellerSearchField extends StatelessWidget {
                 },
               ),
         filled: true,
-        fillColor: Colors.white,
+        fillColor: context.look.surface,
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide(color: Colors.grey.shade300),
+          borderSide: BorderSide(color: context.look.rule),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(15),
-          borderSide: BorderSide(color: Colors.grey.shade300),
+          borderSide: BorderSide(color: context.look.rule),
         ),
       ),
     );
@@ -218,7 +218,7 @@ class TravellerTile extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(16),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -232,7 +232,7 @@ class TravellerTile extends StatelessWidget {
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.grey.shade200),
+              border: Border.all(color: context.look.rule),
             ),
             child: Row(
               children: [
@@ -249,10 +249,10 @@ class TravellerTile extends StatelessWidget {
                               t.name,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,
-                                color: AppTheme.ink,
+                                color: context.look.ink,
                               ),
                             ),
                           ),
@@ -266,11 +266,11 @@ class TravellerTile extends StatelessWidget {
                           ],
                           if (t.isYou) ...[
                             const SizedBox(width: 6),
-                            const Text(
+                            Text(
                               "(you)",
                               style: TextStyle(
                                 fontSize: 12.5,
-                                color: AppTheme.muted,
+                                color: context.look.soft,
                               ),
                             ),
                           ],
@@ -282,16 +282,16 @@ class TravellerTile extends StatelessWidget {
                           t.homeCity!,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 12.5,
-                            color: AppTheme.muted,
+                            color: context.look.soft,
                           ),
                         ),
                       ],
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right, color: AppTheme.muted),
+                Icon(Icons.chevron_right, color: context.look.soft),
               ],
             ),
           ),
@@ -314,15 +314,15 @@ class _Note extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 24),
       child: Column(
         children: [
-          Icon(icon, size: 44, color: Colors.grey.shade400),
+          Icon(icon, size: 44, color: context.look.faint),
           const SizedBox(height: 10),
           Text(
             text,
             textAlign: TextAlign.center,
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 14,
               height: 1.4,
-              color: AppTheme.muted,
+              color: context.look.soft,
             ),
           ),
           ?action,

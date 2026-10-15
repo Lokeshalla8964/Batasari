@@ -4,9 +4,9 @@ import '../models/profile_basics.dart';
 import '../screens/chat/connections_screen.dart';
 import '../screens/explore/companion_trip_detail_screen.dart';
 import '../services/request_inbox.dart';
-import '../theme/app_theme.dart';
 import 'block_person.dart';
 import 'network_photo.dart';
+import '../theme/look.dart';
 
 const _weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const _months = [
@@ -282,7 +282,7 @@ class _RequestPopupState extends State<RequestPopup> {
             maxHeight: height - 64,
           ),
           child: Material(
-            color: Colors.white,
+            color: context.look.surface,
             borderRadius: BorderRadius.circular(24),
             clipBehavior: Clip.antiAlias,
             child: Column(
@@ -331,7 +331,7 @@ class _RequestPopupState extends State<RequestPopup> {
               Icon(
                 r.isTrip ? Icons.luggage_outlined : Icons.person_add_alt_1,
                 size: 19,
-                color: AppTheme.primary,
+                color: context.look.navy,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -339,19 +339,19 @@ class _RequestPopupState extends State<RequestPopup> {
                   r.isTrip
                       ? "Wants to join your ${r.isPlan ? "plan" : "trip"}"
                       : "Wants to connect with you",
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppTheme.primary,
+                    color: context.look.navy,
                   ),
                 ),
               ),
               PopupMenuButton<String>(
                 tooltip: "More",
-                icon: const Icon(Icons.more_vert, color: AppTheme.ink),
+                icon: Icon(Icons.more_vert, color: context.look.ink),
                 onSelected: (choice) =>
                     choice == "quiet" ? _notInterested(r) : _block(r),
-                itemBuilder: (_) => const [
+                itemBuilder: (_) => [
                   PopupMenuItem(
                     value: "quiet",
                     child: ListTile(
@@ -367,10 +367,10 @@ class _RequestPopupState extends State<RequestPopup> {
                     value: "block",
                     child: ListTile(
                       contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.block, color: AppTheme.danger),
+                      leading: Icon(Icons.block, color: context.look.danger),
                       title: Text(
                         "Block",
-                        style: TextStyle(color: AppTheme.danger),
+                        style: TextStyle(color: context.look.danger),
                       ),
                       subtitle: Text("They can't see you or contact you."),
                     ),
@@ -390,10 +390,10 @@ class _RequestPopupState extends State<RequestPopup> {
               padding: const EdgeInsets.only(right: 12, bottom: 2),
               child: Row(
                 children: [
-                  const Icon(
+                  Icon(
                     Icons.place_outlined,
                     size: 16,
-                    color: AppTheme.muted,
+                    color: context.look.soft,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
@@ -404,9 +404,9 @@ class _RequestPopupState extends State<RequestPopup> {
                       ].join(" · "),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 13.5,
-                        color: AppTheme.muted,
+                        color: context.look.soft,
                       ),
                     ),
                   ),
@@ -436,11 +436,7 @@ class _RequestPopupState extends State<RequestPopup> {
                         r.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                          color: AppTheme.ink,
-                        ),
+                        style: LookText.heading(24, color: context.look.ink),
                       ),
                     ),
                     if (r.verified) ...[
@@ -454,10 +450,7 @@ class _RequestPopupState extends State<RequestPopup> {
                   Text(
                     facts,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      color: AppTheme.muted,
-                    ),
+                    style: TextStyle(fontSize: 14.5, color: context.look.soft),
                   ),
                 ],
                 if (r.languages != null) ...[
@@ -465,20 +458,16 @@ class _RequestPopupState extends State<RequestPopup> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
-                        Icons.translate,
-                        size: 16,
-                        color: AppTheme.primary,
-                      ),
+                      Icon(Icons.translate, size: 16, color: context.look.navy),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
                           r.languages!,
                           maxLines: 2,
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
-                            color: AppTheme.ink,
+                            color: context.look.ink,
                           ),
                         ),
                       ),
@@ -491,18 +480,18 @@ class _RequestPopupState extends State<RequestPopup> {
                     width: double.infinity,
                     padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
                     decoration: BoxDecoration(
-                      color: AppTheme.primaryWash,
+                      color: context.look.wash,
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
+                        Text(
                           "About",
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w600,
-                            color: AppTheme.muted,
+                            color: context.look.soft,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -521,10 +510,7 @@ class _RequestPopupState extends State<RequestPopup> {
                   Text(
                     error,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      color: AppTheme.danger,
-                      fontSize: 13,
-                    ),
+                    style: TextStyle(color: context.look.danger, fontSize: 13),
                   ),
                 ],
                 const SizedBox(height: 16),
@@ -536,7 +522,7 @@ class _RequestPopupState extends State<RequestPopup> {
                         child: ElevatedButton.icon(
                           onPressed: busy ? null : () => _answer(r, true),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.primary,
+                            backgroundColor: context.look.brand,
                             foregroundColor: Colors.white,
                             elevation: 0,
                             shape: RoundedRectangleBorder(
@@ -567,8 +553,8 @@ class _RequestPopupState extends State<RequestPopup> {
                         child: OutlinedButton.icon(
                           onPressed: busy ? null : () => _answer(r, false),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: AppTheme.ink,
-                            side: BorderSide(color: Colors.grey.shade400),
+                            foregroundColor: context.look.ink,
+                            side: BorderSide(color: context.look.rule),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                             ),
@@ -610,8 +596,8 @@ class _RequestPopupState extends State<RequestPopup> {
                     height: 7,
                     decoration: BoxDecoration(
                       color: i == _page
-                          ? AppTheme.primary
-                          : Colors.grey.shade300,
+                          ? context.look.navy
+                          : context.look.faint,
                       borderRadius: BorderRadius.circular(99),
                     ),
                   ),

@@ -3,13 +3,13 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 import '../../services/auth_service.dart';
-import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
 import 'otp_screen.dart';
 import 'user_details_screen.dart';
 import '../../widgets/policy_links.dart';
 import '../../widgets/web_layout.dart';
 import '../../routing/app_routes.dart';
+import '../../theme/look.dart';
 
 /// Sign in.
 ///
@@ -26,6 +26,9 @@ class LoginScreen extends StatefulWidget {
   @override
   State<LoginScreen> createState() => _LoginScreenState();
 }
+
+/// The brand navy behind the sign-in photo.
+const _brandNavy = Color(0xFF02204D);
 
 class _LoginScreenState extends State<LoginScreen> {
   final TextEditingController emailController = TextEditingController();
@@ -296,67 +299,73 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget build(BuildContext context) {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
-    final hero = Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF1D4ED8), Color(0xFF0B1F4B)],
+    final wide = WebLayout.isWide(context);
+
+    final hero = Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(
+          "assets/images/destinations/gandikota.jpg",
+          fit: BoxFit.cover,
         ),
-      ),
-      child: SafeArea(
-        bottom: false,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(28, 0, 28, 0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 54,
-                height: 54,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(17),
-                  border: Border.all(
-                    color: Colors.white.withValues(alpha: 0.22),
-                  ),
-                ),
-                padding: const EdgeInsets.all(11),
-                child: Image.asset(
-                  "assets/brand/logo_white.png",
-                  filterQuality: FilterQuality.high,
-                ),
-              ),
-
-              const SizedBox(height: 22),
-
-              const Text(
-                "Batasari",
-                style: TextStyle(
-                  fontSize: 32,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: -0.6,
-                ),
-              ),
-
-              const SizedBox(height: 10),
-
-              Text(
-                "Plan the trip, split the cost,\nand never travel alone.",
-                style: TextStyle(
-                  fontSize: 15,
-                  height: 1.5,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.white.withValues(alpha: 0.72),
-                ),
-              ),
-            ],
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              stops: [0, 0.55, 1],
+              colors: [Color(0x3302204D), Color(0xB302204D), _brandNavy],
+            ),
           ),
         ),
-      ),
+        SafeArea(
+          bottom: false,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(28, 0, 28, wide ? 0 : 36),
+            child: Column(
+              mainAxisAlignment: wide
+                  ? MainAxisAlignment.center
+                  : MainAxisAlignment.end,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(17),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.22),
+                    ),
+                  ),
+                  padding: const EdgeInsets.all(11),
+                  child: Image.asset(
+                    "assets/brand/logo_white.png",
+                    filterQuality: FilterQuality.high,
+                  ),
+                ),
+
+                const SizedBox(height: 22),
+
+                Text(
+                  "Batasari",
+                  style: LookText.heading(40, color: Colors.white),
+                ),
+
+                const SizedBox(height: 8),
+
+                Text(
+                  "Plan the trip, split the cost,\nand never travel alone.",
+                  style: LookText.hint(
+                    size: 17,
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
 
     final sheet = SingleChildScrollView(
@@ -364,17 +373,12 @@ class _LoginScreenState extends State<LoginScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             "Sign in or sign up",
-            style: TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
-              letterSpacing: -0.3,
-            ),
+            style: LookText.heading(28, color: context.look.ink),
           ),
 
-          const SizedBox(height: 7),
+          const SizedBox(height: 8),
 
           Text(
             useEmail
@@ -382,14 +386,14 @@ class _LoginScreenState extends State<LoginScreen> {
                       "to remember."
                 : "We will text you a sign-in code. No password "
                       "to remember.",
-            style: const TextStyle(
-              fontSize: 13.5,
+            style: TextStyle(
+              fontSize: 14,
               height: 1.5,
-              color: AppTheme.muted,
+              color: context.look.soft,
             ),
           ),
 
-          const SizedBox(height: 18),
+          const SizedBox(height: 20),
 
           // ----------------------------------------------
           // EMAIL / PHONE TOGGLE
@@ -401,8 +405,8 @@ class _LoginScreenState extends State<LoginScreen> {
             Container(
               padding: const EdgeInsets.all(4),
               decoration: BoxDecoration(
-                color: const Color(0xFFF3F4F6),
-                borderRadius: BorderRadius.circular(12),
+                color: context.look.raised,
+                borderRadius: BorderRadius.circular(999),
               ),
               child: Row(
                 children: [
@@ -446,17 +450,17 @@ class _LoginScreenState extends State<LoginScreen> {
                 }
               },
               onSubmitted: (_) => _sendCode(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
               decoration: InputDecoration(
                 hintText: "you@example.com",
-                prefixIcon: const Icon(
+                prefixIcon: Icon(
                   Icons.alternate_email,
                   size: 20,
-                  color: Color(0xFF9CA3AF),
+                  color: context.look.faint,
                 ),
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -485,15 +489,15 @@ class _LoginScreenState extends State<LoginScreen> {
                 }
               },
               onSubmitted: (_) => _sendCode(),
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.w600,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
               decoration: InputDecoration(
                 counterText: "",
                 hintText: "98765 43210",
-                prefixIcon: const Padding(
+                prefixIcon: Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12),
                   child: Align(
                     widthFactor: 1,
@@ -502,7 +506,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
-                        color: AppTheme.ink,
+                        color: context.look.ink,
                       ),
                     ),
                   ),
@@ -524,12 +528,12 @@ class _LoginScreenState extends State<LoginScreen> {
             child: ElevatedButton(
               onPressed: isLoading ? null : _sendCode,
               child: isLoading
-                  ? const SizedBox(
+                  ? SizedBox(
                       height: 20,
                       width: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: Colors.white,
+                        color: context.look.soft,
                       ),
                     )
                   : Text(
@@ -580,7 +584,7 @@ class _LoginScreenState extends State<LoginScreen> {
               style: TextStyle(
                 fontSize: 11.5,
                 height: 1.5,
-                color: Colors.grey.shade500,
+                color: context.look.soft,
               ),
             ),
           ),
@@ -593,7 +597,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
 
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: context.look.surface,
 
       // On a wide browser window the brand panel and the form sit side
       // by side, as a website's sign-in does; on a phone, stacked.
@@ -612,11 +616,26 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
               ],
             )
-          : Column(
-              children: [
-                Expanded(flex: 5, child: hero),
-                Expanded(flex: 6, child: sheet),
-              ],
+          : ColoredBox(
+              color: _brandNavy,
+              child: Column(
+                children: [
+                  Expanded(flex: 5, child: hero),
+                  Expanded(
+                    flex: 6,
+                    child: Container(
+                      clipBehavior: Clip.antiAlias,
+                      decoration: BoxDecoration(
+                        color: context.look.surface,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(32),
+                        ),
+                      ),
+                      child: sheet,
+                    ),
+                  ),
+                ],
+              ),
             ),
     );
   }
@@ -631,19 +650,10 @@ class _LoginScreenState extends State<LoginScreen> {
       onTap: isLoading ? null : onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 150),
-        padding: const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.transparent,
-          borderRadius: BorderRadius.circular(9),
-          boxShadow: selected
-              ? [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.06),
-                    blurRadius: 6,
-                    offset: const Offset(0, 1),
-                  ),
-                ]
-              : null,
+          color: selected ? context.look.navy : Colors.transparent,
+          borderRadius: BorderRadius.circular(999),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -651,15 +661,15 @@ class _LoginScreenState extends State<LoginScreen> {
             Icon(
               icon,
               size: 16,
-              color: selected ? AppTheme.primary : Colors.grey.shade500,
+              color: selected ? context.look.onNavy : context.look.soft,
             ),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: selected ? AppTheme.ink : Colors.grey.shade500,
+                fontSize: 14,
+                fontWeight: FontWeight.w600,
+                color: selected ? context.look.onNavy : context.look.ink,
               ),
             ),
           ],
@@ -673,16 +683,16 @@ class _LoginScreenState extends State<LoginScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
-          width: 34,
-          height: 34,
-          decoration: const BoxDecoration(
-            color: Color(0xFFEFF6FF),
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: context.look.wash,
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, size: 17, color: AppTheme.primary),
+          child: Icon(icon, size: 18, color: context.look.navy),
         ),
 
-        const SizedBox(width: 12),
+        const SizedBox(width: 14),
 
         Expanded(
           child: Column(
@@ -690,19 +700,19 @@ class _LoginScreenState extends State<LoginScreen> {
             children: [
               Text(
                 title,
-                style: const TextStyle(
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.ink,
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: context.look.ink,
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 body,
-                style: const TextStyle(
-                  fontSize: 12,
+                style: TextStyle(
+                  fontSize: 13,
                   height: 1.45,
-                  color: AppTheme.muted,
+                  color: context.look.soft,
                 ),
               ),
             ],

@@ -16,7 +16,6 @@ import '../../services/launch_service.dart';
 import '../../services/saved_plans.dart';
 import '../../services/transport_service.dart';
 import '../../services/user_location.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/book_bus_sheet.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../../widgets/network_photo.dart';
@@ -28,6 +27,10 @@ import '../transport/transport_selection_screen.dart';
 import 'plan_share_sheet.dart';
 import 'plan_widgets.dart';
 import '../../services/verified_gate.dart';
+import '../../theme/look.dart';
+import '../../theme/place_colours.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Plan a trip: where, when, who - and what it will cost.
 ///
@@ -649,15 +652,14 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     final perPerson = lines.fold<double>(0, (s, l) => s + l.perPerson);
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(
-        title: const Text("Plan a trip"),
+      backgroundColor: context.look.canvas,
+      appBar: LookBar(
         actions: [
           if (_shown)
-            IconButton(
+            LookRoundButton(
+              icon: Icons.ios_share,
               tooltip: "Share this plan",
               onPressed: _openShare,
-              icon: const Icon(Icons.ios_share),
             ),
         ],
       ),
@@ -665,7 +667,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           ? PlanTotalBar(perPerson: perPerson, travellers: _travellers)
           : null,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 36),
         children: [
           _hero(),
           if (_saved.isNotEmpty && !_shown && !_loading) _savedStrip(),
@@ -715,30 +717,34 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       duration: const Duration(milliseconds: 300),
       child: ClipRRect(
         key: ValueKey(guide?.name ?? "plain"),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(26),
         child: SizedBox(
-          height: 168,
+          height: 176,
           child: Stack(
             fit: StackFit.expand,
             children: [
               if (cover != null) ...[
                 NetworkPhoto(url: cover, fit: BoxFit.cover),
-                const DecoratedBox(
+                DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0x22000000), Color(0xCC02204D)],
+                      stops: const [0, 0.85],
+                      colors: [
+                        Colors.transparent,
+                        placeColour(guide!.name).withValues(alpha: 0.96),
+                      ],
                     ),
                   ),
                 ),
               ] else ...[
-                const DecoratedBox(
+                DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [AppTheme.primary, AppTheme.primarySoft],
+                      colors: [context.look.brand, context.look.brandSoft],
                     ),
                   ),
                 ),
@@ -760,25 +766,16 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      "PLAN A TRIP",
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        letterSpacing: 1.4,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white70,
-                      ),
+                    CapsLabel(
+                      "Plan a trip",
+                      color: Colors.white.withValues(alpha: 0.78),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
+                      style: LookText.heading(30, color: Colors.white),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -809,15 +806,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             "Your saved plans",
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
-            ),
+            style: LookText.heading(20, color: context.look.ink),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           SizedBox(
             height: 92,
             child: ListView.separated(
@@ -834,44 +827,44 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   Widget _savedCard(SavedPlan plan) {
     return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(16),
+      color: context.look.surface,
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: () => _restore(plan),
         onLongPress: () => _forget(plan),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         child: Container(
           width: 196,
-          padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+          padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppTheme.line),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: context.look.rule),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.bookmark, size: 16, color: AppTheme.primary),
+                  Icon(Icons.bookmark, size: 16, color: context.look.navy),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       plan.to,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.ink,
-                      ),
+                      style: LookText.heading(17, color: context.look.ink),
                     ),
                   ),
                   InkWell(
                     onTap: () => _forget(plan),
                     borderRadius: BorderRadius.circular(12),
-                    child: const Padding(
+                    child: Padding(
                       padding: EdgeInsets.all(4),
-                      child: Icon(Icons.close, size: 15, color: AppTheme.muted),
+                      child: Icon(
+                        Icons.close,
+                        size: 15,
+                        color: context.look.soft,
+                      ),
                     ),
                   ),
                 ],
@@ -881,7 +874,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                 "from ${plan.from} · ${_day(plan.start)}",
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11.5, color: AppTheme.muted),
+                style: TextStyle(fontSize: 11.5, color: context.look.soft),
               ),
               const Spacer(),
               Text(
@@ -889,10 +882,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                 "${plan.travellers == 1 ? "person" : "people"}",
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.primary,
+                  color: context.look.navy,
                 ),
               ),
             ],
@@ -1034,12 +1027,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   Widget _label(String text) {
     return Text(
-      text,
-      style: const TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w800,
-        color: AppTheme.ink,
-      ),
+      text.toUpperCase(),
+      style: LookText.caps(color: context.look.soft),
     );
   }
 
@@ -1060,9 +1049,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.line),
+        border: Border.all(color: context.look.rule),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -1168,7 +1157,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           const SizedBox(height: 8),
           Text(
             _whenLabel,
-            style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+            style: TextStyle(fontSize: 12.5, color: context.look.soft),
           ),
 
           const SizedBox(height: 16),
@@ -1240,10 +1229,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               width: 18,
               height: 18,
               child: done
-                  ? const Icon(
+                  ? Icon(
                       Icons.check_circle,
                       size: 18,
-                      color: AppTheme.success,
+                      color: context.look.success,
                     )
                   : const CircularProgressIndicator(strokeWidth: 2),
             ),
@@ -1252,7 +1241,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               label,
               style: TextStyle(
                 fontSize: 13.5,
-                color: done ? AppTheme.ink : AppTheme.muted,
+                color: done ? context.look.ink : context.look.soft,
               ),
             ),
           ],
@@ -1266,20 +1255,16 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       margin: const EdgeInsets.only(top: 16),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppTheme.line),
+        border: Border.all(color: context.look.rule),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
+          Text(
             "Working out your trip…",
-            style: TextStyle(
-              fontSize: 15.5,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
-            ),
+            style: LookText.heading(20, color: context.look.ink),
           ),
           const SizedBox(height: 12),
           step("Live train fares", _trainDone),
@@ -1300,14 +1285,14 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [AppTheme.primary, AppTheme.primarySoft],
+          colors: [context.look.brand, context.look.brandSoft],
         ),
         boxShadow: [
           BoxShadow(
-            color: AppTheme.primary.withValues(alpha: 0.25),
+            color: context.look.navy.withValues(alpha: 0.25),
             blurRadius: 18,
             offset: const Offset(0, 8),
           ),
@@ -1598,21 +1583,21 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: AppTheme.primaryWash,
+        color: context.look.wash,
         borderRadius: BorderRadius.circular(14),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 19, color: AppTheme.primary),
+          Icon(icon, size: 19, color: context.look.navy),
           const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 height: 1.4,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
             ),
           ),
@@ -1672,12 +1657,12 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               label: const Text("Find real stays and prices"),
             ),
             const SizedBox(height: 6),
-            const Text(
+            Text(
               "Opens a partner site - booking happens there. We may earn a "
               "commission at no extra cost to you.",
               style: TextStyle(
                 fontSize: 11.5,
-                color: AppTheme.muted,
+                color: context.look.soft,
                 height: 1.4,
               ),
             ),
@@ -1743,11 +1728,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               padding: EdgeInsets.only(bottom: 8, top: d == 0 ? 0 : 8),
               child: Text(
                 planned.length == 1 ? "YOUR DAY" : "DAY ${d + 1}",
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 11.5,
                   letterSpacing: 1,
                   fontWeight: FontWeight.w800,
-                  color: AppTheme.primary,
+                  color: context.look.navy,
                 ),
               ),
             ),
@@ -1776,7 +1761,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                 "Day ${planned.length + 1}"
                 "${_days > planned.length + 1 ? "–$_days" : ""}: free time - "
                 "explore, rest, or add your own plans.",
-                style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+                style: TextStyle(fontSize: 12.5, color: context.look.soft),
               ),
             ),
           const SizedBox(height: 10),
@@ -1800,7 +1785,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         child: Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: AppTheme.primaryWash,
+            color: context.look.wash,
             borderRadius: BorderRadius.circular(16),
           ),
           child: Column(
@@ -1809,10 +1794,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               Text(
                 "Be the first: tap Post trip below, and travellers heading to "
                 "$_routeTo can ask to join and share the cost.",
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 13.5,
                   height: 1.45,
-                  color: AppTheme.ink,
+                  color: context.look.ink,
                 ),
               ),
             ],
@@ -1848,7 +1833,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       child: Text(
         text,
         textAlign: TextAlign.center,
-        style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+        style: TextStyle(fontSize: 12, color: context.look.soft),
       ),
     );
 
@@ -1862,13 +1847,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             child: _posted
                 ? OutlinedButton.icon(
                     onPressed: null,
-                    icon: const Icon(
-                      Icons.check_circle,
-                      color: AppTheme.success,
-                    ),
-                    label: const Text(
+                    icon: Icon(Icons.check_circle, color: context.look.success),
+                    label: Text(
                       "Posted",
-                      style: TextStyle(color: AppTheme.success),
+                      style: TextStyle(color: context.look.success),
                     ),
                   )
                 : ElevatedButton.icon(
@@ -1939,10 +1921,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         "budget. Batasari doesn't sell tickets: every Book button opens the "
         "official site.",
         textAlign: TextAlign.center,
-        style: const TextStyle(
+        style: TextStyle(
           fontSize: 11.5,
           height: 1.45,
-          color: AppTheme.muted,
+          color: context.look.soft,
         ),
       ),
     );

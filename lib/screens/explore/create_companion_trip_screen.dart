@@ -6,12 +6,14 @@ import '../../services/auth_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../premium/premium_upsell_dialog.dart';
 import 'companion_trip_detail_screen.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/place_search_field.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/count_picker.dart';
 import '../../services/verified_gate.dart';
 import '../../widgets/trip_safety.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Posting a "join me" trip, or editing one you already posted.
 ///
@@ -427,7 +429,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
       context: context,
       barrierDismissible: false,
       builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.check_circle, color: AppTheme.success, size: 48),
+        icon: Icon(Icons.check_circle, color: context.look.success, size: 48),
         title: Text(isCityPlan ? "Plan posted" : "Trip posted"),
         content: Text(
           "$what is live now. Travellers going the same way can ask to "
@@ -450,6 +452,20 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
     return view == true;
   }
 
+  /// A part of the form: its name in the serif under a hairline (none
+  /// over the first).
+  Widget _part(String title, {bool first = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: LookSection(
+        title: title,
+        rule: !first,
+        size: 22,
+        padding: EdgeInsets.only(top: first ? 26 : 22),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Posting needs an account; say so before the form, not after it.
@@ -463,43 +479,45 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
     }
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: context.look.canvas,
 
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0,
-        title: Text(
-          isEditing
-              ? (isCityPlan ? "Edit plan" : "Edit trip")
-              : isCityPlan
-              ? "Plan a day out"
-              : isHiddenGems
-              ? "Plan a Hidden Gems outing"
-              : widget.category == "Bike Rides"
-              ? "Post a ride"
-              : "Post a trip",
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
+      appBar: const LookBar(),
 
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              CapsLabel(
                 isCityPlan ? "Day plan in your city" : widget.category,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.primary,
+                color: context.look.accent,
+              ),
+
+              const SizedBox(height: 6),
+
+              Semantics(
+                header: true,
+                child: Text(
+                  isEditing
+                      ? (isCityPlan ? "Edit plan" : "Edit trip")
+                      : isCityPlan
+                      ? "Plan a day out"
+                      : isHiddenGems
+                      ? "Plan a Hidden Gems outing"
+                      : widget.category == "Bike Rides"
+                      ? "Post a ride"
+                      : "Post a trip",
+                  style: LookText.heading(
+                    34,
+                    color: context.look.ink,
+                    height: 1.05,
+                  ),
                 ),
               ),
 
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
 
               Text(
                 isCityPlan
@@ -512,16 +530,11 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                           "join this."
                     : "Other travellers looking at ${widget.category} will "
                           "see this and can request to join.",
-                style: TextStyle(fontSize: 12.5, color: Colors.grey.shade600),
+                style: LookText.hint(color: context.look.soft),
               ),
 
-              const SizedBox(height: 20),
-
               if (isCityPlan) ...[
-                const Text(
-                  "What's the plan?",
-                  style: TextStyle(fontWeight: FontWeight.w700),
-                ),
+                _part("What's the plan?", first: true),
                 // In groups, so the longer list stays easy to scan.
                 for (final (group, items) in CompanionTrip.activityGroups) ...[
                   const SizedBox(height: 12),
@@ -530,7 +543,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                     style: TextStyle(
                       fontSize: 12.5,
                       fontWeight: FontWeight.w600,
-                      color: Colors.grey.shade600,
+                      color: context.look.soft,
                     ),
                   ),
                   const SizedBox(height: 6),
@@ -554,8 +567,9 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                   onSelected: (_) =>
                       setState(() => activity = "Something else"),
                 ),
-                const SizedBox(height: 20),
               ],
+
+              _part("Where", first: !isCityPlan),
 
               PlaceSearchField(
                 controller: cityController,
@@ -563,7 +577,6 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                   labelText: (isHiddenGems || isCityPlan)
                       ? "Which city?"
                       : "Starting city",
-                  border: const OutlineInputBorder(),
                 ),
                 validator: (v) =>
                     (v == null || v.trim().isEmpty) ? "Required" : null,
@@ -582,7 +595,6 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                     helperText: isCityPlan
                         ? "Pick a busy public place to meet."
                         : null,
-                    border: const OutlineInputBorder(),
                   ),
                   validator: (v) =>
                       (v == null || v.trim().isEmpty) ? "Required" : null,
@@ -599,22 +611,20 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                       : isCityPlan
                       ? "The plan (optional) - e.g. lunch, then the 4 pm show"
                       : "Notes (optional)",
-                  border: const OutlineInputBorder(),
                 ),
                 validator: isHiddenGems
                     ? (v) => (v == null || v.trim().isEmpty) ? "Required" : null
                     : null,
               ),
 
-              const SizedBox(height: 20),
-
               if (!isHiddenGems) ...[
+                _part("When"),
+
                 GestureDetector(
                   onTap: () => _pickDate(isReturn: false),
                   child: InputDecorator(
                     decoration: InputDecoration(
                       labelText: isCityPlan ? "Date" : "Trip date",
-                      border: const OutlineInputBorder(),
                     ),
                     child: Text(_formatDate(tripDate)),
                   ),
@@ -628,7 +638,6 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                     child: InputDecorator(
                       decoration: const InputDecoration(
                         labelText: "Meeting time (optional)",
-                        border: OutlineInputBorder(),
                       ),
                       child: Text(
                         startTime == null
@@ -643,14 +652,13 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                     child: InputDecorator(
                       decoration: const InputDecoration(
                         labelText: "Return date (optional)",
-                        border: OutlineInputBorder(),
                       ),
                       child: Text(_formatDate(returnDate)),
                     ),
                   ),
-
-                const SizedBox(height: 20),
               ],
+
+              _part("Costs"),
 
               if (isCityPlan)
                 TextFormField(
@@ -661,7 +669,6 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                     helperText:
                         "Tickets, food, travel - so people know "
                         "what to expect.",
-                    border: OutlineInputBorder(),
                   ),
                 )
               else
@@ -673,7 +680,6 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
                           labelText: "Transport cost (₹)",
-                          border: OutlineInputBorder(),
                         ),
                       ),
                     ),
@@ -686,23 +692,26 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
                           labelText: "Hotel cost (₹)",
-                          border: OutlineInputBorder(),
                         ),
                       ),
                     ),
                   ],
                 ),
 
-              const SizedBox(height: 4),
+              const SizedBox(height: 8),
 
               Text(
                 "Shown to travellers as a per-person estimate once "
                 "companions join. Nobody pays through the app for this - "
                 "everyone still books and pays their own way.",
-                style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+                style: TextStyle(
+                  fontSize: 12.5,
+                  height: 1.4,
+                  color: context.look.soft,
+                ),
               ),
 
-              const SizedBox(height: 20),
+              _part("Who's coming"),
 
               // ----------------------------------------------------
               // SPOTS - same premium-cap pattern as group size
@@ -727,16 +736,9 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
               // line saying they still approve each request - because
               // they do, and because a control that looks automatic
               // would imply a check nobody is performing.
-              Text(
-                "Who can join",
-                style: TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: Colors.grey.shade700,
-                ),
-              ),
+              const CapsLabel("Who can join"),
 
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
 
               Wrap(
                 spacing: 8,
@@ -755,7 +757,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                             selected: whoCanJoin == option.value,
                             onSelected: (_) =>
                                 setState(() => whoCanJoin = option.value),
-                            backgroundColor: Colors.white,
+                            backgroundColor: context.look.surface,
                             showCheckmark: false,
                           ),
                         )
@@ -769,18 +771,18 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                 "to join (Men only: only men). You decide on every request "
                 "either way.",
                 style: TextStyle(
-                  fontSize: 11.5,
+                  fontSize: 12.5,
                   height: 1.4,
-                  color: Colors.grey.shade600,
+                  color: context.look.soft,
                 ),
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 28),
 
               if (error != null) ...[
                 Text(
                   error!,
-                  style: const TextStyle(color: Colors.red, fontSize: 13),
+                  style: TextStyle(color: context.look.danger, fontSize: 13),
                 ),
                 const SizedBox(height: 12),
               ],

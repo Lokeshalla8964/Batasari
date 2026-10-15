@@ -4,10 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../services/auth_service.dart';
-import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
 import 'user_details_screen.dart';
 import '../../routing/app_routes.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
 
 /// Verifies a code sent by email or SMS.
 ///
@@ -195,65 +196,61 @@ class _OtpScreenState extends State<OtpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-
-      appBar: AppBar(backgroundColor: Colors.white, elevation: 0),
+      appBar: const LookBar(),
 
       body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          24,
+          20,
           8,
-          24,
+          20,
           24 + MediaQuery.of(context).viewInsets.bottom,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 54,
-              height: 54,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
-                borderRadius: BorderRadius.circular(17),
+                color: context.look.wash,
+                shape: BoxShape.circle,
               ),
               child: Icon(
                 widget.isPhone
                     ? Icons.sms_outlined
                     : Icons.mark_email_unread_outlined,
-                color: AppTheme.primary,
+                color: context.look.navy,
                 size: 27,
               ),
             ),
 
             const SizedBox(height: 20),
 
-            Text(
-              widget.isPhone ? "Check your phone" : "Check your email",
-              style: const TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
-                letterSpacing: -0.3,
+            Semantics(
+              header: true,
+              child: Text(
+                widget.isPhone ? "Check your phone" : "Check your email",
+                style: LookText.heading(34, color: context.look.ink),
               ),
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
 
             RichText(
               text: TextSpan(
-                style: const TextStyle(
-                  fontFamily: "Inter",
-                  fontSize: 13.5,
+                style: TextStyle(
+                  fontFamily: LookText.text,
+                  fontSize: 14.5,
                   height: 1.5,
-                  color: AppTheme.muted,
+                  color: context.look.soft,
                 ),
                 children: [
                   const TextSpan(text: "We sent a code to "),
                   TextSpan(
                     text: widget.destination,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w800,
-                      color: AppTheme.ink,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: context.look.ink,
                     ),
                   ),
                   const TextSpan(text: ". It expires in an hour."),
@@ -271,11 +268,11 @@ class _OtpScreenState extends State<OtpScreen> {
               enabled: !isLoading,
               maxLength: 10,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 28,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 letterSpacing: 8,
-                color: AppTheme.ink,
+                color: context.look.ink,
               ),
               onChanged: (value) {
                 if (error != null) {
@@ -291,9 +288,9 @@ class _OtpScreenState extends State<OtpScreen> {
                 hintText: "Code",
                 hintStyle: TextStyle(
                   fontSize: 28,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   letterSpacing: 8,
-                  color: Colors.grey.shade300,
+                  color: context.look.faint,
                 ),
                 contentPadding: const EdgeInsets.symmetric(vertical: 20),
                 errorText: error,
@@ -310,12 +307,12 @@ class _OtpScreenState extends State<OtpScreen> {
               child: ElevatedButton(
                 onPressed: isLoading ? null : _verify,
                 child: isLoading
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: context.look.soft,
                         ),
                       )
                     : const Text("Verify and continue"),
@@ -328,10 +325,7 @@ class _OtpScreenState extends State<OtpScreen> {
               child: cooldown > 0
                   ? Text(
                       "Resend code in ${cooldown}s",
-                      style: const TextStyle(
-                        fontSize: 13,
-                        color: AppTheme.muted,
-                      ),
+                      style: TextStyle(fontSize: 13, color: context.look.soft),
                     )
                   : TextButton(
                       onPressed: _resend,
@@ -345,7 +339,7 @@ class _OtpScreenState extends State<OtpScreen> {
               Center(
                 child: Text(
                   "Not in your inbox? Check spam.",
-                  style: TextStyle(fontSize: 12, color: Colors.grey.shade500),
+                  style: TextStyle(fontSize: 12, color: context.look.soft),
                 ),
               ),
           ],

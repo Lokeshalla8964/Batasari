@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 
 /// The warning before paying another traveller by UPI - shown every
 /// time, wherever the app opens a UPI app with someone else's ID.
@@ -25,7 +25,7 @@ Future<bool> confirmUpiPayment(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 18, color: AppTheme.primary),
+          Icon(icon, size: 18, color: context.look.navy),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

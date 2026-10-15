@@ -5,11 +5,13 @@ import '../../models/companion_trip_model.dart';
 import '../../services/companion_trip_service.dart';
 import '../../services/connect_service.dart';
 import '../../services/verified_gate.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../../widgets/connect_person_tile.dart';
 import 'companion_trip_detail_screen.dart';
 import 'create_companion_trip_screen.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// "Going to Charminar": who is going to a place (Lokesh's list, item
 /// 17) - posted trips to ask to join, travellers heading there, and
@@ -152,52 +154,43 @@ class _GoingToPlaceScreenState extends State<GoingToPlaceScreen> {
     final town = _town;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(title: Text("Going to ${widget.place}")),
+      backgroundColor: context.look.canvas,
+      appBar: const LookBar(),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
           children: [
-            Text(
-              town == null
+            LookPageTitle(
+              "Going to ${widget.place}",
+              hint: town == null
                   ? "Trips and travellers heading to ${widget.place}."
                   : "Trips and travellers heading to ${widget.place} or "
                         "$town.",
-              style: const TextStyle(
-                fontSize: 14,
-                height: 1.45,
-                color: AppTheme.muted,
-              ),
+              padding: EdgeInsets.zero,
             ),
 
-            const SizedBox(height: 22),
-            _heading(Icons.luggage_outlined, "Trips there"),
-            const SizedBox(height: 10),
+            _heading(Icons.luggage_outlined, "Trips there", first: true),
             ..._tripList(),
 
-            const SizedBox(height: 28),
             _heading(Icons.near_me_outlined, "Travellers going there"),
-            const SizedBox(height: 10),
             ..._people(
               _going,
               "Nobody has added it as where they're going next yet.",
             ),
 
-            const SizedBox(height: 28),
             _heading(Icons.home_outlined, "Locals in $_city"),
-            const SizedBox(height: 10),
             ..._people(_locals, "No travellers from $_city on Batasari yet."),
 
             const SizedBox(height: 24),
-            const Text(
+            Text(
               "Only what people chose to share: their trips, where they're "
               "going next and their home city. Never anyone's live "
               "location.",
               style: TextStyle(
                 fontSize: 12.5,
                 height: 1.45,
-                color: AppTheme.muted,
+                color: context.look.soft,
               ),
             ),
           ],
@@ -206,22 +199,17 @@ class _GoingToPlaceScreenState extends State<GoingToPlaceScreen> {
     );
   }
 
-  Widget _heading(IconData icon, String text) {
-    return Row(
-      children: [
-        Icon(icon, size: 20, color: AppTheme.primary),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
-            ),
-          ),
-        ),
-      ],
+  /// A part of the page: its name in the serif under a hairline (none
+  /// over the first). The icon stays in the call for its meaning.
+  Widget _heading(IconData icon, String text, {bool first = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: LookSection(
+        title: text,
+        rule: !first,
+        size: 22,
+        padding: EdgeInsets.only(top: first ? 26 : 22),
+      ),
     );
   }
 
@@ -237,39 +225,19 @@ class _GoingToPlaceScreenState extends State<GoingToPlaceScreen> {
 
     if (trips.isEmpty) {
       return [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: AppTheme.primaryWash,
-            borderRadius: BorderRadius.circular(16),
-          ),
-          child: Column(
-            children: [
-              const Icon(Icons.hiking, color: AppTheme.primary, size: 32),
-              const SizedBox(height: 10),
-              const Text(
-                "Nobody's going yet - be the first.",
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.ink,
-                ),
-              ),
-              const SizedBox(height: 4),
-              const Text(
+        LookCard(
+          padding: EdgeInsets.zero,
+          child: LookEmpty(
+            icon: Icons.hiking,
+            title: "Nobody's going yet - be the first.",
+            hint:
                 "Post a trip and let travellers heading the same way ask to "
                 "join.",
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12.5, color: AppTheme.muted),
-              ),
-              const SizedBox(height: 14),
-              ElevatedButton.icon(
-                onPressed: _post,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text("Post a trip"),
-              ),
-            ],
+            action: ElevatedButton.icon(
+              onPressed: _post,
+              icon: const Icon(Icons.add, size: 18),
+              label: const Text("Post a trip"),
+            ),
           ),
         ),
       ];
@@ -277,10 +245,7 @@ class _GoingToPlaceScreenState extends State<GoingToPlaceScreen> {
 
     return [
       for (final trip in trips.take(10))
-        Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: CompanionTripCard(trip: trip, onTap: () => _openTrip(trip)),
-        ),
+        CompanionTripCard(trip: trip, onTap: () => _openTrip(trip)),
     ];
   }
 
@@ -288,12 +253,7 @@ class _GoingToPlaceScreenState extends State<GoingToPlaceScreen> {
     if (people == null) return [_waiting()];
 
     if (people.isEmpty) {
-      return [
-        Text(
-          none,
-          style: const TextStyle(fontSize: 13.5, color: AppTheme.muted),
-        ),
-      ];
+      return [Text(none, style: LookText.hint(color: context.look.soft))];
     }
 
     return [

@@ -24,11 +24,12 @@ class TrendingTag extends StatelessWidget {
       builder: (context, _, _) {
         if (!PlaceService.isTrending(place)) return const SizedBox.shrink();
 
+        // Vermilion on a pale wash: one of the look's small labels.
         final chip = Container(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF1E6),
-            borderRadius: BorderRadius.circular(20),
+            color: const Color(0xFFFFEDE8),
+            borderRadius: BorderRadius.circular(999),
           ),
           child: const Row(
             mainAxisSize: MainAxisSize.min,
@@ -36,7 +37,7 @@ class TrendingTag extends StatelessWidget {
               Icon(
                 Icons.local_fire_department,
                 size: 12,
-                color: Color(0xFFD9480F),
+                color: Color(0xFFD9412B),
               ),
               SizedBox(width: 3),
               Flexible(
@@ -47,7 +48,7 @@ class TrendingTag extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10.5,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFFD9480F),
+                    color: Color(0xFFD9412B),
                   ),
                 ),
               ),

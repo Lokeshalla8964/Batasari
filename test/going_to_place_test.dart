@@ -56,6 +56,11 @@ void main() {
   testWidgets("a sight counts its city; locals; never live location", (
     t,
   ) async {
+    // A tall phone, so every card in the list is built.
+    t.view.physicalSize = const Size(1080, 4800);
+    t.view.devicePixelRatio = 2.75;
+    addTearDown(t.view.reset);
+
     await t.pumpWidget(
       const MaterialApp(
         home: GoingToPlaceScreen(

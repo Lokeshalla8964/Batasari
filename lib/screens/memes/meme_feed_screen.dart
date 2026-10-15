@@ -8,6 +8,9 @@ import '../../services/share_service.dart';
 import '../../widgets/network_photo.dart';
 import 'create_post_screen.dart';
 import '../../widgets/block_person.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// A scrollable feed of travel humour.
 ///
@@ -222,7 +225,10 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
             child: const Text("Cancel"),
           ),
           FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            style: FilledButton.styleFrom(
+              backgroundColor: context.look.danger,
+              foregroundColor: Colors.white,
+            ),
             onPressed: () => Navigator.pop(dialogContext, true),
             child: const Text("Delete"),
           ),
@@ -405,26 +411,24 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      appBar: const LookBar(),
 
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0,
-        centerTitle: true,
-        title: const Text(
-          "Travel Humour",
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
-
+      // The look's main button: vermilion.
       floatingActionButton: FloatingActionButton(
+        tooltip: "New post",
         onPressed: _openCreatePost,
-        backgroundColor: const Color(0xFFBE185D),
-        child: const Icon(Icons.add, color: Colors.white),
+        child: const Icon(Icons.add),
       ),
 
       body: _buildFeedList(),
+    );
+  }
+
+  Widget _title() {
+    return const LookPageTitle(
+      "Travel Humour",
+      hint: "Funny moments from the road.",
+      padding: EdgeInsets.only(bottom: 18),
     );
   }
 
@@ -435,13 +439,20 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
     final feedItems = userPosts;
 
     if (!loadingPosts && feedItems.isEmpty) {
-      return _emptyState();
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
+        children: [_title(), _emptyState()],
+      );
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
-      itemCount: feedItems.length + (loadingPosts ? 1 : 0),
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 90),
+      itemCount: feedItems.length + (loadingPosts ? 1 : 0) + 1,
       itemBuilder: (context, index) {
+        // The page's name first.
+        if (index == 0) return _title();
+        index--;
+
         if (loadingPosts && index == 0) {
           return const Padding(
             padding: EdgeInsets.only(bottom: 18),
@@ -462,55 +473,16 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
   }
 
   Widget _emptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.photo_camera_outlined,
-              size: 52,
-              color: Colors.grey.shade400,
-            ),
-
-            const SizedBox(height: 14),
-
-            const Text(
-              "No posts yet",
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-            ),
-
-            const SizedBox(height: 8),
-
-            Text(
-              "Share a photo from your travels and it will show up "
-              "here for everyone.",
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.5,
-                color: Colors.grey.shade600,
-              ),
-            ),
-
-            const SizedBox(height: 18),
-
-            ElevatedButton.icon(
-              onPressed: _openCreatePost,
-              icon: const Icon(Icons.add_a_photo_outlined, size: 18),
-              label: const Text("Add the first post"),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFBE185D),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 12,
-                ),
-              ),
-            ),
-          ],
-        ),
+    return LookEmpty(
+      icon: Icons.photo_camera_outlined,
+      title: "No posts yet",
+      hint:
+          "Share a photo from your travels and it will show up "
+          "here for everyone.",
+      action: ElevatedButton.icon(
+        onPressed: _openCreatePost,
+        icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+        label: const Text("Add the first post"),
       ),
     );
   }
@@ -520,11 +492,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
 
     return Container(
       margin: const EdgeInsets.only(bottom: 18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
+      decoration: context.look.card(radius: 24),
       clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -533,7 +501,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
             children: [
               NetworkPhoto(
                 url: meme.imageUrl,
-                height: 230,
+                height: 240,
                 width: double.infinity,
                 radius: 0,
                 fallbackIcon: Icons.sentiment_very_satisfied,
@@ -548,15 +516,15 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                     vertical: 5,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.6),
-                    borderRadius: BorderRadius.circular(20),
+                    color: Colors.black.withValues(alpha: 0.55),
+                    borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
                     meme.category,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -571,11 +539,11 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
               children: [
                 Text(
                   meme.caption,
-                  style: const TextStyle(
-                    fontSize: 15,
+                  style: TextStyle(
+                    fontSize: 15.5,
                     height: 1.5,
-                    fontWeight: FontWeight.w600,
-                    color: Color(0xFF172033),
+                    fontWeight: FontWeight.w500,
+                    color: context.look.ink,
                   ),
                 ),
 
@@ -585,10 +553,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                   Text(
                     "Posted by ${meme.authorName}"
                     "${meme.createdAt != null ? " · ${_ago(meme.createdAt)}" : ""}",
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: Colors.grey.shade600,
-                    ),
+                    style: TextStyle(fontSize: 12.5, color: context.look.soft),
                   ),
                 ],
               ],
@@ -603,7 +568,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                   onPressed: () => toggleLike(meme),
                   icon: Icon(
                     isLiked ? Icons.favorite : Icons.favorite_border,
-                    color: isLiked ? Colors.red : Colors.grey.shade600,
+                    color: isLiked ? context.look.danger : context.look.soft,
                     size: 22,
                   ),
                 ),
@@ -615,7 +580,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: isLiked ? Colors.red : Colors.grey.shade600,
+                    color: isLiked ? context.look.danger : context.look.soft,
                   ),
                 ),
 
@@ -636,7 +601,7 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                     onPressed: () => _share(meme),
                     icon: Icon(
                       Icons.share_outlined,
-                      color: Colors.grey.shade700,
+                      color: context.look.soft,
                       size: 21,
                     ),
                   ),
@@ -651,13 +616,13 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                   if (_isMine(meme))
                     PopupMenuButton<String>(
                       tooltip: "Your post",
-                      icon: Icon(Icons.more_horiz, color: Colors.grey.shade700),
+                      icon: Icon(Icons.more_horiz, color: context.look.soft),
                       onSelected: (value) {
                         if (value == "edit") _editCaption(meme);
                         if (value == "delete") _deletePost(meme);
                       },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
                           value: "edit",
                           child: ListTile(
                             dense: true,
@@ -673,11 +638,11 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                             contentPadding: EdgeInsets.zero,
                             leading: Icon(
                               Icons.delete_outline,
-                              color: Colors.red,
+                              color: context.look.danger,
                             ),
                             title: Text(
                               "Delete post",
-                              style: TextStyle(color: Colors.red),
+                              style: TextStyle(color: context.look.danger),
                             ),
                           ),
                         ),
@@ -687,13 +652,13 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                     // Someone else's post: report it, or block them.
                     PopupMenuButton<String>(
                       tooltip: "More",
-                      icon: Icon(Icons.more_horiz, color: Colors.grey.shade700),
+                      icon: Icon(Icons.more_horiz, color: context.look.soft),
                       onSelected: (value) {
                         if (value == "report") _report(meme);
                         if (value == "block") _block(meme);
                       },
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(
                           value: "report",
                           child: ListTile(
                             dense: true,
@@ -707,10 +672,13 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                           child: ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
-                            leading: Icon(Icons.block, color: Colors.red),
+                            leading: Icon(
+                              Icons.block,
+                              color: context.look.danger,
+                            ),
                             title: Text(
                               "Block this person",
-                              style: TextStyle(color: Colors.red),
+                              style: TextStyle(color: context.look.danger),
                             ),
                           ),
                         ),
@@ -785,9 +753,9 @@ class _InstagramIcon extends StatelessWidget {
               child: Container(
                 width: size * 0.13,
                 height: size * 0.13,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white,
+                  color: context.look.surface,
                 ),
               ),
             ),

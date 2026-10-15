@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 
 /// Pick a number with − and +, or type it: "How many can join?".
 ///
@@ -84,7 +84,7 @@ class _CountPickerState extends State<CountPicker> {
       child: IconButton.outlined(
         onPressed: onTap,
         icon: Icon(icon),
-        color: AppTheme.primary,
+        color: context.look.navy,
       ),
     );
   }
@@ -94,15 +94,12 @@ class _CountPickerState extends State<CountPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Small capitals, like the form's other labels.
         Text(
-          widget.label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: Colors.grey.shade700,
-          ),
+          widget.label.toUpperCase(),
+          style: LookText.caps(color: context.look.soft),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Row(
           children: [
             _button(
@@ -144,7 +141,7 @@ class _CountPickerState extends State<CountPicker> {
           const SizedBox(height: 6),
           Text(
             widget.helperText!,
-            style: TextStyle(fontSize: 11.5, color: Colors.grey.shade600),
+            style: TextStyle(fontSize: 11.5, color: context.look.soft),
           ),
         ],
       ],

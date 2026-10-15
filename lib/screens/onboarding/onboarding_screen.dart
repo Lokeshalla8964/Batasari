@@ -6,6 +6,7 @@ import 'page_one.dart';
 import 'page_two.dart';
 import 'page_three.dart';
 import '../../routing/app_routes.dart';
+import '../../theme/look.dart';
 
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
@@ -36,11 +37,34 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
 
+          // Where you are in the three pages.
           Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.only(top: 18),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < 3; i++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 200),
+                    margin: const EdgeInsets.symmetric(horizontal: 4),
+                    width: i == currentPage ? 22 : 8,
+                    height: 8,
+                    decoration: BoxDecoration(
+                      color: i == currentPage
+                          ? context.look.navy
+                          : context.look.rule,
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
             child: ElevatedButton(
               style: ElevatedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 55),
+                minimumSize: const Size(double.infinity, 54),
               ),
               onPressed: () {
                 if (currentPage < 2) {
@@ -55,10 +79,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   );
                 }
               },
-              child: Text(
-                currentPage == 2 ? "Get Started" : "Next",
-                style: const TextStyle(fontSize: 18),
-              ),
+              child: Text(currentPage == 2 ? "Get Started" : "Next"),
             ),
           ),
 

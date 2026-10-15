@@ -9,7 +9,10 @@ import '../nearby/live_nearby_screen.dart';
 import '../../widgets/network_photo.dart';
 import '../planner/plan_trip_screen.dart';
 import '../../widgets/guide_budget_sheet.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
+import '../../theme/place_colours.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Full page for one destination.
 ///
@@ -19,6 +22,9 @@ import '../../theme/app_theme.dart';
 /// strictly less than the card that opened it. It now takes the real
 /// [Destination] and renders everything the data already holds,
 /// including the nearby places that were previously invisible.
+///
+/// In the look, the photos melt into the place's own deep colour, which
+/// carries its name and facts; the sections follow on the page.
 class DestinationDetailsScreen extends StatelessWidget {
   final Destination destination;
 
@@ -55,156 +61,75 @@ class DestinationDetailsScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.look;
+    final colour = placeColour(destination.name);
+    final top = MediaQuery.paddingOf(context).top;
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: l.canvas,
 
       body: CustomScrollView(
         slivers: [
           // ======================================================
-          // HERO GALLERY
+          // HERO GALLERY: the photos melt into the place's own
+          // colour, and the bar is that colour once it's pinned
           // ======================================================
           SliverAppBar(
-            expandedHeight: 270,
+            expandedHeight: 290,
             pinned: true,
-            backgroundColor: Colors.white,
-            surfaceTintColor: Colors.white,
+            automaticallyImplyLeading: false,
+            leadingWidth: 68,
+            leading: const Padding(
+              padding: EdgeInsets.only(left: 16),
+              child: Center(child: LookBackButton()),
+            ),
+            backgroundColor: colour,
+            surfaceTintColor: colour,
+            elevation: 0,
+            scrolledUnderElevation: 0,
             flexibleSpace: FlexibleSpaceBar(
               background: PhotoGallery(
                 photos: destination.galleryImages,
-                height: 270,
+                height: 290 + top,
                 fallbackIcon: Icons.landscape,
+                fadeTo: colour,
+                topInset: top,
               ),
             ),
           ),
 
+          SliverToBoxAdapter(child: _header(context, colour)),
+
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 20, 20, 40),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // ================================================
-                  // NAME + RATING
-                  // ================================================
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          destination.name,
-                          style: const TextStyle(
-                            fontSize: 25,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF172033),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // ================================================
-                  // CATEGORIES
-                  // ================================================
-                  Wrap(
-                    spacing: 7,
-                    runSpacing: 7,
-                    children: destination.categories.map((c) {
-                      return Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 11,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppTheme.primaryWash,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          c,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w700,
-                            color: AppTheme.primary,
-                          ),
-                        ),
-                      );
-                    }).toList(),
-                  ),
-
-                  const SizedBox(height: 18),
-
-                  // ================================================
-                  // FACTS
-                  // ================================================
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.grey.shade200),
-                    ),
-                    child: Row(
-                      children: [
-                        _fact(Icons.schedule, "Duration", destination.duration),
-                        _divider(),
-                        // From the traveller; left out until their
-                        // location is known rather than showing the
-                        // distance from Hyderabad to everyone.
-                        if (destination.kmFromYou case final km?) ...[
-                          _fact(
-                            Icons.location_on_outlined,
-                            "From you",
-                            km < 10 ? "Under 10 km" : "$km km",
-                          ),
-                          _divider(),
-                        ],
-                        _budgetFact(context),
-                      ],
-                    ),
-                  ),
-
-                  const SizedBox(height: 20),
-
                   // ================================================
                   // ABOUT
                   // ================================================
-                  const Text(
-                    "About",
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                  const LookSection(
+                    title: "About",
+                    rule: false,
+                    padding: EdgeInsets.only(top: 28),
                   ),
 
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 10),
 
                   // The destination's own description, instead of the
                   // one-size-fits-all "weekend trips" blurb.
                   Text(
                     destination.description,
-                    style: TextStyle(
-                      fontSize: 13.5,
-                      height: 1.6,
-                      color: Colors.grey.shade700,
-                    ),
+                    style: TextStyle(fontSize: 15.5, height: 1.6, color: l.ink),
                   ),
 
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
 
-                  SizedBox(
-                    width: double.infinity,
-                    height: 46,
-                    child: OutlinedButton.icon(
-                      onPressed: () => _openMap(context),
-                      icon: const Icon(Icons.map_outlined, size: 19),
-                      label: const Text(
-                        "View on Google Maps",
-                        style: TextStyle(fontWeight: FontWeight.w700),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                      ),
-                    ),
+                  OutlinedButton.icon(
+                    onPressed: () => _openMap(context),
+                    icon: const Icon(Icons.map_outlined, size: 19),
+                    label: const Text("View on Google Maps"),
                   ),
 
                   // ================================================
@@ -213,50 +138,18 @@ class DestinationDetailsScreen extends StatelessWidget {
                   // Above the sights on purpose: the reason to open a
                   // destination in Batasari rather than a search engine
                   // is finding people heading there.
-                  const SizedBox(height: 26),
-
                   GoingThereSection(destination: destination.name),
 
                   // ================================================
                   // PLACES TO VISIT
                   // ================================================
                   if (destination.nearbyPlaces.isNotEmpty) ...[
-                    const SizedBox(height: 26),
-
-                    Row(
-                      children: [
-                        const Text(
-                          "Places to visit",
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-
-                        const SizedBox(width: 8),
-
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.primaryWash,
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Text(
-                            "${destination.nearbyPlaces.length}",
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w800,
-                              color: AppTheme.primary,
-                            ),
-                          ),
-                        ),
-                      ],
+                    const LookSection(
+                      title: "Places to visit",
+                      padding: EdgeInsets.only(top: 14),
                     ),
 
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 16),
 
                     ...destination.nearbyPlaces.map(
                       (place) => _placeRow(context, place),
@@ -269,7 +162,7 @@ class DestinationDetailsScreen extends StatelessWidget {
                   // trip; this is everything else, including where the
                   // nearest hospital is.
                   if (coordinatesFor(destination.name) != null) ...[
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 4),
 
                     OutlinedButton.icon(
                       onPressed: () {
@@ -286,12 +179,6 @@ class DestinationDetailsScreen extends StatelessWidget {
                           ),
                         );
                       },
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size.fromHeight(48),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(13),
-                        ),
-                      ),
                       icon: const Icon(Icons.map_outlined),
                       label: const Text(
                         "More places, food, stays & hospitals nearby",
@@ -299,33 +186,18 @@ class DestinationDetailsScreen extends StatelessWidget {
                     ),
                   ],
 
-                  const SizedBox(height: 26),
+                  const SizedBox(height: 28),
 
                   // ================================================
                   // PLAN
                   // ================================================
-                  SizedBox(
-                    width: double.infinity,
-                    height: 54,
-                    child: ElevatedButton.icon(
-                      onPressed: () => _planTrip(context),
-                      icon: const Icon(Icons.map),
-                      label: const Text(
-                        "Plan a trip here",
-                        style: TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.w800,
-                        ),
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppTheme.primary,
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                        ),
-                      ),
+                  ElevatedButton.icon(
+                    onPressed: () => _planTrip(context),
+                    style: ElevatedButton.styleFrom(
+                      minimumSize: const Size.fromHeight(54),
                     ),
+                    icon: const Icon(Icons.map),
+                    label: const Text("Plan a trip here"),
                   ),
                 ],
               ),
@@ -340,25 +212,86 @@ class DestinationDetailsScreen extends StatelessWidget {
   // PIECES
   // ============================================================
 
-  Widget _fact(IconData icon, String label, String value) {
+  /// The place's name and facts on its own colour, under the photos.
+  Widget _header(BuildContext context, Color colour) {
+    final soft = Colors.white.withValues(alpha: 0.72);
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
+      child: ColoredBox(
+        color: colour,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (destination.categories.isNotEmpty) ...[
+                CapsLabel(
+                  destination.categories.join("  ·  "),
+                  color: Colors.white.withValues(alpha: 0.8),
+                ),
+                const SizedBox(height: 6),
+              ],
+
+              Semantics(
+                header: true,
+                child: Text(
+                  destination.name,
+                  style: LookText.heading(
+                    38,
+                    color: Colors.white,
+                    height: 1.02,
+                  ),
+                ),
+              ),
+
+              const SizedBox(height: 20),
+
+              // ================================================
+              // FACTS
+              // ================================================
+              IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _fact("Duration", destination.duration, soft),
+                    // From the traveller; left out until their location
+                    // is known rather than showing the distance from
+                    // Hyderabad to everyone.
+                    if (destination.kmFromYou case final km?) ...[
+                      _rule(),
+                      _fact(
+                        "From you",
+                        km < 10 ? "Under 10 km" : "$km km",
+                        soft,
+                      ),
+                    ],
+                    _rule(),
+                    _budgetFact(context, soft),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _fact(String label, String value, Color soft) {
     return Expanded(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 19, color: AppTheme.primary),
-
-          const SizedBox(height: 6),
-
-          Text(
-            label,
-            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-          ),
-
-          const SizedBox(height: 3),
-
+          CapsLabel(label, color: soft),
+          const SizedBox(height: 5),
           Text(
             value,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            style: const TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: Colors.white,
+            ),
           ),
         ],
       ),
@@ -367,42 +300,42 @@ class DestinationDetailsScreen extends StatelessWidget {
 
   /// Worked out from where the traveller is, per person - tap to see how
   /// (Lokesh's list, item 18).
-  Widget _budgetFact(BuildContext context) {
+  Widget _budgetFact(BuildContext context, Color soft) {
+    final bright = Colors.white.withValues(alpha: 0.9);
+
     return Expanded(
+      flex: 2,
       child: InkWell(
         onTap: () => showGuideBudget(context, destination),
         borderRadius: BorderRadius.circular(12),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Icon(
-              Icons.account_balance_wallet_outlined,
-              size: 19,
-              color: AppTheme.primary,
-            ),
-            const SizedBox(height: 6),
-            Text(
-              "Budget",
-              style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
-            ),
-            const SizedBox(height: 3),
+            CapsLabel("Budget", color: soft),
+            const SizedBox(height: 5),
             Text(
               destination.budgetFromYou.label,
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                color: Colors.white,
+              ),
             ),
-            const SizedBox(height: 2),
-            const Row(
+            const SizedBox(height: 3),
+            Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
                   "per person",
                   style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.primary,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: bright,
+                    decoration: TextDecoration.underline,
+                    decorationColor: bright,
                   ),
                 ),
-                Icon(Icons.chevron_right, size: 14, color: AppTheme.primary),
+                Icon(Icons.chevron_right, size: 15, color: bright),
               ],
             ),
           ],
@@ -411,74 +344,65 @@ class DestinationDetailsScreen extends StatelessWidget {
     );
   }
 
-  Widget _divider() {
-    return Container(height: 42, width: 1, color: Colors.grey.shade200);
+  Widget _rule() {
+    return Container(
+      width: 1,
+      margin: const EdgeInsets.symmetric(horizontal: 14),
+      color: Colors.white.withValues(alpha: 0.22),
+    );
   }
 
   Widget _placeRow(BuildContext context, NearbyPlace place) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 11),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(15),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      clipBehavior: Clip.antiAlias,
+    final l = context.look;
+
+    return LookCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(10),
       child: Row(
         children: [
           NetworkPhoto(
             url: place.coverImage,
-            height: 92,
-            width: 92,
-            radius: 0,
+            height: 78,
+            width: 78,
+            radius: 16,
             fallbackIcon: place.icon,
           ),
 
+          const SizedBox(width: 14),
+
           Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    place.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w800,
-                    ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  place.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: LookText.heading(17.5, color: l.ink),
+                ),
+
+                const SizedBox(height: 3),
+
+                Text(
+                  "${place.type} · ${place.distance}",
+                  style: TextStyle(fontSize: 12.5, color: l.soft),
+                ),
+
+                const SizedBox(height: 6),
+
+                Text(
+                  place.isPaid
+                      ? (place.price != null
+                            ? "₹${place.price} per person"
+                            : "Entry fee applies")
+                      : "Free entry",
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: place.isPaid ? l.accent : l.success,
                   ),
-
-                  const SizedBox(height: 4),
-
-                  Text(
-                    "${place.type} · ${place.distance}",
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: Colors.grey.shade600,
-                    ),
-                  ),
-
-                  const SizedBox(height: 6),
-
-                  Text(
-                    place.isPaid
-                        ? (place.price != null
-                              ? "₹${place.price} per person"
-                              : "Entry fee applies")
-                        : "Free entry",
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: place.isPaid
-                          ? Colors.orange.shade800
-                          : Colors.green.shade700,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           ),
 
@@ -488,7 +412,7 @@ class DestinationDetailsScreen extends StatelessWidget {
               context,
               place: place.address.isNotEmpty ? place.address : place.name,
             ),
-            icon: Icon(Icons.map_outlined, size: 20, color: AppTheme.primary),
+            icon: Icon(Icons.map_outlined, size: 20, color: l.navy),
           ),
         ],
       ),

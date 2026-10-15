@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/squad_service.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/join_squad_sheet.dart';
 import '../bikers/bikers_screen.dart' show kBikeRidesCategory;
 import '../explore/create_companion_trip_screen.dart';
@@ -12,6 +11,9 @@ import '../groups/squad_chat_screen.dart';
 import '../memes/create_post_screen.dart';
 import '../planner/plan_trip_screen.dart';
 import '../../services/verified_gate.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_widgets.dart';
+import '../../widgets/place_image.dart';
 
 /// The Create tab: every way to start something in Batasari.
 ///
@@ -58,32 +60,20 @@ class CreateHubScreen extends StatelessWidget {
     final name = AuthService.displayName.split(" ").first;
 
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: context.look.canvas,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
           children: [
-            Text(
+            LookPageTitle(
               "Where to next, $name?",
-              style: const TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
-                letterSpacing: -0.3,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              "Start a trip on your own terms - with people you know, or "
-              "people you're about to.",
-              style: TextStyle(
-                fontSize: 13.5,
-                color: AppTheme.muted,
-                height: 1.4,
-              ),
+              hint:
+                  "Start a trip on your own terms - with people you know, or "
+                  "people you're about to.",
+              padding: const EdgeInsets.only(top: 8),
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
 
             _HeroCard(
               icon: Icons.travel_explore,
@@ -97,7 +87,7 @@ class CreateHubScreen extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
             _DayPlanCard(
               onTap: () => _pushVerified(
@@ -108,25 +98,28 @@ class CreateHubScreen extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
+            // The same solid colours as Home's shortcuts.
             IntrinsicHeight(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Expanded(
                     child: _Tile(
-                      icon: Icons.groups,
+                      icon: Icons.groups_rounded,
+                      tint: const Color(0xFFB03A6A),
                       title: "Start a squad",
                       body: "For friends you already travel with",
                       onTap: () =>
                           _pushVerified(context, const CreateGroupScreen()),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: _Tile(
-                      icon: Icons.two_wheeler,
+                      icon: Icons.two_wheeler_rounded,
+                      tint: const Color(0xFF1D3F86),
                       title: "Post a ride",
                       body: "Find riders for a weekend run",
                       onTap: () => _pushVerified(
@@ -141,7 +134,7 @@ class CreateHubScreen extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
 
             IntrinsicHeight(
               child: Row(
@@ -149,16 +142,18 @@ class CreateHubScreen extends StatelessWidget {
                 children: [
                   Expanded(
                     child: _Tile(
-                      icon: Icons.calculate_outlined,
+                      icon: Icons.calculate_rounded,
+                      tint: const Color(0xFFC86A1E),
                       title: "Plan a trip",
                       body: "What it will cost, per person",
                       onTap: () => _push(context, const PlanTripScreen()),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 14),
                   Expanded(
                     child: _Tile(
-                      icon: Icons.photo_camera_outlined,
+                      icon: Icons.photo_camera_rounded,
+                      tint: const Color(0xFFD99327),
                       title: "Share a moment",
                       body: "A photo or a travel meme",
                       onTap: () => _push(context, const CreatePostScreen()),
@@ -168,18 +163,14 @@ class CreateHubScreen extends StatelessWidget {
               ),
             ),
 
-            const SizedBox(height: 20),
+            const SizedBox(height: 22),
 
             OutlinedButton.icon(
               onPressed: () => _joinWithCode(context),
               style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(50),
-                side: const BorderSide(color: AppTheme.line),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
+                minimumSize: const Size.fromHeight(52),
               ),
-              icon: const Icon(Icons.vpn_key_outlined),
+              icon: const Icon(Icons.vpn_key_outlined, size: 20),
               label: const Text("Got an invite code? Join a squad"),
             ),
           ],
@@ -204,66 +195,87 @@ class _HeroCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const ink = Color(0xFF0E1726);
+
+    // Deep navy in light and dark, a valley fading in from the right.
     return Material(
-      color: Colors.transparent,
+      color: context.look.brand,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Ink(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [AppTheme.primary, AppTheme.primarySoft],
+        child: Stack(
+          children: [
+            Positioned(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              width: 170,
+              child: ShaderMask(
+                shaderCallback: (rect) => const LinearGradient(
+                  colors: [Colors.transparent, Colors.black],
+                  stops: [0, 0.75],
+                ).createShader(rect),
+                blendMode: BlendMode.dstIn,
+                child: const PlaceImage(place: "Araku Valley"),
+              ),
             ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(icon, color: Colors.white, size: 26),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                title,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                body,
-                style: const TextStyle(
-                  color: Colors.white70,
-                  fontSize: 13,
-                  height: 1.45,
-                ),
-              ),
-              const SizedBox(height: 14),
-              const Row(
+            Padding(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    "Post a trip",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w700,
+                  Container(
+                    width: 46,
+                    height: 46,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, color: Colors.white, size: 24),
+                  ),
+                  const SizedBox(height: 14),
+                  Text(title, style: LookText.heading(27, color: Colors.white)),
+                  const SizedBox(height: 7),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 250),
+                    child: Text(
+                      body,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.88),
+                        fontSize: 14,
+                        height: 1.45,
+                      ),
                     ),
                   ),
-                  SizedBox(width: 6),
-                  Icon(Icons.arrow_forward, color: Colors.white, size: 18),
+                  const SizedBox(height: 16),
+                  Container(
+                    height: 40,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          "Post a trip",
+                          style: TextStyle(
+                            color: ink,
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        SizedBox(width: 6),
+                        Icon(Icons.arrow_forward_rounded, color: ink, size: 18),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -280,62 +292,47 @@ class _DayPlanCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: AppTheme.gold.withValues(alpha: 0.10),
-      borderRadius: BorderRadius.circular(20),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(20),
-        child: Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: AppTheme.gold.withValues(alpha: 0.35)),
+    final l = context.look;
+
+    return LookCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        children: [
+          Container(
+            width: 52,
+            height: 52,
+            decoration: BoxDecoration(
+              color: l.gold,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: const Icon(
+              Icons.location_city_rounded,
+              color: Colors.white,
+              size: 26,
+            ),
           ),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: AppTheme.gold.withValues(alpha: 0.18),
-                  borderRadius: BorderRadius.circular(12),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  "Plan a day out",
+                  style: LookText.heading(21, color: l.ink),
                 ),
-                child: const Icon(
-                  Icons.location_city_outlined,
-                  color: AppTheme.gold,
-                  size: 26,
+                const SizedBox(height: 4),
+                Text(
+                  "Roam the city, shop, catch a movie - with people "
+                  "nearby. Split what you spend.",
+                  style: TextStyle(fontSize: 13.5, color: l.soft, height: 1.4),
                 ),
-              ),
-              const SizedBox(width: 14),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      "Plan a day out",
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: AppTheme.ink,
-                      ),
-                    ),
-                    SizedBox(height: 4),
-                    Text(
-                      "Roam the city, shop, catch a movie - with people "
-                      "nearby. Split what you spend.",
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: AppTheme.muted,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.arrow_forward, color: AppTheme.ink),
-            ],
+              ],
+            ),
           ),
-        ),
+          const SizedBox(width: 6),
+          Icon(Icons.arrow_forward_rounded, color: l.ink),
+        ],
       ),
     );
   }
@@ -344,62 +341,49 @@ class _DayPlanCard extends StatelessWidget {
 class _Tile extends StatelessWidget {
   const _Tile({
     required this.icon,
+    required this.tint,
     required this.title,
     required this.body,
     required this.onTap,
   });
 
   final IconData icon;
+
+  /// The icon's solid square.
+  final Color tint;
   final String title;
   final String body;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 132),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppTheme.line),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppTheme.primaryWash,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: AppTheme.primary, size: 22),
+    final l = context.look;
+
+    return LookCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(16),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 100),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: tint,
+                borderRadius: BorderRadius.circular(16),
               ),
-              const SizedBox(height: 14),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.ink,
-                ),
-              ),
-              const SizedBox(height: 3),
-              Text(
-                body,
-                style: const TextStyle(
-                  fontSize: 12,
-                  color: AppTheme.muted,
-                  height: 1.35,
-                ),
-              ),
-            ],
-          ),
+              child: Icon(icon, color: Colors.white, size: 23),
+            ),
+            const SizedBox(height: 14),
+            Text(title, style: LookText.heading(18.5, color: l.ink)),
+            const SizedBox(height: 4),
+            Text(
+              body,
+              style: TextStyle(fontSize: 13, color: l.soft, height: 1.35),
+            ),
+          ],
         ),
       ),
     );

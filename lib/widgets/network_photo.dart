@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/look.dart';
+
 /// An image that always has a loading state and a fallback.
 ///
 /// Handles both remote URLs and bundled assets. That second case is
@@ -25,6 +27,10 @@ class NetworkPhoto extends StatelessWidget {
   /// Shown while loading and when the image fails.
   final IconData fallbackIcon;
 
+  /// The colour behind that; the look's raised grey when not set. A
+  /// place's photo waits on the place's own colour.
+  final Color? placeholderColor;
+
   const NetworkPhoto({
     super.key,
     required this.url,
@@ -33,6 +39,7 @@ class NetworkPhoto extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.radius = 15,
     this.fallbackIcon = Icons.image_outlined,
+    this.placeholderColor,
   });
 
   /// A bundled asset rather than something to fetch. Anything that is
@@ -53,14 +60,15 @@ class NetworkPhoto extends StatelessWidget {
         height: height,
         width: width,
         child: image == null || image.trim().isEmpty
-            ? _placeholder()
+            ? _placeholder(context)
             : _isAsset(image)
             ? Image.asset(
                 image,
                 height: height,
                 width: width,
                 fit: fit,
-                errorBuilder: (context, error, stackTrace) => _placeholder(),
+                errorBuilder: (context, error, stackTrace) =>
+                    _placeholder(context),
               )
             : Image.network(
                 image,
@@ -75,6 +83,7 @@ class NetworkPhoto extends StatelessWidget {
                   if (progress == null) return child;
 
                   return _placeholder(
+                    context,
                     child: Center(
                       child: SizedBox(
                         height: 22,
@@ -90,24 +99,30 @@ class NetworkPhoto extends StatelessWidget {
                     ),
                   );
                 },
-                errorBuilder: (context, error, stackTrace) => _placeholder(),
+                errorBuilder: (context, error, stackTrace) =>
+                    _placeholder(context),
               ),
       ),
     );
   }
 
-  Widget _placeholder({Widget? child}) {
+  Widget _placeholder(BuildContext context, {Widget? child}) {
+    final l = context.look;
+    final on = placeholderColor;
+
     return Container(
       height: height,
       width: width,
-      color: Colors.blueGrey.shade50,
+      color: on ?? l.raised,
       child:
           child ??
           Center(
             child: Icon(
               fallbackIcon,
               size: 40,
-              color: Colors.blueGrey.shade200,
+              color: on == null
+                  ? l.faint
+                  : Colors.white.withValues(alpha: 0.35),
             ),
           ),
     );
@@ -123,11 +138,22 @@ class PhotoGallery extends StatefulWidget {
   final double height;
   final IconData fallbackIcon;
 
+  /// A place's own colour: the photos melt into it at the bottom, under
+  /// a soft shade at the top for buttons over them. The dots stay on
+  /// top of both.
+  final Color? fadeTo;
+
+  /// Room for the phone's status bar above the photo counter, when the
+  /// gallery runs up under it.
+  final double topInset;
+
   const PhotoGallery({
     super.key,
     required this.photos,
     this.height = 240,
     this.fallbackIcon = Icons.image_outlined,
+    this.fadeTo,
+    this.topInset = 0,
   });
 
   @override
@@ -147,13 +173,42 @@ class _PhotoGalleryState extends State<PhotoGallery> {
 
   @override
   Widget build(BuildContext context) {
+    final fade = widget.fadeTo;
+
+    final shade = fade == null
+        ? null
+        : Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0, 0.3, 0.68, 1],
+                    colors: [
+                      Colors.black.withValues(alpha: 0.32),
+                      Colors.transparent,
+                      fade.withValues(alpha: 0),
+                      fade,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+
     if (widget.photos.isEmpty) {
-      return NetworkPhoto(
-        url: null,
-        height: widget.height,
-        width: double.infinity,
-        radius: 0,
-        fallbackIcon: widget.fallbackIcon,
+      return Stack(
+        children: [
+          NetworkPhoto(
+            url: null,
+            height: widget.height,
+            width: double.infinity,
+            radius: 0,
+            fallbackIcon: widget.fallbackIcon,
+          ),
+          ?shade,
+        ],
       );
     }
 
@@ -182,10 +237,12 @@ class _PhotoGalleryState extends State<PhotoGallery> {
           ),
         ),
 
+        ?shade,
+
         // Only worth showing the dots when there is more than one.
         if (widget.photos.length > 1)
           Positioned(
-            bottom: 12,
+            bottom: fade == null ? 12 : 18,
             left: 0,
             right: 0,
             child: Row(
@@ -209,7 +266,7 @@ class _PhotoGalleryState extends State<PhotoGallery> {
 
         if (widget.photos.length > 1)
           Positioned(
-            top: 12,
+            top: 12 + widget.topInset,
             right: 12,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

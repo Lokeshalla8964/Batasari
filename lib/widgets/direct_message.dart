@@ -7,8 +7,8 @@ import '../services/auth_service.dart';
 import '../services/connect_service.dart';
 import '../services/squad_service.dart';
 import '../services/verified_gate.dart';
-import '../theme/app_theme.dart';
 import 'connect_person_tile.dart';
+import '../theme/look.dart';
 
 bool _busy = false;
 
@@ -89,7 +89,8 @@ Future<ConnectState?> openDirectMessage(
     return _connectFirst(context, userId: userId, name: name);
   }
 
-  if (failure != null && await VerifiedGate.handleConnectError(context, failure)) {
+  if (failure != null &&
+      await VerifiedGate.handleConnectError(context, failure)) {
     return null;
   }
 
@@ -158,7 +159,7 @@ Future<ConnectState?> _connectFirst(
 
   final go = await showModalBottomSheet<bool>(
     context: context,
-    backgroundColor: Colors.white,
+    backgroundColor: context.look.surface,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
@@ -175,7 +176,7 @@ Future<ConnectState?> _connectFirst(
                 width: 45,
                 height: 5,
                 decoration: BoxDecoration(
-                  color: Colors.grey.shade300,
+                  color: context.look.rule,
                   borderRadius: BorderRadius.circular(10),
                 ),
               ),
@@ -185,28 +186,25 @@ Future<ConnectState?> _connectFirst(
               width: 46,
               height: 46,
               decoration: BoxDecoration(
-                color: AppTheme.primaryWash,
+                color: context.look.wash,
                 borderRadius: BorderRadius.circular(13),
               ),
               child: Icon(
                 link == ConnectState.sent
                     ? Icons.schedule
                     : Icons.person_add_alt_1_outlined,
-                color: AppTheme.primary,
+                color: context.look.navy,
               ),
             ),
             const SizedBox(height: 16),
-            Text(
-              title,
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
-            ),
+            Text(title, style: LookText.heading(24, color: context.look.ink)),
             const SizedBox(height: 8),
             Text(
               body,
               style: TextStyle(
                 fontSize: 14,
                 height: 1.55,
-                color: Colors.grey.shade700,
+                color: context.look.soft,
               ),
             ),
             const SizedBox(height: 22),

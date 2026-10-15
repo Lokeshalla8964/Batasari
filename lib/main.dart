@@ -8,6 +8,7 @@ import 'routing/payment_route_observer.dart';
 import 'routing/url_strategy.dart';
 import 'services/connect_service.dart';
 import 'services/nearby_service.dart';
+import 'services/appearance.dart';
 import 'services/supabase_config.dart';
 import 'services/verified_gate.dart';
 import 'theme/app_theme.dart';
@@ -26,6 +27,10 @@ Future<void> main() async {
 
   // Opened from the Android app's Premium button to pay on the website.
   PremiumLink.capture();
+
+  // Light or dark, as chosen in Settings (the phone's by default).
+  // Before the first frame, so it doesn't flash the wrong one.
+  await Appearance.load();
 
   // Wrapped: a failed init used to take the whole app down before
   // the first frame. The app still opens offline - it just cannot sign
@@ -76,6 +81,13 @@ class Batasari extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: Appearance.mode,
+      builder: (context, mode, _) => _app(mode),
+    );
+  }
+
+  Widget _app(ThemeMode mode) {
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Batasari',
@@ -84,6 +96,12 @@ class Batasari extends StatelessWidget {
       theme: AppTheme.light.copyWith(
         pageTransitionsTheme: webAwarePageTransitions(),
       ),
+      // The Colour Editorial look in dark: as the phone is set, unless
+      // Settings -> Appearance says otherwise.
+      darkTheme: AppTheme.dark.copyWith(
+        pageTransitionsTheme: webAwarePageTransitions(),
+      ),
+      themeMode: mode,
       navigatorKey: appNavigatorKey,
       navigatorObservers: [PaymentRouteObserver()],
 

@@ -6,6 +6,9 @@ import '../../services/photo_picker_service.dart';
 import '../../services/post_service.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../services/auth_service.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Photo + caption, nothing else - matches the "freeform, not tied to
 /// a trip" scope this feature was asked for. Pops `true` on a
@@ -94,43 +97,50 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
         _pickedBytes != null && _captionController.text.trim().isNotEmpty;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0,
-        title: const Text(
-          "New post",
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-      ),
+      appBar: const LookBar(),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
         children: [
+          const LookPageTitle(
+            "New post",
+            hint: "A photo and a few words from your trip.",
+            padding: EdgeInsets.only(bottom: 20),
+          ),
           GestureDetector(
             onTap: _isProcessing ? null : _pickImage,
             child: Container(
-              height: 230,
+              height: 240,
               width: double.infinity,
               decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: Colors.grey.shade300),
+                color: context.look.wash,
+                borderRadius: BorderRadius.circular(24),
               ),
               clipBehavior: Clip.antiAlias,
               child: _pickedBytes == null
                   ? Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(
-                          Icons.add_photo_alternate_outlined,
-                          size: 40,
-                          color: Colors.grey.shade500,
+                        Container(
+                          width: 64,
+                          height: 64,
+                          decoration: BoxDecoration(
+                            color: context.look.surface,
+                            shape: BoxShape.circle,
+                          ),
+                          child: Icon(
+                            Icons.add_photo_alternate_outlined,
+                            size: 30,
+                            color: context.look.navy,
+                          ),
                         ),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 12),
                         Text(
                           "Tap to add a photo",
-                          style: TextStyle(color: Colors.grey.shade600),
+                          style: TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w600,
+                            color: context.look.ink,
+                          ),
                         ),
                       ],
                     )
@@ -152,14 +162,8 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
             maxLength: 500,
             textCapitalization: TextCapitalization.sentences,
             onChanged: (_) => setState(() {}),
-            decoration: InputDecoration(
+            decoration: const InputDecoration(
               hintText: "Write a caption about your trip...",
-              filled: true,
-              fillColor: Colors.white,
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: BorderSide(color: Colors.grey.shade300),
-              ),
             ),
           ),
 
@@ -168,33 +172,19 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           SizedBox(
             width: double.infinity,
             height: 52,
+            // The screen's main button: the look's vermilion pill.
             child: ElevatedButton(
               onPressed: (_isProcessing || !canSubmit) ? null : _submit,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFBE185D),
-                foregroundColor: Colors.white,
-                disabledBackgroundColor: Colors.grey.shade400,
-                elevation: 0,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
-                ),
-              ),
               child: _isProcessing
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.5,
-                        color: Colors.white,
+                        color: context.look.soft,
                       ),
                     )
-                  : const Text(
-                      "Post",
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                  : const Text("Post"),
             ),
           ),
         ],

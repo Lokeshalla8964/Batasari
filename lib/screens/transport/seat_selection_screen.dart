@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 import '../../models/passenger_model.dart';
 import '../../models/seat_model.dart';
 import '../../services/api_config.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
 
 /// Pick your seats, the way every Indian bus app works.
 ///
@@ -196,7 +196,7 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(
               widget.operatorName,
-              style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+              style: TextStyle(fontSize: 12.5, color: context.look.soft),
             ),
           ),
         ),
@@ -219,15 +219,15 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.wifi_off, size: 48, color: Colors.grey.shade400),
+            Icon(Icons.wifi_off, size: 48, color: context.look.faint),
             const SizedBox(height: 14),
             Text(
               error!,
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 13,
                 height: 1.5,
-                color: AppTheme.muted,
+                color: context.look.soft,
               ),
             ),
             const SizedBox(height: 18),
@@ -315,9 +315,9 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
     return Container(
       padding: const EdgeInsets.fromLTRB(10, 12, 10, 14),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.look.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.line),
+        border: Border.all(color: context.look.rule),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,10 +327,10 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
               Expanded(
                 child: Text(
                   deck.label,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w800,
-                    color: AppTheme.ink,
+                    color: context.look.ink,
                   ),
                 ),
               ),
@@ -338,7 +338,7 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
                 Icon(
                   Icons.airline_seat_recline_normal,
                   size: 18,
-                  color: Colors.grey.shade400,
+                  color: context.look.faint,
                 ),
             ],
           ),
@@ -384,12 +384,12 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
     final Color text;
 
     if (sold) {
-      border = Colors.grey.shade300;
-      fill = Colors.grey.shade200;
-      text = Colors.grey.shade500;
+      border = context.look.faint;
+      fill = context.look.faint;
+      text = context.look.soft;
     } else if (isSelected) {
-      border = AppTheme.primary;
-      fill = AppTheme.primary;
+      border = context.look.navy;
+      fill = context.look.navy;
       text = Colors.white;
     } else if (seat.ladiesOnly) {
       border = const Color(0xFFF9A8D4);
@@ -450,8 +450,8 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
       runSpacing: 8,
       children: [
         _legendChip("Available", Colors.white, const Color(0xFFA7F3D0)),
-        _legendChip("Selected", AppTheme.primary, AppTheme.primary),
-        _legendChip("Sold", Colors.grey.shade200, Colors.grey.shade300),
+        _legendChip("Selected", context.look.navy, context.look.navy),
+        _legendChip("Sold", context.look.faint, context.look.faint),
         _legendChip(
           "Women only",
           const Color(0xFFFDF2F8),
@@ -475,10 +475,7 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
           ),
         ),
         const SizedBox(width: 6),
-        Text(
-          label,
-          style: const TextStyle(fontSize: 11.5, color: AppTheme.muted),
-        ),
+        Text(label, style: TextStyle(fontSize: 11.5, color: context.look.soft)),
       ],
     );
   }
@@ -499,9 +496,9 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
         16,
         12 + MediaQuery.of(context).padding.bottom,
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(top: BorderSide(color: AppTheme.line)),
+      decoration: BoxDecoration(
+        color: context.look.surface,
+        border: Border(top: BorderSide(color: context.look.rule)),
       ),
       child: Row(
         children: [
@@ -514,10 +511,10 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
                   picked.isEmpty
                       ? "Pick $needed ${needed == 1 ? "seat" : "seats"}"
                       : picked.map((s) => s.label).join(", "),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
                     fontWeight: FontWeight.w800,
-                    color: AppTheme.ink,
+                    color: context.look.ink,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -525,7 +522,7 @@ class _SeatSelectionScreenState extends State<SeatSelectionScreen> {
                   picked.isEmpty
                       ? "${layout?.availableCount ?? 0} seats free"
                       : "₹${total.round()} · ${picked.length} of $needed",
-                  style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+                  style: TextStyle(fontSize: 12, color: context.look.soft),
                 ),
               ],
             ),

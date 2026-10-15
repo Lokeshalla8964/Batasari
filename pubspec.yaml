@@ -50,26 +50,38 @@ flutter:
     - assets/data/
 
   fonts:
-    # Inter, trimmed to Latin, punctuation and symbols (793 of its 2,849
-    # characters, every font feature kept): the website downloads every
-    # font before it draws anything, and the full files were 1.3 MB.
-    # Inter has no Indian scripts or emoji either way - those fall back
-    # as before. To redo it from the full Inter files:
-    #   python -m fontTools.subset Inter-Regular.ttf --layout-features='*'
-    #     --unicodes="U+0020-007E,U+00A0-017F,U+0192,U+0218-021B,
-    #     U+02B0-02FF,U+0300-036F,U+1E9E,U+2000-206F,U+2070-209F,
-    #     U+20A0-20CF,U+2100-214F,U+2150-218F,U+2190-21FF,U+2200-22FF,
-    #     U+2300-23FF,U+25A0-25FF,U+2600-26FF,U+2700-27BF,U+FEFF,U+FFFD"
-    - family: Inter
+    # The Colour Editorial look (Lokesh, 2026-10-14). Text: General Sans
+    # by the Indian Type Foundry (Fontshare, ITF Free Font License - see
+    # assets/fonts/FFL-GeneralSans.txt). The licence allows embedding in
+    # our own app and website but NOT trimming or converting the files, so
+    # they're the official ones, as downloaded - and they mustn't be
+    # shared outside Batasari (keep this repository private).
+    - family: General Sans
       fonts:
-        - asset: assets/fonts/Inter-Regular.ttf
+        - asset: assets/fonts/GeneralSans-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Inter-Medium.ttf
+        - asset: assets/fonts/GeneralSans-Medium.ttf
           weight: 500
-        - asset: assets/fonts/Inter-SemiBold.ttf
+        - asset: assets/fonts/GeneralSans-Semibold.ttf
           weight: 600
-        - asset: assets/fonts/Inter-Bold.ttf
+        - asset: assets/fonts/GeneralSans-Bold.ttf
           weight: 700
+    # Headings: Playfair Display (SIL Open Font License 1.1), fixed at the
+    # weights used and trimmed to Latin, punctuation, currency and arrows.
+    # The OFL reserves the name "Playfair Display" for unmodified fonts,
+    # so these copies are "Batasari Display" (assets/fonts/
+    # OFL-BatasariDisplay.txt). To redo them: scratchpad
+    # make_display_fonts.py, from the Google Fonts variable files.
+    - family: Batasari Display
+      fonts:
+        - asset: assets/fonts/BatasariDisplay-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/BatasariDisplay-SemiBoldItalic.ttf
+          weight: 600
+          style: italic
+        - asset: assets/fonts/BatasariDisplay-BoldItalic.ttf
+          weight: 700
+          style: italic
   # Uncomment this when you create the assets folder.
   # assets:
   #   - assets/

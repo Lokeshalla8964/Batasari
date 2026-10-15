@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../models/destination_model.dart';
 import '../services/user_location.dart';
+import '../theme/look.dart';
+import '../theme/place_colours.dart';
 import 'network_photo.dart';
-import '../theme/app_theme.dart';
 
 /// One destination, used by Explore, search results and category
 /// listings so all three stay visually identical.
 ///
-/// [compact] renders a shorter card for horizontal strips.
+/// [compact] renders the strip version: a rounded photo with the name
+/// under it, on the page. The full card carries the place's deep colour
+/// (Colour Editorial), its photo on top.
 class DestinationCard extends StatelessWidget {
   final Destination destination;
   final VoidCallback onTap;
@@ -21,193 +24,164 @@ class DestinationCard extends StatelessWidget {
     this.compact = false,
   });
 
+  /// The rough budget, on the photo.
+  Widget _budget() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.94),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        destination.budgetFromYou.label,
+        style: const TextStyle(
+          fontFamily: LookText.text,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFF0E1726),
+        ),
+      ),
+    );
+  }
+
+  /// "2 Days · 80 km from you".
+  Widget _meta(Color color) {
+    return ValueListenableBuilder(
+      valueListenable: UserLocation.position,
+      builder: (context, _, _) {
+        // Distance from the traveller, once their location is known: this
+        // used to read the distance from Hyderabad to everyone.
+        final fromYou = destination.fromYouLabel;
+
+        return Text(
+          [destination.duration, ?fromYou].join(" · "),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(fontSize: 13.5, color: color),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        margin: EdgeInsets.only(bottom: compact ? 0 : 16),
-        width: compact ? 240 : null,
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: Colors.grey.shade200),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // ------------------------------------------------------
-            // PHOTO + RATING
-            // ------------------------------------------------------
-            Stack(
-              children: [
-                NetworkPhoto(
-                  url: destination.coverImage,
-                  height: compact ? 130 : 190,
-                  width: double.infinity,
-                  radius: 0,
-                  fallbackIcon: Icons.landscape,
-                ),
+    final l = context.look;
 
-                Positioned(
-                  bottom: 10,
-                  left: 10,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
-                    ),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      destination.budgetFromYou.label,
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.green.shade800,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-
-            // ------------------------------------------------------
-            // DETAILS
-            // ------------------------------------------------------
-            Padding(
-              padding: EdgeInsets.all(compact ? 11 : 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    if (compact) {
+      return SizedBox(
+        width: 240,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
                 children: [
-                  Text(
-                    destination.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: compact ? 15 : 18,
-                      fontWeight: FontWeight.w800,
-                      color: const Color(0xFF172033),
+                  NetworkPhoto(
+                    url: destination.coverImage,
+                    height: 150,
+                    width: double.infinity,
+                    radius: 20,
+                    fallbackIcon: Icons.landscape,
+                  ),
+                  Positioned(bottom: 10, left: 10, child: _budget()),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(
+                destination.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: LookText.heading(18.5, color: l.ink),
+              ),
+              const SizedBox(height: 3),
+              _meta(l.soft),
+            ],
+          ),
+        ),
+      );
+    }
+
+    final colour = placeColour(destination.name);
+    final soft = Colors.white.withValues(alpha: 0.86);
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Material(
+        color: colour,
+        borderRadius: BorderRadius.circular(24),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                children: [
+                  NetworkPhoto(
+                    url: destination.coverImage,
+                    height: 196,
+                    width: double.infinity,
+                    radius: 0,
+                    fallbackIcon: Icons.landscape,
+                  ),
+                  Positioned(bottom: 12, left: 12, child: _budget()),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 15, 18, 17),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      destination.name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LookText.heading(24, color: Colors.white),
                     ),
-                  ),
-
-                  const SizedBox(height: 6),
-
-                  // Distance from the traveller, once their location is
-                  // known: this used to read the distance from Hyderabad
-                  // to everyone.
-                  ValueListenableBuilder(
-                    valueListenable: UserLocation.position,
-                    builder: (context, _, _) {
-                      final fromYou = destination.fromYouLabel;
-
-                      return Row(
-                        children: [
-                          Icon(
-                            Icons.schedule,
-                            size: 13,
-                            color: Colors.grey.shade600,
-                          ),
-
-                          const SizedBox(width: 4),
-
-                          Text(
-                            destination.duration,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: Colors.grey.shade600,
-                            ),
-                          ),
-
-                          if (fromYou != null) ...[
-                            const SizedBox(width: 12),
-
-                            Icon(
-                              Icons.location_on_outlined,
-                              size: 13,
-                              color: Colors.grey.shade600,
-                            ),
-
-                            const SizedBox(width: 4),
-
-                            Flexible(
-                              child: Text(
-                                fromYou,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 11.5,
-                                  color: Colors.grey.shade600,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      );
-                    },
-                  ),
-
-                  if (!compact) ...[
-                    const SizedBox(height: 9),
-
+                    const SizedBox(height: 4),
+                    _meta(soft),
+                    const SizedBox(height: 10),
                     Text(
                       destination.description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: 14,
                         height: 1.45,
-                        color: Colors.grey.shade700,
+                        color: Colors.white.withValues(alpha: 0.9),
                       ),
                     ),
-
-                    const SizedBox(height: 11),
-
+                    const SizedBox(height: 14),
                     Row(
                       children: [
-                        Icon(
-                          Icons.place_outlined,
-                          size: 14,
-                          color: AppTheme.primary,
-                        ),
-
-                        const SizedBox(width: 5),
-
                         Text(
                           "${destination.nearbyPlaces.length} places to visit",
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: AppTheme.primary,
-                          ),
+                          style: TextStyle(fontSize: 13.5, color: soft),
                         ),
-
                         const Spacer(),
-
-                        Text(
+                        const Text(
                           "View details",
                           style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                            color: AppTheme.primary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white,
                           ),
                         ),
-
-                        Icon(
-                          Icons.chevron_right,
+                        const SizedBox(width: 4),
+                        const Icon(
+                          Icons.arrow_forward_rounded,
                           size: 17,
-                          color: AppTheme.primary,
+                          color: Colors.white,
                         ),
                       ],
                     ),
                   ],
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

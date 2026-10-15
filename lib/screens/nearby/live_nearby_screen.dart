@@ -8,10 +8,12 @@ import '../../services/launch_service.dart';
 import '../../services/nearby_service.dart';
 import '../../services/secret_place_service.dart';
 import '../../services/user_location.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/famous_places.dart';
 import '../../widgets/network_photo.dart';
 import '../../widgets/secret_places.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Real places around a point - sights, food, stays, emergency help.
 ///
@@ -398,16 +400,27 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
   Widget build(BuildContext context) {
     final places = _result?.places ?? const <LivePlace>[];
 
+    final l = context.look;
+
+    // A chosen chip's words: the look's colour on navy (navy turns light
+    // in dark mode); on the red of Emergency, white or the dark canvas.
+    Color chosenText(String key) =>
+        key == "emergency" ? (l.isDark ? l.canvas : Colors.white) : l.onNavy;
+
     return Scaffold(
-      backgroundColor: AppTheme.background,
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: const LookBar(),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          LookPageTitle(
+            widget.title,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+          ),
           SizedBox(
-            height: 56,
+            height: 66,
             child: ListView(
               scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 6),
               children: [
                 for (final c in [..._categories, if (_secretAvailable) _secret])
                   Padding(
@@ -417,16 +430,18 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
                         c.icon,
                         size: 18,
                         color: _category == c.key
-                            ? Colors.white
-                            : AppTheme.primary,
+                            ? chosenText(c.key)
+                            : context.look.navy,
                       ),
                       label: Text(c.label),
                       selected: _category == c.key,
                       selectedColor: c.key == "emergency"
-                          ? AppTheme.danger
-                          : AppTheme.primary,
+                          ? context.look.danger
+                          : context.look.navy,
                       labelStyle: TextStyle(
-                        color: _category == c.key ? Colors.white : AppTheme.ink,
+                        color: _category == c.key
+                            ? chosenText(c.key)
+                            : context.look.ink,
                         fontWeight: FontWeight.w600,
                       ),
                       showCheckmark: false,
@@ -440,21 +455,21 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
           if (_category == "emergency")
             Container(
               width: double.infinity,
-              margin: const EdgeInsets.fromLTRB(12, 4, 12, 4),
-              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.fromLTRB(20, 6, 20, 4),
+              padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF1F1),
-                borderRadius: BorderRadius.circular(12),
+                color: l.danger.withValues(alpha: l.isDark ? 0.14 : 0.08),
+                borderRadius: BorderRadius.circular(18),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.call, color: AppTheme.danger, size: 20),
+                  Icon(Icons.call, color: context.look.danger, size: 20),
                   const SizedBox(width: 10),
-                  const Expanded(
+                  Expanded(
                     child: Text(
                       "In an emergency, call 112 first - police, fire and "
                       "ambulance, anywhere in India.",
-                      style: TextStyle(fontSize: 12.5, height: 1.4),
+                      style: TextStyle(fontSize: 13, height: 1.4, color: l.ink),
                     ),
                   ),
                   TextButton(
@@ -503,14 +518,14 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
       // The shape of the list to come, so the screen never sits empty.
       return ListView.builder(
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
         itemCount: 7,
         itemBuilder: (_, _) => Container(
-          height: 66,
-          margin: const EdgeInsets.only(bottom: 8),
+          height: 70,
+          margin: const EdgeInsets.only(bottom: 10),
           decoration: BoxDecoration(
-            color: const Color(0xFFE9ECF2),
-            borderRadius: BorderRadius.circular(14),
+            color: context.look.raised,
+            borderRadius: BorderRadius.circular(20),
           ),
         ),
       );
@@ -521,12 +536,12 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
         padding: const EdgeInsets.all(32),
         children: [
           const SizedBox(height: 60),
-          const Icon(Icons.map_outlined, size: 44, color: AppTheme.muted),
+          Icon(Icons.map_outlined, size: 44, color: context.look.soft),
           const SizedBox(height: 12),
           Text(
             _error!,
             textAlign: TextAlign.center,
-            style: const TextStyle(color: AppTheme.muted, height: 1.45),
+            style: TextStyle(color: context.look.soft, height: 1.45),
           ),
           const SizedBox(height: 14),
           Center(
@@ -542,15 +557,15 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
     if (places.isEmpty) {
       return ListView(
         padding: const EdgeInsets.all(32),
-        children: const [
+        children: [
           SizedBox(height: 60),
-          Icon(Icons.explore_off_outlined, size: 44, color: AppTheme.muted),
+          Icon(Icons.explore_off_outlined, size: 44, color: context.look.soft),
           SizedBox(height: 12),
           Text(
             "Nothing of this kind is mapped around here yet. Try another "
             "category.",
             textAlign: TextAlign.center,
-            style: TextStyle(color: AppTheme.muted, height: 1.45),
+            style: TextStyle(color: context.look.soft, height: 1.45),
           ),
         ],
       );
@@ -559,7 +574,7 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
     final sights = _category == "sights";
 
     return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(12, 6, 12, 24),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       itemCount: places.length + (sights ? 3 : 1),
       itemBuilder: (context, index) {
         // Sights: a line saying which list this is, at the top.
@@ -574,7 +589,7 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
             child: Text(
               "Map data ${_result?.attribution ?? "© OpenStreetMap contributors"}",
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 11, color: AppTheme.muted),
+              style: TextStyle(fontSize: 11, color: context.look.soft),
             ),
           );
         }
@@ -600,7 +615,7 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
                         "these are the best known. Pull down to try again."
                   : "Every place around here - the best known first, then "
                         "the small ones locals know.",
-              style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
+              style: LookText.hint(size: 14, color: context.look.soft),
             ),
           ),
           if (_allSights)
@@ -624,7 +639,7 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
         onPressed: () => _showAll(true),
         style: OutlinedButton.styleFrom(
           minimumSize: const Size.fromHeight(48),
-          backgroundColor: Colors.white,
+          backgroundColor: context.look.surface,
         ),
         icon: const Icon(Icons.travel_explore, size: 18),
         label: const Text("See all places around here, small ones too"),
@@ -637,25 +652,15 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
     final sight = _category == "sights";
     final image = p.image;
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: Colors.white,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: AppTheme.line),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          // A sight opens up close; food, stays and help have their
-          // call and directions buttons.
-          onTap: sight ? () => _openSight(p) : null,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
-            child: _tileRow(p, emergency: emergency, image: image),
-          ),
-        ),
-      ),
+    // The look's card: a soft shadow in light, a hairline in dark.
+    return LookCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      radius: 20,
+      padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
+      // A sight opens up close; food, stays and help have their call
+      // and directions buttons.
+      onTap: sight ? () => _openSight(p) : null,
+      child: _tileRow(p, emergency: emergency, image: image),
     );
   }
 
@@ -667,19 +672,21 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
             url: image,
             height: 48,
             width: 48,
-            radius: 12,
+            radius: 14,
             fallbackIcon: _iconFor(p.kind),
           )
         else
           CircleAvatar(
-            radius: 21,
+            radius: 22,
             backgroundColor: emergency
-                ? const Color(0xFFFFF1F1)
-                : AppTheme.primaryWash,
+                ? context.look.danger.withValues(
+                    alpha: context.look.isDark ? 0.18 : 0.10,
+                  )
+                : context.look.wash,
             child: Icon(
               _iconFor(p.kind),
               size: 21,
-              color: emergency ? AppTheme.danger : AppTheme.primary,
+              color: emergency ? context.look.danger : context.look.navy,
             ),
           ),
         const SizedBox(width: 12),
@@ -694,15 +701,16 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
                       p.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.ink,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: context.look.ink,
                       ),
                     ),
                   ),
                   if (p.notable) ...[
                     const SizedBox(width: 5),
-                    const Icon(Icons.star, size: 14, color: AppTheme.gold),
+                    Icon(Icons.star, size: 14, color: context.look.gold),
                   ],
                 ],
               ),
@@ -715,7 +723,7 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
                 ].join(" · "),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 12, color: AppTheme.muted),
+                style: TextStyle(fontSize: 12.5, color: context.look.soft),
               ),
             ],
           ),
@@ -726,13 +734,13 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
             onPressed: () => LaunchService.call(p.dialable),
             icon: Icon(
               Icons.call_outlined,
-              color: emergency ? AppTheme.danger : AppTheme.primary,
+              color: emergency ? context.look.danger : context.look.navy,
             ),
           ),
         IconButton(
           tooltip: "Directions",
           onPressed: () => LaunchService.directionsTo(lat: p.lat, lng: p.lng),
-          icon: const Icon(Icons.directions, color: AppTheme.primary),
+          icon: Icon(Icons.directions, color: context.look.navy),
         ),
       ],
     );

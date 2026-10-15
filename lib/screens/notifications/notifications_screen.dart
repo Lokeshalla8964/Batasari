@@ -2,15 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../../models/notification_model.dart';
 import '../../services/notification_service.dart';
-import '../../theme/app_theme.dart';
-
-const Color _bg = Color(0xFFF7F8FC);
-const Color _ink = Color(0xFF172033);
-const Color _primary = AppTheme.primary;
-const Color _muted = Color(0xFF6B7280);
-
-/// Gold, used only for things the subscription actually buys.
-const Color _gold = Color(0xFFE0921E);
+import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -61,48 +55,64 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   @override
   Widget build(BuildContext context) {
     final items = NotificationService.all;
+    final unread = NotificationService.unreadCount;
 
     return Scaffold(
-      backgroundColor: _bg,
+      backgroundColor: context.look.canvas,
 
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.white,
-        elevation: 0,
-        foregroundColor: _ink,
-        title: const Text(
-          "Notifications",
-          style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
-        ),
+      appBar: LookBar(
         actions: [
-          if (NotificationService.unreadCount > 0)
-            TextButton(
-              onPressed: _markAll,
-              child: const Text(
-                "Mark all read",
-                style: TextStyle(
-                  color: _primary,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12.5,
-                ),
-              ),
-            ),
+          if (unread > 0)
+            TextButton(onPressed: _markAll, child: const Text("Mark all read")),
         ],
       ),
 
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : items.isEmpty
-          ? _emptyState()
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
               children: [
-                _planBanner(),
-                const SizedBox(height: 14),
-                for (final n in items) ...[_row(n), const SizedBox(height: 10)],
+                LookPageTitle(
+                  "Notifications",
+                  hint: unread > 0 ? "$unread new" : null,
+                  padding: EdgeInsets.zero,
+                ),
+
+                if (items.isEmpty)
+                  _emptyState()
+                else ...[
+                  const SizedBox(height: 22),
+                  _planBanner(),
+                  const SizedBox(height: 16),
+                  LookCard(
+                    padding: EdgeInsets.zero,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < items.length; i++) ...[
+                          if (i > 0)
+                            Divider(height: 1, color: context.look.rule),
+                          _row(items[i]),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ],
             ),
     );
+  }
+
+  /// Each kind's colour, from the look, so it reads in light and dark.
+  Color _colour(NotificationKind kind) {
+    final l = context.look;
+
+    return switch (kind) {
+      NotificationKind.trip => l.navy,
+      NotificationKind.booking => l.success,
+      NotificationKind.offer => l.accent,
+      NotificationKind.safety => l.danger,
+      NotificationKind.system => l.soft,
+    };
   }
 
   // ============================================================
@@ -111,43 +121,38 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   /// Explains, without lying, why some rows say "9:00 PM".
   Widget _planBanner() {
+    final l = context.look;
+
     if (NotificationService.isPremium) {
       return Container(
-        padding: const EdgeInsets.all(13),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFF111827),
-          borderRadius: BorderRadius.circular(16),
+          color: l.brand,
+          borderRadius: BorderRadius.circular(24),
         ),
         child: Row(
           children: [
             Container(
-              width: 32,
-              height: 32,
-              decoration: const BoxDecoration(
-                color: _gold,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.bolt, size: 18, color: Colors.white),
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(color: l.gold, shape: BoxShape.circle),
+              child: const Icon(Icons.bolt, size: 20, color: Colors.white),
             ),
 
-            const SizedBox(width: 10),
+            const SizedBox(width: 12),
 
-            const Expanded(
+            Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     "Instant alerts are on",
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 13,
-                    ),
+                    style: LookText.heading(18, color: Colors.white),
                   ),
-                  SizedBox(height: 2),
-                  Text(
+                  const SizedBox(height: 3),
+                  CapsLabel(
                     "Founding member",
-                    style: TextStyle(color: Color(0xFF9CA3AF), fontSize: 11.5),
+                    color: Colors.white.withValues(alpha: 0.7),
                   ),
                 ],
               ),
@@ -157,44 +162,35 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(13),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
+    return LookCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.schedule, size: 16, color: Color(0xFF64748B)),
+              Icon(Icons.schedule, size: 18, color: l.soft),
 
               const SizedBox(width: 8),
 
-              const Expanded(
+              Expanded(
                 child: Text(
                   "Free plan",
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13,
-                    color: _ink,
-                  ),
+                  style: LookText.heading(18, color: l.ink),
                 ),
               ),
 
-              _chip("DAILY", const Color(0xFFF1F5F9), const Color(0xFF64748B)),
+              _chip("DAILY", l.raised, l.soft),
             ],
           ),
 
-          const SizedBox(height: 7),
+          const SizedBox(height: 8),
 
           Text(
             "Trip and squad updates arrive together in your "
             "${NotificationService.summaryTime} summary. "
             "Safety alerts always reach you instantly.",
-            style: const TextStyle(fontSize: 12.5, height: 1.5, color: _muted),
+            style: TextStyle(fontSize: 13, height: 1.5, color: l.soft),
           ),
         ],
       ),
@@ -206,143 +202,139 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   // ============================================================
 
   Widget _row(AppNotification n) {
+    final l = context.look;
     final unread = !n.read;
-
     final instant = NotificationService.isInstant(n);
-
     final safety = n.kind == NotificationKind.safety;
+    final colour = _colour(n.kind);
 
-    return InkWell(
-      onTap: () => _tap(n),
-      borderRadius: BorderRadius.circular(18),
-      child: Container(
-        padding: const EdgeInsets.all(13),
-        decoration: BoxDecoration(
-          color: safety && unread
-              ? const Color(0xFFFFF7F7)
-              : unread
-              ? const Color(0xFFF5F8FF)
-              : Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: safety && unread
-                ? const Color(0xFFFECACA)
-                : unread
-                ? const Color(0xFFDBEAFE)
-                : Colors.grey.shade200,
-          ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                color: n.kind.color.withValues(alpha: 0.12),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(n.kind.icon, size: 19, color: n.kind.color),
-            ),
-
-            const SizedBox(width: 12),
-
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          n.title,
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: unread
-                                ? FontWeight.w800
-                                : FontWeight.w700,
-                            color: unread ? _ink : const Color(0xFF374151),
-                          ),
-                        ),
-                      ),
-
-                      const SizedBox(width: 7),
-
-                      Text(
-                        // A held notification shows when it will land, not
-                        // when it was raised. Otherwise a free user reads
-                        // "2m ago" for something nobody has told them yet.
-                        instant
-                            ? n.relativeTime
-                            : NotificationService.summaryTime,
-                        style: const TextStyle(fontSize: 11.5, color: _muted),
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 4),
-
-                  Text(
-                    n.body,
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      height: 1.5,
-                      color: _muted,
-                    ),
-                  ),
-
-                  const SizedBox(height: 8),
-
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 6,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      _chip(
-                        n.kind.label,
-                        n.kind.color.withValues(alpha: 0.12),
-                        n.kind.color,
-                      ),
-
-                      if (instant)
-                        _chip("INSTANT", _gold, Colors.white, icon: Icons.bolt)
-                      else
-                        _chip(
-                          "IN SUMMARY",
-                          const Color(0xFFF1F5F9),
-                          const Color(0xFF64748B),
-                          icon: Icons.schedule,
-                        ),
-
-                      if (safety && !NotificationService.isPremium)
-                        const Text(
-                          "free for everyone",
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFB91C1C),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-
-            if (unread) ...[
-              const SizedBox(width: 8),
+    return Material(
+      // Unread rows sit on a tint; an unread safety alert on red's.
+      color: unread
+          ? (safety ? l.danger.withValues(alpha: 0.07) : l.wash)
+          : Colors.transparent,
+      child: InkWell(
+        onTap: () => _tap(n),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 15, 16, 15),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
               Container(
-                width: 8,
-                height: 8,
-                margin: const EdgeInsets.only(top: 6),
+                width: 40,
+                height: 40,
                 decoration: BoxDecoration(
-                  color: safety ? const Color(0xFFDC2626) : _primary,
+                  color: colour.withValues(alpha: l.isDark ? 0.18 : 0.1),
                   shape: BoxShape.circle,
                 ),
+                child: Icon(n.kind.icon, size: 20, color: colour),
               ),
+
+              const SizedBox(width: 13),
+
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            n.title,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: unread
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
+                              color: l.ink,
+                            ),
+                          ),
+                        ),
+
+                        const SizedBox(width: 8),
+
+                        Text(
+                          // A held notification shows when it will land,
+                          // not when it was raised. Otherwise a free user
+                          // reads "2m ago" for something nobody has told
+                          // them yet.
+                          instant
+                              ? n.relativeTime
+                              : NotificationService.summaryTime,
+                          style: TextStyle(fontSize: 12, color: l.soft),
+                        ),
+                      ],
+                    ),
+
+                    const SizedBox(height: 4),
+
+                    Text(
+                      n.body,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.5,
+                        color: l.soft,
+                      ),
+                    ),
+
+                    const SizedBox(height: 9),
+
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        _chip(
+                          n.kind.label.toUpperCase(),
+                          colour.withValues(alpha: l.isDark ? 0.18 : 0.1),
+                          colour,
+                        ),
+
+                        if (instant)
+                          _chip(
+                            "INSTANT",
+                            l.gold,
+                            Colors.white,
+                            icon: Icons.bolt,
+                          )
+                        else
+                          _chip(
+                            "IN SUMMARY",
+                            l.raised,
+                            l.soft,
+                            icon: Icons.schedule,
+                          ),
+
+                        if (safety && !NotificationService.isPremium)
+                          Text(
+                            "free for everyone",
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: l.danger,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+
+              if (unread) ...[
+                const SizedBox(width: 8),
+                Container(
+                  width: 9,
+                  height: 9,
+                  margin: const EdgeInsets.only(top: 6),
+                  decoration: BoxDecoration(
+                    color: safety ? l.danger : l.accent,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -350,26 +342,19 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Widget _chip(String text, Color bg, Color fg, {IconData? icon}) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 10, color: fg),
+            Icon(icon, size: 11, color: fg),
             const SizedBox(width: 3),
           ],
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w800,
-              color: fg,
-            ),
-          ),
+          Text(text, style: LookText.caps(color: fg, size: 10)),
         ],
       ),
     );
@@ -380,40 +365,14 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   // ============================================================
 
   Widget _emptyState() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.notifications_none,
-              size: 56,
-              color: Colors.grey.shade400,
-            ),
-
-            const SizedBox(height: 14),
-
-            const Text(
-              "You are all caught up",
-              style: TextStyle(
-                fontSize: 16.5,
-                fontWeight: FontWeight.w800,
-                color: _ink,
-              ),
-            ),
-
-            const SizedBox(height: 8),
-
-            const Text(
-              "Join requests, squad messages, support replies and "
-              "safety alerts "
-              "will show up here.",
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12.5, height: 1.5, color: _muted),
-            ),
-          ],
-        ),
+    return const Padding(
+      padding: EdgeInsets.only(top: 40),
+      child: LookEmpty(
+        icon: Icons.notifications_none_rounded,
+        title: "You are all caught up",
+        hint:
+            "Join requests, squad messages, support replies and safety "
+            "alerts will show up here.",
       ),
     );
   }

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../screens/profile/get_verified_screen.dart';
 import '../services/verified_gate.dart';
-import '../theme/app_theme.dart';
+import '../theme/look.dart';
 
 /// "Get the Verified tick to connect": what someone sees when they try
 /// to join, post or chat without the tick - and where the banners and
@@ -49,7 +49,7 @@ class GetVerifiedSheet extends StatelessWidget {
     switch (status.step) {
       case VerifiedStep.waiting:
         icon = Icons.hourglass_top;
-        tint = AppTheme.gold;
+        tint = context.look.gold;
         title = "We're checking your selfie";
         body =
             "You'll get a notification when it's approved, usually within "
@@ -63,7 +63,7 @@ class GetVerifiedSheet extends StatelessWidget {
 
       case VerifiedStep.rejected:
         icon = Icons.error_outline;
-        tint = AppTheme.danger;
+        tint = context.look.danger;
         title = "Your selfie wasn't approved";
         final note = status.note?.trim() ?? "";
         body = note.isEmpty ? null : note;
@@ -78,7 +78,7 @@ class GetVerifiedSheet extends StatelessWidget {
       case VerifiedStep.notVerified:
       case VerifiedStep.verified:
         icon = Icons.verified_outlined;
-        tint = AppTheme.primary;
+        tint = context.look.navy;
         title = "Get the Verified tick to connect";
         body =
             "To keep everyone safe, only verified travellers can join trips, "
@@ -106,26 +106,36 @@ class GetVerifiedSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(icon, size: 44, color: tint),
-            const SizedBox(height: 14),
+            // The sign in a soft circle of its colour, the title in the
+            // serif.
+            Center(
+              child: Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: tint.withValues(
+                    alpha: context.look.isDark ? 0.16 : 0.09,
+                  ),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 36, color: tint),
+              ),
+            ),
+            const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: const TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
-              ),
+              style: LookText.heading(24, color: context.look.ink),
             ),
             if (body != null) ...[
               const SizedBox(height: 8),
               Text(
                 body,
                 textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 14,
+                style: TextStyle(
+                  fontSize: 14.5,
                   height: 1.5,
-                  color: AppTheme.muted,
+                  color: context.look.soft,
                 ),
               ),
             ],

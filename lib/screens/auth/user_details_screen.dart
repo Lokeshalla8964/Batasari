@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../models/profile_basics.dart';
 import '../../services/auth_service.dart';
-import '../../theme/app_theme.dart';
 import '../home/home_screen.dart';
 import '../splash/splash_screen.dart';
 import '../../routing/app_routes.dart';
+import '../../theme/look.dart';
 
 /// Asks a brand-new account for the details the rest of the app needs.
 ///
@@ -244,30 +244,31 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
 
   Widget _page(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 40, 24, 28),
+          padding: const EdgeInsets.fromLTRB(20, 36, 20, 28),
 
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                "Almost there",
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+              Semantics(
+                header: true,
+                child: Text(
+                  "Almost there",
+                  style: LookText.heading(36, color: context.look.ink),
+                ),
               ),
 
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
 
               Text(
                 "A few details so travellers know who they're going with. "
                 "You must be 18 or older. You can change your name and "
                 "city later from your profile.",
                 style: TextStyle(
-                  fontSize: 13.5,
+                  fontSize: 14.5,
                   height: 1.5,
-                  color: Colors.grey.shade600,
+                  color: context.look.soft,
                 ),
               ),
 
@@ -285,7 +286,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
 
               InkWell(
                 onTap: dateOfBirthSaved ? null : _pickDateOfBirth,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(18),
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: "Date of birth",
@@ -299,12 +300,6 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                     suffixIcon: dateOfBirthSaved
                         ? const Icon(Icons.lock_outline, size: 18)
                         : null,
-                    filled: true,
-                    fillColor: const Color(0xFFF7F8FC),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: Colors.grey.shade300),
-                    ),
                   ),
                   child: Text(
                     dateOfBirth == null
@@ -313,8 +308,8 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                     style: TextStyle(
                       fontSize: 15,
                       color: dateOfBirth == null
-                          ? Colors.grey.shade600
-                          : Colors.black87,
+                          ? context.look.soft
+                          : context.look.ink,
                     ),
                   ),
                 ),
@@ -330,7 +325,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                 Chip(
                   avatar: const Icon(Icons.lock_outline, size: 16),
                   label: Text(Gender.label(gender)!),
-                  backgroundColor: AppTheme.primaryWash,
+                  backgroundColor: context.look.wash,
                   side: BorderSide.none,
                 )
               else
@@ -417,7 +412,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
 
                 Text(
                   error!,
-                  style: const TextStyle(color: Colors.red, fontSize: 13),
+                  style: TextStyle(color: context.look.danger, fontSize: 13.5),
                 ),
               ],
 
@@ -428,30 +423,16 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                 height: 52,
                 child: ElevatedButton(
                   onPressed: isSaving ? null : _save,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
                   child: isSaving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.5,
-                            color: Colors.white,
+                            color: context.look.soft,
                           ),
                         )
-                      : const Text(
-                          "Continue",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
+                      : const Text("Continue"),
                 ),
               ),
 
@@ -470,21 +451,15 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
     );
   }
 
+  /// A part of the form: its name in the serif, like Edit profile.
   Widget _label(String text) {
-    return Text(
-      text,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-    );
+    return Text(text, style: LookText.heading(20, color: context.look.ink));
   }
 
   Widget _hint(String text) {
     return Text(
       text,
-      style: TextStyle(
-        fontSize: 12.5,
-        height: 1.45,
-        color: Colors.grey.shade600,
-      ),
+      style: TextStyle(fontSize: 13, height: 1.45, color: context.look.soft),
     );
   }
 
@@ -501,16 +476,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
       textCapitalization: textCapitalization,
       keyboardType: keyboardType,
       autofocus: autofocus,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon),
-        filled: true,
-        fillColor: const Color(0xFFF7F8FC),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: Colors.grey.shade300),
-        ),
-      ),
+      decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
     );
   }
 }

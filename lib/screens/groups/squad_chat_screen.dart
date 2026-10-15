@@ -9,7 +9,6 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../models/squad_model.dart';
 import '../../routing/route_names.dart';
 import '../../services/squad_service.dart';
-import '../../theme/app_theme.dart';
 import 'squad_expenses_screen.dart';
 import 'squad_info_screen.dart';
 import 'trip_recap_screen.dart';
@@ -20,6 +19,9 @@ import '../../services/live_location_service.dart';
 import '../../services/safe_mode_service.dart';
 import '../../widgets/trip_safety.dart';
 import '../../widgets/verified_chat_gate.dart';
+import '../../theme/look.dart';
+import '../../theme/place_colours.dart';
+import '../../widgets/look_page.dart';
 
 /// A squad's conversation - or, for a direct squad, a one-to-one chat.
 ///
@@ -270,7 +272,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
 
     final choice = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: Colors.white,
+      backgroundColor: context.look.surface,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
@@ -290,11 +292,11 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 6),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
                   child: Text(
                     "Your location",
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                    style: LookText.heading(24, color: context.look.ink),
                   ),
                 ),
                 SwitchListTile(
@@ -346,11 +348,11 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                   ),
                   onTap: () => Navigator.pop(sheetContext, "once"),
                 ),
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
                   child: Text(
                     "Live location updates while Batasari is open.",
-                    style: TextStyle(fontSize: 12, color: AppTheme.muted),
+                    style: TextStyle(fontSize: 12, color: context.look.soft),
                   ),
                 ),
               ],
@@ -470,17 +472,17 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.photo_camera_outlined,
-                color: AppTheme.primary,
+                color: context.look.navy,
               ),
               title: const Text("Take a photo"),
               onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
             ),
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.photo_library_outlined,
-                color: AppTheme.primary,
+                color: context.look.navy,
               ),
               title: const Text("Choose from gallery"),
               onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
@@ -676,7 +678,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     final running = current && pos != null && pos.running;
     final lat = running ? pos.lat : message.lat;
     final lng = running ? pos.lng : message.lng;
-    final faint = mine ? Colors.white70 : AppTheme.muted;
+    final faint = mine ? Colors.white70 : context.look.soft;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -691,7 +693,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                 running ? Icons.share_location : Icons.location_off_outlined,
                 color: mine
                     ? Colors.white
-                    : (running ? AppTheme.success : AppTheme.muted),
+                    : (running ? context.look.success : context.look.soft),
               ),
               const SizedBox(width: 6),
               Flexible(
@@ -716,7 +718,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                       Text(
                         running ? "Open in Maps" : "Last place, in Maps",
                         style: TextStyle(
-                          color: mine ? Colors.white70 : AppTheme.primary,
+                          color: mine ? Colors.white70 : context.look.navy,
                           fontSize: 12.5,
                           decoration: TextDecoration.underline,
                         ),
@@ -749,33 +751,31 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
       if (share.toContacts) "your family",
     ].join(" and ");
 
+    final l = context.look;
+
     return Material(
-      color: const Color(0xFFE7F6EE),
+      color: l.success.withValues(alpha: l.isDark ? 0.16 : 0.1),
       child: InkWell(
         onTap: _shareLocation,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           child: Row(
             children: [
-              const Icon(
-                Icons.share_location,
-                size: 18,
-                color: AppTheme.success,
-              ),
+              Icon(Icons.share_location, size: 18, color: context.look.success),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   "Sharing your live location with $who until "
                   "${liveUntil(share.until)}",
-                  style: const TextStyle(fontSize: 12.5),
+                  style: TextStyle(fontSize: 12.5, color: l.ink),
                 ),
               ),
               const SizedBox(width: 8),
-              const Text(
+              Text(
                 "Manage",
                 style: TextStyle(
                   fontWeight: FontWeight.w700,
-                  color: AppTheme.primary,
+                  color: context.look.navy,
                 ),
               ),
             ],
@@ -802,24 +802,42 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.look;
+
     return Scaffold(
-      backgroundColor: AppTheme.background,
+      backgroundColor: l.canvas,
       appBar: AppBar(
-        titleSpacing: 0,
+        toolbarHeight: 64,
+        automaticallyImplyLeading: false,
+        leadingWidth: 68,
+        leading: const Padding(
+          padding: EdgeInsets.only(left: 16),
+          child: Center(child: LookBackButton()),
+        ),
+        titleSpacing: 4,
+        backgroundColor: l.canvas,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
         title: InkWell(
           onTap: _openInfo,
+          borderRadius: BorderRadius.circular(14),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 19,
-                backgroundColor: AppTheme.primaryWash,
-                child: Icon(
-                  squad.isDirect ? Icons.person : Icons.groups,
-                  color: AppTheme.primary,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 10),
+              // A squad wears its place's colour; a person, their own.
+              squad.isDirect
+                  ? LookAvatar(name: _title, radius: 20)
+                  : CircleAvatar(
+                      radius: 20,
+                      backgroundColor: placeColour(
+                        squad.destination ?? squad.name,
+                      ),
+                      child: const Icon(
+                        Icons.groups_rounded,
+                        color: Colors.white,
+                        size: 21,
+                      ),
+                    ),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -829,18 +847,20 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                       _title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      style: LookText.heading(19, color: l.ink),
                     ),
+                    const SizedBox(height: 1),
                     Text(
                       _subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        color: AppTheme.muted,
+                      // Its own weight, not the bar title's bold.
+                      style: TextStyle(
+                        fontFamily: LookText.text,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                        letterSpacing: 0,
+                        color: l.soft,
                       ),
                     ),
                   ],
@@ -851,12 +871,16 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
         ),
         actions: [
           if (!squad.isDirect)
-            IconButton(
+            LookRoundButton(
+              icon: Icons.currency_rupee,
               tooltip: "Split costs",
               onPressed: _openExpenses,
-              icon: const Icon(Icons.currency_rupee),
             ),
+          const SizedBox(width: 8),
           PopupMenuButton<String>(
+            tooltip: "Show menu",
+            style: lookRoundMenuStyle(l),
+            icon: const Icon(Icons.more_horiz_rounded, size: 21),
             onSelected: (value) {
               switch (value) {
                 case "info":
@@ -885,6 +909,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                 const PopupMenuItem(value: "recap", child: Text("Trip recap")),
             ],
           ),
+          const SizedBox(width: 16),
         ],
       ),
       body: Column(
@@ -957,14 +982,14 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
           margin: const EdgeInsets.symmetric(vertical: 8),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: AppTheme.primaryWash,
+            color: context.look.wash,
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
             "$name ${message.body}",
-            style: const TextStyle(
+            style: TextStyle(
               fontSize: 12,
-              color: AppTheme.primary,
+              color: context.look.navy,
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -983,8 +1008,10 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
             previous.userId != message.userId ||
             previous.kind == "system");
 
-    final bubbleColour = mine ? AppTheme.primary : Colors.white;
-    final textColour = mine ? Colors.white : AppTheme.ink;
+    // Yours in the deep navy, which stays deep in dark; theirs on a card.
+    final l = context.look;
+    final bubbleColour = mine ? l.brand : (l.isDark ? l.raised : l.surface);
+    final textColour = mine ? Colors.white : l.ink;
 
     Widget content;
 
@@ -998,7 +1025,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.location_on, color: mine ? Colors.white : Colors.red),
+            Icon(Icons.location_on, color: mine ? Colors.white : l.danger),
             const SizedBox(width: 6),
             Flexible(
               child: Column(
@@ -1014,7 +1041,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                   Text(
                     "Open in Maps",
                     style: TextStyle(
-                      color: mine ? Colors.white70 : AppTheme.primary,
+                      color: mine ? Colors.white70 : context.look.navy,
                       fontSize: 12.5,
                       decoration: TextDecoration.underline,
                     ),
@@ -1041,11 +1068,11 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                 height: 260,
                 child: link == null
                     ? Container(
-                        color: mine ? Colors.white24 : AppTheme.background,
+                        color: mine ? Colors.white24 : context.look.canvas,
                         child: Icon(
                           Icons.photo_outlined,
                           size: 40,
-                          color: mine ? Colors.white70 : AppTheme.muted,
+                          color: mine ? Colors.white70 : context.look.soft,
                         ),
                       )
                     : Image.network(
@@ -1057,7 +1084,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                             : Container(
                                 color: mine
                                     ? Colors.white24
-                                    : AppTheme.background,
+                                    : context.look.canvas,
                                 alignment: Alignment.center,
                                 child: const SizedBox(
                                   width: 22,
@@ -1068,13 +1095,13 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                                 ),
                               ),
                         errorBuilder: (context, error, stack) => Container(
-                          color: mine ? Colors.white24 : AppTheme.background,
+                          color: mine ? Colors.white24 : context.look.canvas,
                           alignment: Alignment.center,
                           child: Text(
                             "Photo unavailable",
                             style: TextStyle(
                               fontSize: 12,
-                              color: mine ? Colors.white70 : AppTheme.muted,
+                              color: mine ? Colors.white70 : context.look.soft,
                             ),
                           ),
                         ),
@@ -1113,36 +1140,45 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                 children: [
                   Text(
                     name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
-                      color: AppTheme.primarySoft,
+                      color: context.look.navy,
                     ),
                   ),
                   if (author?.isPremium == true) ...[
                     const SizedBox(width: 4),
-                    const Icon(
+                    Icon(
                       Icons.workspace_premium,
                       size: 13,
-                      color: AppTheme.gold,
+                      color: context.look.gold,
                     ),
                   ],
                 ],
               ),
             ),
           Container(
-            margin: const EdgeInsets.only(bottom: 6),
-            padding: const EdgeInsets.fromLTRB(12, 9, 12, 7),
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
             constraints: const BoxConstraints(maxWidth: 290),
             decoration: BoxDecoration(
               color: bubbleColour,
               borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(16),
-                topRight: const Radius.circular(16),
-                bottomLeft: Radius.circular(mine ? 16 : 4),
-                bottomRight: Radius.circular(mine ? 4 : 16),
+                topLeft: const Radius.circular(20),
+                topRight: const Radius.circular(20),
+                bottomLeft: Radius.circular(mine ? 20 : 6),
+                bottomRight: Radius.circular(mine ? 6 : 20),
               ),
-              border: mine ? null : Border.all(color: AppTheme.line),
+              boxShadow: mine || l.isDark
+                  ? null
+                  : const [
+                      BoxShadow(
+                        color: Color(0x0F0E1726),
+                        blurRadius: 12,
+                        offset: Offset(0, 4),
+                      ),
+                    ],
+              border: !mine && l.isDark ? Border.all(color: l.rule) : null,
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.end,
@@ -1153,7 +1189,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                   _time(message.createdAt),
                   style: TextStyle(
                     fontSize: 10.5,
-                    color: mine ? Colors.white60 : AppTheme.muted,
+                    color: mine ? Colors.white60 : context.look.soft,
                   ),
                 ),
               ],
@@ -1168,10 +1204,10 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     return SafeArea(
       top: false,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(6, 8, 10, 8),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          border: Border(top: BorderSide(color: AppTheme.line)),
+        padding: const EdgeInsets.fromLTRB(6, 10, 12, 10),
+        decoration: BoxDecoration(
+          color: context.look.surface,
+          border: Border(top: BorderSide(color: context.look.rule)),
         ),
         child: Row(
           children: [
@@ -1184,7 +1220,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.my_location, color: AppTheme.primary),
+                  : Icon(Icons.my_location, color: context.look.navy),
             ),
             IconButton(
               tooltip: "Send a photo",
@@ -1195,10 +1231,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                       height: 20,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(
-                      Icons.photo_camera_outlined,
-                      color: AppTheme.primary,
-                    ),
+                  : Icon(Icons.photo_camera_outlined, color: context.look.navy),
             ),
             Expanded(
               child: TextField(
@@ -1211,7 +1244,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                   hintText: "Message",
                   isDense: true,
                   filled: true,
-                  fillColor: AppTheme.background,
+                  fillColor: context.look.canvas,
                   contentPadding: const EdgeInsets.symmetric(
                     horizontal: 16,
                     vertical: 10,
@@ -1224,12 +1257,18 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
               ),
             ),
             const SizedBox(width: 8),
+            // The screen's main button: vermilion.
             CircleAvatar(
-              backgroundColor: AppTheme.primary,
+              radius: 22,
+              backgroundColor: context.look.accent,
               child: IconButton(
                 tooltip: "Send",
                 onPressed: _sending ? null : _send,
-                icon: const Icon(Icons.send, color: Colors.white, size: 20),
+                icon: Icon(
+                  Icons.send_rounded,
+                  color: context.look.onAccent,
+                  size: 20,
+                ),
               ),
             ),
           ],
@@ -1253,12 +1292,20 @@ class _Centred extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 40, color: AppTheme.muted),
-            const SizedBox(height: 10),
+            Container(
+              width: 72,
+              height: 72,
+              decoration: BoxDecoration(
+                color: context.look.wash,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 32, color: context.look.navy),
+            ),
+            const SizedBox(height: 16),
             Text(
               text,
               textAlign: TextAlign.center,
-              style: const TextStyle(color: AppTheme.muted, height: 1.45),
+              style: LookText.hint(color: context.look.soft, size: 16),
             ),
           ],
         ),

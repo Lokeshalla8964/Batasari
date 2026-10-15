@@ -3,8 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/squad_service.dart';
-import '../theme/app_theme.dart';
 import '../services/verified_gate.dart';
+import '../theme/look.dart';
 
 /// Enter a friend's invite code and land in their squad.
 ///
@@ -93,14 +93,14 @@ class _JoinSquadSheetState extends State<JoinSquadSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             "Join a squad",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            style: LookText.heading(26, color: context.look.ink),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             "Enter the invite code a friend shared with you.",
-            style: TextStyle(color: AppTheme.muted),
+            style: LookText.hint(color: context.look.soft),
           ),
           const SizedBox(height: 16),
           TextField(
@@ -116,7 +116,7 @@ class _JoinSquadSheetState extends State<JoinSquadSheet> {
             style: const TextStyle(
               fontSize: 26,
               letterSpacing: 8,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
             decoration: InputDecoration(
               hintText: "ABC234",

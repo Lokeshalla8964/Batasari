@@ -5,7 +5,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'add_contact_screen.dart';
 import 'services/launch_service.dart';
-import 'theme/app_theme.dart';
+import 'theme/look.dart';
+import 'widgets/look_page.dart';
+import 'widgets/look_widgets.dart';
 
 class EmergencyContact {
   final String name;
@@ -231,16 +233,7 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
-
-      appBar: AppBar(
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: const Text("Emergency Contacts"),
-        centerTitle: true,
-      ),
+      appBar: const LookBar(),
 
       floatingActionButton: FloatingActionButton.extended(
         onPressed: addContact,
@@ -248,143 +241,112 @@ class _EmergencyContactsScreenState extends State<EmergencyContactsScreen> {
         label: const Text("Add Contact"),
       ),
 
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : contacts.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
+        children: [
+          const LookPageTitle(
+            "Emergency Contacts",
+            hint: "Who to call if something goes wrong on a trip.",
+            padding: EdgeInsets.zero,
+          ),
+
+          const SizedBox(height: 20),
+
+          if (loading)
+            const Padding(
+              padding: EdgeInsets.only(top: 40),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (contacts.isEmpty)
+            const LookEmpty(
+              icon: Icons.contact_phone_outlined,
+              title: "No emergency contacts yet",
+              hint:
+                  "Add the people you'd want called if something goes "
+                  "wrong on a trip. They're saved on this phone, so they "
+                  "work even without signal.",
+            )
+          else
+            for (var i = 0; i < contacts.length; i++) _card(contacts[i], i),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(EmergencyContact contact, int index) {
+    final l = context.look;
+
+    return LookCard(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.fromLTRB(16, 16, 6, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              LookAvatar(name: contact.name, radius: 26),
+              const SizedBox(width: 14),
+              Expanded(
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.contact_phone_outlined,
-                      size: 48,
-                      color: AppTheme.muted,
-                    ),
-                    SizedBox(height: 12),
                     Text(
-                      "No emergency contacts yet",
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      contact.name,
+                      style: LookText.heading(20, color: l.ink),
                     ),
-                    SizedBox(height: 8),
+                    const SizedBox(height: 3),
                     Text(
-                      "Add the people you'd want called if something goes "
-                      "wrong on a trip. They're saved on this phone, so they "
-                      "work even without signal.",
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: AppTheme.muted, height: 1.45),
+                      "${contact.relationship} · ${contact.phone}",
+                      style: TextStyle(fontSize: 13.5, color: l.soft),
                     ),
                   ],
                 ),
               ),
-            )
-          : ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: contacts.length,
-              itemBuilder: (context, index) {
-                final contact = contacts[index];
+              IconButton(
+                tooltip: "Edit",
+                icon: Icon(Icons.edit_outlined, color: l.soft),
+                onPressed: () => _edit(index),
+              ),
+              IconButton(
+                tooltip: "Remove",
+                icon: Icon(Icons.delete_outline, color: l.danger),
+                onPressed: () => _delete(index),
+              ),
+            ],
+          ),
 
-                return Card(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  elevation: 3,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const CircleAvatar(
-                              radius: 28,
-                              child: Icon(Icons.person),
-                            ),
-                            const SizedBox(width: 15),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    contact.name,
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(contact.relationship),
-                                  Text(contact.phone),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+          const SizedBox(height: 14),
 
-                        const SizedBox(height: 16),
-
-                        Row(
-                          children: [
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () => _callContact(contact),
-                                icon: const Icon(Icons.call),
-                                label: const Text("Call"),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.green,
-                                  foregroundColor: Colors.white,
-                                ),
-                              ),
-                            ),
-
-                            const SizedBox(width: 10),
-
-                            Expanded(
-                              child: ElevatedButton.icon(
-                                onPressed: () => _smsContact(contact),
-                                icon: const Icon(Icons.sms),
-                                label: const Text("SMS"),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppTheme.primary,
-                                  foregroundColor: Colors.white,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 12),
-
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            IconButton(
-                              tooltip: "Edit",
-                              icon: const Icon(
-                                Icons.edit,
-                                color: Colors.orange,
-                              ),
-                              onPressed: () => _edit(index),
-                            ),
-
-                            IconButton(
-                              tooltip: "Remove",
-                              icon: const Icon(Icons.delete, color: Colors.red),
-                              onPressed: () => _delete(index),
-                            ),
-                          ],
-                        ),
-                      ],
+          Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: Row(
+              children: [
+                Expanded(
+                  child: ElevatedButton.icon(
+                    onPressed: () => _callContact(contact),
+                    icon: const Icon(Icons.call, size: 18),
+                    label: const Text("Call"),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: l.success,
+                      foregroundColor: l.isDark ? l.canvas : Colors.white,
                     ),
                   ),
-                );
-              },
+                ),
+
+                const SizedBox(width: 10),
+
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _smsContact(contact),
+                    icon: const Icon(Icons.sms_outlined, size: 18),
+                    label: const Text("SMS"),
+                  ),
+                ),
+              ],
             ),
+          ),
+        ],
+      ),
     );
   }
 }

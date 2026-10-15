@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../theme/app_theme.dart';
 import '../../services/premium_link.dart';
+import '../../theme/look.dart';
 
 /// Shown once, ever, right after a user's first login - see
 /// HomeScreen's justLoggedIn handling and PremiumUpsellService for
@@ -20,9 +20,8 @@ class PremiumUpsellDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(26),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -31,36 +30,28 @@ class PremiumUpsellDialog extends StatelessWidget {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: AppTheme.gold.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(16),
+                color: context.look.gold.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.workspace_premium,
-                color: AppTheme.gold,
+                color: context.look.gold,
                 size: 28,
               ),
             ),
 
             const SizedBox(height: 16),
 
-            const Text(
+            Text(
               "Travel with more people",
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: AppTheme.ink,
-              ),
+              style: LookText.heading(26, color: context.look.ink),
             ),
 
             const SizedBox(height: 6),
 
             Text(
               "Batasari Premium",
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: Colors.grey.shade600,
-              ),
+              style: LookText.hint(color: context.look.gold),
             ),
 
             const SizedBox(height: 18),
@@ -100,18 +91,7 @@ class PremiumUpsellDialog extends StatelessWidget {
 
                     PremiumLink.open(context);
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.primary,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text(
-                    "See Premium",
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
+                  child: const Text("See Premium"),
                 ),
               ),
 
@@ -144,17 +124,24 @@ class _Benefit extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.check_circle, color: AppTheme.success, size: 18),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(
+              Icons.check_circle,
+              color: context.look.success,
+              size: 19,
+            ),
+          ),
 
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
 
           Expanded(
             child: Text(
               text,
-              style: const TextStyle(
-                fontSize: 12.5,
-                height: 1.4,
-                color: AppTheme.ink,
+              style: TextStyle(
+                fontSize: 14,
+                height: 1.45,
+                color: context.look.ink,
               ),
             ),
           ),

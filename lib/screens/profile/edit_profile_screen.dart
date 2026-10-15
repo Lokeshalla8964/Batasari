@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../../services/about_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/photo_picker_service.dart';
-import '../../theme/app_theme.dart';
 import '../../widgets/user_avatar.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Edit your profile, including "About me" - the part other travellers
 /// see on your trips and join requests.
@@ -206,32 +208,19 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           labelText: label,
           hintText: hint,
           prefixIcon: Icon(icon),
-          border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
         ),
       ),
     );
   }
 
-  Widget _heading(String title, String subtitle) {
+  Widget _heading(String title, String subtitle, {bool rule = true}) {
     return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: AppTheme.ink,
-            ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            subtitle,
-            style: const TextStyle(fontSize: 12.5, color: AppTheme.muted),
-          ),
-        ],
+      padding: const EdgeInsets.only(bottom: 16),
+      child: LookSection(
+        title: title,
+        hint: subtitle,
+        rule: rule,
+        padding: EdgeInsets.only(top: rule ? 14 : 26),
       ),
     );
   }
@@ -272,43 +261,63 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     ];
 
     return Scaffold(
-      appBar: AppBar(title: const Text("Edit Profile"), centerTitle: true),
+      backgroundColor: context.look.canvas,
+      appBar: const LookBar(),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        UserAvatar(radius: 55, onEdit: _changePhoto),
-                        if (_isUploadingPhoto)
-                          Container(
-                            width: 110,
-                            height: 110,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: Colors.black.withValues(alpha: 0.45),
-                            ),
-                            child: const Center(
-                              child: CircularProgressIndicator(
-                                strokeWidth: 2.5,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+                  const LookPageTitle("Edit profile", padding: EdgeInsets.zero),
 
                   const SizedBox(height: 22),
+
+                  Row(
+                    children: [
+                      Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          UserAvatar(radius: 42, onEdit: _changePhoto),
+                          if (_isUploadingPhoto)
+                            Container(
+                              width: 84,
+                              height: 84,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.black.withValues(alpha: 0.45),
+                              ),
+                              child: const Center(
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(width: 18),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const CapsLabel("Profile photo"),
+                            const SizedBox(height: 4),
+                            Text(
+                              "Tap the camera to change it.",
+                              style: LookText.hint(color: context.look.soft),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
 
                   _heading(
                     "Your details",
                     "Your name and photo are what other travellers see first.",
+                    rule: false,
                   ),
                   _field("Full name", Icons.person_outline, _name),
                   _field(
@@ -325,9 +334,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                         decoration: InputDecoration(
                           labelText: "Email (sign-in address)",
                           prefixIcon: const Icon(Icons.alternate_email),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
                         ),
                         child: Text(_email),
                       ),
@@ -371,9 +377,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   onPressed: () =>
                                       setState(() => _dateOfBirth = null),
                                 ),
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
                         ),
                         child: Text(
                           _dateOfBirth == null
@@ -402,11 +405,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     _favourite,
                   ),
 
-                  const Text(
-                    "How you like to travel",
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 8),
+                  const CapsLabel("How you like to travel"),
+                  const SizedBox(height: 10),
                   _choice(_budget, const [
                     ("budget", "Budget"),
                     ("comfort", "Comfort"),
@@ -433,13 +433,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               ),
                             )
                           : const Icon(Icons.save_outlined),
-                      label: const Text(
-                        "Save changes",
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
+                      label: const Text("Save changes"),
                     ),
                   ),
 

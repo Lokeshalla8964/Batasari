@@ -20,13 +20,15 @@ import '../../widgets/premium_renew_banner.dart' show premiumDate;
 import '../../services/photo_picker_service.dart';
 import '../../services/trip_store.dart';
 import '../../widgets/user_avatar.dart';
-import '../../theme/app_theme.dart';
 import 'get_verified_screen.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/batasari_id.dart';
 import '../../services/verified_gate.dart';
 import '../../services/premium_link.dart';
 import '../premium/premium_upsell_dialog.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -98,11 +100,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
       case "Bronze Explorer":
         return const Color(0xFFCD7F32);
       case "Silver Explorer":
-        return Colors.grey;
+        return context.look.soft;
       case "Gold Explorer":
         return Colors.amber;
       default:
-        return AppTheme.primary;
+        return context.look.navy;
     }
   }
 
@@ -274,462 +276,329 @@ class _ProfileScreenState extends State<ProfileScreen> {
       );
     }
 
+    final l = context.look;
+
     return Scaffold(
-      backgroundColor: const Color(0xffF7F9FC),
+      backgroundColor: l.canvas,
 
-      appBar: AppBar(
-        title: const Text("My Profile"),
-        centerTitle: true,
-        elevation: 0,
-      ),
+      appBar: const LookBar(),
 
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
+        children: [
+          // -------------------------------------------------
+          // WHO YOU ARE
+          // -------------------------------------------------
+          Row(
+            children: [
+              // Real photo when the user has set one, initials
+              // otherwise, in a ring of their travel level's colour.
+              // Tapping (or the camera badge) opens the camera/gallery
+              // picker.
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: levelColor, width: 3),
+                ),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    UserAvatar(
+                      radius: 44,
+                      onEdit: _changePhoto,
+                      backgroundColor: levelColor.withValues(alpha: 0.15),
+                      foregroundColor: levelColor,
+                    ),
 
-        child: Column(
-          children: [
-            // -------------------------------------------------
-            // PROFILE CARD
-            // -------------------------------------------------
-            Card(
-              elevation: 4,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(20),
+                    if (isUploadingPhoto)
+                      Container(
+                        width: 88,
+                        height: 88,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Colors.black.withValues(alpha: 0.45),
+                        ),
+                        child: const Center(
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.5,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
 
-              child: Padding(
-                padding: const EdgeInsets.all(20),
+              const SizedBox(width: 18),
 
+              Expanded(
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(5),
-
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(color: levelColor, width: 4),
-                      ),
-
-                      // Real photo when the user has set one, initials
-                      // otherwise. Tapping (or the camera badge) opens
-                      // the camera/gallery picker.
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          UserAvatar(
-                            radius: 50,
-                            onEdit: _changePhoto,
-                            backgroundColor: levelColor.withValues(alpha: 0.15),
-                            foregroundColor: levelColor,
-                          ),
-
-                          if (isUploadingPhoto)
-                            Container(
-                              width: 100,
-                              height: 100,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Colors.black.withValues(alpha: 0.45),
-                              ),
-                              child: const Center(
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                        ],
+                    CapsLabel(travelLevel, color: levelColor),
+                    const SizedBox(height: 4),
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        userName,
+                        style: LookText.heading(32, color: l.ink, height: 1.05),
                       ),
                     ),
-
-                    const SizedBox(height: 15),
-
-                    Text(
-                      userName,
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-
                     const SizedBox(height: 8),
+                    _verificationBadge(),
+                  ],
+                ),
+              ),
+            ],
+          ),
 
-                    InkWell(
-                      onTap: _openVerification,
-                      borderRadius: BorderRadius.circular(20),
-
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-
-                        // Green only means verified. It used to be green
-                        // for "Not verified yet" too, which read as a
-                        // success - now it's an invitation instead.
-                        decoration: BoxDecoration(
-                          color: isVerified
-                              ? Colors.green.shade100
-                              : AppTheme.gold.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(20),
-                          border: isVerified
-                              ? null
-                              : Border.all(
-                                  color: AppTheme.gold.withValues(alpha: 0.5),
-                                ),
-                        ),
-
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-
-                          children: [
-                            Icon(
-                              isVerified
-                                  ? Icons.verified
-                                  : Icons.verified_outlined,
-                              color: isVerified
-                                  ? Colors.green
-                                  : const Color(0xFF8A5A0B),
-                              size: 18,
-                            ),
-
-                            const SizedBox(width: 6),
-
-                            Text(
-                              isVerified
-                                  ? "Verified traveller"
-                                  : "Get the Verified tick",
-                              style: TextStyle(
-                                color: isVerified
-                                    ? Colors.green
-                                    : const Color(0xFF8A5A0B),
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-
-                            if (!isVerified) ...[
-                              const SizedBox(width: 4),
-                              const Icon(
-                                Icons.chevron_right,
-                                color: Color(0xFF8A5A0B),
-                                size: 18,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                    ),
-
-                    if (premium?.isPremium == true &&
-                        premium?.expiresAt != null) ...[
-                      const SizedBox(height: 8),
-                      InkWell(
-                        onTap: _openPremium,
-                        borderRadius: BorderRadius.circular(20),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 6,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppTheme.gold.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(
-                              color: AppTheme.gold.withValues(alpha: 0.5),
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.workspace_premium,
-                                color: AppTheme.gold,
-                                size: 18,
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                premium!.inGrace
-                                    ? "Premium ended ${premiumDate(premium!.expiresAt!)} - renew"
-                                    : "Premium member · until ${premiumDate(premium!.expiresAt!)}",
-                                style: const TextStyle(
-                                  color: Color(0xFF8A5A0B),
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
+          if (premium?.isPremium == true && premium?.expiresAt != null) ...[
+            const SizedBox(height: 14),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: InkWell(
+                onTap: _openPremium,
+                borderRadius: BorderRadius.circular(999),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 7,
+                  ),
+                  decoration: BoxDecoration(
+                    color: l.gold.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: l.gold.withValues(alpha: 0.5)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.workspace_premium, color: l.gold, size: 18),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          premium!.inGrace
+                              ? "Premium ended ${premiumDate(premium!.expiresAt!)} - renew"
+                              : "Premium member · until ${premiumDate(premium!.expiresAt!)}",
+                          style: TextStyle(
+                            color: l.isDark ? l.gold : const Color(0xFF8A5A0B),
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
                     ],
-
-                    const SizedBox(height: 16),
-
-                    // Friends search it in Connect to find each other.
-                    BatasariIdRow(id: userId),
-
-                    const SizedBox(height: 16),
-
-                    SizedBox(
-                      width: double.infinity,
-
-                      child: ElevatedButton.icon(
-                        onPressed: openEditProfile,
-
-                        icon: const Icon(Icons.edit),
-
-                        label: const Text("Edit Profile"),
-
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
             ),
+          ],
 
-            const SizedBox(height: 20),
+          const SizedBox(height: 20),
 
-            // -------------------------------------------------
-            // TRIPS & CONNECTIONS
-            // -------------------------------------------------
-            Row(
-              children: [
-                Expanded(
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
+          // Friends search it in Connect to find each other.
+          BatasariIdRow(id: userId),
 
-                      child: Column(
-                        children: [
-                          const Icon(
-                            Icons.card_travel,
-                            color: AppTheme.primary,
-                            size: 32,
-                          ),
+          const SizedBox(height: 14),
 
-                          const SizedBox(height: 10),
-
-                          Text(
-                            "$tripsCompleted",
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-
-                          const SizedBox(height: 4),
-
-                          const Text(
-                            "Trips Completed",
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-
-                Expanded(
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(18),
-
-                      child: Column(
-                        children: [
-                          const Icon(
-                            Icons.event_available,
-                            color: Colors.green,
-                            size: 32,
-                          ),
-
-                          const SizedBox(height: 10),
-
-                          Text(
-                            "$upcomingTrips",
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-
-                          const SizedBox(height: 4),
-
-                          const Text(
-                            "Upcoming Trips",
-                            textAlign: TextAlign.center,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ],
+          ElevatedButton.icon(
+            onPressed: openEditProfile,
+            style: ElevatedButton.styleFrom(
+              minimumSize: const Size.fromHeight(52),
             ),
+            icon: const Icon(Icons.edit_outlined, size: 19),
+            label: const Text("Edit Profile"),
+          ),
 
-            const SizedBox(height: 15),
+          // -------------------------------------------------
+          // TRIPS, AS FIGURES
+          // -------------------------------------------------
+          const SizedBox(height: 22),
 
-            // -------------------------------------------------
-            // PERSONAL INFORMATION
-            // -------------------------------------------------
-            Card(
-              elevation: 2,
-
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
-              ),
-
-              child: Column(
+          LookCard(
+            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+            child: IntrinsicHeight(
+              child: Row(
                 children: [
-                  buildTile(Icons.email_outlined, "Email", email),
-
-                  const Divider(height: 1),
-
-                  buildTile(Icons.phone, "Phone", phone),
-
-                  const Divider(height: 1),
-
-                  buildTile(Icons.location_city, "Home City", city),
-
-                  const Divider(height: 1),
-
-                  buildTile(
-                    Icons.favorite,
-                    "Favourite Destination",
-                    favouriteDestination,
+                  Expanded(
+                    child: LookStat(
+                      value: "$tripsCompleted",
+                      label: "Trips completed",
+                    ),
                   ),
-
-                  const Divider(height: 1),
-
-                  buildTile(Icons.language, "Languages", languages),
-
-                  const Divider(height: 1),
-
-                  buildTile(
-                    Icons.travel_explore,
-                    "Travel Interests",
-                    travelInterests,
-                  ),
-
-                  const Divider(height: 1),
-
-                  // -------------------------------------------------
-                  // HELP & SUPPORT
-                  // -------------------------------------------------
-                  buildTile(
-                    Icons.support_agent,
-                    "Help & Support",
-                    "Ask Dari, raise a ticket, safety and payments",
-
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const HelpSupportScreen(),
-                        ),
-                      );
-                    },
+                  VerticalDivider(width: 32, color: l.rule),
+                  Expanded(
+                    child: LookStat(
+                      value: "$upcomingTrips",
+                      label: "Upcoming trips",
+                    ),
                   ),
                 ],
               ),
             ),
+          ),
 
-            const SizedBox(height: 20),
-
-            // -------------------------------------------------
-            // SAFE MODE
-            // -------------------------------------------------
-            Card(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
+          // -------------------------------------------------
+          // ABOUT YOU
+          // -------------------------------------------------
+          const LookSection(
+            title: "About you",
+            padding: EdgeInsets.only(top: 30),
+          ),
+          const SizedBox(height: 14),
+          LookRowGroup(
+            children: [
+              buildTile(Icons.email_outlined, "Email", email),
+              buildTile(Icons.phone_outlined, "Phone", phone),
+              buildTile(Icons.location_city_outlined, "Home City", city),
+              buildTile(
+                Icons.favorite_border,
+                "Favourite Destination",
+                favouriteDestination,
               ),
+              buildTile(Icons.translate, "Languages", languages),
+              buildTile(
+                Icons.travel_explore,
+                "Travel Interests",
+                travelInterests,
+              ),
+            ],
+          ),
 
-              child: ListTile(
-                leading: const Icon(Icons.shield, color: Colors.green),
+          // -------------------------------------------------
+          // SAFETY AND TRIPS
+          // -------------------------------------------------
+          const LookSection(
+            title: "Safety & trips",
+            padding: EdgeInsets.only(top: 30),
+          ),
+          const SizedBox(height: 14),
+          LookRowGroup(
+            children: [
+              menuTile(
+                Icons.shield_outlined,
+                "Safe Mode",
+                subtitle: "Travel Safety Settings",
+                color: l.success,
+              ),
+              menuTile(Icons.people_outline, "Emergency Contacts"),
+              menuTile(Icons.card_travel, "My Trips"),
+            ],
+          ),
 
-                title: const Text("Safe Mode"),
+          // -------------------------------------------------
+          // ACCOUNT
+          // -------------------------------------------------
+          const LookSection(
+            title: "Account",
+            padding: EdgeInsets.only(top: 30),
+          ),
+          const SizedBox(height: 14),
+          LookRowGroup(
+            children: [
+              menuTile(
+                Icons.workspace_premium_outlined,
+                "Batasari Premium",
+                color: l.gold,
+                subtitle:
+                    premium?.isPremium == true && premium?.expiresAt != null
+                    ? "Active until ${premiumDate(premium!.expiresAt!)}"
+                    : "Unlimited requests, bigger squads and more",
+              ),
+              // "Saved Travellers" is hidden (Lokesh's list, item 7):
+              // it's for booking transport, which the app doesn't do
+              // yet. Its screen and the "Saved Travellers" case below
+              // stay, ready for when it does.
+              menuTile(Icons.lock_outline, "Privacy & Security"),
+              menuTile(Icons.settings_outlined, "Settings"),
+            ],
+          ),
 
-                subtitle: const Text("Travel Safety Settings"),
+          // -------------------------------------------------
+          // HELP
+          // -------------------------------------------------
+          const LookSection(title: "Help", padding: EdgeInsets.only(top: 30)),
+          const SizedBox(height: 14),
+          LookRowGroup(
+            children: [
+              menuTile(
+                Icons.support_agent,
+                "Help & Support",
+                subtitle: "Ask Dari, raise a ticket, safety and payments",
+              ),
+              menuTile(
+                Icons.rate_review_outlined,
+                "Send feedback",
+                subtitle: "Tell us what to improve or add",
+              ),
+              menuTile(Icons.person_add_alt_1_outlined, "Invite friends"),
+            ],
+          ),
 
-                trailing: const Icon(Icons.arrow_forward_ios, size: 18),
+          const SizedBox(height: 22),
 
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(builder: (_) => const SafeModeScreen()),
-                  );
-                },
+          LookRowGroup(
+            children: [menuTile(Icons.logout, "Logout", danger: true)],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Verified: the green tick and what it means. Not yet: an invitation
+  /// to get it, in gold.
+  Widget _verificationBadge() {
+    final l = context.look;
+
+    // Green only means verified. It used to be green for "Not verified
+    // yet" too, which read as a success - now it's an invitation
+    // instead.
+    if (isVerified) {
+      return InkWell(
+        onTap: _openVerification,
+        borderRadius: BorderRadius.circular(8),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.verified, color: l.success, size: 18),
+            const SizedBox(width: 5),
+            Text(
+              "Verified traveller",
+              style: TextStyle(
+                color: l.success,
+                fontWeight: FontWeight.w600,
+                fontSize: 14,
               ),
             ),
+          ],
+        ),
+      );
+    }
 
-            const SizedBox(height: 20),
+    final ink = l.isDark ? l.gold : const Color(0xFF8A5A0B);
 
-            // -------------------------------------------------
-            // OTHER SETTINGS
-            // -------------------------------------------------
-            Card(
-              elevation: 2,
-
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15),
-              ),
-
-              child: Column(
-                children: [
-                  menuTile(
-                    Icons.workspace_premium,
-                    "Batasari Premium",
-                    subtitle:
-                        premium?.isPremium == true && premium?.expiresAt != null
-                        ? "Active until ${premiumDate(premium!.expiresAt!)}"
-                        : "Unlimited requests, bigger squads and more",
-                  ),
-
-                  const Divider(height: 1),
-
-                  menuTile(Icons.people, "Emergency Contacts"),
-
-                  // "Saved Travellers" is hidden (Lokesh's list, item 7):
-                  // it's for booking transport, which the app doesn't do
-                  // yet. Its screen and the "Saved Travellers" case below
-                  // stay, ready for when it does.
-                  const Divider(height: 1),
-
-                  menuTile(Icons.lock, "Privacy & Security"),
-
-                  const Divider(height: 1),
-
-                  menuTile(Icons.person_add_alt_1_outlined, "Invite friends"),
-
-                  const Divider(height: 1),
-
-                  menuTile(
-                    Icons.rate_review_outlined,
-                    "Send feedback",
-                    subtitle: "Tell us what to improve or add",
-                  ),
-
-                  const Divider(height: 1),
-
-                  menuTile(Icons.card_travel, "My Trips"),
-
-                  const Divider(height: 1),
-
-                  menuTile(Icons.settings, "Settings"),
-
-                  const Divider(height: 1),
-
-                  menuTile(Icons.logout, "Logout", color: Colors.red),
-                ],
+    return InkWell(
+      onTap: _openVerification,
+      borderRadius: BorderRadius.circular(999),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: l.gold.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: l.gold.withValues(alpha: 0.5)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.verified_outlined, color: ink, size: 18),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                "Get the Verified tick",
+                style: TextStyle(color: ink, fontWeight: FontWeight.w600),
               ),
             ),
-
-            const SizedBox(height: 30),
+            const SizedBox(width: 2),
+            Icon(Icons.chevron_right, color: ink, size: 18),
           ],
         ),
       ),
@@ -740,33 +609,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // PROFILE INFORMATION TILE
   // =========================================================
 
-  Widget buildTile(
-    IconData icon,
-    String title,
-    String subtitle, {
-    VoidCallback? onTap,
-  }) {
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: AppTheme.primaryWash,
+  Widget buildTile(IconData icon, String title, String subtitle) {
+    final empty = subtitle.trim().isEmpty;
 
-        child: Icon(icon, color: AppTheme.primary),
-      ),
-
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
-
-      subtitle: subtitle.trim().isEmpty
-          ? Text(
-              "Not added - tap to add",
-              style: TextStyle(color: Colors.grey.shade500),
-            )
-          : Text(subtitle),
-
-      trailing: onTap != null
-          ? const Icon(Icons.arrow_forward_ios, size: 16)
-          : null,
-
-      onTap: onTap ?? (subtitle.trim().isEmpty ? openEditProfile : null),
+    return LookRow(
+      icon: icon,
+      title: title,
+      subtitle: empty ? "Not added - tap to add" : subtitle,
+      onTap: empty ? openEditProfile : null,
     );
   }
 
@@ -792,143 +642,143 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget menuTile(
     IconData icon,
     String title, {
-    Color color = Colors.black,
+    Color? color,
     String? subtitle,
+    bool danger = false,
   }) {
-    return ListTile(
-      leading: CircleAvatar(
-        backgroundColor: color == Colors.red
-            ? Colors.red.shade50
-            : Colors.grey.shade100,
-
-        child: Icon(icon, color: color),
-      ),
-
-      title: Text(
-        title,
-        style: TextStyle(color: color, fontWeight: FontWeight.w500),
-      ),
-
-      subtitle: subtitle == null
-          ? null
-          : Text(subtitle, style: const TextStyle(fontSize: 12.5)),
-
-      trailing: const Icon(Icons.arrow_forward_ios, size: 18),
-
-      onTap: () {
-        switch (title) {
-          case "Batasari Premium":
-            _openPremium();
-
-            break;
-
-          case "Saved Travellers":
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const SavedTravellersScreen()),
-            );
-
-            break;
-
-          case "Emergency Contacts":
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const EmergencyContactsScreen(),
-              ),
-            );
-
-            break;
-
-          case "Privacy & Security":
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()),
-            );
-
-            break;
-
-          // Referrals live here rather than on Home: a referral code
-          // needs a real account, and accounts are Stage 2. On Home it
-          // would be a dead button.
-          case "Invite friends":
-            _inviteFriends();
-
-            break;
-
-          case "Send feedback":
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const FeedbackScreen()),
-            );
-
-            break;
-
-          case "My Trips":
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const MyTripsScreen()),
-            );
-
-            break;
-
-          case "Settings":
-            Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const SettingsScreen()),
-            );
-
-            break;
-
-          case "Logout":
-            showDialog(
-              context: context,
-
-              builder: (context) => AlertDialog(
-                title: const Text("Logout"),
-
-                content: const Text("Are you sure you want to logout?"),
-
-                actions: [
-                  TextButton(
-                    onPressed: () {
-                      Navigator.pop(context);
-                    },
-
-                    child: const Text("Cancel"),
-                  ),
-
-                  ElevatedButton(
-                    onPressed: () async {
-                      // Capture the navigator BEFORE popping and
-                      // awaiting. `context` here belongs to the
-                      // dialog, which is gone by the time signOut
-                      // resolves, so it cannot be used to navigate.
-                      final navigator = Navigator.of(
-                        context,
-                        rootNavigator: true,
-                      );
-
-                      navigator.pop();
-
-                      await Supabase.instance.client.auth.signOut();
-
-                      navigator.pushAndRemoveUntil(
-                        MaterialPageRoute(builder: (_) => const SplashScreen()),
-
-                        (route) => false,
-                      );
-                    },
-
-                    child: const Text("Logout"),
-                  ),
-                ],
-              ),
-            );
-
-            break;
-        }
-      },
+    return LookRow(
+      icon: icon,
+      iconColor: color,
+      title: title,
+      subtitle: subtitle,
+      danger: danger,
+      onTap: () => _openMenu(title),
     );
+  }
+
+  void _openMenu(String title) {
+    switch (title) {
+      case "Batasari Premium":
+        _openPremium();
+
+        break;
+
+      case "Saved Travellers":
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SavedTravellersScreen()),
+        );
+
+        break;
+
+      case "Safe Mode":
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SafeModeScreen()),
+        );
+
+        break;
+
+      case "Help & Support":
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const HelpSupportScreen()),
+        );
+
+        break;
+
+      case "Emergency Contacts":
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const EmergencyContactsScreen()),
+        );
+
+        break;
+
+      case "Privacy & Security":
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const PrivacySecurityScreen()),
+        );
+
+        break;
+
+      // Referrals live here rather than on Home: a referral code
+      // needs a real account, and accounts are Stage 2. On Home it
+      // would be a dead button.
+      case "Invite friends":
+        _inviteFriends();
+
+        break;
+
+      case "Send feedback":
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const FeedbackScreen()),
+        );
+
+        break;
+
+      case "My Trips":
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const MyTripsScreen()),
+        );
+
+        break;
+
+      case "Settings":
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SettingsScreen()),
+        );
+
+        break;
+
+      case "Logout":
+        showDialog(
+          context: context,
+
+          builder: (context) => AlertDialog(
+            title: const Text("Logout"),
+
+            content: const Text("Are you sure you want to logout?"),
+
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                },
+
+                child: const Text("Cancel"),
+              ),
+
+              ElevatedButton(
+                onPressed: () async {
+                  // Capture the navigator BEFORE popping and
+                  // awaiting. `context` here belongs to the
+                  // dialog, which is gone by the time signOut
+                  // resolves, so it cannot be used to navigate.
+                  final navigator = Navigator.of(context, rootNavigator: true);
+
+                  navigator.pop();
+
+                  await Supabase.instance.client.auth.signOut();
+
+                  navigator.pushAndRemoveUntil(
+                    MaterialPageRoute(builder: (_) => const SplashScreen()),
+
+                    (route) => false,
+                  );
+                },
+
+                child: const Text("Logout"),
+              ),
+            ],
+          ),
+        );
+
+        break;
+    }
   }
 }

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../services/block_service.dart';
-import '../../theme/app_theme.dart';
+import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// The people you've blocked, with Unblock. Real rows from user_blocks -
 /// it replaced a Blocked Users screen that listed two invented people.
@@ -44,53 +46,66 @@ class _BlockedPeopleScreenState extends State<BlockedPeopleScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.look;
     final people = _people;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
-      appBar: AppBar(title: const Text("Blocked people"), centerTitle: true),
-      body: people == null
-          ? const Center(child: CircularProgressIndicator())
-          : people.isEmpty
-          ? const Center(
-              child: Padding(
-                padding: EdgeInsets.all(32),
-                child: Text(
-                  "You haven't blocked anyone.\n\nTo block someone, use the "
-                  "menu on their trip, their join request, or in a squad's "
-                  "member list.",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppTheme.muted, height: 1.5),
-                ),
-              ),
-            )
-          : ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: people.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 8),
-              itemBuilder: (context, i) {
-                final p = people[i];
+      appBar: const LookBar(),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
+        children: [
+          const LookPageTitle("Blocked people", padding: EdgeInsets.zero),
 
-                return Card(
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: AppTheme.primaryWash,
-                      backgroundImage: (p.avatarUrl?.isNotEmpty ?? false)
-                          ? NetworkImage(p.avatarUrl!)
-                          : null,
-                      child: (p.avatarUrl?.isNotEmpty ?? false)
-                          ? null
-                          : const Icon(Icons.person, color: AppTheme.primary),
-                    ),
-                    title: Text(p.name),
-                    trailing: TextButton(
-                      onPressed: () => _unblock(p),
-                      child: const Text("Unblock"),
+          const SizedBox(height: 20),
+
+          if (people == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 40),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (people.isEmpty)
+            const LookEmpty(
+              icon: Icons.block,
+              title: "You haven't blocked anyone.",
+              hint:
+                  "To block someone, use the menu on their trip, their join "
+                  "request, or in a squad's member list.",
+            )
+          else
+            LookRowGroup(
+              children: [
+                for (final p in people)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+                    child: Row(
+                      children: [
+                        LookAvatar(
+                          name: p.name,
+                          photo: p.avatarUrl,
+                          radius: 20,
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          child: Text(
+                            p.name,
+                            style: TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w600,
+                              color: l.ink,
+                            ),
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () => _unblock(p),
+                          child: const Text("Unblock"),
+                        ),
+                      ],
                     ),
                   ),
-                );
-              },
+              ],
             ),
+        ],
+      ),
     );
   }
 }
