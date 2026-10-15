@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import '../models/companion_trip_model.dart';
 import '../services/auth_service.dart';
 import '../services/companion_trip_service.dart';
-import 'verified_badge_chip.dart';
 import 'trending_tag.dart';
 import '../theme/look.dart';
+import '../theme/place_colours.dart';
+import 'look_page.dart';
+import 'look_widgets.dart';
+import 'place_image.dart';
 
 /// One posted trip in a "Find Companions" list.
 ///
@@ -95,120 +98,147 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
 
   String get _placeLine => widget.trip.headline;
 
+  static const _months = [
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
+  ];
+
   @override
   Widget build(BuildContext context) {
     final trip = widget.trip;
+    final l = context.look;
+    final place = trip.trendPlace;
+    final colour = placeColour(PlaceImage.guideFor(place)?.name ?? place);
+    final name = trip.creatorName?.trim().isNotEmpty == true
+        ? trip.creatorName!
+        : "A traveller";
 
-    return GestureDetector(
+    return LookCard(
       onTap: widget.onTap,
-      child: Container(
-        margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: context.look.surface,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: context.look.rule),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+      padding: EdgeInsets.zero,
+      margin: const EdgeInsets.only(bottom: 14),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // ------------------------------------------------------
-            // WHO POSTED IT
+            // WHEN: the day it leaves, on its place's colour, as on
+            // Explore's trip tiles
             // ------------------------------------------------------
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 18,
-                  backgroundColor: context.look.wash,
-                  backgroundImage: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
-                      ? NetworkImage(trip.creatorAvatarUrl!)
-                      : null,
-                  child: (trip.creatorAvatarUrl?.isNotEmpty ?? false)
-                      ? null
-                      : Icon(Icons.person, color: context.look.navy, size: 18),
-                ),
-
-                const SizedBox(width: 10),
-
-                Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          trip.creatorName?.trim().isNotEmpty == true
-                              ? trip.creatorName!
-                              : "A traveller",
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w700,
-                            fontSize: 13.5,
-                          ),
-                        ),
-                      ),
-
-                      if (trip.creatorVerified) ...[
-                        const SizedBox(width: 6),
-                        const VerifiedBadgeChip(verified: true),
-                      ],
-                    ],
+            Container(
+              width: 72,
+              color: colour,
+              padding: const EdgeInsets.symmetric(vertical: 14),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    "${trip.tripDate.day}",
+                    style: LookText.heading(28, color: Colors.white, height: 1),
                   ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 12),
-
-            // ------------------------------------------------------
-            // TRIP
-            // ------------------------------------------------------
-            Text(
-              _placeLine,
-              style: const TextStyle(
-                fontSize: 15.5,
-                fontWeight: FontWeight.w800,
+                  const SizedBox(height: 5),
+                  CapsLabel(
+                    _months[trip.tripDate.month - 1],
+                    color: Colors.white.withValues(alpha: 0.85),
+                  ),
+                ],
               ),
             ),
 
-            TrendingTag(
-              place: widget.trip.trendPlace,
-              padding: const EdgeInsets.only(top: 6),
-            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // ------------------------------------------------
+                    // TRIP
+                    // ------------------------------------------------
+                    Text(
+                      _placeLine,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: LookText.heading(18.5, color: l.ink),
+                    ),
 
-            const SizedBox(height: 4),
+                    TrendingTag(
+                      place: trip.trendPlace,
+                      padding: const EdgeInsets.only(top: 6),
+                    ),
 
-            Row(
-              children: [
-                Icon(Icons.calendar_today, size: 13, color: context.look.soft),
-                const SizedBox(width: 5),
-                Text(
-                  _dateLine,
-                  style: TextStyle(fontSize: 12.5, color: context.look.soft),
+                    const SizedBox(height: 4),
+
+                    Text(
+                      _dateLine,
+                      style: TextStyle(fontSize: 12.5, color: l.soft),
+                    ),
+
+                    const SizedBox(height: 12),
+
+                    // ------------------------------------------------
+                    // WHO POSTED IT + WHERE YOU STAND
+                    // ------------------------------------------------
+                    Row(
+                      children: [
+                        LookAvatar(
+                          name: name,
+                          photo: trip.creatorAvatarUrl,
+                          radius: 12,
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: l.ink,
+                                  ),
+                                ),
+                              ),
+                              if (trip.creatorVerified) ...[
+                                const SizedBox(width: 3),
+                                Icon(
+                                  Icons.verified,
+                                  size: 14,
+                                  color: l.success,
+                                  semanticLabel: "Verified",
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _actionChip(),
+                      ],
+                    ),
+
+                    const SizedBox(height: 6),
+
+                    Text(
+                      trip.goingLine,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12.5, color: l.soft),
+                    ),
+                  ],
                 ),
-              ],
-            ),
-
-            const SizedBox(height: 14),
-
-            // ------------------------------------------------------
-            // SPOTS + ACTION
-            // ------------------------------------------------------
-            Row(
-              children: [
-                Icon(Icons.people_outline, size: 16, color: context.look.soft),
-                const SizedBox(width: 5),
-                Expanded(
-                  child: Text(
-                    trip.goingLine,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12.5, color: context.look.soft),
-                  ),
-                ),
-
-                const SizedBox(width: 8),
-
-                _actionChip(),
-              ],
+              ),
             ),
           ],
         ),
@@ -240,11 +270,11 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
     }
 
     if (request.isPending) {
-      return _pill("Requested", Colors.orange);
+      return _pill("Requested", context.look.navy);
     }
 
     if (request.isAccepted) {
-      return _pill("Joined ✓", Colors.green);
+      return _pill("Joined ✓", context.look.success);
     }
 
     return _pill("Not accepted", context.look.soft);
@@ -259,18 +289,20 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
   /// instead, which is also why the unfilled pill now keeps the colour
   /// itself for its label rather than a darker step of it.
   Widget _pill(String label, Color color, {bool filled = false}) {
+    final l = context.look;
+
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: filled ? color : color.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(20),
+        color: filled ? color : color.withValues(alpha: l.isDark ? 0.18 : 0.1),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         label,
         style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          color: filled ? Colors.white : color,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: filled ? (color == l.navy ? l.onNavy : Colors.white) : color,
         ),
       ),
     );

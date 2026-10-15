@@ -22,6 +22,10 @@ import '../../widgets/upi_pay_warning.dart';
 import '../../services/premium_link.dart';
 import '../../widgets/trip_safety.dart';
 import '../../theme/look.dart';
+import '../../theme/place_colours.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
+import '../../widgets/place_image.dart';
 
 /// Full view of one posted trip: request-to-join for anyone else,
 /// a pending-requests inbox for the creator, and the accepted view -
@@ -163,49 +167,41 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   /// "How was the trip?" - would you travel with each of them again?
   /// Only the yeses are shown to anyone, as a count on About me.
   Widget _feedbackCard() {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.look.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.look.rule),
-      ),
+    final l = context.look;
+
+    return LookCard(
+      padding: const EdgeInsets.fromLTRB(18, 4, 14, 4),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text(
-            "How was the trip?",
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            "Would you travel with them again? Only the yeses are shown - "
-            "as a count on their profile.",
-            style: TextStyle(fontSize: 12.5, color: context.look.soft),
-          ),
-          for (final m in _coTravellers) ...[
-            const Divider(height: 22),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    m.displayName,
-                    style: const TextStyle(fontWeight: FontWeight.w600),
+          for (var i = 0; i < _coTravellers.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: l.rule),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _coTravellers[i].displayName,
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                        color: l.ink,
+                      ),
+                    ),
                   ),
-                ),
-                ChoiceChip(
-                  label: const Text("👍 Yes"),
-                  selected: _feedback[m.userId] == true,
-                  onSelected: (_) => _give(m, true),
-                ),
-                const SizedBox(width: 6),
-                ChoiceChip(
-                  label: const Text("Rather not"),
-                  selected: _feedback[m.userId] == false,
-                  onSelected: (_) => _give(m, false),
-                ),
-              ],
+                  ChoiceChip(
+                    label: const Text("👍 Yes"),
+                    selected: _feedback[_coTravellers[i].userId] == true,
+                    onSelected: (_) => _give(_coTravellers[i], true),
+                  ),
+                  const SizedBox(width: 6),
+                  ChoiceChip(
+                    label: const Text("Rather not"),
+                    selected: _feedback[_coTravellers[i].userId] == false,
+                    onSelected: (_) => _give(_coTravellers[i], false),
+                  ),
+                ],
+              ),
             ),
           ],
         ],
@@ -332,40 +328,44 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       );
     }
 
-    return Scaffold(
-      backgroundColor: context.look.canvas,
+    final l = context.look;
+    final t = trip;
+    final shown = !loading && t != null;
+    final join = shown && !isMine ? _joinState(t) : null;
 
-      appBar: AppBar(
-        backgroundColor: context.look.surface,
-        surfaceTintColor: context.look.surface,
-        elevation: 0,
-        title: const Text(
-          "Trip details",
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
+    return Scaffold(
+      backgroundColor: l.canvas,
+
+      // The place's photo runs up under the round buttons.
+      extendBodyBehindAppBar: shown,
+
+      appBar: LookBar(
+        transparent: shown,
         actions: [
-          if (trip != null)
-            IconButton(
+          if (t != null)
+            LookRoundButton(
+              icon: Icons.ios_share,
               tooltip: "Invite others",
-              icon: const Icon(Icons.ios_share),
-              onPressed: () => _invite(trip!),
+              onPressed: () => _invite(t),
             ),
 
           // Only the person who posted it can change or remove it -
           // matching the row policies, which enforce the same thing
           // server-side regardless of what this menu shows.
-          if (trip != null && isMine)
+          if (t != null && isMine)
             PopupMenuButton<String>(
               tooltip: "Trip options",
+              style: lookRoundMenuStyle(l),
+              icon: const Icon(Icons.more_horiz_rounded, size: 21),
               onSelected: (value) {
                 if (value == "edit") {
-                  _edit(trip!);
+                  _edit(t);
                 } else if (value == "delete") {
-                  _confirmDelete(trip!);
+                  _confirmDelete(t);
                 }
               },
-              itemBuilder: (_) => const [
-                PopupMenuItem(
+              itemBuilder: (_) => [
+                const PopupMenuItem(
                   value: "edit",
                   child: ListTile(
                     dense: true,
@@ -382,11 +382,11 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                     leading: Icon(
                       Icons.delete_outline,
                       size: 20,
-                      color: Colors.red,
+                      color: l.danger,
                     ),
                     title: Text(
                       "Delete trip",
-                      style: TextStyle(color: Colors.red),
+                      style: TextStyle(color: l.danger),
                     ),
                   ),
                 ),
@@ -397,9 +397,14 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
 
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : trip == null
+          : t == null
           ? _notFound()
-          : _body(trip!),
+          : _body(t, join),
+
+      // Request to Join stays in reach however far the page scrolls.
+      bottomNavigationBar: t != null && join != null && join.button
+          ? _joinBar(t, join)
+          : null,
     );
   }
 
@@ -523,96 +528,131 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   }
 
   Widget _notFound() {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(Icons.search_off, size: 52, color: context.look.faint),
-            const SizedBox(height: 14),
-            const Text(
-              "This trip is no longer available",
-              style: TextStyle(fontWeight: FontWeight.w700),
-            ),
-          ],
-        ),
+    return const Center(
+      child: LookEmpty(
+        icon: Icons.search_off,
+        title: "This trip is no longer available",
       ),
     );
   }
 
-  Widget _body(CompanionTrip trip) {
+  Widget _body(CompanionTrip trip, _Join? join) {
+    final pending = incomingRequests.where((r) => r.isPending).toList();
+
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.only(bottom: 36),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _posterCard(trip),
+          _TripHero(trip: trip, dates: _shortDates(trip)),
 
-          const SizedBox(height: 16),
+          // Where they stand with it: sent, accepted, full...
+          if (join != null && !join.button) _pad(_joinLine(join), top: 20),
 
-          _tripCard(trip),
+          const LookSection(
+            title: "Organised by",
+            rule: false,
+            padding: EdgeInsets.fromLTRB(20, 28, 20, 0),
+          ),
+          _pad(_posterCard(trip)),
 
-          const SizedBox(height: 16),
+          const LookSection(title: "The plan"),
+          _pad(_tripCard(trip)),
 
-          if (isMine) _pendingRequestsCard(trip),
+          if (isMine) ...[
+            LookSection(
+              title: "Join requests",
+              hint: pending.isEmpty
+                  ? "Nobody has asked to join yet."
+                  : "${pending.length} waiting for your answer.",
+            ),
+            if (pending.isNotEmpty) _pad(_pendingRequestsCard(trip, pending)),
+          ],
 
-          if (!isMine) _joinAreaCard(trip),
+          if (myRequest?.isAccepted == true) ...[
+            const LookSection(title: "Trip confirmed"),
+            _pad(_acceptedCard(myRequest!, trip)),
+          ],
 
-          if (myRequest?.isAccepted == true) _acceptedCard(myRequest!, trip),
+          if (squad != null) _pad(_squadCard(), top: 24),
 
-          if (squad != null) _squadCard(),
-
-          if (_tripOver && _coTravellers.isNotEmpty) _feedbackCard(),
+          if (_tripOver && _coTravellers.isNotEmpty) ...[
+            const LookSection(
+              title: "How was the trip?",
+              hint:
+                  "Would you travel with them again? Only the yeses are "
+                  "shown - as a count on their profile.",
+            ),
+            _pad(_feedbackCard()),
+          ],
         ],
       ),
     );
   }
 
-  Widget _squadCard() {
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: _card(
-        child: Row(
-          children: [
-            CircleAvatar(
-              backgroundColor: context.look.wash,
-              child: Icon(Icons.groups, color: context.look.navy),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "Your squad for this trip",
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    "Chat, share locations and split the cost.",
-                    style: TextStyle(fontSize: 12.5, color: context.look.soft),
-                  ),
-                ],
-              ),
-            ),
-            ElevatedButton(onPressed: _openSquad, child: const Text("Open")),
-          ],
-        ),
-      ),
-    );
+  Widget _pad(Widget child, {double top = 14}) {
+    return Padding(padding: EdgeInsets.fromLTRB(20, top, 20, 0), child: child);
   }
 
-  Widget _card({required Widget child}) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: context.look.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.look.rule),
+  /// The squad this trip became: a deep navy card, as on Create.
+  Widget _squadCard() {
+    final l = context.look;
+
+    return Material(
+      color: l.brand,
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: _openSquad,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 18, 16, 18),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.groups_rounded, color: Colors.white),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Your squad for this trip",
+                      style: LookText.heading(19, color: Colors.white),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      "Chat, share locations and split the cost.",
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.35,
+                        color: Colors.white.withValues(alpha: 0.82),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              FilledButton(
+                onPressed: _openSquad,
+                style: FilledButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF02204D),
+                  minimumSize: const Size(0, 42),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                ),
+                child: const Text("Open"),
+              ),
+            ],
+          ),
+        ),
       ),
-      child: child,
     );
   }
 
@@ -621,7 +661,8 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
         ? trip.creatorName!.trim()
         : "this traveller";
 
-    return _card(
+    return LookCard(
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -669,76 +710,76 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
     );
   }
 
+  /// When, who for and roughly what it costs - the things people decide
+  /// on - with the organiser's own words under them.
   Widget _tripCard(CompanionTrip trip) {
-    return _card(
+    final l = context.look;
+    final total = trip.transportCost + trip.hotelCost;
+    final notes = trip.notes?.trim() ?? "";
+
+    final facts = <Widget>[
+      LookFact(
+        icon: Icons.event_outlined,
+        label: "When",
+        value: _dateLine(trip),
+      ),
+      LookFact(
+        icon: Icons.groups_outlined,
+        label: "Who's going",
+        value: trip.goingLine,
+      ),
+      LookFact(
+        icon: Icons.how_to_reg_outlined,
+        label: "Who can join",
+        value: _whoLine(trip.whoCanJoin),
+      ),
+      if (total > 0)
+        LookFact(
+          icon: Icons.payments_outlined,
+          label: "Rough cost",
+          value: "${_rupees(total)} · split between everyone who goes",
+          note: trip.transportCost > 0 && trip.hotelCost > 0
+              ? "${_rupees(trip.transportCost)} travel + "
+                    "${_rupees(trip.hotelCost)} stay"
+              : null,
+        ),
+    ];
+
+    return LookCard(
+      padding: const EdgeInsets.all(18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            trip.isCityPlan ? "Day plan in the city" : trip.category,
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              color: context.look.navy,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            trip.headline,
-            style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
-          ),
-          if (trip.isCityPlan) ...[
-            const SizedBox(height: 6),
-            Text(
-              [
-                if (trip.destination?.trim().isNotEmpty == true)
-                  "Meet at ${trip.destination!.trim()}",
-                if (trip.startTime != null) trip.startTime!,
-              ].join(" · "),
-              style: TextStyle(fontSize: 13.5, color: context.look.soft),
-            ),
+          for (var i = 0; i < facts.length; i++) ...[
+            if (i > 0) const SizedBox(height: 16),
+            facts[i],
           ],
-          const SizedBox(height: 12),
-
-          // When, who for and roughly what it costs - the things people
-          // decide on. The page used to show only the route.
-          _fact(Icons.event_outlined, _dateLine(trip)),
-          _fact(Icons.groups_outlined, trip.goingLine),
-          _fact(Icons.how_to_reg_outlined, _whoLine(trip.whoCanJoin)),
-          if (trip.transportCost + trip.hotelCost > 0)
-            _fact(
-              Icons.payments_outlined,
-              "Rough cost ${_rupees(trip.transportCost + trip.hotelCost)}"
-              "${trip.transportCost > 0 && trip.hotelCost > 0 ? " (${_rupees(trip.transportCost)} travel + ${_rupees(trip.hotelCost)} stay)" : ""}"
-              " · split between everyone who goes",
-            ),
-
-          if (trip.notes?.trim().isNotEmpty == true) ...[
-            const SizedBox(height: 10),
-            Text(trip.notes!.trim(), style: const TextStyle(height: 1.45)),
+          if (notes.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            Divider(height: 1, color: l.rule),
+            const SizedBox(height: 16),
+            const CapsLabel("In their words"),
+            const SizedBox(height: 6),
+            Text(notes, style: LookText.hint(color: l.ink, size: 16.5)),
           ],
         ],
       ),
     );
   }
 
-  Widget _fact(IconData icon, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 18, color: context.look.navy),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(fontSize: 13.5, color: context.look.ink),
-            ),
-          ),
-        ],
-      ),
-    );
+  /// "Sun 18 Oct", "18 – 19 Oct" or "30 Oct – 2 Nov": the dates on a pill.
+  String _shortDates(CompanionTrip trip) {
+    final start = trip.tripDate;
+    final end = trip.returnDate;
+
+    if (end == null || !end.isAfter(start)) return _day(start);
+
+    if (end.month == start.month && end.year == start.year) {
+      return "${start.day} – ${end.day} ${_months[start.month - 1]}";
+    }
+
+    return "${start.day} ${_months[start.month - 1]} – "
+        "${end.day} ${_months[end.month - 1]}";
   }
 
   static const List<String> _months = [
@@ -807,45 +848,102 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
     return "₹${groups.join(",")},$last3";
   }
 
-  Widget _joinAreaCard(CompanionTrip trip) {
-    final gated = _verifiedJoinArea(trip);
-    if (gated != null) return gated;
+  /// Where someone stands with a trip that isn't theirs: a button
+  /// (Request to Join, or Get verified to join) or a line saying how it
+  /// stands.
+  _Join _joinState(CompanionTrip trip) {
+    final status = VerifiedGate.status.value;
+
+    // Verified to connect: without the tick, the join area leads to it
+    // instead of failing on Request to Join; with it, a women-only or
+    // men-only trip says so when the confirmed gender doesn't match.
+    if (status != null && myRequest == null && !trip.isFull) {
+      if (!status.isVerified) {
+        return _Join.button(
+          "Get verified to join",
+          () => GetVerifiedSheet.show(context, status),
+        );
+      }
+
+      final onlyFor = VerifiedGate.onlyFor(trip.whoCanJoin, status);
+
+      if (onlyFor != null) return _Join.line(onlyFor, Icons.lock_outline);
+    }
 
     final request = myRequest;
 
-    String label;
-    Color color;
-    VoidCallback? onTap;
-
     if (trip.isFull && request == null) {
-      label = "This trip is full";
-      color = context.look.soft;
-      onTap = null;
+      return const _Join.line("This trip is full", Icons.event_busy_outlined);
     } else if (request == null) {
-      label = "Request to Join";
-      color = context.look.navy;
-      onTap = acting ? null : _requestToJoin;
+      return _Join.button("Request to Join", acting ? null : _requestToJoin);
     } else if (request.isPending) {
-      label = "Request sent - waiting for the poster";
-      color = Colors.orange;
-      onTap = null;
+      return const _Join.line(
+        "Request sent - waiting for the poster",
+        Icons.hourglass_top_rounded,
+      );
     } else if (request.isAccepted) {
-      label = "You're in! See details below.";
-      color = Colors.green;
-      onTap = null;
+      return const _Join.line(
+        "You're in! See details below.",
+        Icons.check_circle_rounded,
+        good: true,
+      );
     } else {
-      label = "Your request was not accepted";
-      color = context.look.soft;
-      onTap = null;
+      return const _Join.line(
+        "Your request was not accepted",
+        Icons.do_not_disturb_on_outlined,
+      );
     }
+  }
 
-    return _card(
-      child: SizedBox(
-        width: double.infinity,
-        child: onTap != null
-            ? ElevatedButton(
-                onPressed: onTap,
-                style: ElevatedButton.styleFrom(backgroundColor: color),
+  /// The bar under someone else's trip: what it costs each and how many
+  /// more can join, beside the screen's one main button.
+  Widget _joinBar(CompanionTrip trip, _Join join) {
+    final l = context.look;
+    final cost = trip.costPerPerson;
+    final room = trip.canJoin > 0 ? "${trip.canJoin} more can join" : "Full";
+
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: l.surface,
+        border: Border(top: BorderSide(color: l.rule)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      cost > 0 ? "About ${_rupees(cost)} each" : room,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      // Prices in the sans: the serif has no rupee sign.
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                        color: l.ink,
+                      ),
+                    ),
+                    if (cost > 0) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        room,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 12.5, color: l.soft),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              ElevatedButton(
+                onPressed: join.onTap,
                 child: acting
                     ? const SizedBox(
                         height: 18,
@@ -855,231 +953,376 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                           color: Colors.white,
                         ),
                       )
-                    : Text(label),
-              )
-            : Text(
-                label,
-                textAlign: TextAlign.center,
-                style: TextStyle(color: color, fontWeight: FontWeight.w700),
+                    : Text(join.label),
               ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
-  /// Verified to connect: without the tick, the join area leads to it
-  /// instead of failing on Request to Join; with it, a women-only or
-  /// men-only trip says so when the confirmed gender doesn't match.
-  /// Null when Request to Join applies as before.
-  Widget? _verifiedJoinArea(CompanionTrip trip) {
-    final status = VerifiedGate.status.value;
+  /// Sent, accepted, full: a line near the top, under the place.
+  Widget _joinLine(_Join join) {
+    final l = context.look;
 
-    if (status == null || myRequest != null || trip.isFull) return null;
-
-    if (!status.isVerified) {
-      return _card(
-        child: SizedBox(
-          width: double.infinity,
-          child: ElevatedButton(
-            onPressed: () => GetVerifiedSheet.show(context, status),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: context.look.brand,
+    return LookCard(
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+      child: Row(
+        children: [
+          Icon(join.icon, size: 22, color: join.good ? l.success : l.soft),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              join.label,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w600,
+                color: join.good ? l.success : l.ink,
+              ),
             ),
-            child: const Text("Get verified to join"),
           ),
-        ),
-      );
-    }
-
-    final onlyFor = VerifiedGate.onlyFor(trip.whoCanJoin, status);
-
-    if (onlyFor == null) return null;
-
-    return _card(
-      child: SizedBox(
-        width: double.infinity,
-        child: Text(
-          onlyFor,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: context.look.soft,
-            fontWeight: FontWeight.w700,
-          ),
-        ),
+        ],
       ),
     );
   }
 
-  Widget _pendingRequestsCard(CompanionTrip trip) {
-    final pending = incomingRequests.where((r) => r.isPending).toList();
+  Widget _pendingRequestsCard(
+    CompanionTrip trip,
+    List<CompanionTripRequest> pending,
+  ) {
+    final l = context.look;
 
-    return _card(
+    return LookCard(
+      padding: const EdgeInsets.fromLTRB(16, 4, 8, 4),
+      child: Column(
+        children: [
+          for (var i = 0; i < pending.length; i++) ...[
+            if (i > 0) Divider(height: 1, color: l.rule),
+            _requestRow(trip, pending[i]),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _requestRow(CompanionTrip trip, CompanionTripRequest request) {
+    final l = context.look;
+    final shown = request.requesterName?.trim().isNotEmpty == true
+        ? request.requesterName!
+        : "A traveller";
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            "Join requests (${pending.length})",
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-          ),
-
-          if (pending.isEmpty) ...[
-            const SizedBox(height: 8),
-            Text(
-              "Nobody has asked to join yet.",
-              style: TextStyle(color: context.look.soft, fontSize: 13),
-            ),
-          ],
-
-          for (final request in pending) ...[
-            const Divider(height: 24),
-            Row(
-              children: [
-                CircleAvatar(
-                  radius: 16,
-                  backgroundColor: context.look.wash,
-                  backgroundImage:
-                      (request.requesterAvatarUrl?.isNotEmpty ?? false)
-                      ? NetworkImage(request.requesterAvatarUrl!)
-                      : null,
-                  child: (request.requesterAvatarUrl?.isNotEmpty ?? false)
-                      ? null
-                      : Icon(Icons.person, size: 16, color: context.look.navy),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          request.requesterName?.trim().isNotEmpty == true
-                              ? request.requesterName!
-                              : "A traveller",
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                      if (request.requesterVerified) ...[
-                        const SizedBox(width: 6),
-                        const VerifiedBadgeChip(verified: true),
-                      ],
+          Row(
+            children: [
+              LookAvatar(
+                name: shown,
+                photo: request.requesterAvatarUrl,
+                radius: 20,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      shown,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: LookText.heading(17, color: l.ink),
+                    ),
+                    if (request.requesterVerified) ...[
+                      const SizedBox(height: 2),
+                      const VerifiedBadgeChip(verified: true),
                     ],
-                  ),
+                  ],
                 ),
-                IconButton(
-                  onPressed: acting ? null : () => _respond(request, true),
-                  icon: const Icon(Icons.check_circle, color: Colors.green),
-                  tooltip: "Accept",
+              ),
+              IconButton.filled(
+                onPressed: acting ? null : () => _respond(request, true),
+                style: IconButton.styleFrom(
+                  backgroundColor: l.success,
+                  foregroundColor: Colors.white,
                 ),
-                IconButton(
-                  onPressed: acting ? null : () => _respond(request, false),
-                  icon: const Icon(Icons.cancel, color: Colors.red),
-                  tooltip: "Decline",
+                icon: const Icon(Icons.check_rounded),
+                tooltip: "Accept",
+              ),
+              const SizedBox(width: 4),
+              IconButton.outlined(
+                onPressed: acting ? null : () => _respond(request, false),
+                style: IconButton.styleFrom(
+                  foregroundColor: l.danger,
+                  side: BorderSide(color: l.rule),
                 ),
-                PopupMenuButton<String>(
-                  tooltip: "More",
-                  onSelected: (value) async {
-                    final name =
-                        request.requesterName?.trim().isNotEmpty == true
-                        ? request.requesterName!.trim()
-                        : "this traveller";
+                icon: const Icon(Icons.close_rounded),
+                tooltip: "Decline",
+              ),
+              PopupMenuButton<String>(
+                tooltip: "More",
+                onSelected: (value) async {
+                  final name = request.requesterName?.trim().isNotEmpty == true
+                      ? request.requesterName!.trim()
+                      : "this traveller";
 
-                    if (value == "report") {
-                      await reportPerson(
-                        context,
-                        userId: request.requesterId,
-                        name: name,
-                        where:
-                            "asked to join trip ${trip.headline} (${trip.id})",
-                      );
-                      return;
-                    }
-
-                    final blocked = await confirmAndBlock(
+                  if (value == "report") {
+                    await reportPerson(
                       context,
                       userId: request.requesterId,
                       name: name,
+                      where: "asked to join trip ${trip.headline} (${trip.id})",
                     );
-                    // Blocking someone also turns their request down.
-                    if (blocked && mounted) await _respond(request, false);
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(value: "report", child: Text("Report")),
-                    PopupMenuItem(
-                      value: "block",
-                      child: Text("Decline and block"),
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                    return;
+                  }
 
-            // Who is asking - before deciding.
-            Padding(
-              padding: const EdgeInsets.only(left: 42),
-              child: TravellerAboutView(
-                userId: request.requesterId,
-                compact: true,
-                emptyNote: "Hasn't added an About me yet.",
+                  final blocked = await confirmAndBlock(
+                    context,
+                    userId: request.requesterId,
+                    name: name,
+                  );
+                  // Blocking someone also turns their request down.
+                  if (blocked && mounted) await _respond(request, false);
+                },
+                itemBuilder: (_) => const [
+                  PopupMenuItem(value: "report", child: Text("Report")),
+                  PopupMenuItem(
+                    value: "block",
+                    child: Text("Decline and block"),
+                  ),
+                ],
               ),
+            ],
+          ),
+
+          // Who is asking - before deciding.
+          Padding(
+            padding: const EdgeInsets.only(left: 52, right: 8),
+            child: TravellerAboutView(
+              userId: request.requesterId,
+              compact: true,
+              emptyNote: "Hasn't added an About me yet.",
             ),
-          ],
+          ),
         ],
       ),
     );
   }
 
   Widget _acceptedCard(CompanionTripRequest request, CompanionTrip trip) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 16),
-      child: _card(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              "Trip confirmed",
-              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
-            ),
-            const SizedBox(height: 12),
-            _costRow("Transport", trip.transportCost),
-            _costRow("Hotel", trip.hotelCost),
-            const Divider(height: 20),
-            _costRow(
-              "Estimated cost per person",
-              trip.costPerPerson,
-              bold: true,
-            ),
-            const SizedBox(height: 4),
-            Text(
-              "Each person books their own tickets - Batasari doesn't "
-              "sell them. Record what you pay in the squad's Split costs "
-              "and it works out who owes whom.",
-              style: TextStyle(fontSize: 11.5, color: context.look.soft),
-            ),
-            const SizedBox(height: 16),
-            _PayOrganiser(trip: trip),
-            _RevealContact(
-              requestId: request.id,
-              organiserName: trip.creatorName,
-            ),
-          ],
-        ),
+    final l = context.look;
+
+    return LookCard(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _costRow("Transport", trip.transportCost),
+          _costRow("Hotel", trip.hotelCost),
+          Divider(height: 24, color: l.rule),
+          _costRow("Estimated cost per person", trip.costPerPerson, bold: true),
+          const SizedBox(height: 8),
+          Text(
+            "Each person books their own tickets - Batasari doesn't "
+            "sell them. Record what you pay in the squad's Split costs "
+            "and it works out who owes whom.",
+            style: TextStyle(fontSize: 12.5, height: 1.4, color: l.soft),
+          ),
+          const SizedBox(height: 18),
+          _PayOrganiser(trip: trip),
+          _RevealContact(
+            requestId: request.id,
+            organiserName: trip.creatorName,
+          ),
+        ],
       ),
     );
   }
 
   Widget _costRow(String label, double amount, {bool bold = false}) {
-    final style = TextStyle(
-      fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
-      fontSize: bold ? 15 : 13.5,
-    );
+    final l = context.look;
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: style),
-          Text("₹${amount.round()}", style: style),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: bold ? 15 : 14,
+                fontWeight: bold ? FontWeight.w600 : FontWeight.w500,
+                color: bold ? l.ink : l.soft,
+              ),
+            ),
+          ),
+          Text(
+            "₹${amount.round()}",
+            style: bold
+                ? TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: l.ink,
+                  )
+                : TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: l.ink,
+                  ),
+          ),
         ],
+      ),
+    );
+  }
+}
+
+/// What the join area shows: the main button, or a line.
+class _Join {
+  const _Join.button(this.label, this.onTap)
+    : button = true,
+      icon = null,
+      good = false;
+
+  const _Join.line(this.label, this.icon, {this.good = false})
+    : button = false,
+      onTap = null;
+
+  final String label;
+  final bool button;
+  final VoidCallback? onTap;
+  final IconData? icon;
+
+  /// Accepted: said in green.
+  final bool good;
+}
+
+/// The top of a trip: its place's photo melting into the place's deep
+/// colour, as on Home's trip cards, and on the colour what kind of trip
+/// it is, where, and when.
+class _TripHero extends StatelessWidget {
+  const _TripHero({required this.trip, required this.dates});
+
+  final CompanionTrip trip;
+
+  /// The dates, short: "18 – 19 Oct".
+  final String dates;
+
+  @override
+  Widget build(BuildContext context) {
+    final place = trip.trendPlace;
+    final colour = placeColour(PlaceImage.guideFor(place)?.name ?? place);
+    final photo = 250 + MediaQuery.paddingOf(context).top;
+
+    final toPlace =
+        !trip.isCityPlan &&
+        !trip.isHiddenGems &&
+        (trip.destination?.trim().isNotEmpty ?? false);
+
+    final under = toPlace
+        ? "from ${trip.city}"
+        : [
+            if (trip.isCityPlan && trip.destination?.trim().isNotEmpty == true)
+              "Meet at ${trip.destination!.trim()}",
+            if (trip.isCityPlan && trip.startTime != null) trip.startTime!,
+          ].join(" · ");
+
+    final who = switch (trip.whoCanJoin) {
+      "women_only" => "Women only",
+      "men_only" => "Men only",
+      _ => null,
+    };
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
+      child: ColoredBox(
+        color: colour,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: photo,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  PlaceImage(place: place, height: photo),
+
+                  // A shade at the top for the round buttons and the
+                  // phone's clock; the photo melts into the place's
+                  // colour at the bottom.
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0, 0.32, 0.7, 1],
+                          colors: [
+                            Colors.black.withValues(alpha: 0.32),
+                            Colors.transparent,
+                            colour.withValues(alpha: 0),
+                            colour,
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CapsLabel(
+                    trip.isCityPlan ? "Day plan in the city" : trip.category,
+                    color: Colors.white.withValues(alpha: 0.78),
+                  ),
+                  const SizedBox(height: 6),
+                  Semantics(
+                    header: true,
+                    child: Text(
+                      toPlace ? trip.destination!.trim() : trip.headline,
+                      style: LookText.heading(
+                        34,
+                        color: Colors.white,
+                        height: 1.05,
+                      ),
+                    ),
+                  ),
+                  if (under.isNotEmpty) ...[
+                    const SizedBox(height: 5),
+                    Text(
+                      under,
+                      style: LookText.hint(
+                        color: Colors.white.withValues(alpha: 0.9),
+                        size: 16,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      GlassPill(dates, icon: Icons.event_outlined),
+                      GlassPill(
+                        trip.canJoin > 0
+                            ? "${trip.canJoin} more can join"
+                            : "Full",
+                        icon: Icons.groups_outlined,
+                      ),
+                      if (who != null)
+                        GlassPill(who, icon: Icons.verified_user_outlined),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1146,7 +1389,7 @@ class _RevealContactState extends State<_RevealContact> {
         width: double.infinity,
         child: OutlinedButton.icon(
           onPressed: () => LaunchService.call(phone),
-          icon: const Icon(Icons.call, color: Colors.green),
+          icon: Icon(Icons.call, color: context.look.success),
           label: Text("Call $_name · $phone"),
         ),
       );
@@ -1346,37 +1589,29 @@ class TripOrganiserHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final photo = trip.creatorAvatarUrl?.isNotEmpty == true
-        ? trip.creatorAvatarUrl
-        : null;
+    final l = context.look;
+    final name = trip.creatorName?.trim().isNotEmpty == true
+        ? trip.creatorName!
+        : "A traveller";
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            CircleAvatar(
-              radius: 22,
-              backgroundColor: context.look.wash,
-              backgroundImage: photo == null ? null : NetworkImage(photo),
-              child: photo == null
-                  ? Icon(Icons.person, color: context.look.navy)
-                  : null,
-            ),
-            const SizedBox(width: 12),
+            LookAvatar(name: name, photo: trip.creatorAvatarUrl, radius: 26),
+            const SizedBox(width: 14),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    trip.creatorName?.trim().isNotEmpty == true
-                        ? trip.creatorName!
-                        : "A traveller",
+                    name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                    style: LookText.heading(21, color: l.ink),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 3),
                   VerifiedBadgeChip(verified: trip.creatorVerified),
                 ],
               ),
@@ -1385,12 +1620,12 @@ class TripOrganiserHeader extends StatelessWidget {
           ],
         ),
         if (!isMine) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           SizedBox(
             width: double.infinity,
             child: OutlinedButton.icon(
               onPressed: onMessage,
-              icon: const Icon(Icons.chat_bubble_outline, size: 16),
+              icon: const Icon(Icons.chat_bubble_outline, size: 17),
               label: const Text("Message"),
             ),
           ),

@@ -6,7 +6,8 @@ import '../screens/explore/create_companion_trip_screen.dart';
 import '../services/companion_trip_service.dart';
 import 'companion_trip_card.dart';
 import '../services/verified_gate.dart';
-import '../theme/look.dart';
+import 'look_page.dart';
+import 'look_widgets.dart';
 
 /// "Who's going to Tirupati" - on every destination's page.
 ///
@@ -88,35 +89,17 @@ class _GoingThereSectionState extends State<GoingThereSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                "Who's going to ${widget.destination}",
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            if (trips != null && trips.isNotEmpty)
-              TextButton(onPressed: _post, child: const Text("Post yours")),
-          ],
+        LookSection(
+          title: "Who's going to ${widget.destination}",
+          hint:
+              "Ask to join someone's trip. Once they accept, you're in a "
+              "squad together - chat, share the plan, split the cost.",
+          action: trips != null && trips.isNotEmpty ? "Post yours" : null,
+          onAction: _post,
+          padding: const EdgeInsets.only(top: 28),
         ),
 
-        const SizedBox(height: 4),
-
-        Text(
-          "Ask to join someone's trip. Once they accept, you're in a squad "
-          "together - chat, share the plan, split the cost.",
-          style: TextStyle(
-            fontSize: 12.5,
-            color: context.look.soft,
-            height: 1.4,
-          ),
-        ),
-
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
 
         if (trips == null)
           const Padding(
@@ -124,52 +107,27 @@ class _GoingThereSectionState extends State<GoingThereSection> {
             child: Center(child: CircularProgressIndicator()),
           )
         else if (trips.isEmpty)
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(18),
-            decoration: BoxDecoration(
-              color: context.look.wash,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Column(
-              children: [
-                Icon(Icons.hiking, color: context.look.navy, size: 32),
-                const SizedBox(height: 8),
-                Text(
-                  "Nobody's posted a trip to ${widget.destination} yet.",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w700,
-                    color: context.look.ink,
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
+          LookCard(
+            padding: EdgeInsets.zero,
+            child: LookEmpty(
+              icon: Icons.hiking,
+              title: "Nobody's posted a trip to ${widget.destination} yet.",
+              hint:
                   "Post yours and let travellers heading the same way ask "
                   "to join.",
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 12.5, color: context.look.soft),
-                ),
-                const SizedBox(height: 12),
-                ElevatedButton.icon(
-                  onPressed: _post,
-                  icon: const Icon(Icons.add, size: 18),
-                  label: Text("Post a trip to ${widget.destination}"),
-                ),
-              ],
+              action: ElevatedButton.icon(
+                onPressed: _post,
+                icon: const Icon(Icons.add, size: 18),
+                label: Text("Post a trip to ${widget.destination}"),
+              ),
             ),
           )
         else
           ...trips
               .take(5)
               .map(
-                (trip) => Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: CompanionTripCard(
-                    trip: trip,
-                    onTap: () => _open(trip),
-                  ),
-                ),
+                (trip) =>
+                    CompanionTripCard(trip: trip, onTap: () => _open(trip)),
               ),
       ],
     );

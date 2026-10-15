@@ -124,7 +124,7 @@ class _TravellerAboutViewState extends State<TravellerAboutView> {
     ];
 
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -133,12 +133,7 @@ class _TravellerAboutViewState extends State<TravellerAboutView> {
               "“${a.bio!}”",
               maxLines: widget.compact ? 2 : 4,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13.5,
-                height: 1.4,
-                fontStyle: FontStyle.italic,
-                color: context.look.ink,
-              ),
+              style: LookText.hint(color: context.look.ink, size: 15),
             ),
             const SizedBox(height: 8),
           ],

@@ -138,11 +138,22 @@ class PhotoGallery extends StatefulWidget {
   final double height;
   final IconData fallbackIcon;
 
+  /// A place's own colour: the photos melt into it at the bottom, under
+  /// a soft shade at the top for buttons over them. The dots stay on
+  /// top of both.
+  final Color? fadeTo;
+
+  /// Room for the phone's status bar above the photo counter, when the
+  /// gallery runs up under it.
+  final double topInset;
+
   const PhotoGallery({
     super.key,
     required this.photos,
     this.height = 240,
     this.fallbackIcon = Icons.image_outlined,
+    this.fadeTo,
+    this.topInset = 0,
   });
 
   @override
@@ -162,13 +173,42 @@ class _PhotoGalleryState extends State<PhotoGallery> {
 
   @override
   Widget build(BuildContext context) {
+    final fade = widget.fadeTo;
+
+    final shade = fade == null
+        ? null
+        : Positioned.fill(
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0, 0.3, 0.68, 1],
+                    colors: [
+                      Colors.black.withValues(alpha: 0.32),
+                      Colors.transparent,
+                      fade.withValues(alpha: 0),
+                      fade,
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          );
+
     if (widget.photos.isEmpty) {
-      return NetworkPhoto(
-        url: null,
-        height: widget.height,
-        width: double.infinity,
-        radius: 0,
-        fallbackIcon: widget.fallbackIcon,
+      return Stack(
+        children: [
+          NetworkPhoto(
+            url: null,
+            height: widget.height,
+            width: double.infinity,
+            radius: 0,
+            fallbackIcon: widget.fallbackIcon,
+          ),
+          ?shade,
+        ],
       );
     }
 
@@ -197,10 +237,12 @@ class _PhotoGalleryState extends State<PhotoGallery> {
           ),
         ),
 
+        ?shade,
+
         // Only worth showing the dots when there is more than one.
         if (widget.photos.length > 1)
           Positioned(
-            bottom: 12,
+            bottom: fade == null ? 12 : 18,
             left: 0,
             right: 0,
             child: Row(
@@ -224,7 +266,7 @@ class _PhotoGalleryState extends State<PhotoGallery> {
 
         if (widget.photos.length > 1)
           Positioned(
-            top: 12,
+            top: 12 + widget.topInset,
             right: 12,
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),

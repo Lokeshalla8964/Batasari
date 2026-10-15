@@ -6,7 +6,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/squad_service.dart';
 import '../../services/update_notifier.dart';
+import '../../services/appearance.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Settings that actually do something.
 ///
@@ -17,7 +20,8 @@ import '../../theme/look.dart';
 /// "Rate Batasari", for an app not yet on the Play Store. Each looked
 /// like a setting and was a promise. They are gone rather than faked.
 /// What is left all works - including Fun reminders (1.0.7), which
-/// UpdateNotifier reads before asking for the weekly fun note.
+/// UpdateNotifier reads before asking for the weekly fun note, and
+/// Appearance: light, dark, or as the phone is set.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -166,71 +170,97 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.look;
+
     return Scaffold(
-      backgroundColor: context.look.canvas,
-      appBar: AppBar(title: const Text("Settings"), centerTitle: true),
+      backgroundColor: l.canvas,
+      appBar: const LookBar(),
       body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
         children: [
+          const LookPageTitle("Settings", padding: EdgeInsets.zero),
+
+          // ---------------------------------------------------
+          // APPEARANCE - light, dark, or as the phone is set
+          // ---------------------------------------------------
+          const LookSection(
+            title: "Appearance",
+            rule: false,
+            padding: EdgeInsets.only(top: 26),
+          ),
+          const SizedBox(height: 14),
+          const _AppearancePicker(),
+
           _section("Payments"),
-          ListTile(
-            leading: const Icon(Icons.account_balance_wallet_outlined),
-            title: const Text("UPI ID for settle-ups"),
-            subtitle: Text(
-              loadingUpi
-                  ? "Loading…"
-                  : (upiId == null || upiId!.isEmpty)
-                  ? "Not set - squads can't pay you back in one tap"
-                  : upiId!,
-            ),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: loadingUpi ? null : _editUpi,
+          LookRowGroup(
+            children: [
+              LookRow(
+                icon: Icons.account_balance_wallet_outlined,
+                title: "UPI ID for settle-ups",
+                subtitle: loadingUpi
+                    ? "Loading…"
+                    : (upiId == null || upiId!.isEmpty)
+                    ? "Not set - squads can't pay you back in one tap"
+                    : upiId!,
+                onTap: loadingUpi ? null : _editUpi,
+              ),
+            ],
           ),
 
           if (_hasNotifications) ...[
             _section("Notifications"),
-            SwitchListTile(
-              secondary: const Icon(Icons.celebration_outlined),
-              title: const Text("Fun reminders"),
-              subtitle: const Text(
-                "A light note, at most once a week, about trips leaving "
-                "near you. Never at night.",
-              ),
-              value: funReminders,
-              onChanged: _setFun,
+            LookRowGroup(
+              children: [
+                LookRow(
+                  icon: Icons.celebration_outlined,
+                  title: "Fun reminders",
+                  subtitle:
+                      "A light note, at most once a week, about trips "
+                      "leaving near you. Never at night.",
+                  trailing: Switch(value: funReminders, onChanged: _setFun),
+                  onTap: () => _setFun(!funReminders),
+                ),
+              ],
             ),
           ],
 
           _section("Privacy"),
-          ListTile(
-            leading: const Icon(Icons.location_on_outlined),
-            title: const Text("Location permission"),
-            subtitle: const Text(
-              "Used only when you share your location with a squad",
-            ),
-            trailing: const Icon(Icons.open_in_new, size: 18),
-            onTap: _openPermissions,
+          LookRowGroup(
+            children: [
+              LookRow(
+                icon: Icons.location_on_outlined,
+                title: "Location permission",
+                subtitle: "Used only when you share your location with a squad",
+                trailing: Icon(Icons.open_in_new, size: 18, color: l.faint),
+                onTap: _openPermissions,
+              ),
+            ],
           ),
 
           _section("Batasari"),
-          ListTile(
-            leading: const Icon(Icons.share_outlined),
-            title: const Text("Share Batasari"),
-            subtitle: const Text("Bring your travel friends along"),
-            onTap: _share,
-          ),
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: const Text("About Batasari"),
-            subtitle: const Text("Version 1.0.0"),
-            onTap: () {
-              showAboutDialog(
-                context: context,
-                applicationName: "Batasari",
-                applicationVersion: "1.0.0",
-                applicationLegalese: "© 2026 Batasari. All rights reserved.",
-              );
-            },
+          LookRowGroup(
+            children: [
+              LookRow(
+                icon: Icons.share_outlined,
+                title: "Share Batasari",
+                subtitle: "Bring your travel friends along",
+                onTap: _share,
+              ),
+              LookRow(
+                icon: Icons.info_outline,
+                title: "About Batasari",
+                subtitle: "Version 1.0.0",
+                onTap: () {
+                  showAboutDialog(
+                    context: context,
+                    applicationName: "Batasari",
+                    applicationVersion: "1.0.0",
+                    applicationLegalese:
+                        "© 2026 Batasari. All rights reserved.",
+                  );
+                },
+              ),
+            ],
           ),
         ],
       ),
@@ -239,14 +269,180 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _section(String title) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-      child: Text(
-        title.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11.5,
-          letterSpacing: 1.2,
-          fontWeight: FontWeight.w700,
-          color: context.look.soft,
+      padding: const EdgeInsets.only(bottom: 14),
+      child: LookSection(title: title, padding: const EdgeInsets.only(top: 30)),
+    );
+  }
+}
+
+/// Light, dark, or as the phone is set: three small pictures of the app,
+/// the chosen one outlined. Remembered on the phone (Appearance).
+class _AppearancePicker extends StatelessWidget {
+  const _AppearancePicker();
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: Appearance.mode,
+      builder: (context, mode, _) => LookCard(
+        padding: const EdgeInsets.fromLTRB(14, 16, 14, 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                for (final option in ThemeMode.values) ...[
+                  if (option != ThemeMode.values.first)
+                    const SizedBox(width: 10),
+                  Expanded(
+                    child: _ModeTile(
+                      mode: option,
+                      selected: option == mode,
+                      onTap: () => Appearance.set(option),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(switch (mode) {
+              ThemeMode.system =>
+                "Light by day and dark at night, as your phone is set.",
+              ThemeMode.light => "Always light.",
+              ThemeMode.dark => "Always dark - easier on the eyes at night.",
+            }, style: TextStyle(fontSize: 13, color: context.look.soft)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeTile extends StatelessWidget {
+  const _ModeTile({
+    required this.mode,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ThemeMode mode;
+  final bool selected;
+  final VoidCallback onTap;
+
+  String get _label => switch (mode) {
+    ThemeMode.system => "Auto",
+    ThemeMode.light => "Light",
+    ThemeMode.dark => "Dark",
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.look;
+
+    Widget page(Look look) => ColoredBox(
+      color: look.canvas,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(8, 10, 8, 0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 22,
+              height: 5,
+              decoration: BoxDecoration(
+                color: look.ink,
+                borderRadius: BorderRadius.circular(3),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  color: look.surface,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(7),
+                  ),
+                  border: look.isDark ? Border.all(color: look.rule) : null,
+                ),
+                padding: const EdgeInsets.all(6),
+                alignment: Alignment.topLeft,
+                child: Container(
+                  width: 18,
+                  height: 6,
+                  decoration: BoxDecoration(
+                    color: look.accent,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    final preview = switch (mode) {
+      ThemeMode.light => page(Look.light),
+      ThemeMode.dark => page(Look.dark),
+      ThemeMode.system => Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: page(Look.light)),
+          Expanded(child: page(Look.dark)),
+        ],
+      ),
+    };
+
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: _label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(16),
+        child: Column(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              height: 70,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: selected ? l.navy : l.rule,
+                  width: selected ? 2 : 1,
+                ),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: preview,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (selected) ...[
+                  Icon(Icons.check_circle, size: 15, color: l.navy),
+                  const SizedBox(width: 4),
+                ],
+                Flexible(
+                  child: Text(
+                    _label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w600,
+                      color: selected ? l.ink : l.soft,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
