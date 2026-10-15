@@ -94,15 +94,12 @@ class _CountPickerState extends State<CountPicker> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Small capitals, like the form's other labels.
         Text(
-          widget.label,
-          style: TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: context.look.soft,
-          ),
+          widget.label.toUpperCase(),
+          style: LookText.caps(color: context.look.soft),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Row(
           children: [
             _button(

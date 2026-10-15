@@ -9,6 +9,10 @@ import 'squad_expenses_screen.dart';
 import 'trip_recap_screen.dart';
 import '../../widgets/block_person.dart';
 import '../../theme/look.dart';
+import '../../theme/place_colours.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
+import '../../widgets/place_image.dart';
 
 /// Everything about one squad: who is in it, how to get people in,
 /// and how to get out.
@@ -271,6 +275,8 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.look;
+
     final details = <(IconData, String, String)>[
       if (_squad.fromCity != null || _squad.destination != null)
         (
@@ -286,352 +292,189 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
     ];
 
     return Scaffold(
-      backgroundColor: context.look.canvas,
-      appBar: AppBar(
-        title: Text(_squad.isDirect ? "Conversation" : "Squad info"),
-      ),
+      backgroundColor: l.canvas,
+      appBar: const LookBar(),
       body: AbsorbPointer(
         absorbing: _busy,
         child: RefreshIndicator(
           onRefresh: _refresh,
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
             children: [
-              Center(
-                child: CircleAvatar(
-                  radius: 40,
-                  backgroundColor: context.look.wash,
-                  child: Icon(
-                    _squad.isDirect ? Icons.person : Icons.groups,
-                    size: 40,
-                    color: context.look.navy,
-                  ),
-                ),
-              ),
+              if (_squad.isDirect)
+                const LookPageTitle("Conversation", padding: EdgeInsets.zero)
+              else
+                _hero(),
 
-              const SizedBox(height: 12),
-
-              if (!_squad.isDirect)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        _squad.name,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                          color: context.look.ink,
-                        ),
-                      ),
-                    ),
-                    if (_isOwner)
-                      IconButton(
-                        tooltip: "Rename",
-                        onPressed: _rename,
-                        icon: Icon(
-                          Icons.edit,
-                          size: 18,
-                          color: context.look.navy,
-                        ),
-                      ),
-                  ],
-                ),
-
-              if (!_squad.isDirect)
-                Center(
-                  child: Container(
-                    margin: const EdgeInsets.only(top: 6),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: context.look.wash,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      _squad.isPublic
-                          ? (_squad.isOpenToJoin
-                                ? "Public · anyone can join"
-                                : "Public · invite only")
-                          : "Private · invite only",
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: context.look.navy,
-                      ),
-                    ),
-                  ),
-                ),
-
-              const SizedBox(height: 18),
-
-              if (details.isNotEmpty)
-                _card(
-                  Column(
+              if (details.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                LookCard(
+                  padding: const EdgeInsets.all(18),
+                  child: Column(
                     children: [
-                      for (final d in details)
-                        ListTile(
-                          dense: true,
-                          leading: Icon(d.$1, color: context.look.navy),
-                          title: Text(
-                            d.$2,
-                            style: TextStyle(
-                              fontSize: 12,
-                              color: context.look.soft,
-                            ),
-                          ),
-                          subtitle: Text(
-                            d.$3,
-                            style: TextStyle(
-                              fontSize: 14.5,
-                              color: context.look.ink,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-
-              if (!_squad.isDirect) ...[
-                const SizedBox(height: 14),
-                _card(
-                  Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "Invite code",
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: context.look.soft,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: SelectableText(
-                                _squad.inviteCode,
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 4,
-                                  color: context.look.ink,
-                                ),
-                              ),
-                            ),
-                            IconButton(
-                              tooltip: "Copy",
-                              onPressed: _copyCode,
-                              icon: const Icon(Icons.copy),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton.icon(
-                            onPressed: _shareInvite,
-                            icon: const Icon(Icons.share, size: 18),
-                            label: const Text("Share invite"),
-                          ),
+                      for (var i = 0; i < details.length; i++) ...[
+                        if (i > 0) const SizedBox(height: 16),
+                        LookFact(
+                          icon: details[i].$1,
+                          label: details[i].$2,
+                          value: details[i].$3,
                         ),
                       ],
-                    ),
-                  ),
-                ),
-
-                const SizedBox(height: 14),
-
-                _card(
-                  Column(
-                    children: [
-                      ListTile(
-                        leading: Icon(
-                          Icons.currency_rupee,
-                          color: context.look.navy,
-                        ),
-                        title: const Text("Split costs"),
-                        subtitle: const Text("Who paid, who owes whom"),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => SquadExpensesScreen(squad: _squad),
-                          ),
-                        ),
-                      ),
-                      const Divider(height: 1),
-                      ListTile(
-                        leading: Icon(
-                          Icons.auto_awesome,
-                          color: context.look.navy,
-                        ),
-                        title: const Text("Trip recap"),
-                        subtitle: const Text("A card to share after the trip"),
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => TripRecapScreen(squad: _squad),
-                          ),
-                        ),
-                      ),
                     ],
                   ),
                 ),
               ],
 
-              const SizedBox(height: 18),
-
-              Padding(
-                padding: const EdgeInsets.only(left: 4, bottom: 8),
-                child: Text(
-                  _squad.isDirect ? "People" : "Members (${_members.length})",
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: context.look.ink,
-                  ),
+              if (!_squad.isDirect) ...[
+                // -------------------------------------------------
+                // INVITE
+                // -------------------------------------------------
+                const LookSection(
+                  title: "Invite friends",
+                  padding: EdgeInsets.only(top: 30),
                 ),
-              ),
-
-              _card(
-                Column(
-                  children: [
-                    if (_members.isEmpty)
-                      Padding(
-                        padding: EdgeInsets.all(16),
-                        child: Text(
-                          "Loading members…",
-                          style: TextStyle(color: context.look.soft),
-                        ),
-                      ),
-                    for (final m in _members)
-                      ListTile(
-                        leading: CircleAvatar(
-                          backgroundColor: context.look.wash,
-                          backgroundImage:
-                              (m.imageUrl != null && m.imageUrl!.isNotEmpty)
-                              ? NetworkImage(m.imageUrl!)
-                              : null,
-                          child: (m.imageUrl == null || m.imageUrl!.isEmpty)
-                              ? Text(
-                                  m.initials,
-                                  style: TextStyle(
-                                    color: context.look.navy,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                )
-                              : null,
-                        ),
-                        title: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                m.userId == SquadService.myUserId
-                                    ? "${m.displayName} (you)"
-                                    : m.displayName,
-                                overflow: TextOverflow.ellipsis,
+                const SizedBox(height: 14),
+                LookCard(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 12, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const CapsLabel("Invite code"),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: SelectableText(
+                              _squad.inviteCode,
+                              style: TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w700,
+                                letterSpacing: 5,
+                                color: l.ink,
                               ),
                             ),
-                            if (m.isPremium) ...[
-                              const SizedBox(width: 6),
-                              const _PremiumBadge(),
-                            ],
-                          ],
-                        ),
-                        subtitle: m.isOwner && !_squad.isDirect
-                            ? const Text("Organiser")
-                            : null,
-                        trailing: m.userId == SquadService.myUserId
-                            ? (m.isOwner && !_squad.isDirect
-                                  ? Icon(Icons.star, color: context.look.gold)
-                                  : null)
-                            : PopupMenuButton<String>(
-                                tooltip: "More",
-                                icon: m.isOwner && !_squad.isDirect
-                                    ? Icon(Icons.star, color: context.look.gold)
-                                    : const Icon(Icons.more_vert),
-                                onSelected: (value) => value == "report"
-                                    ? reportPerson(
-                                        context,
-                                        userId: m.userId,
-                                        name: m.displayName,
-                                        where:
-                                            "${_squad.isDirect ? "conversation" : "squad ${_squad.name}"} (${_squad.id})",
-                                      )
-                                    : confirmAndBlock(
-                                        context,
-                                        userId: m.userId,
-                                        name: m.displayName,
-                                      ),
-                                itemBuilder: (_) => const [
-                                  PopupMenuItem(
-                                    value: "report",
-                                    child: Text("Report"),
-                                  ),
-                                  PopupMenuItem(
-                                    value: "block",
-                                    child: Text("Block"),
-                                  ),
-                                ],
-                              ),
+                          ),
+                          LookRoundButton(
+                            icon: Icons.copy_rounded,
+                            tooltip: "Copy",
+                            onPressed: _copyCode,
+                          ),
+                          const SizedBox(width: 6),
+                        ],
                       ),
-                  ],
+                      const SizedBox(height: 14),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ElevatedButton.icon(
+                          onPressed: _shareInvite,
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(50),
+                          ),
+                          icon: const Icon(Icons.share, size: 18),
+                          label: const Text("Share invite"),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
 
-              const SizedBox(height: 18),
+                const SizedBox(height: 14),
 
-              _card(
-                Column(
+                LookRowGroup(
                   children: [
-                    if (!_isOwner || _squad.isDirect)
-                      ListTile(
-                        leading: Icon(
-                          Icons.exit_to_app,
-                          color: context.look.danger,
+                    LookRow(
+                      icon: Icons.currency_rupee,
+                      title: "Split costs",
+                      subtitle: "Who paid, who owes whom",
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => SquadExpensesScreen(squad: _squad),
                         ),
-                        title: Text(
-                          _squad.isDirect
-                              ? "Leave conversation"
-                              : "Leave squad",
-                          style: TextStyle(color: context.look.danger),
+                      ),
+                    ),
+                    LookRow(
+                      icon: Icons.auto_awesome,
+                      title: "Trip recap",
+                      subtitle: "A card to share after the trip",
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => TripRecapScreen(squad: _squad),
                         ),
-                        onTap: _leave,
                       ),
-                    if (_isOwner && !_squad.isDirect)
-                      ListTile(
-                        leading: Icon(
-                          Icons.delete_outline,
-                          color: context.look.danger,
-                        ),
-                        title: Text(
-                          "Delete squad",
-                          style: TextStyle(color: context.look.danger),
-                        ),
-                        onTap: _delete,
-                      ),
-                    const Divider(height: 1),
-                    ListTile(
-                      leading: Icon(
-                        Icons.flag_outlined,
-                        color: context.look.soft,
-                      ),
-                      title: Text(
-                        _squad.isDirect
-                            ? "Report conversation"
-                            : "Report squad",
-                      ),
-                      onTap: _report,
                     ),
                   ],
                 ),
+              ],
+
+              // -------------------------------------------------
+              // MEMBERS
+              // -------------------------------------------------
+              LookSection(
+                title: _squad.isDirect ? "People" : "Members",
+                hint: _squad.isDirect
+                    ? null
+                    : "${_members.length} of ${_squad.maxMembers}",
+                padding: const EdgeInsets.only(top: 30),
+              ),
+              const SizedBox(height: 14),
+
+              LookCard(
+                padding: const EdgeInsets.symmetric(vertical: 4),
+                child: Column(
+                  children: [
+                    if (_members.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Text(
+                          "Loading members…",
+                          style: TextStyle(color: l.soft),
+                        ),
+                      ),
+                    for (var i = 0; i < _members.length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 1,
+                          indent: 70,
+                          endIndent: 16,
+                          color: l.rule,
+                        ),
+                      _memberRow(_members[i]),
+                    ],
+                  ],
+                ),
+              ),
+
+              const SizedBox(height: 22),
+
+              LookRowGroup(
+                children: [
+                  if (!_isOwner || _squad.isDirect)
+                    LookRow(
+                      icon: Icons.exit_to_app,
+                      title: _squad.isDirect
+                          ? "Leave conversation"
+                          : "Leave squad",
+                      danger: true,
+                      onTap: _leave,
+                    ),
+                  if (_isOwner && !_squad.isDirect)
+                    LookRow(
+                      icon: Icons.delete_outline,
+                      title: "Delete squad",
+                      danger: true,
+                      onTap: _delete,
+                    ),
+                  LookRow(
+                    icon: Icons.flag_outlined,
+                    iconColor: l.soft,
+                    title: _squad.isDirect
+                        ? "Report conversation"
+                        : "Report squad",
+                    onTap: _report,
+                  ),
+                ],
               ),
             ],
           ),
@@ -640,15 +483,166 @@ class _SquadInfoScreenState extends State<SquadInfoScreen> {
     );
   }
 
-  Widget _card(Widget child) {
-    return Container(
-      decoration: BoxDecoration(
-        color: context.look.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: context.look.rule),
+  /// The squad's place photo melting into the place's colour, with its
+  /// name, who can join, and Rename for the organiser.
+  Widget _hero() {
+    final place = _squad.destination ?? _squad.name;
+    final colour = placeColour(PlaceImage.guideFor(place)?.name ?? place);
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(28),
+      child: ColoredBox(
+        color: colour,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 150,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  PlaceImage(place: place, height: 150),
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: const [0.45, 1],
+                          colors: [colour.withValues(alpha: 0), colour],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 12, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  CapsLabel(
+                    _squad.isPublic
+                        ? (_squad.isOpenToJoin
+                              ? "Public · anyone can join"
+                              : "Public · invite only")
+                        : "Private · invite only",
+                    color: Colors.white.withValues(alpha: 0.8),
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Semantics(
+                          header: true,
+                          child: Text(
+                            _squad.name,
+                            style: LookText.heading(
+                              30,
+                              color: Colors.white,
+                              height: 1.05,
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (_isOwner)
+                        IconButton(
+                          tooltip: "Rename",
+                          onPressed: _rename,
+                          icon: const Icon(
+                            Icons.edit,
+                            size: 19,
+                            color: Colors.white,
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
-      clipBehavior: Clip.antiAlias,
-      child: child,
+    );
+  }
+
+  Widget _memberRow(SquadMember m) {
+    final l = context.look;
+    final you = m.userId == SquadService.myUserId;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 6, 10),
+      child: Row(
+        children: [
+          LookAvatar(name: m.displayName, photo: m.imageUrl, radius: 20),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        you ? "${m.displayName} (you)" : m.displayName,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w600,
+                          color: l.ink,
+                        ),
+                      ),
+                    ),
+                    if (m.isPremium) ...[
+                      const SizedBox(width: 6),
+                      const _PremiumBadge(),
+                    ],
+                  ],
+                ),
+                if (m.isOwner && !_squad.isDirect) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    "Organiser",
+                    style: TextStyle(fontSize: 13, color: l.soft),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (you)
+            (m.isOwner && !_squad.isDirect
+                ? Padding(
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Icon(Icons.star, color: l.gold),
+                  )
+                : const SizedBox.shrink())
+          else
+            PopupMenuButton<String>(
+              tooltip: "More",
+              icon: m.isOwner && !_squad.isDirect
+                  ? Icon(Icons.star, color: l.gold)
+                  : const Icon(Icons.more_vert),
+              onSelected: (value) => value == "report"
+                  ? reportPerson(
+                      context,
+                      userId: m.userId,
+                      name: m.displayName,
+                      where:
+                          "${_squad.isDirect ? "conversation" : "squad ${_squad.name}"} (${_squad.id})",
+                    )
+                  : confirmAndBlock(
+                      context,
+                      userId: m.userId,
+                      name: m.displayName,
+                    ),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: "report", child: Text("Report")),
+                PopupMenuItem(value: "block", child: Text("Block")),
+              ],
+            ),
+        ],
+      ),
     );
   }
 }

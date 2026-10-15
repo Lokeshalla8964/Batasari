@@ -452,3 +452,47 @@ class LookAvatar extends StatelessWidget {
     );
   }
 }
+
+/// Tabs as a row of pills, the open one navy - as on Chats. Uses
+/// [controller], or the DefaultTabController above it.
+class LookPillTabs extends StatelessWidget {
+  const LookPillTabs({super.key, required this.tabs, this.controller});
+
+  final List<String> tabs;
+  final TabController? controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.look;
+    const text = TextStyle(
+      fontFamily: LookText.text,
+      fontSize: 14.5,
+      fontWeight: FontWeight.w600,
+    );
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: l.isDark ? l.raised : l.surface,
+        borderRadius: BorderRadius.circular(999),
+        boxShadow: l.isDark ? null : l.shadow,
+        border: l.isDark ? Border.all(color: l.rule) : null,
+      ),
+      child: TabBar(
+        controller: controller,
+        indicatorSize: TabBarIndicatorSize.tab,
+        dividerColor: Colors.transparent,
+        splashBorderRadius: BorderRadius.circular(999),
+        indicator: BoxDecoration(
+          color: l.navy,
+          borderRadius: BorderRadius.circular(999),
+        ),
+        labelColor: l.onNavy,
+        unselectedLabelColor: l.ink,
+        labelStyle: text,
+        unselectedLabelStyle: text,
+        tabs: [for (final t in tabs) Tab(text: t)],
+      ),
+    );
+  }
+}

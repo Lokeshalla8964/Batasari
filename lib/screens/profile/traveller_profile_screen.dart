@@ -12,6 +12,10 @@ import '../../widgets/traveller_about.dart';
 import '../../widgets/direct_message.dart';
 import '../explore/companion_trip_detail_screen.dart';
 import '../../theme/look.dart';
+import '../../theme/place_colours.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
+import '../../widgets/verified_badge_chip.dart';
 
 /// Another traveller's profile, opened from Connect: who they are, their
 /// open trips, a way to connect and to message - or block, or report.
@@ -112,18 +116,24 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
       ConnectState.connected => ("Connected", Icons.check_circle),
     };
 
+    // Connect and Accept are the page's main step: the vermilion button.
+    if (link == ConnectState.none || link == ConnectState.received) {
+      return ElevatedButton.icon(
+        onPressed: _connect,
+        icon: Icon(icon, size: 18),
+        label: Text(label),
+      );
+    }
+
+    final colour = link == ConnectState.connected
+        ? context.look.success
+        : context.look.navy;
+
     return OutlinedButton.icon(
       onPressed: _connect,
       style: OutlinedButton.styleFrom(
-        padding: const EdgeInsets.symmetric(vertical: 13),
-        foregroundColor: link == ConnectState.connected
-            ? context.look.success
-            : context.look.navy,
-        side: BorderSide(
-          color: link == ConnectState.connected
-              ? context.look.success
-              : context.look.navy,
-        ),
+        foregroundColor: colour,
+        side: BorderSide(color: colour, width: 1.4),
       ),
       icon: Icon(icon, size: 18),
       label: Text(label),
@@ -192,14 +202,17 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
   }
 
   Widget _page(List<CompanionTrip>? trips) {
+    final l = context.look;
+
     return Scaffold(
-      backgroundColor: context.look.canvas,
-      appBar: AppBar(
-        title: Text(t.name, overflow: TextOverflow.ellipsis),
-        centerTitle: true,
+      backgroundColor: l.canvas,
+      appBar: LookBar(
         actions: [
           if (!t.isYou)
             PopupMenuButton<String>(
+              tooltip: "More",
+              style: lookRoundMenuStyle(l),
+              icon: const Icon(Icons.more_horiz_rounded, size: 21),
               onSelected: _menu,
               itemBuilder: (_) => const [
                 PopupMenuItem(value: "report", child: Text("Report")),
@@ -209,116 +222,92 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
         ],
       ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 40),
         children: [
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: context.look.surface,
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: context.look.rule),
-            ),
-            child: Column(
-              children: [
-                TravellerPhoto(traveller: t, radius: 46),
-                const SizedBox(height: 14),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+          // -------------------------------------------------
+          // WHO THEY ARE
+          // -------------------------------------------------
+          Row(
+            children: [
+              TravellerPhoto(traveller: t, radius: 44),
+              const SizedBox(width: 18),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Flexible(
+                    if (t.homeCity != null) ...[
+                      CapsLabel(t.homeCity!),
+                      const SizedBox(height: 4),
+                    ],
+                    Semantics(
+                      header: true,
                       child: Text(
                         t.name,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(
-                          fontSize: 22,
-                          fontWeight: FontWeight.w800,
-                          color: context.look.ink,
-                        ),
+                        style: LookText.heading(32, color: l.ink, height: 1.05),
                       ),
                     ),
                     if (t.verified) ...[
-                      const SizedBox(width: 6),
-                      const Icon(Icons.verified, color: Colors.green, size: 22),
+                      const SizedBox(height: 7),
+                      const VerifiedBadgeChip(
+                        verified: true,
+                        iconSize: 17,
+                        fontSize: 14,
+                      ),
+                    ],
+                    if (t.batasariId.isNotEmpty) ...[
+                      const SizedBox(height: 5),
+                      Text(
+                        "Batasari ID: ${t.batasariId}",
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          letterSpacing: 0.5,
+                          color: l.soft,
+                        ),
+                      ),
                     ],
                   ],
                 ),
-                if (t.homeCity != null) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.home_outlined,
-                        size: 16,
-                        color: context.look.soft,
-                      ),
-                      const SizedBox(width: 4),
-                      Flexible(
-                        child: Text(
-                          t.homeCity!,
-                          style: TextStyle(color: context.look.soft),
-                        ),
-                      ),
-                    ],
+              ),
+            ],
+          ),
+
+          // Who they are in their own words, and the short facts.
+          TravellerAboutView(
+            userId: t.id,
+            emptyNote: t.isYou ? null : "Hasn't added an About me yet.",
+          ),
+
+          if (!t.isYou) ...[
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(child: _connectButton()),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _opening ? null : _message,
+                    icon: _opening
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.chat_bubble_outline, size: 18),
+                    label: const Text("Message"),
                   ),
-                ],
-                if (t.batasariId.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    "Batasari ID: ${t.batasariId}",
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      letterSpacing: 0.5,
-                      color: context.look.soft,
-                    ),
-                  ),
-                ],
-                TravellerAboutView(
-                  userId: t.id,
-                  emptyNote: t.isYou ? null : "Hasn't added an About me yet.",
                 ),
-                if (!t.isYou) ...[
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(child: _connectButton()),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: _opening ? null : _message,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: context.look.brand,
-                            padding: const EdgeInsets.symmetric(vertical: 13),
-                          ),
-                          icon: _opening
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(Icons.chat_bubble_outline),
-                          label: const Text("Message"),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
               ],
             ),
+          ],
+
+          // -------------------------------------------------
+          // THEIR TRIPS
+          // -------------------------------------------------
+          LookSection(
+            title: t.isYou ? "Your open trips" : "Their open trips",
+            padding: const EdgeInsets.only(top: 30),
           ),
-          const SizedBox(height: 22),
-          Text(
-            t.isYou ? "Your open trips" : "Their open trips",
-            style: TextStyle(
-              fontSize: 17,
-              fontWeight: FontWeight.w800,
-              color: context.look.ink,
-            ),
-          ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           if (trips == null)
             const Padding(
               padding: EdgeInsets.only(top: 20),
@@ -329,7 +318,7 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
               t.isYou
                   ? "You have no open trips right now."
                   : "${t.name.split(" ").first} has no open trips right now.",
-              style: TextStyle(color: context.look.soft),
+              style: LookText.hint(color: l.soft),
             )
           else
             for (final trip in trips)
@@ -348,7 +337,8 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
   }
 }
 
-/// A traveller's photo in a circle, or their initials.
+/// A traveller's photo in a circle, or their initials in the serif on
+/// their own deep colour - as in Connect.
 class TravellerPhoto extends StatelessWidget {
   const TravellerPhoto({super.key, required this.traveller, this.radius = 24});
 
@@ -371,11 +361,11 @@ class TravellerPhoto extends StatelessWidget {
 
     return CircleAvatar(
       radius: radius,
-      backgroundColor: context.look.wash,
-      foregroundColor: context.look.navy,
+      backgroundColor: placeColour(traveller.name),
+      foregroundColor: Colors.white,
       child: Text(
         traveller.initials.isEmpty ? "?" : traveller.initials,
-        style: TextStyle(fontSize: radius * 0.7, fontWeight: FontWeight.w800),
+        style: LookText.heading(radius * 0.72),
       ),
     );
   }

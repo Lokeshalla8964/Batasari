@@ -89,14 +89,25 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
       return "${_formatDate(trip.tripDate)}$time$where";
     }
 
+    // Where from, now that the title is just the place.
+    final from = _toPlace ? "from ${trip.city} · " : "";
+
     if (trip.returnDate == null) {
-      return _formatDate(trip.tripDate);
+      return "$from${_formatDate(trip.tripDate)}";
     }
 
-    return "${_formatDate(trip.tripDate)} → ${_formatDate(trip.returnDate!)}";
+    return "$from${_formatDate(trip.tripDate)} → ${_formatDate(trip.returnDate!)}";
   }
 
-  String get _placeLine => widget.trip.headline;
+  /// A trip to somewhere: its title is the place alone, set in the
+  /// serif (whose arrow is a flourish, not a plain "→").
+  bool get _toPlace =>
+      !widget.trip.isCityPlan &&
+      !widget.trip.isHiddenGems &&
+      (widget.trip.destination?.trim().isNotEmpty ?? false);
+
+  String get _placeLine =>
+      _toPlace ? widget.trip.destination!.trim() : widget.trip.headline;
 
   static const _months = [
     "Jan",

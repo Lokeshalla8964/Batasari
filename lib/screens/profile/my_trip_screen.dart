@@ -8,6 +8,8 @@ import '../explore/companion_trip_detail_screen.dart';
 import '../explore/create_companion_trip_screen.dart';
 import '../../services/verified_gate.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Your trips: the ones you posted and the ones you asked to join.
 ///
@@ -85,29 +87,38 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
       length: 2,
       child: Scaffold(
         backgroundColor: context.look.canvas,
-        appBar: AppBar(
-          title: const Text("My trips"),
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: "Upcoming"),
-              Tab(text: "Past"),
-            ],
-          ),
-        ),
-        body: !AuthService.isSignedIn
-            ? const Center(
-                child: _Message(
-                  icon: Icons.lock_outline,
-                  title: "Sign in to see your trips",
-                  body:
-                      "Trips you post and trips you ask to join show up here.",
-                ),
-              )
-            : (_posted == null || _joined == null)
-            ? const Center(child: CircularProgressIndicator())
-            : TabBarView(
-                children: [_list(upcoming: true), _list(upcoming: false)],
+        appBar: const LookBar(),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const LookPageTitle(
+              "My trips",
+              padding: EdgeInsets.symmetric(horizontal: 20),
+            ),
+            if (AuthService.isSignedIn)
+              const Padding(
+                padding: EdgeInsets.fromLTRB(20, 18, 20, 4),
+                child: LookPillTabs(tabs: ["Upcoming", "Past"]),
               ),
+            Expanded(
+              child: !AuthService.isSignedIn
+                  ? const Center(
+                      child: LookEmpty(
+                        icon: Icons.lock_outline,
+                        title: "Sign in to see your trips",
+                        hint:
+                            "Trips you post and trips you ask to join show "
+                            "up here.",
+                      ),
+                    )
+                  : (_posted == null || _joined == null)
+                  ? const Center(child: CircularProgressIndicator())
+                  : TabBarView(
+                      children: [_list(upcoming: true), _list(upcoming: false)],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -129,11 +140,11 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
         onRefresh: _load,
         child: ListView(
           children: [
-            const SizedBox(height: 60),
-            _Message(
+            const SizedBox(height: 20),
+            LookEmpty(
               icon: Icons.luggage_outlined,
               title: upcoming ? "No trips coming up" : "No past trips yet",
-              body: upcoming
+              hint: upcoming
                   ? "Post a trip so people heading the same way can join "
                         "you, or ask to join someone else's."
                   : "Trips you've been on will be kept here.",
@@ -153,15 +164,24 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 20, 16, 32),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
         children: [
           if (posted.isNotEmpty) ...[
-            const _Heading("You're organising"),
+            const LookSection(
+              title: "You're organising",
+              rule: false,
+              padding: EdgeInsets.only(top: 16),
+            ),
+            const SizedBox(height: 14),
             ...posted.map(_card),
-            const SizedBox(height: 16),
           ],
           if (joined.isNotEmpty) ...[
-            const _Heading("You asked to join"),
+            LookSection(
+              title: "You asked to join",
+              rule: posted.isNotEmpty,
+              padding: EdgeInsets.only(top: posted.isEmpty ? 16 : 14),
+            ),
+            const SizedBox(height: 14),
             ...joined.map(_card),
           ],
         ],
@@ -170,74 +190,6 @@ class _MyTripsScreenState extends State<MyTripsScreen> {
   }
 
   Widget _card(CompanionTrip trip) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: CompanionTripCard(trip: trip, onTap: () => _open(trip)),
-    );
-  }
-}
-
-class _Heading extends StatelessWidget {
-  const _Heading(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 17,
-          fontWeight: FontWeight.w800,
-          color: context.look.ink,
-        ),
-      ),
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({
-    required this.icon,
-    required this.title,
-    required this.body,
-    this.action,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 48, color: context.look.navy),
-          const SizedBox(height: 14),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-              color: context.look.ink,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: TextStyle(color: context.look.soft, height: 1.45),
-          ),
-          if (action != null) ...[const SizedBox(height: 18), action!],
-        ],
-      ),
-    );
+    return CompanionTripCard(trip: trip, onTap: () => _open(trip));
   }
 }
