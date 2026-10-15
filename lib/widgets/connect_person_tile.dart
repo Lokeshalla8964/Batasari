@@ -5,8 +5,10 @@ import '../models/profile_basics.dart';
 import '../screens/profile/traveller_profile_screen.dart';
 import '../services/connect_service.dart';
 import '../services/verified_gate.dart';
+import 'look_widgets.dart';
 import 'network_photo.dart';
 import '../theme/look.dart';
+import '../theme/place_colours.dart';
 
 const _months = [
   "Jan",
@@ -210,16 +212,14 @@ class ConnectAvatar extends StatelessWidget {
                   radius: radius,
                   fallbackIcon: Icons.person,
                 )
+              // Each traveller keeps one deep colour of their own.
               : CircleAvatar(
                   radius: radius,
-                  backgroundColor: context.look.wash,
-                  foregroundColor: context.look.navy,
+                  backgroundColor: placeColour(person.name),
+                  foregroundColor: Colors.white,
                   child: Text(
                     initials.isEmpty ? "?" : initials,
-                    style: TextStyle(
-                      fontSize: radius * 0.7,
-                      fontWeight: FontWeight.w800,
-                    ),
+                    style: LookText.heading(radius * 0.78),
                   ),
                 ),
           if (person.online)
@@ -232,7 +232,7 @@ class ConnectAvatar extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: context.look.success,
                   shape: BoxShape.circle,
-                  border: Border.all(color: Colors.white, width: 2),
+                  border: Border.all(color: context.look.surface, width: 2.5),
                 ),
               ),
             ),
@@ -354,7 +354,14 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
     final small = ButtonStyle(
       visualDensity: VisualDensity.compact,
       padding: WidgetStateProperty.all(
-        const EdgeInsets.symmetric(horizontal: 12),
+        const EdgeInsets.symmetric(horizontal: 14),
+      ),
+      textStyle: WidgetStateProperty.all(
+        const TextStyle(
+          fontFamily: LookText.text,
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
 
@@ -362,9 +369,7 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
       case ConnectState.none:
         return FilledButton(
           onPressed: () => _act(connectTap),
-          style: small.merge(
-            FilledButton.styleFrom(backgroundColor: context.look.brand),
-          ),
+          style: small,
           child: const Text("Connect"),
         );
       case ConnectState.sent:
@@ -418,98 +423,73 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
       if (p.online) "Online now",
     ].join(" · ");
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
-        color: context.look.surface,
-        borderRadius: BorderRadius.circular(16),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: _open,
-          child: Ink(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: context.look.rule),
-            ),
-            child: Row(
+    final l = context.look;
+
+    return LookCard(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(14),
+      onTap: _open,
+      child: Row(
+        children: [
+          ConnectAvatar(person: p, radius: 27),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ConnectAvatar(person: p),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              p.age == null ? p.name : "${p.name}, ${p.age}",
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: context.look.ink,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          const Icon(
-                            Icons.verified,
-                            size: 16,
-                            color: Colors.green,
-                          ),
-                        ],
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        p.age == null ? p.name : "${p.name}, ${p.age}",
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: LookText.heading(18.5, color: l.ink),
                       ),
-                      if (where.isNotEmpty) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          where,
+                    ),
+                    const SizedBox(width: 4),
+                    Icon(Icons.verified, size: 16, color: l.success),
+                  ],
+                ),
+                if (where.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    where,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: p.online ? l.success : l.soft,
+                    ),
+                  ),
+                ],
+                if (going != null) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      Icon(Icons.flight_takeoff, size: 14, color: l.accent),
+                      const SizedBox(width: 5),
+                      Flexible(
+                        child: Text(
+                          going,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
                             fontSize: 12.5,
-                            color: p.online
-                                ? context.look.success
-                                : context.look.soft,
+                            fontWeight: FontWeight.w600,
+                            color: l.accent,
                           ),
                         ),
-                      ],
-                      if (going != null) ...[
-                        const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.flight_takeoff,
-                              size: 14,
-                              color: context.look.navy,
-                            ),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                going,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: context.look.ink,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                      ),
                     ],
                   ),
-                ),
-                const SizedBox(width: 8),
-                _button(),
+                ],
               ],
             ),
           ),
-        ),
+          const SizedBox(width: 8),
+          _button(),
+        ],
       ),
     );
   }

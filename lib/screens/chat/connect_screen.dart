@@ -9,11 +9,14 @@ import '../../services/traveller_search_service.dart';
 import '../../services/verified_gate.dart';
 import '../../widgets/connect_person_tile.dart';
 import '../../widgets/heading_sheet.dart';
+import '../../widgets/look_widgets.dart';
+import '../../widgets/place_image.dart';
 import '../../widgets/scam_alert.dart';
 import '../../widgets/traveller_search.dart';
 import '../../widgets/verify_banner.dart';
 import 'connections_screen.dart';
 import '../../theme/look.dart';
+import '../../theme/place_colours.dart';
 
 /// Connect: people, not trips.
 ///
@@ -279,56 +282,28 @@ class _ConnectScreenState extends State<ConnectScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.look.canvas,
-      appBar: AppBar(
-        title: const Text(
-          "Connect",
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        centerTitle: true,
-        backgroundColor: context.look.surface,
-        surfaceTintColor: context.look.surface,
-        elevation: 0,
-      ),
+      // The page's own title, not a second bar under the app's.
       body: RefreshIndicator(
         onRefresh: _loadAll,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 40),
           children: [
-            const VerifyBanner(margin: EdgeInsets.only(bottom: 14)),
-            _counts(),
+            const LookPageTitle("Connect", padding: EdgeInsets.only(top: 8)),
+            const VerifyBanner(margin: EdgeInsets.only(top: 14)),
             const SizedBox(height: 14),
             _headingCard(),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _searchText,
-              onChanged: _typed,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: "Search a place, name or Batasari ID",
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _searchText.text.isEmpty
-                    ? null
-                    : IconButton(
-                        tooltip: "Clear",
-                        icon: const Icon(Icons.close),
-                        onPressed: _clear,
-                      ),
-                filled: true,
-                fillColor: context.look.surface,
-                contentPadding: const EdgeInsets.symmetric(vertical: 14),
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(color: context.look.rule),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(color: context.look.rule),
-                ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            _filters(),
             const SizedBox(height: 14),
+            _counts(),
+            const SizedBox(height: 18),
+            LookSearchField(
+              controller: _searchText,
+              hint: "Search a place, name or Batasari ID",
+              showClear: _searchText.text.isNotEmpty,
+              onChanged: _typed,
+              onClear: _clear,
+            ),
+            const SizedBox(height: 14),
+            _filters(),
             ..._results(),
           ],
         ),
@@ -343,6 +318,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
         .length;
     final asked = _mine.where((p) => p.link == ConnectState.received).length;
 
+    final l = context.look;
+
     Widget card({
       required IconData icon,
       required String label,
@@ -351,126 +328,170 @@ class _ConnectScreenState extends State<ConnectScreen> {
       required VoidCallback onTap,
     }) {
       return Expanded(
-        child: Material(
-          color: context.look.surface,
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(16),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: alert ? context.look.navy : context.look.rule,
-                ),
-              ),
-              child: Row(
+        child: LookCard(
+          onTap: onTap,
+          radius: 22,
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
                 children: [
-                  Icon(icon, color: context.look.navy),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: context.look.ink,
-                      ),
-                    ),
-                  ),
+                  Icon(icon, size: 22, color: l.navy),
+                  const Spacer(),
+                  // Vermilion when someone is waiting for an answer.
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 3,
-                    ),
+                    height: 26,
+                    constraints: const BoxConstraints(minWidth: 26),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: alert ? context.look.navy : context.look.wash,
-                      borderRadius: BorderRadius.circular(20),
+                      color: alert ? l.accent : l.wash,
+                      borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       "$count",
                       style: TextStyle(
-                        fontWeight: FontWeight.w800,
-                        color: alert ? Colors.white : context.look.navy,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: alert ? l.onAccent : l.navy,
                       ),
                     ),
                   ),
                 ],
               ),
-            ),
+              const SizedBox(height: 10),
+              Text(label, style: LookText.heading(17.5, color: l.ink)),
+            ],
           ),
         ),
       );
     }
 
-    return Row(
-      children: [
-        card(
-          icon: Icons.people_alt_outlined,
-          label: "My connections",
-          count: connected,
-          alert: false,
-          onTap: _openConnections,
-        ),
-        const SizedBox(width: 10),
-        card(
-          icon: Icons.mark_email_unread_outlined,
-          label: "Requests",
-          count: asked,
-          alert: asked > 0,
-          onTap: () => _openConnections(requests: true),
-        ),
-      ],
+    // Side by side, the same height even when a name wraps at large text.
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          card(
+            icon: Icons.people_alt_outlined,
+            label: "My connections",
+            count: connected,
+            alert: false,
+            onTap: _openConnections,
+          ),
+          const SizedBox(width: 12),
+          card(
+            icon: Icons.mark_email_unread_outlined,
+            label: "Requests",
+            count: asked,
+            alert: asked > 0,
+            onTap: () => _openConnections(requests: true),
+          ),
+        ],
+      ),
     );
   }
 
-  /// Where you're going next - what others going the same way see.
+  /// Where you're going next - what others going the same way see. In
+  /// the place's colour, its photo fading in, once there is one; deep
+  /// navy until then.
   Widget _headingCard() {
     final heading = _heading;
     final line = heading == null
         ? null
         : headingLine(heading.place, heading.from, heading.until);
+    final place = line == null ? null : heading!.place.trim();
+    final dates = line == null
+        ? ""
+        : headingDates(heading!.from, heading.until);
+    final soft = Colors.white.withValues(alpha: 0.88);
 
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
-      decoration: BoxDecoration(
-        color: context.look.wash,
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.flight_takeoff, color: context.look.navy),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  line == null
-                      ? "Where are you going next?"
-                      : "You're ${line[0].toLowerCase()}${line.substring(1)}",
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: context.look.ink,
-                  ),
+    return Material(
+      color: place == null
+          ? context.look.brand
+          : placeColour(PlaceImage.guideFor(place)?.name ?? place),
+      borderRadius: BorderRadius.circular(24),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _editHeading(),
+        child: Stack(
+          children: [
+            if (place != null)
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                width: 180,
+                child: ShaderMask(
+                  shaderCallback: (rect) => const LinearGradient(
+                    colors: [Colors.transparent, Colors.black],
+                    stops: [0, 0.6],
+                  ).createShader(rect),
+                  blendMode: BlendMode.dstIn,
+                  child: PlaceImage(place: place),
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  line == null
-                      ? "Add it so travellers going the same way can find you."
-                      : "Travellers going the same way can find you.",
-                  style: TextStyle(fontSize: 12.5, color: context.look.soft),
+              )
+            else
+              Positioned(
+                right: -16,
+                bottom: -26,
+                child: Icon(
+                  Icons.flight_takeoff,
+                  size: 130,
+                  color: Colors.white.withValues(alpha: 0.08),
                 ),
-              ],
+              ),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: ConstrainedBox(
+                // Clear of the photo.
+                constraints: BoxConstraints(
+                  maxWidth: place == null ? double.infinity : 200,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CapsLabel("Your next trip", color: soft),
+                    const SizedBox(height: 8),
+                    Text(
+                      place ?? "Where are you going next?",
+                      style: LookText.heading(
+                        24,
+                        color: Colors.white,
+                        height: 1.12,
+                      ),
+                    ),
+                    if (dates.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        dates,
+                        style: LookText.heading(18, color: Colors.white),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Text(
+                      line == null
+                          ? "Add it so travellers going the same way can "
+                                "find you."
+                          : "Travellers going the same way can find you.",
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.4,
+                        color: soft,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    GlassPill(
+                      line == null ? "Add" : "Change",
+                      icon: line == null ? Icons.add : Icons.edit_outlined,
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
-          TextButton(
-            onPressed: () => _editHeading(),
-            child: Text(line == null ? "Add" : "Change"),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -486,6 +507,8 @@ class _ConnectScreenState extends State<ConnectScreen> {
       _ => null,
     };
 
+    final l = context.look;
+
     Widget chip(String label, bool own) {
       final selected = _mode.own == own;
 
@@ -495,13 +518,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
           label: Text(label),
           selected: selected,
           showCheckmark: false,
-          selectedColor: context.look.navy,
           labelStyle: TextStyle(
-            color: selected ? Colors.white : context.look.ink,
+            color: selected ? l.onNavy : l.ink,
             fontWeight: FontWeight.w600,
           ),
-          backgroundColor: context.look.surface,
-          side: BorderSide(color: context.look.rule),
           onSelected: (_) => _chooseOwn(own),
         ),
       );
@@ -528,7 +548,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          height: 40,
+          height: 42,
           child: ListView(
             scrollDirection: Axis.horizontal,
             children: [
@@ -539,22 +559,19 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   width: 10,
                   height: 10,
                   decoration: BoxDecoration(
-                    color: context.look.success,
+                    color: l.success,
                     shape: BoxShape.circle,
                   ),
                 ),
                 label: const Text("Online now"),
                 selected: _onlineOnly,
                 showCheckmark: false,
-                selectedColor: const Color(0xFFCDEFE0),
+                selectedColor: l.success.withValues(alpha: 0.16),
                 labelStyle: TextStyle(
-                  color: _onlineOnly ? context.look.success : context.look.ink,
+                  color: _onlineOnly ? l.success : l.ink,
                   fontWeight: FontWeight.w600,
                 ),
-                backgroundColor: context.look.surface,
-                side: BorderSide(
-                  color: _onlineOnly ? context.look.success : context.look.rule,
-                ),
+                side: BorderSide(color: _onlineOnly ? l.success : l.rule),
                 onSelected: (value) {
                   setState(() => _onlineOnly = value);
                   _loadPeople();
@@ -563,27 +580,23 @@ class _ConnectScreenState extends State<ConnectScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 10),
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(
-              _mode.own && ownLabel != null
-                  ? Icons.lock_outline
-                  : Icons.visibility_outlined,
-              size: 15,
-              color: context.look.soft,
-            ),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                note,
-                style: TextStyle(
-                  fontSize: 12,
-                  height: 1.35,
-                  color: context.look.soft,
-                ),
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(
+                _mode.own && ownLabel != null
+                    ? Icons.lock_outline
+                    : Icons.visibility_outlined,
+                size: 15,
+                color: l.soft,
               ),
+            ),
+            const SizedBox(width: 7),
+            Expanded(
+              child: Text(note, style: LookText.hint(color: l.soft, size: 14)),
             ),
           ],
         ),
@@ -619,12 +632,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
 
     if (people.isEmpty && (named == null || named.isEmpty)) return [_empty()];
 
-    Widget heading(String text) => Padding(
-      padding: const EdgeInsets.only(bottom: 12, top: 4),
-      child: Text(
-        text,
-        style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
-      ),
+    Widget heading(String text) => LookSection(
+      title: text,
+      padding: const EdgeInsets.fromLTRB(0, 22, 0, 14),
     );
 
     return [
@@ -646,7 +656,6 @@ class _ConnectScreenState extends State<ConnectScreen> {
           ),
       ],
       if (named != null && named.isNotEmpty) ...[
-        const SizedBox(height: 8),
         heading(_isId ? "Batasari ID $_query" : "Named \"$_query\""),
         for (final t in named) TravellerTile(traveller: t),
       ],
@@ -657,7 +666,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
     final place = _query.isEmpty || _isId ? null : _query;
 
     return Padding(
-      padding: const EdgeInsets.only(top: 30),
+      padding: const EdgeInsets.only(top: 34),
       child: Column(
         children: [
           Icon(Icons.travel_explore, size: 52, color: context.look.faint),
@@ -671,7 +680,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                 ? "Nobody's online right now"
                 : "Nobody's shared where they're going yet",
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            style: LookText.heading(21, color: context.look.ink),
           ),
           const SizedBox(height: 8),
           Text(
@@ -684,7 +693,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
                       "travellers going the same way see.",
             textAlign: TextAlign.center,
             style: TextStyle(
-              fontSize: 12.5,
+              fontSize: 13.5,
               height: 1.5,
               color: context.look.soft,
             ),

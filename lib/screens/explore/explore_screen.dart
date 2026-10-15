@@ -246,9 +246,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
       // The page's own title, not a second bar under the app's.
       body: SingleChildScrollView(
-        // Room at the end for Dari's floating button, so it never
-        // covers the last row.
-        padding: const EdgeInsets.only(bottom: 96),
+        padding: const EdgeInsets.only(bottom: 40),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -573,10 +571,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  operator.name,
-                  style: LookText.heading(18, color: l.ink),
-                ),
+                Text(operator.name, style: LookText.heading(18, color: l.ink)),
 
                 if (where.isNotEmpty) ...[
                   const SizedBox(height: 3),
