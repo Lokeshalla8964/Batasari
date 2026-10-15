@@ -57,7 +57,8 @@ class AnimatedRupees extends StatelessWidget {
   }
 }
 
-/// A section of the plan: an icon, a title, a line saying how to use it.
+/// A section of the plan: a title in the serif, a line saying how to use
+/// it. The icon is kept with the section for its meaning.
 class PlanSection extends StatelessWidget {
   const PlanSection({
     super.key,
@@ -76,53 +77,46 @@ class PlanSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l = context.look;
+
     return Padding(
-      padding: const EdgeInsets.only(top: 28),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: context.look.wash,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, size: 19, color: context.look.navy),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: context.look.ink,
+      padding: const EdgeInsets.only(top: 26),
+      child: Container(
+        padding: const EdgeInsets.only(top: 14),
+        decoration: BoxDecoration(
+          border: Border(top: BorderSide(color: l.rule)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          title,
+                          style: LookText.heading(22, color: l.ink),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12.5,
-                        color: context.look.soft,
-                        height: 1.35,
+                      const SizedBox(height: 3),
+                      Text(
+                        subtitle,
+                        style: LookText.hint(color: l.soft, size: 14),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              ?trailing,
-            ],
-          ),
-          const SizedBox(height: 14),
-          child,
-        ],
+                ?trailing,
+              ],
+            ),
+            const SizedBox(height: 14),
+            child,
+          ],
+        ),
       ),
     );
   }
@@ -159,10 +153,10 @@ class PlanChip extends StatelessWidget {
       border = Colors.white.withValues(alpha: 0.22);
     } else if (selected) {
       bg = context.look.navy;
-      fg = Colors.white;
+      fg = context.look.onNavy;
       border = context.look.navy;
     } else {
-      bg = Colors.white;
+      bg = context.look.surface;
       fg = context.look.ink;
       border = context.look.rule;
     }
@@ -261,7 +255,7 @@ class PlanSegments<T> extends StatelessWidget {
                               icon,
                               size: 15,
                               color: value == selected
-                                  ? Colors.white
+                                  ? context.look.onNavy
                                   : context.look.ink,
                             ),
                             const SizedBox(width: 4),
@@ -272,7 +266,7 @@ class PlanSegments<T> extends StatelessWidget {
                               fontSize: 13,
                               fontWeight: FontWeight.w700,
                               color: value == selected
-                                  ? Colors.white
+                                  ? context.look.onNavy
                                   : context.look.ink,
                             ),
                           ),
@@ -334,7 +328,7 @@ class _StyleTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? context.look.navy : Colors.white,
+      color: selected ? context.look.navy : context.look.surface,
       borderRadius: BorderRadius.circular(16),
       child: InkWell(
         onTap: onTap,
@@ -353,7 +347,7 @@ class _StyleTile extends StatelessWidget {
               Icon(
                 styleIcon(style),
                 size: 22,
-                color: selected ? Colors.white : context.look.navy,
+                color: selected ? context.look.onNavy : context.look.navy,
               ),
               const SizedBox(height: 6),
               FittedBox(
@@ -363,7 +357,7 @@ class _StyleTile extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w800,
-                    color: selected ? Colors.white : context.look.ink,
+                    color: selected ? context.look.onNavy : context.look.ink,
                   ),
                 ),
               ),
@@ -375,7 +369,9 @@ class _StyleTile extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 10.5,
                   height: 1.25,
-                  color: selected ? Colors.white70 : context.look.soft,
+                  color: selected
+                      ? context.look.onNavy.withValues(alpha: 0.72)
+                      : context.look.soft,
                 ),
               ),
             ],
@@ -424,7 +420,7 @@ class WayOptionCard extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Material(
-        color: selected ? context.look.wash : Colors.white,
+        color: selected ? context.look.wash : context.look.surface,
         borderRadius: BorderRadius.circular(16),
         child: InkWell(
           onTap: onTap,
@@ -450,7 +446,7 @@ class WayOptionCard extends StatelessWidget {
                   child: Icon(
                     wayIcon(way),
                     size: 20,
-                    color: selected ? Colors.white : context.look.navy,
+                    color: selected ? context.look.onNavy : context.look.navy,
                   ),
                 ),
                 const SizedBox(width: 13),
@@ -480,14 +476,18 @@ class WayOptionCard extends StatelessWidget {
                                   ? context.look.success
                                   : context.look.soft,
                               bg: live
-                                  ? const Color(0xFFE6F6EE)
-                                  : const Color(0xFFF1F2F5),
+                                  ? context.look.success.withValues(alpha: 0.12)
+                                  : context.look.raised,
                             ),
                           if (cheapest)
-                            const _Badge(
+                            _Badge(
                               "CHEAPEST",
-                              fg: Color(0xFFB45309),
-                              bg: Color(0xFFFFF7ED),
+                              fg: context.look.isDark
+                                  ? context.look.gold
+                                  : const Color(0xFFB45309),
+                              bg: context.look.isDark
+                                  ? context.look.gold.withValues(alpha: 0.14)
+                                  : const Color(0xFFFFF7ED),
                             ),
                         ],
                       ),
@@ -678,7 +678,7 @@ class _ChoiceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: selected ? context.look.wash : Colors.white,
+      color: selected ? context.look.wash : context.look.surface,
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -834,7 +834,7 @@ class TickRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
       child: Material(
-        color: selected ? context.look.wash : Colors.white,
+        color: selected ? context.look.wash : context.look.surface,
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           onTap: () => onChanged(!selected),

@@ -28,6 +28,9 @@ import 'plan_share_sheet.dart';
 import 'plan_widgets.dart';
 import '../../services/verified_gate.dart';
 import '../../theme/look.dart';
+import '../../theme/place_colours.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Plan a trip: where, when, who - and what it will cost.
 ///
@@ -650,14 +653,13 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
     return Scaffold(
       backgroundColor: context.look.canvas,
-      appBar: AppBar(
-        title: const Text("Plan a trip"),
+      appBar: LookBar(
         actions: [
           if (_shown)
-            IconButton(
+            LookRoundButton(
+              icon: Icons.ios_share,
               tooltip: "Share this plan",
               onPressed: _openShare,
-              icon: const Icon(Icons.ios_share),
             ),
         ],
       ),
@@ -665,7 +667,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           ? PlanTotalBar(perPerson: perPerson, travellers: _travellers)
           : null,
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 36),
         children: [
           _hero(),
           if (_saved.isNotEmpty && !_shown && !_loading) _savedStrip(),
@@ -715,20 +717,24 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       duration: const Duration(milliseconds: 300),
       child: ClipRRect(
         key: ValueKey(guide?.name ?? "plain"),
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(26),
         child: SizedBox(
-          height: 168,
+          height: 176,
           child: Stack(
             fit: StackFit.expand,
             children: [
               if (cover != null) ...[
                 NetworkPhoto(url: cover, fit: BoxFit.cover),
-                const DecoratedBox(
+                DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
-                      colors: [Color(0x22000000), Color(0xCC02204D)],
+                      stops: const [0, 0.85],
+                      colors: [
+                        Colors.transparent,
+                        placeColour(guide!.name).withValues(alpha: 0.96),
+                      ],
                     ),
                   ),
                 ),
@@ -760,25 +766,16 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      "PLAN A TRIP",
-                      style: TextStyle(
-                        fontSize: 10.5,
-                        letterSpacing: 1.4,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white70,
-                      ),
+                    CapsLabel(
+                      "Plan a trip",
+                      color: Colors.white.withValues(alpha: 0.78),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 26,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                      ),
+                      style: LookText.heading(30, color: Colors.white),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -811,13 +808,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         children: [
           Text(
             "Your saved plans",
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w800,
-              color: context.look.ink,
-            ),
+            style: LookText.heading(20, color: context.look.ink),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           SizedBox(
             height: 92,
             child: ListView.separated(
@@ -835,16 +828,16 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   Widget _savedCard(SavedPlan plan) {
     return Material(
       color: context.look.surface,
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(20),
       child: InkWell(
         onTap: () => _restore(plan),
         onLongPress: () => _forget(plan),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         child: Container(
           width: 196,
-          padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
+          padding: const EdgeInsets.fromLTRB(14, 10, 6, 12),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(20),
             border: Border.all(color: context.look.rule),
           ),
           child: Column(
@@ -859,11 +852,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                       plan.to,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w800,
-                        color: context.look.ink,
-                      ),
+                      style: LookText.heading(17, color: context.look.ink),
                     ),
                   ),
                   InkWell(
@@ -1038,12 +1027,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   Widget _label(String text) {
     return Text(
-      text,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w800,
-        color: context.look.ink,
-      ),
+      text.toUpperCase(),
+      style: LookText.caps(color: context.look.soft),
     );
   }
 

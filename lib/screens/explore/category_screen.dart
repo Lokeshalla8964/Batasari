@@ -10,6 +10,8 @@ import 'create_companion_trip_screen.dart';
 import 'destination_details_screen.dart';
 import '../../services/verified_gate.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Now stateful (was stateless): a second tab, "Find Companions",
 /// needs a TabController alongside the original destination list,
@@ -44,32 +46,31 @@ class _CategoryScreenState extends State<CategoryScreen>
     return Scaffold(
       backgroundColor: context.look.canvas,
 
-      appBar: AppBar(
-        backgroundColor: context.look.surface,
-        surfaceTintColor: context.look.surface,
-        elevation: 0,
-        centerTitle: true,
-        title: Text(
-          widget.categoryName,
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: context.look.navy,
-          unselectedLabelColor: context.look.soft,
-          indicatorColor: context.look.navy,
-          tabs: const [
-            Tab(text: "Destinations"),
-            Tab(text: "Find Companions"),
-          ],
-        ),
-      ),
+      appBar: const LookBar(),
 
-      body: TabBarView(
-        controller: _tabController,
+      body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _DestinationsTab(categoryName: widget.categoryName),
-          _CompanionsTab(categoryName: widget.categoryName),
+          LookPageTitle(
+            widget.categoryName,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+            child: LookPillTabs(
+              controller: _tabController,
+              tabs: const ["Destinations", "Find Companions"],
+            ),
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabController,
+              children: [
+                _DestinationsTab(categoryName: widget.categoryName),
+                _CompanionsTab(categoryName: widget.categoryName),
+              ],
+            ),
+          ),
         ],
       ),
     );
@@ -105,7 +106,7 @@ class _DestinationsTab extends StatelessWidget {
     }
 
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
       itemCount: matches.length,
       itemBuilder: (context, index) {
         final destination = matches[index];
@@ -203,7 +204,7 @@ class _CompanionsTabState extends State<_CompanionsTab> {
           )
         else
           ListView.builder(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+            padding: const EdgeInsets.fromLTRB(20, 14, 20, 90),
             itemCount: trips!.length,
             itemBuilder: (context, index) {
               final trip = trips![index];
@@ -229,40 +230,15 @@ class _CompanionsTabState extends State<_CompanionsTab> {
   }
 }
 
-/// Shared by both tabs - same visual language as the original
-/// destinations-only empty state, generalised to take its copy as
-/// parameters instead of being destination-specific.
+/// Shared by both tabs: the look's empty state, with each tab's words.
 Widget _emptyState({
   required IconData icon,
   required String title,
   required String body,
 }) {
-  return Builder(
-    builder: (context) => Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(icon, size: 60, color: context.look.faint),
-            const SizedBox(height: 14),
-            Text(
-              title,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.5,
-                color: context.look.soft,
-              ),
-            ),
-          ],
-        ),
-      ),
+  return Center(
+    child: SingleChildScrollView(
+      child: LookEmpty(icon: icon, title: title, hint: body),
     ),
   );
 }

@@ -11,6 +11,8 @@ import '../../widgets/trending_tag.dart';
 import '../nearby/live_nearby_screen.dart';
 import 'destination_details_screen.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Any place in India - its famous sights, who's going there, and
 /// posting a trip there.
@@ -40,37 +42,41 @@ class PlaceTripsScreen extends StatelessWidget {
 
     return Scaffold(
       backgroundColor: context.look.canvas,
-      appBar: AppBar(title: Text(place)),
+      appBar: const LookBar(),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
         children: [
+          LookPageTitle(
+            place,
+            hint: info == null
+                ? null
+                : info.worldHeritage
+                ? "${info.subtitle} · World Heritage"
+                : info.subtitle,
+            padding: EdgeInsets.zero,
+          ),
+
+          const SizedBox(height: 18),
+
           if (info?.photoUrl(640) case final photo?) ...[
             Stack(
               children: [
                 NetworkPhoto(
                   url: photo,
-                  height: 190,
+                  height: 200,
                   width: double.infinity,
-                  radius: 16,
+                  radius: 24,
                   fallbackIcon: Icons.landscape_outlined,
                 ),
                 Positioned(
-                  right: 8,
-                  bottom: 8,
+                  right: 10,
+                  bottom: 10,
                   child: PhotoCreditBadge(page: info!.photoPage),
                 ),
               ],
             ),
             const SizedBox(height: 12),
           ],
-
-          if (info != null)
-            Text(
-              info.worldHeritage
-                  ? "${info.subtitle} · World Heritage"
-                  : info.subtitle,
-              style: TextStyle(color: context.look.soft),
-            ),
 
           Align(
             alignment: Alignment.centerLeft,

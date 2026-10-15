@@ -14,6 +14,8 @@ import '../../services/verified_gate.dart';
 import '../profile/community_guidelines_screen.dart';
 import '../../widgets/trip_safety.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 class CreateGroupScreen extends StatefulWidget {
   const CreateGroupScreen({
@@ -139,6 +141,20 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
     super.dispose();
   }
 
+  /// A part of the form: its name in the serif under a hairline (none
+  /// over the first).
+  Widget _part(String title, {bool first = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: LookSection(
+        title: title,
+        rule: !first,
+        size: 22,
+        padding: EdgeInsets.only(top: first ? 26 : 22),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!AuthService.isSignedIn) {
@@ -149,29 +165,27 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Create Squad',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
+      backgroundColor: context.look.canvas,
+      appBar: const LookBar(),
       body: Form(
         key: _formKey,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(18),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // No photo picker here: it used to say "Add Group Photo"
               // above an icon that did nothing when tapped, and squads
               // have nowhere to store one.
-              Text(
-                'A squad is the people going on one trip together - '
-                'with its own chat and a shared cost split.',
-                style: TextStyle(color: context.look.soft, height: 1.4),
+              const LookPageTitle(
+                'Start a squad',
+                hint:
+                    'A squad is the people going on one trip together - '
+                    'with its own chat and a shared cost split.',
+                padding: EdgeInsets.zero,
               ),
 
-              const SizedBox(height: 20),
+              _part('The squad', first: true),
 
               // ============================================================
               // GROUP NAME
@@ -182,7 +196,6 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                 decoration: const InputDecoration(
                   labelText: 'Squad name',
                   hintText: 'Araku monsoon ride',
-                  border: OutlineInputBorder(),
                 ),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
@@ -200,10 +213,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               // ============================================================
               TextFormField(
                 controller: destinationController,
-                decoration: const InputDecoration(
-                  labelText: 'Destination',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'Destination'),
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return 'Destination is required';
@@ -220,10 +230,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               // ============================================================
               TextFormField(
                 controller: fromCityController,
-                decoration: const InputDecoration(
-                  labelText: 'Starting from',
-                  border: OutlineInputBorder(),
-                ),
+                decoration: const InputDecoration(labelText: 'Starting from'),
               ),
 
               const SizedBox(height: 18),
@@ -234,7 +241,6 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: 'Trip dates (optional)',
-                    border: const OutlineInputBorder(),
                     suffixIcon: tripDates == null
                         ? const Icon(Icons.calendar_month)
                         : IconButton(
@@ -265,21 +271,13 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                 maxLength: 500,
                 decoration: const InputDecoration(
                   labelText: "What's the plan? (optional)",
-                  border: OutlineInputBorder(),
                 ),
               ),
-
-              const SizedBox(height: 25),
 
               // ============================================================
               // PRIVACY
               // ============================================================
-              const Text(
-                'Privacy',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-
-              const SizedBox(height: 8),
+              _part('Privacy'),
 
               RadioGroup<bool>(
                 groupValue: isPublic,
@@ -297,24 +295,27 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                     '${value ? "Public" : "Private"}',
                   );
                 },
-                child: Column(
-                  children: [
-                    RadioListTile<bool>(
-                      value: true,
-                      title: const Text('🌍 Public squad'),
-                      subtitle: const Text(
-                        'Anyone can find and join/request to join',
+                child: LookCard(
+                  padding: const EdgeInsets.symmetric(vertical: 6),
+                  child: Column(
+                    children: [
+                      RadioListTile<bool>(
+                        value: true,
+                        title: const Text('🌍 Public squad'),
+                        subtitle: const Text(
+                          'Anyone can find and join/request to join',
+                        ),
                       ),
-                    ),
 
-                    RadioListTile<bool>(
-                      value: false,
-                      title: const Text('🔒 Private squad'),
-                      subtitle: const Text(
-                        'Only people with the invite code can join',
+                      RadioListTile<bool>(
+                        value: false,
+                        title: const Text('🔒 Private squad'),
+                        subtitle: const Text(
+                          'Only people with the invite code can join',
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
 
@@ -322,14 +323,11 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               // JOIN METHOD
               // ============================================================
               if (isPublic) ...[
-                const SizedBox(height: 15),
+                const SizedBox(height: 16),
 
                 DropdownButtonFormField<String>(
                   initialValue: joinMethod,
-                  decoration: const InputDecoration(
-                    labelText: 'Join Method',
-                    border: OutlineInputBorder(),
-                  ),
+                  decoration: const InputDecoration(labelText: 'Join Method'),
                   items: const [
                     DropdownMenuItem<String>(
                       value: 'Anyone Can Join',
@@ -354,13 +352,13 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                     );
                   },
                 ),
-
-                const SizedBox(height: 18),
               ],
 
               // ============================================================
               // MAXIMUM MEMBERS
               // ============================================================
+              _part('Members'),
+
               CountPicker(
                 label: "Maximum members (including you)",
                 value: int.tryParse(maxMembers) ?? freeMemberCap,
@@ -425,10 +423,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                           height: 22,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Text(
-                          'Create Squad',
-                          style: TextStyle(fontSize: 18),
-                        ),
+                      : const Text('Create Squad'),
                 ),
               ),
             ],

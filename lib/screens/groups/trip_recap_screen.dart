@@ -8,6 +8,10 @@ import '../../models/squad_model.dart';
 import '../../services/share_service.dart';
 import '../../services/squad_service.dart';
 import '../../theme/look.dart';
+import '../../theme/place_colours.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
+import '../../widgets/place_image.dart';
 
 /// A card of the trip, made to be shared.
 ///
@@ -164,25 +168,37 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: context.look.canvas,
-      appBar: AppBar(title: const Text("Trip recap")),
+      appBar: const LookBar(),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(20),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 32),
               children: [
+                LookPageTitle(
+                  "Trip recap",
+                  hint: squad.name,
+                  padding: EdgeInsets.zero,
+                ),
+
+                const SizedBox(height: 18),
+
                 if (!squad.isFinished)
                   Container(
-                    margin: const EdgeInsets.only(bottom: 14),
-                    padding: const EdgeInsets.all(12),
+                    margin: const EdgeInsets.only(bottom: 18),
+                    padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: context.look.wash,
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Text(
+                    child: Text(
                       "Your trip hasn't finished yet - the recap fills in "
                       "as your squad adds expenses. Share it now, or come "
                       "back after the trip.",
-                      style: TextStyle(fontSize: 12.5, height: 1.4),
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        height: 1.45,
+                        color: context.look.ink,
+                      ),
                     ),
                   ),
 
@@ -190,195 +206,212 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
                   child: RepaintBoundary(key: _cardKey, child: _card()),
                 ),
 
-                const SizedBox(height: 20),
+                const SizedBox(height: 22),
 
                 if (_hasInstagram) ...[
-                  SizedBox(
-                    height: 50,
-                    child: ElevatedButton.icon(
-                      onPressed: _sharing
-                          ? null
-                          : () => _share(toInstagram: true),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFD62976),
-                      ),
-                      icon: const Icon(Icons.camera_alt_outlined),
-                      label: const Text("Post to Instagram story"),
+                  ElevatedButton.icon(
+                    onPressed: _sharing
+                        ? null
+                        : () => _share(toInstagram: true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFFD62976),
+                      minimumSize: const Size.fromHeight(52),
                     ),
+                    icon: const Icon(Icons.camera_alt_outlined),
+                    label: const Text("Post to Instagram story"),
                   ),
                   const SizedBox(height: 10),
                 ],
 
-                SizedBox(
-                  height: 50,
-                  child: ElevatedButton.icon(
-                    onPressed: _sharing ? null : () => _share(),
-                    icon: _sharing
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.ios_share),
-                    label: const Text("Share recap"),
+                ElevatedButton.icon(
+                  onPressed: _sharing ? null : () => _share(),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(52),
                   ),
+                  icon: _sharing
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.ios_share),
+                  label: const Text("Share recap"),
                 ),
               ],
             ),
     );
   }
 
-  /// 9:16, an Instagram story's shape, so it posts without cropping.
+  /// 9:16, an Instagram story's shape, so it posts without cropping. A
+  /// magazine cover: the place's photo melting into its own colour, the
+  /// name in the serif. Only a Batasari guide's own photo goes on it - a
+  /// shared picture can't carry a Wikimedia photo's credit - otherwise
+  /// the colour alone.
   Widget _card() {
     final perHead = _members.isEmpty ? 0 : _total / _members.length;
     final destination = squad.destination ?? squad.name;
+    final guide = PlaceImage.guideFor(destination);
+    final colour = placeColour(guide?.name ?? destination);
+    final photo = guide != null && guide.image.trim().isNotEmpty;
+    final soft = Colors.white.withValues(alpha: 0.78);
 
     return SizedBox(
       width: 300,
       height: 533,
-      child: Container(
-        decoration: const BoxDecoration(
-          borderRadius: BorderRadius.all(Radius.circular(24)),
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF02204D), Color(0xFF17458F)],
-          ),
-        ),
-        padding: const EdgeInsets.fromLTRB(24, 28, 24, 24),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: Image.asset(
-                    "assets/brand/logo_white.png",
-                    width: 22,
-                    height: 22,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
-                  ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(24),
+        child: ColoredBox(
+          color: colour,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (photo)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  height: 250,
+                  child: PlaceImage(place: guide.name, height: 250),
                 ),
-                const SizedBox(width: 8),
-                const Text(
-                  "BATASARI",
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 11,
-                    letterSpacing: 3,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ),
 
-            const Spacer(),
-
-            const Text(
-              "TRIP RECAP",
-              style: TextStyle(
-                color: Colors.white60,
-                fontSize: 11,
-                letterSpacing: 2.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              destination,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 34,
-                height: 1.05,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-            if (squad.fromCity != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                "from ${squad.fromCity}",
-                style: const TextStyle(color: Colors.white70, fontSize: 14),
-              ),
-            ],
-            if (_dateLine != null) ...[
-              const SizedBox(height: 4),
-              Text(
-                _dateLine!,
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-            ],
-
-            const SizedBox(height: 28),
-
-            Row(
-              children: [
-                _stat(
-                  "${_members.length}",
-                  _members.length == 1 ? "traveller" : "travellers",
-                ),
-                if (_days != null) _stat("$_days", _days == 1 ? "day" : "days"),
-                if (_total > 0) _stat("₹${perHead.round()}", "each"),
-              ],
-            ),
-
-            const SizedBox(height: 24),
-
-            Wrap(
-              spacing: -8,
-              children: [
-                for (final m in _members.take(8))
-                  Container(
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: const Color(0xFF02204D),
-                        width: 2,
-                      ),
+              // A shade under the name at the top; the photo melts into
+              // the place's colour lower down.
+              IgnorePointer(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: const [0, 0.16, 0.26, 0.45],
+                      colors: [
+                        Colors.black.withValues(alpha: photo ? 0.35 : 0),
+                        Colors.transparent,
+                        colour.withValues(alpha: photo ? 0 : 1),
+                        colour,
+                      ],
                     ),
-                    child: CircleAvatar(
-                      radius: 16,
-                      backgroundColor: context.look.surface,
-                      child: Text(
-                        m.initials,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF02204D),
+                  ),
+                ),
+              ),
+
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(6),
+                          child: Image.asset(
+                            "assets/brand/logo_white.png",
+                            width: 22,
+                            height: 22,
+                            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                          ),
                         ),
+                        const SizedBox(width: 8),
+                        CapsLabel("Batasari", color: soft),
+                      ],
+                    ),
+
+                    // The name starts where the photo has melted away.
+                    const SizedBox(height: 190),
+
+                    CapsLabel("Trip recap", color: soft),
+                    const SizedBox(height: 6),
+                    Text(
+                      destination,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: LookText.heading(
+                        40,
+                        color: Colors.white,
+                        height: 1.02,
                       ),
                     ),
-                  ),
-              ],
-            ),
+                    if (squad.fromCity != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        "from ${squad.fromCity}",
+                        style: LookText.hint(color: soft, size: 16),
+                      ),
+                    ],
+                    if (_dateLine != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        _dateLine!,
+                        style: TextStyle(color: soft, fontSize: 13),
+                      ),
+                    ],
 
-            const Spacer(),
+                    const SizedBox(height: 22),
 
-            const Text(
-              "Plan the trip, split the cost,\nnever travel alone.",
-              style: TextStyle(
-                color: Colors.white60,
-                fontSize: 12,
-                height: 1.4,
+                    Row(
+                      children: [
+                        _stat(
+                          "${_members.length}",
+                          _members.length == 1 ? "traveller" : "travellers",
+                        ),
+                        if (_days != null)
+                          _stat("$_days", _days == 1 ? "day" : "days"),
+                        if (_total > 0) _stat("₹${perHead.round()}", "each"),
+                      ],
+                    ),
+
+                    const SizedBox(height: 20),
+
+                    // Each traveller's initial on their own colour.
+                    Wrap(
+                      spacing: -8,
+                      children: [
+                        for (final m in _members.take(8))
+                          Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: colour, width: 2),
+                            ),
+                            child: CircleAvatar(
+                              radius: 16,
+                              backgroundColor: placeColour(m.displayName),
+                              child: Text(
+                                m.initials,
+                                style: LookText.heading(
+                                  12,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+
+                    const Spacer(),
+
+                    Text(
+                      "Plan the trip, split the cost,\nnever travel alone.",
+                      style: LookText.hint(color: soft, size: 13.5),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      "batasariapp.com",
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              "batasariapp.com",
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
   }
 
+  /// A figure on the card - in the sans, which has the rupee sign.
   Widget _stat(String value, String label) {
     return Padding(
       padding: const EdgeInsets.only(right: 22),
@@ -389,14 +422,12 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
             value,
             style: const TextStyle(
               color: Colors.white,
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
+              fontSize: 24,
+              fontWeight: FontWeight.w700,
             ),
           ),
-          Text(
-            label,
-            style: const TextStyle(color: Colors.white60, fontSize: 11.5),
-          ),
+          const SizedBox(height: 2),
+          CapsLabel(label, color: Colors.white.withValues(alpha: 0.72)),
         ],
       ),
     );

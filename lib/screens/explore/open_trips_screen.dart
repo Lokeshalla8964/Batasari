@@ -11,6 +11,8 @@ import '../../widgets/place_search_field.dart';
 import '../../services/verified_gate.dart';
 import '../../widgets/verify_banner.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Every open companion trip, across all four categories - what Home's
 /// "This weekend" opens with See all.
@@ -120,14 +122,18 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
                 avatar: Icon(
                   k.icon,
                   size: 17,
-                  color: _kind == k.value ? Colors.white : context.look.navy,
+                  color: _kind == k.value
+                      ? context.look.onNavy
+                      : context.look.navy,
                 ),
                 label: Text(k.label),
                 selected: _kind == k.value,
                 showCheckmark: false,
                 selectedColor: context.look.navy,
                 labelStyle: TextStyle(
-                  color: _kind == k.value ? Colors.white : context.look.ink,
+                  color: _kind == k.value
+                      ? context.look.onNavy
+                      : context.look.ink,
                   fontWeight: FontWeight.w600,
                 ),
                 backgroundColor: context.look.surface,
@@ -217,21 +223,12 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
     return Scaffold(
       backgroundColor: context.look.canvas,
 
-      appBar: AppBar(
-        title: const Text(
-          "Trips and plans",
-          style: TextStyle(fontWeight: FontWeight.w800),
-        ),
-        centerTitle: true,
-        backgroundColor: context.look.surface,
-        surfaceTintColor: context.look.surface,
-        elevation: 0,
-      ),
+      appBar: const LookBar(),
 
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
           children: [
             const VerifyBanner(margin: EdgeInsets.only(bottom: 14)),
 
@@ -269,13 +266,15 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
       else if (_shown.isEmpty)
         _empty()
       else ...[
-        Text(
-          "${_shown.length} open "
-          "${_kind == "day" ? (_shown.length == 1 ? "plan" : "plans") : (_shown.length == 1 ? "trip" : "trips")}",
-          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+        LookSection(
+          title:
+              "${_shown.length} open "
+              "${_kind == "day" ? (_shown.length == 1 ? "plan" : "plans") : (_shown.length == 1 ? "trip" : "trips")}",
+          size: 22,
+          padding: const EdgeInsets.only(top: 4),
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
 
         ..._shown.map(
           (trip) => CompanionTripCard(trip: trip, onTap: () => _openTrip(trip)),
@@ -285,85 +284,24 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
   }
 
   Widget _hero() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF132A4C), Color(0xFF25406B)],
-        ),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.12),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(
-                  Icons.groups_outlined,
-                  color: Color(0xFFDB8A3A),
-                  size: 22,
-                ),
+    final l = context.look;
+
+    return LookPageTitle(
+      "Trips and plans",
+      hint:
+          "Going somewhere, or spending a day out in your city? Find "
+          "people to do it with and split the cost.",
+      padding: EdgeInsets.zero,
+      trailing: isPremium
+          ? Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: l.gold,
+                borderRadius: BorderRadius.circular(999),
               ),
-
-              const SizedBox(width: 12),
-
-              const Expanded(
-                child: Text(
-                  "Find travel companions",
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-
-              if (isPremium)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFDB8A3A),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    "PREMIUM",
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w900,
-                      color: Colors.white,
-                      letterSpacing: 0.4,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-
-          const SizedBox(height: 10),
-
-          Text(
-            "Going somewhere, or spending a day out in your city? Find "
-            "people to do it with and split the cost.",
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.72),
-              fontSize: 13,
-              height: 1.5,
-            ),
-          ),
-        ],
-      ),
+              child: CapsLabel("Premium", color: Colors.white, size: 10),
+            )
+          : null,
     );
   }
 
@@ -372,18 +310,7 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
       labelText: label,
       hintText: "Anywhere",
       prefixIcon: Icon(icon, size: 19),
-      filled: true,
-      fillColor: context.look.surface,
-      isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: BorderSide(color: context.look.rule),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: BorderSide(color: context.look.rule),
-      ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
     );
 
     return Row(
@@ -476,48 +403,25 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
         (fromCity != null && fromCity != _anywhere) ||
         (destination != null && destination != _anywhere);
 
-    return Padding(
-      padding: const EdgeInsets.only(top: 30),
-      child: Column(
-        children: [
-          Icon(Icons.groups_outlined, size: 52, color: context.look.faint),
-
-          const SizedBox(height: 14),
-
-          Text(
-            _kind == "day"
-                ? "No day plans yet"
-                : _kind == "weekend"
-                ? "Nothing this weekend yet"
-                : filtered
-                ? "No trips on this route yet"
-                : "No open trips yet",
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-
-          const SizedBox(height: 8),
-
-          Text(
-            filtered
-                ? "Try Anywhere, or post your own trip from Explore and "
-                      "let people come to you."
-                : "Post a trip from any category in Explore, then share "
-                      "it - the first few travellers usually come from "
-                      "people you already know.",
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 12.5,
-              height: 1.5,
-              color: context.look.soft,
-            ),
-          ),
-          const SizedBox(height: 16),
-          ElevatedButton.icon(
-            onPressed: _postDayPlan,
-            icon: const Icon(Icons.location_city_outlined, size: 18),
-            label: const Text("Plan a day out"),
-          ),
-        ],
+    return LookEmpty(
+      icon: Icons.groups_outlined,
+      title: _kind == "day"
+          ? "No day plans yet"
+          : _kind == "weekend"
+          ? "Nothing this weekend yet"
+          : filtered
+          ? "No trips on this route yet"
+          : "No open trips yet",
+      hint: filtered
+          ? "Try Anywhere, or post your own trip from Explore and "
+                "let people come to you."
+          : "Post a trip from any category in Explore, then share "
+                "it - the first few travellers usually come from "
+                "people you already know.",
+      action: ElevatedButton.icon(
+        onPressed: _postDayPlan,
+        icon: const Icon(Icons.location_city_outlined, size: 18),
+        label: const Text("Plan a day out"),
       ),
     );
   }

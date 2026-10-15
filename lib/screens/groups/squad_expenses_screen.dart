@@ -5,6 +5,8 @@ import '../../models/squad_model.dart';
 import '../../services/squad_service.dart';
 import '../../widgets/upi_pay_warning.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Split the trip's cost and settle up.
 ///
@@ -244,7 +246,7 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
 
     return Scaffold(
       backgroundColor: context.look.canvas,
-      appBar: AppBar(title: const Text("Split costs")),
+      appBar: const LookBar(),
       floatingActionButton: _loading
           ? null
           : FloatingActionButton.extended(
@@ -257,8 +259,16 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 100),
                 children: [
+                  LookPageTitle(
+                    "Split costs",
+                    hint: widget.squad.name,
+                    padding: EdgeInsets.zero,
+                  ),
+
+                  const SizedBox(height: 20),
+
                   _summary(total, perHead),
 
                   if (_myUpi == null || _myUpi!.isEmpty) ...[
@@ -266,9 +276,7 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
                     _upiNudge(),
                   ],
 
-                  const SizedBox(height: 18),
-                  _heading("Settle up"),
-                  const SizedBox(height: 8),
+                  _heading("Settle up", first: true),
 
                   if (_expenses.isEmpty)
                     _note(
@@ -279,9 +287,7 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
                   else
                     for (final s in settlements) _settlementTile(s),
 
-                  const SizedBox(height: 18),
                   _heading("Expenses (${_expenses.length})"),
-                  const SizedBox(height: 8),
 
                   if (_expenses.isEmpty)
                     _note(
@@ -308,10 +314,10 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
 
   Widget _summary(double total, double perHead) {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
       decoration: BoxDecoration(
         color: context.look.brand,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(24),
       ),
       child: Row(
         children: [
@@ -337,29 +343,28 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
           value,
           style: const TextStyle(
             color: Colors.white,
-            fontSize: 18,
-            fontWeight: FontWeight.w800,
+            fontSize: 21,
+            fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 2),
-        Text(
-          label,
-          style: const TextStyle(color: Colors.white70, fontSize: 11.5),
-        ),
+        const SizedBox(height: 5),
+        CapsLabel(label, color: Colors.white.withValues(alpha: 0.72)),
       ],
     );
   }
 
   Widget _upiNudge() {
+    final l = context.look;
+
     return InkWell(
       onTap: _editMyUpi,
-      borderRadius: BorderRadius.circular(14),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF4E5),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFF6D9A8)),
+          color: l.gold.withValues(alpha: l.isDark ? 0.16 : 0.1),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: l.gold.withValues(alpha: 0.4)),
         ),
         child: Row(
           children: [
@@ -371,38 +376,37 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
             Expanded(
               child: Text(
                 "Add your UPI ID so your squad can pay you back in one tap.",
-                style: TextStyle(fontSize: 13, height: 1.4),
+                style: TextStyle(fontSize: 13.5, height: 1.4, color: l.ink),
               ),
             ),
-            Icon(Icons.chevron_right),
+            Icon(Icons.chevron_right, color: l.soft),
           ],
         ),
       ),
     );
   }
 
-  Widget _heading(String text) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w800,
-        color: context.look.ink,
+  Widget _heading(String text, {bool first = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: LookSection(
+        title: text,
+        rule: !first,
+        size: 22,
+        padding: EdgeInsets.only(top: first ? 26 : 20),
       ),
     );
   }
 
   Widget _note(String text) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: context.look.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.look.rule),
-      ),
+    return LookCard(
       child: Text(
         text,
-        style: TextStyle(color: context.look.soft, fontSize: 13, height: 1.45),
+        style: TextStyle(
+          color: context.look.soft,
+          fontSize: 13.5,
+          height: 1.45,
+        ),
       ),
     );
   }
@@ -411,17 +415,26 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
     final iPay = s.fromUserId == _me;
     final iGet = s.toUserId == _me;
 
+    final l = context.look;
+    final tint = l.isDark ? 0.16 : 0.08;
+
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
       decoration: BoxDecoration(
         color: iPay
-            ? const Color(0xFFFFF1F1)
+            ? l.danger.withValues(alpha: tint)
             : iGet
-            ? const Color(0xFFEFFAF4)
-            : Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.look.rule),
+            ? l.success.withValues(alpha: tint)
+            : l.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: iPay
+              ? l.danger.withValues(alpha: 0.3)
+              : iGet
+              ? l.success.withValues(alpha: 0.3)
+              : l.rule,
+        ),
       ),
       child: Row(
         children: [
@@ -468,13 +481,9 @@ class _SquadExpensesScreenState extends State<SquadExpensesScreen> {
   Widget _expenseTile(SquadExpense e) {
     final mine = e.createdBy == _me;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(
-        color: context.look.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: context.look.rule),
-      ),
+    return LookCard(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.symmetric(vertical: 2),
       child: ListTile(
         leading: CircleAvatar(
           backgroundColor: context.look.wash,
@@ -597,9 +606,9 @@ class _AddExpenseSheetState extends State<_AddExpenseSheet> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
+          Text(
             "Add an expense",
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+            style: LookText.heading(24, color: context.look.ink),
           ),
           const SizedBox(height: 14),
 

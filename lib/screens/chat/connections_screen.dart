@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../../services/connect_service.dart';
 import '../../widgets/connect_person_tile.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Your connections - how many, and who - and the requests: ones people
 /// sent you to accept or decline, and yours still waiting.
@@ -65,7 +67,7 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 30),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 30),
         children: [
           if (_error != null)
             Padding(
@@ -82,36 +84,17 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
   }
 
   Widget _empty(IconData icon, String title, String body) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 40),
-      child: Column(
-        children: [
-          Icon(icon, size: 52, color: context.look.faint),
-          const SizedBox(height: 12),
-          Text(
-            title,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 13,
-              height: 1.45,
-              color: context.look.soft,
-            ),
-          ),
-        ],
-      ),
-    );
+    return LookEmpty(icon: icon, title: title, hint: body);
   }
 
-  Widget _heading(String text) => Padding(
-    padding: const EdgeInsets.only(bottom: 10, top: 4),
-    child: Text(
-      text,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+  /// A part of the list, as a section: the first without a hairline.
+  Widget _heading(String text, {bool first = true}) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: LookSection(
+      title: text,
+      rule: !first,
+      size: 22,
+      padding: EdgeInsets.only(top: first ? 18 : 16),
     ),
   );
 
@@ -127,76 +110,86 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
       initialIndex: widget.requestsFirst ? 1 : 0,
       child: Scaffold(
         backgroundColor: context.look.canvas,
-        appBar: AppBar(
-          title: const Text("My connections"),
-          bottom: TabBar(
-            tabs: [
-              Tab(
-                text: loading
-                    ? "Connections"
-                    : "Connections (${connected.length})",
-              ),
-              Tab(text: loading ? "Requests" : "Requests (${received.length})"),
-            ],
-          ),
-        ),
-        body: loading
-            ? const Center(child: CircularProgressIndicator())
-            : TabBarView(
-                children: [
-                  _list([
-                    if (connected.isEmpty)
-                      _empty(
-                        Icons.people_outline,
-                        "No connections yet",
-                        "Find travellers going your way in Connect and tap "
-                            "Connect. Once they accept, they're here.",
-                      )
-                    else ...[
-                      _heading(
-                        connected.length == 1
-                            ? "1 connection"
-                            : "${connected.length} connections",
-                      ),
-                      for (final p in connected)
-                        ConnectPersonTile(
-                          key: ValueKey("c-${p.id}"),
-                          person: p,
-                          onChanged: _changed,
-                        ),
-                    ],
-                  ]),
-                  _list([
-                    if (received.isEmpty && sent.isEmpty)
-                      _empty(
-                        Icons.mark_email_unread_outlined,
-                        "No requests",
-                        "When someone asks to connect, you'll see it here - "
-                            "and get a notification.",
-                      ),
-                    if (received.isNotEmpty) ...[
-                      _heading("Asked you"),
-                      for (final p in received)
-                        ConnectPersonTile(
-                          key: ValueKey("r-${p.id}"),
-                          person: p,
-                          showDecline: true,
-                          onChanged: _changed,
-                        ),
-                    ],
-                    if (sent.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      _heading("You asked - waiting for a reply"),
-                      for (final p in sent)
-                        ConnectPersonTile(
-                          key: ValueKey("s-${p.id}"),
-                          person: p,
-                          onChanged: _changed,
-                        ),
-                    ],
-                  ]),
+        appBar: const LookBar(),
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const LookPageTitle(
+              "My connections",
+              padding: EdgeInsets.symmetric(horizontal: 20),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+              child: LookPillTabs(
+                tabs: [
+                  loading ? "Connections" : "Connections (${connected.length})",
+                  loading ? "Requests" : "Requests (${received.length})",
                 ],
               ),
+            ),
+            Expanded(
+              child: loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : TabBarView(
+                      children: [
+                        _list([
+                          if (connected.isEmpty)
+                            _empty(
+                              Icons.people_outline,
+                              "No connections yet",
+                              "Find travellers going your way in Connect and tap "
+                                  "Connect. Once they accept, they're here.",
+                            )
+                          else ...[
+                            _heading(
+                              connected.length == 1
+                                  ? "1 connection"
+                                  : "${connected.length} connections",
+                            ),
+                            for (final p in connected)
+                              ConnectPersonTile(
+                                key: ValueKey("c-${p.id}"),
+                                person: p,
+                                onChanged: _changed,
+                              ),
+                          ],
+                        ]),
+                        _list([
+                          if (received.isEmpty && sent.isEmpty)
+                            _empty(
+                              Icons.mark_email_unread_outlined,
+                              "No requests",
+                              "When someone asks to connect, you'll see it here - "
+                                  "and get a notification.",
+                            ),
+                          if (received.isNotEmpty) ...[
+                            _heading("Asked you"),
+                            for (final p in received)
+                              ConnectPersonTile(
+                                key: ValueKey("r-${p.id}"),
+                                person: p,
+                                showDecline: true,
+                                onChanged: _changed,
+                              ),
+                          ],
+                          if (sent.isNotEmpty) ...[
+                            _heading(
+                              "You asked - waiting for a reply",
+                              first: received.isEmpty,
+                            ),
+                            for (final p in sent)
+                              ConnectPersonTile(
+                                key: ValueKey("s-${p.id}"),
+                                person: p,
+                                onChanged: _changed,
+                              ),
+                          ],
+                        ]),
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }
