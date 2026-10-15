@@ -8,6 +8,7 @@ import '../home/home_screen.dart';
 import 'user_details_screen.dart';
 import '../../routing/app_routes.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
 
 /// Verifies a code sent by email or SMS.
 ///
@@ -195,26 +196,24 @@ class _OtpScreenState extends State<OtpScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.look.surface,
-
-      appBar: AppBar(backgroundColor: context.look.surface, elevation: 0),
+      appBar: const LookBar(),
 
       body: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          24,
+          20,
           8,
-          24,
+          20,
           24 + MediaQuery.of(context).viewInsets.bottom,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
-              width: 54,
-              height: 54,
+              width: 56,
+              height: 56,
               decoration: BoxDecoration(
                 color: context.look.wash,
-                borderRadius: BorderRadius.circular(17),
+                shape: BoxShape.circle,
               ),
               child: Icon(
                 widget.isPhone
@@ -227,23 +226,21 @@ class _OtpScreenState extends State<OtpScreen> {
 
             const SizedBox(height: 20),
 
-            Text(
-              widget.isPhone ? "Check your phone" : "Check your email",
-              style: TextStyle(
-                fontSize: 25,
-                fontWeight: FontWeight.w800,
-                color: context.look.ink,
-                letterSpacing: -0.3,
+            Semantics(
+              header: true,
+              child: Text(
+                widget.isPhone ? "Check your phone" : "Check your email",
+                style: LookText.heading(34, color: context.look.ink),
               ),
             ),
 
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
 
             RichText(
               text: TextSpan(
                 style: TextStyle(
-                  fontFamily: "Inter",
-                  fontSize: 13.5,
+                  fontFamily: LookText.text,
+                  fontSize: 14.5,
                   height: 1.5,
                   color: context.look.soft,
                 ),
@@ -252,7 +249,7 @@ class _OtpScreenState extends State<OtpScreen> {
                   TextSpan(
                     text: widget.destination,
                     style: TextStyle(
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w600,
                       color: context.look.ink,
                     ),
                   ),
@@ -273,7 +270,7 @@ class _OtpScreenState extends State<OtpScreen> {
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
               style: TextStyle(
                 fontSize: 28,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 letterSpacing: 8,
                 color: context.look.ink,
               ),
@@ -291,7 +288,7 @@ class _OtpScreenState extends State<OtpScreen> {
                 hintText: "Code",
                 hintStyle: TextStyle(
                   fontSize: 28,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w600,
                   letterSpacing: 8,
                   color: context.look.faint,
                 ),
@@ -310,12 +307,12 @@ class _OtpScreenState extends State<OtpScreen> {
               child: ElevatedButton(
                 onPressed: isLoading ? null : _verify,
                 child: isLoading
-                    ? const SizedBox(
+                    ? SizedBox(
                         height: 20,
                         width: 20,
                         child: CircularProgressIndicator(
                           strokeWidth: 2,
-                          color: Colors.white,
+                          color: context.look.soft,
                         ),
                       )
                     : const Text("Verify and continue"),

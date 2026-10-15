@@ -9,6 +9,8 @@ import '../../services/verified_gate.dart';
 import '../auth/user_details_screen.dart';
 import 'face_check_screen.dart';
 import '../../theme/look.dart';
+import '../../widgets/look_page.dart';
+import '../../widgets/look_widgets.dart';
 
 /// Getting the Verified tick.
 ///
@@ -140,18 +142,26 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
     return Column(
       children: [
         const SizedBox(height: 40),
-        Icon(icon, size: 64, color: color),
-        const SizedBox(height: 16),
+        Container(
+          width: 96,
+          height: 96,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: context.look.isDark ? 0.16 : 0.10),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(icon, size: 48, color: color),
+        ),
+        const SizedBox(height: 20),
         Text(
           title,
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          style: LookText.heading(28, color: context.look.ink),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         Text(
           body,
           textAlign: TextAlign.center,
-          style: TextStyle(color: context.look.soft, height: 1.5),
+          style: LookText.hint(color: context.look.soft),
         ),
       ],
     );
@@ -164,19 +174,27 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           CircleAvatar(
-            radius: 13,
-            backgroundColor: context.look.brand,
+            radius: 15,
+            backgroundColor: context.look.navy,
             child: Text(
               "$n",
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
+              style: LookText.heading(15, color: context.look.onNavy),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text(
+                text,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  height: 1.5,
+                  color: context.look.ink,
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text, style: const TextStyle(height: 1.45))),
         ],
       ),
     );
@@ -215,8 +233,10 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
               margin: const EdgeInsets.only(bottom: 16),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFFFF7E6),
-                borderRadius: BorderRadius.circular(12),
+                color: context.look.gold.withValues(
+                  alpha: context.look.isDark ? 0.16 : 0.12,
+                ),
+                borderRadius: BorderRadius.circular(18),
               ),
               child: Text(
                 "Your Verified tick is paused"
@@ -230,8 +250,10 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
               margin: const EdgeInsets.only(bottom: 16),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFFDECEC),
-                borderRadius: BorderRadius.circular(12),
+                color: context.look.danger.withValues(
+                  alpha: context.look.isDark ? 0.14 : 0.08,
+                ),
+                borderRadius: BorderRadius.circular(18),
               ),
               child: Text(
                 "The face check didn't see a real face three times today. "
@@ -246,8 +268,10 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
               margin: const EdgeInsets.only(bottom: 16),
               padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
-                color: const Color(0xFFFDECEC),
-                borderRadius: BorderRadius.circular(12),
+                color: context.look.danger.withValues(
+                  alpha: context.look.isDark ? 0.14 : 0.08,
+                ),
+                borderRadius: BorderRadius.circular(18),
               ),
               child: Text(
                 "Your last photo couldn't be approved"
@@ -255,22 +279,29 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
                 "Please try again.",
               ),
             ),
-          const Text(
-            "Get the Verified tick",
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+          Semantics(
+            header: true,
+            child: Text(
+              "Get the Verified tick",
+              style: LookText.heading(34, color: context.look.ink),
+            ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           Text(
             "It shows other travellers you're a real person - the one in "
             "your profile photo. No ID documents needed.",
-            style: TextStyle(color: context.look.soft, height: 1.45),
+            style: TextStyle(
+              fontSize: 14.5,
+              color: context.look.soft,
+              height: 1.5,
+            ),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 22),
           Container(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
               color: context.look.wash,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(20),
             ),
             child: Row(
               children: [
@@ -289,7 +320,11 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
               ],
             ),
           ),
-          const SizedBox(height: 20),
+          const LookSection(
+            title: "How it works",
+            size: 22,
+            padding: EdgeInsets.only(top: 26, bottom: 16),
+          ),
           _step(
             1,
             "Fit your face in the circle - it turns green when it's "
@@ -326,12 +361,12 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
           ElevatedButton.icon(
             onPressed: _sending || until != null ? null : _startFaceCheck,
             icon: _sending
-                ? const SizedBox(
+                ? SizedBox(
                     width: 16,
                     height: 16,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: context.look.soft,
                     ),
                   )
                 : const Icon(Icons.face_outlined),
@@ -366,9 +401,9 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text("Get verified")),
+      appBar: const LookBar(),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
         child: body,
       ),
     );

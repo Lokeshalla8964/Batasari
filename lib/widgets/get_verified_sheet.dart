@@ -106,16 +106,26 @@ class GetVerifiedSheet extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(icon, size: 44, color: tint),
-            const SizedBox(height: 14),
+            // The sign in a soft circle of its colour, the title in the
+            // serif.
+            Center(
+              child: Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  color: tint.withValues(
+                    alpha: context.look.isDark ? 0.16 : 0.09,
+                  ),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 36, color: tint),
+              ),
+            ),
+            const SizedBox(height: 16),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 19,
-                fontWeight: FontWeight.w800,
-                color: context.look.ink,
-              ),
+              style: LookText.heading(24, color: context.look.ink),
             ),
             if (body != null) ...[
               const SizedBox(height: 8),
@@ -123,7 +133,7 @@ class GetVerifiedSheet extends StatelessWidget {
                 body,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontSize: 14,
+                  fontSize: 14.5,
                   height: 1.5,
                   color: context.look.soft,
                 ),

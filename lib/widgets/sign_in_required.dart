@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../routing/app_routes.dart';
 import '../theme/look.dart';
+import 'look_page.dart';
 
 /// Shown instead of a create screen to someone who isn't signed in.
 ///
@@ -22,8 +23,7 @@ class SignInRequired extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.look.canvas,
-      appBar: AppBar(title: Text(title)),
+      appBar: LookBar(title: title),
       body: Center(
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -32,23 +32,36 @@ class SignInRequired extends StatelessWidget {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.lock_outline, size: 52, color: context.look.navy),
-                const SizedBox(height: 16),
+                // The lock in a soft circle, the reason in the serif.
+                Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    color: context.look.wash,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.lock_outline,
+                    size: 38,
+                    color: context.look.navy,
+                  ),
+                ),
+                const SizedBox(height: 20),
                 Text(
                   reason,
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: context.look.ink,
-                  ),
+                  style: LookText.heading(26, color: context.look.ink),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text(
                   "It takes a minute - we send you a code by email or text, no password. "
                   "Your trips, squads and chats stay with your account.",
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: context.look.soft, height: 1.45),
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    color: context.look.soft,
+                    height: 1.5,
+                  ),
                 ),
                 const SizedBox(height: 22),
                 SizedBox(

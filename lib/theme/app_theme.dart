@@ -208,7 +208,17 @@ class AppTheme {
         selectedColor: l.navy,
         disabledColor: l.raised,
         checkmarkColor: l.onNavy,
-        labelStyle: text(14, FontWeight.w600),
+        // A chosen chip's words in the colour on navy: chips resolve the
+        // label's colour by state, and one plain colour left the words
+        // ink on navy.
+        labelStyle: text(
+          14,
+          FontWeight.w600,
+          color: WidgetStateColor.resolveWith(
+            (states) =>
+                states.contains(WidgetState.selected) ? l.onNavy : l.ink,
+          ),
+        ),
         secondaryLabelStyle: text(14, FontWeight.w600, color: l.onNavy),
         side: BorderSide(color: l.rule),
         shape: pill,

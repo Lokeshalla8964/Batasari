@@ -244,28 +244,29 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
 
   Widget _page(BuildContext context) {
     return Scaffold(
-      backgroundColor: context.look.surface,
-
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(24, 40, 24, 28),
+          padding: const EdgeInsets.fromLTRB(20, 36, 20, 28),
 
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                "Almost there",
-                style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+              Semantics(
+                header: true,
+                child: Text(
+                  "Almost there",
+                  style: LookText.heading(36, color: context.look.ink),
+                ),
               ),
 
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
 
               Text(
                 "A few details so travellers know who they're going with. "
                 "You must be 18 or older. You can change your name and "
                 "city later from your profile.",
                 style: TextStyle(
-                  fontSize: 13.5,
+                  fontSize: 14.5,
                   height: 1.5,
                   color: context.look.soft,
                 ),
@@ -285,7 +286,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
 
               InkWell(
                 onTap: dateOfBirthSaved ? null : _pickDateOfBirth,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(18),
                 child: InputDecorator(
                   decoration: InputDecoration(
                     labelText: "Date of birth",
@@ -299,12 +300,6 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                     suffixIcon: dateOfBirthSaved
                         ? const Icon(Icons.lock_outline, size: 18)
                         : null,
-                    filled: true,
-                    fillColor: context.look.canvas,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: context.look.rule),
-                    ),
                   ),
                   child: Text(
                     dateOfBirth == null
@@ -417,7 +412,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
 
                 Text(
                   error!,
-                  style: const TextStyle(color: Colors.red, fontSize: 13),
+                  style: TextStyle(color: context.look.danger, fontSize: 13.5),
                 ),
               ],
 
@@ -428,30 +423,16 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                 height: 52,
                 child: ElevatedButton(
                   onPressed: isSaving ? null : _save,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: context.look.brand,
-                    foregroundColor: Colors.white,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
                   child: isSaving
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 20,
                           height: 20,
                           child: CircularProgressIndicator(
                             strokeWidth: 2.5,
-                            color: Colors.white,
+                            color: context.look.soft,
                           ),
                         )
-                      : const Text(
-                          "Continue",
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
+                      : const Text("Continue"),
                 ),
               ),
 
@@ -470,17 +451,15 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
     );
   }
 
+  /// A part of the form: its name in the serif, like Edit profile.
   Widget _label(String text) {
-    return Text(
-      text,
-      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-    );
+    return Text(text, style: LookText.heading(20, color: context.look.ink));
   }
 
   Widget _hint(String text) {
     return Text(
       text,
-      style: TextStyle(fontSize: 12.5, height: 1.45, color: context.look.soft),
+      style: TextStyle(fontSize: 13, height: 1.45, color: context.look.soft),
     );
   }
 
@@ -497,16 +476,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
       textCapitalization: textCapitalization,
       keyboardType: keyboardType,
       autofocus: autofocus,
-      decoration: InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon),
-        filled: true,
-        fillColor: context.look.canvas,
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: context.look.rule),
-        ),
-      ),
+      decoration: InputDecoration(labelText: label, prefixIcon: Icon(icon)),
     );
   }
 }

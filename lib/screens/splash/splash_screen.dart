@@ -6,6 +6,7 @@ import '../../services/auth_service.dart';
 import '../home/home_page.dart';
 import '../home/home_screen.dart';
 import '../onboarding/onboarding_screen.dart';
+import '../../theme/look.dart';
 
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
@@ -55,37 +56,39 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      // Brand navy rather than the old generic Material blue, so the
-      // first screen of the app matches the mark and the rest of the
-      // identity.
-      backgroundColor: const Color(0xFF132A4C),
+      // The brand navy in light and dark alike: the first screen of the
+      // app matches the mark, and the white mark always shows on it.
+      backgroundColor: const Color(0xFF02204D),
       body: Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
-          children: const [
+          children: [
             // White variant: the mark is navy, which would disappear
             // against this background.
-            Image(
+            const Image(
               image: AssetImage("assets/brand/logo_white.png"),
-              width: 110,
+              width: 104,
               filterQuality: FilterQuality.high,
             ),
-            SizedBox(height: 22),
-            Text(
-              "Batasari",
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 34,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            SizedBox(height: 10),
+            const SizedBox(height: 24),
+            Text("Batasari", style: LookText.heading(42, color: Colors.white)),
+            const SizedBox(height: 10),
             Text(
               "Travel Together. Travel Better.",
-              style: TextStyle(color: Colors.white70, fontSize: 18),
+              style: LookText.hint(
+                size: 18,
+                color: Colors.white.withValues(alpha: 0.8),
+              ),
             ),
-            SizedBox(height: 40),
-            CircularProgressIndicator(color: Colors.white),
+            const SizedBox(height: 44),
+            const SizedBox(
+              width: 26,
+              height: 26,
+              child: CircularProgressIndicator(
+                strokeWidth: 2.5,
+                color: Colors.white,
+              ),
+            ),
           ],
         ),
       ),

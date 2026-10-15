@@ -20,9 +20,8 @@ class PremiumUpsellDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: Padding(
-        padding: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(26),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -31,8 +30,8 @@ class PremiumUpsellDialog extends StatelessWidget {
               width: 56,
               height: 56,
               decoration: BoxDecoration(
-                color: context.look.gold.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(16),
+                color: context.look.gold.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
               ),
               child: Icon(
                 Icons.workspace_premium,
@@ -45,22 +44,14 @@ class PremiumUpsellDialog extends StatelessWidget {
 
             Text(
               "Travel with more people",
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                color: context.look.ink,
-              ),
+              style: LookText.heading(26, color: context.look.ink),
             ),
 
             const SizedBox(height: 6),
 
             Text(
               "Batasari Premium",
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                color: context.look.soft,
-              ),
+              style: LookText.hint(color: context.look.gold),
             ),
 
             const SizedBox(height: 18),
@@ -100,18 +91,7 @@ class PremiumUpsellDialog extends StatelessWidget {
 
                     PremiumLink.open(context);
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: context.look.brand,
-                    foregroundColor: Colors.white,
-                    minimumSize: const Size(0, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text(
-                    "See Premium",
-                    style: TextStyle(fontWeight: FontWeight.w800),
-                  ),
+                  child: const Text("See Premium"),
                 ),
               ),
 
@@ -144,16 +124,23 @@ class _Benefit extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.check_circle, color: context.look.success, size: 18),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(
+              Icons.check_circle,
+              color: context.look.success,
+              size: 19,
+            ),
+          ),
 
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
 
           Expanded(
             child: Text(
               text,
               style: TextStyle(
-                fontSize: 12.5,
-                height: 1.4,
+                fontSize: 14,
+                height: 1.45,
                 color: context.look.ink,
               ),
             ),
