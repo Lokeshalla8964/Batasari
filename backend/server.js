@@ -302,8 +302,10 @@ registerStaffAssist(app);
 const { registerSupportAuto } = require("./support-auto.js");
 registerSupportAuto(app);
 
-const { registerPackages, recordPackageBooking } = require("./packages.js");
-registerPackages(app, { razorpay, priceOrder });
+// Operator packages are not on sale: their tables were never created,
+// so the order route stays off (security review 17 Oct 2026, L10).
+// recordPackageBooking stays for fulfilPayment's old-order branch.
+const { recordPackageBooking } = require("./packages.js");
 
 // Outbound booking links for what Batasari does not sell itself -
 // hotels, trains, routes with no operator. /go/:slug, see affiliate.js.
@@ -356,83 +358,9 @@ registerAccountDeletion(app);
 // for the one bus a user actually opens, rather than for every option
 // in the list.
 
-const { buildSeatLayout } = require("./seat-layout.js");
-
-app.get("/api/transport/:busId/seats", async (req, res) => {
-  const { busId } = req.params;
-  const { price, vehicleType, fromCity, destination, departureDate } = req.query;
-
-  // ----------------------------------------------------------
-  // LIVE SEATS - ZuelPay
-  // ----------------------------------------------------------
-  //
-  // searchBuses builds its ids as zuel_<inventoryType>_<routeScheduleId>
-  // precisely so this route can take them apart again: the seat map
-  // needs both, and a bus id is the only thing the app carries forward
-  // from the search screen.
-  //
-  // Anything not matching that shape is a demo bus and falls through
-  // to the generated layout below, unchanged.
-  if (busId.startsWith("zuel_") && zuelpay.isConfigured()) {
-    const [, inventoryType, ...rest] = busId.split("_");
-    const routeScheduleId = rest.join("_");
-
-    if (routeScheduleId && fromCity && destination && departureDate) {
-      try {
-        const live = await zuelpay.seatLayout({
-          fromCity,
-          destination,
-          departureDate,
-          routeScheduleId,
-          inventoryType,
-        });
-
-        if (live) {
-          return res.json({
-            success: true,
-            busId,
-            seats: live.seats,
-            // Real availability, so nothing here claims otherwise.
-            demo: false,
-          });
-        }
-      } catch (err) {
-        console.warn("[bus] ZuelPay seat layout failed:", err.message);
-      }
-    }
-
-    // A live bus whose seat map could not be fetched must not be
-    // answered with an invented layout. The traveller would pick a
-    // berth that does not exist and find out at the counter.
-    return res.status(502).json({
-      success: false,
-      message: "Could not load seats for this bus. Please try again.",
-    });
-  }
-
-  const basePrice = Number(price);
-
-  if (!busId || !Number.isFinite(basePrice) || basePrice <= 0) {
-    return res.status(400).json({
-      success: false,
-      message: "busId and a valid price are required.",
-    });
-  }
-
-  const seats = buildSeatLayout(busId, basePrice, vehicleType || "");
-
-  return res.json({
-    success: true,
-    busId,
-    seats,
-    // Said plainly so the app can show it rather than implying these
-    // are live seats.
-    demo: true,
-    note:
-      "Seat availability is demonstration data. Live availability needs "
-      + "an operator booking integration.",
-  });
-});
+// The bus seat map (/api/transport/:busId/seats) was removed in the
+// security review of 17 Oct 2026 (L10): Batasari doesn't sell bus
+// tickets and nothing in the app opens a seat map any more.
 
 // ============================================================
 // HOME
@@ -491,6 +419,17 @@ app.post("/api/payment/create-order", async (req, res) => {
       tripDate,
       travellers,
     } = req.body;
+
+
+    // Batasari sells only Premium (security review 17 Oct 2026, M3).
+    // Trips are booked on the operator's own site, so an order for a
+    // trip - whose price would come from the app - is refused here.
+    if (standalone !== true) {
+      return res.status(400).json({
+        success: false,
+        message: "Batasari sells only Premium. Book trips on the operator's own site.",
+      });
+    }
 
     const isStandalone = standalone === true;
     const wantsMembership = addMembership === true || isStandalone;
@@ -661,11 +600,11 @@ app.post("/api/payment/create-order", async (req, res) => {
       severity: error.statusCode === 401 ? "critical" : "high",
     });
 
+    // The reason stays in the log and the owner's alert, not the reply
+    // (security review 17 Oct 2026, L8).
     return res.status(500).json({
       success: false,
-      message: "Failed to create Razorpay order.",
-      error: reason,
-      description: apiError.code || null,
+      message: "Failed to create the payment. Please try again.",
     });
   }
 });
@@ -680,6 +619,16 @@ app.post("/api/payment/quote", async (req, res) => {
   try {
     const { baseAmount, accessToken, addMembership, standalone, planId } =
       req.body;
+
+    // Batasari sells only Premium (security review 17 Oct 2026, M3).
+    // Trips are booked on the operator's own site, so an order for a
+    // trip - whose price would come from the app - is refused here.
+    if (standalone !== true) {
+      return res.status(400).json({
+        success: false,
+        message: "Batasari sells only Premium. Book trips on the operator's own site.",
+      });
+    }
 
     const isStandalone = standalone === true;
     const baseAmountInRupees = Number(baseAmount);
