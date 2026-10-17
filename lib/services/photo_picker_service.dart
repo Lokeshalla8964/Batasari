@@ -3,7 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import '../theme/app_theme.dart';
+import 'photo_metadata.dart';
 
 /// One picked image: the bytes to upload and the original filename,
 /// which callers use only to work out the file extension.
@@ -68,16 +68,18 @@ class PhotoPickerService {
       return null;
     }
 
-    return PickedPhoto(bytes: await file.readAsBytes(), fileName: file.name);
+    // Where and when it was taken, and the phone, stay on the phone:
+    // these photos are public by link (photo_metadata.dart).
+    return PickedPhoto(
+      bytes: stripPhotoMetadata(await file.readAsBytes()),
+      fileName: file.name,
+    );
   }
 
   static Future<ImageSource?> _chooseSource(BuildContext context) {
     return showModalBottomSheet<ImageSource>(
       context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
+
       builder: (sheetContext) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -88,7 +90,7 @@ class PhotoPickerService {
               width: 45,
               height: 5,
               decoration: BoxDecoration(
-                color: Colors.grey.shade300,
+                color: Theme.of(sheetContext).dividerColor,
                 borderRadius: BorderRadius.circular(10),
               ),
             ),
@@ -96,26 +98,20 @@ class PhotoPickerService {
             const SizedBox(height: 12),
 
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.photo_camera_outlined,
-                color: AppTheme.primary,
+                color: Theme.of(sheetContext).colorScheme.primary,
               ),
-              title: const Text(
-                "Take a photo",
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
+              title: const Text("Take a photo"),
               onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
             ),
 
             ListTile(
-              leading: const Icon(
+              leading: Icon(
                 Icons.photo_library_outlined,
-                color: AppTheme.primary,
+                color: Theme.of(sheetContext).colorScheme.primary,
               ),
-              title: const Text(
-                "Choose from gallery",
-                style: TextStyle(fontWeight: FontWeight.w700),
-              ),
+              title: const Text("Choose from gallery"),
               onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
             ),
 

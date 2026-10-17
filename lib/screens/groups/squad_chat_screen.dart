@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show Uint8List;
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
+import '../../services/photo_metadata.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../models/squad_model.dart';
@@ -507,7 +508,8 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
 
       if (file == null) return;
 
-      bytes = await file.readAsBytes();
+      // No hidden location or phone details in the squad's copy.
+      bytes = stripPhotoMetadata(await file.readAsBytes());
     } catch (_) {
       _snack(
         source == ImageSource.camera

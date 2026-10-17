@@ -79,10 +79,6 @@ class _AddContactScreenState extends State<AddContactScreen> {
       "relationship": relationship,
     };
 
-    debugPrint("AddContactScreen: saving contact");
-    debugPrint("Name: ${contact["name"]}");
-    debugPrint("Relationship: ${contact["relationship"]}");
-
     Navigator.pop(context, contact);
   }
 
@@ -179,10 +175,6 @@ class _AddContactScreenState extends State<AddContactScreen> {
                   setState(() {
                     relationship = value;
                   });
-
-                  debugPrint(
-                    "AddContactScreen: relationship changed to $value",
-                  );
                 },
               ),
 
