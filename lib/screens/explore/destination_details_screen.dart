@@ -7,6 +7,7 @@ import '../../services/launch_service.dart';
 import '../../widgets/going_there_section.dart';
 import '../nearby/live_nearby_screen.dart';
 import '../../widgets/network_photo.dart';
+import '../../widgets/temple_official_card.dart';
 import '../planner/plan_trip_screen.dart';
 import '../../widgets/guide_budget_sheet.dart';
 import '../../theme/look.dart';
@@ -131,6 +132,10 @@ class DestinationDetailsScreen extends StatelessWidget {
                     icon: const Icon(Icons.map_outlined, size: 19),
                     label: const Text("View on Google Maps"),
                   ),
+
+                  // A temple's own app or booking site (Tirupati: TTD's
+                  // app). Nothing for other places.
+                  TempleOfficialCard(place: destination.name),
 
                   // ================================================
                   // WHO'S GOING
