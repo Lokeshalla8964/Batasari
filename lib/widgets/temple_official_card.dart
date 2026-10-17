@@ -7,33 +7,50 @@ import '../theme/look.dart';
 import 'look_widgets.dart';
 
 /// "Book on the official app": a temple's own app or booking website,
-/// on its place page. Nothing at all for a place that isn't a temple
-/// with one (see temple_links.dart for how each was checked).
+/// on its place page and famous-place sheet. Nothing at all for a place
+/// that isn't a temple with one (see temple_links.dart for how each was
+/// checked).
 class TempleOfficialCard extends StatelessWidget {
-  const TempleOfficialCard({super.key, required this.place, this.margin});
+  const TempleOfficialCard({
+    super.key,
+    required this.place,
+    this.wikidata,
+    this.color,
+    this.margin,
+  });
 
   final String place;
+
+  /// The place's Wikidata id, when it has one: matched by that alone.
+  final String? wikidata;
+
+  /// The card's colour; the theme's card colour when not given.
+  final Color? color;
+
   final EdgeInsets? margin;
 
   @override
   Widget build(BuildContext context) {
-    final links = templeLinksFor(place);
+    final links = templeLinksFor(place, wikidata: wikidata);
     if (links.isEmpty) return const SizedBox.shrink();
 
     return Padding(
       padding: margin ?? const EdgeInsets.only(top: 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [for (final link in links) _OfficialLink(link: link)],
+        children: [
+          for (final link in links) _OfficialLink(link: link, color: color),
+        ],
       ),
     );
   }
 }
 
 class _OfficialLink extends StatelessWidget {
-  const _OfficialLink({required this.link});
+  const _OfficialLink({required this.link, this.color});
 
   final TempleLink link;
+  final Color? color;
 
   /// A phone gets the app's store page (it says "Open" when the app is
   /// already installed), in the app and in a phone's browser alike. A
@@ -63,7 +80,7 @@ class _OfficialLink extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
-      decoration: l.card(radius: 22),
+      decoration: l.card(radius: 22, color: color),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -81,11 +98,13 @@ class _OfficialLink extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(link.title, style: LookText.heading(20, color: l.ink)),
-          const SizedBox(height: 2),
-          Text(
-            "by ${link.publisher}",
-            style: TextStyle(fontSize: 13, color: l.soft),
-          ),
+          if (link.publisher case final publisher?) ...[
+            const SizedBox(height: 2),
+            Text(
+              "by $publisher",
+              style: TextStyle(fontSize: 13, color: l.soft),
+            ),
+          ],
           const SizedBox(height: 8),
           Text(
             link.about,
@@ -107,9 +126,13 @@ class _OfficialLink extends StatelessWidget {
                 size: 18,
               ),
               label: Text(
-                _opensApp
+                !_opensApp
+                    ? "Open the official website"
+                    // A long name ("Shri Kashi Vishwanath Temple") would
+                    // crowd the button.
+                    : link.title.length <= 16
                     ? "Get the ${link.title} app"
-                    : "Open the official website",
+                    : "Get the official app",
               ),
             ),
           ),

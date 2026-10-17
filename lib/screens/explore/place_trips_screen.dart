@@ -7,6 +7,7 @@ import '../../widgets/going_there_section.dart';
 import '../../widgets/network_photo.dart';
 import '../../widgets/photo_credit.dart';
 import '../../widgets/secret_places.dart';
+import '../../widgets/temple_official_card.dart';
 import '../../widgets/trending_tag.dart';
 import '../nearby/live_nearby_screen.dart';
 import 'destination_details_screen.dart';
@@ -99,6 +100,10 @@ class PlaceTripsScreen extends StatelessWidget {
               label: Text("Open the ${guide.name} guide"),
             ),
           ],
+
+          // A temple's own app or booking site (Tirupati, Shirdi, a
+          // temple picked from search). Nothing for other places.
+          TempleOfficialCard(place: place, wikidata: info?.wikidata),
 
           const SizedBox(height: 18),
 
