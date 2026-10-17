@@ -383,8 +383,10 @@
   </div>
 </dialog>
 
+<script src="vendor/supabase-js-2.117.2.js"></script>
 <script type="module">
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+// The pinned copy in vendor/ (see vendor/README.md), not a CDN.
+const { createClient } = window.supabase;
 
 // Publishable key - public by design. Row Level Security decides who
 // sees which rows, and that runs on the server.
