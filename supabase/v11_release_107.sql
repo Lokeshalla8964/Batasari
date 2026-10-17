@@ -2739,3 +2739,56 @@ revoke execute on function public.staff_safety_notes(integer) from public, anon;
 grant execute on function public.staff_safety_notes(integer) to authenticated;
 revoke execute on function public.staff_activity_feed(integer) from public, anon;
 grant execute on function public.staff_activity_feed(integer) to authenticated;
+
+
+-- =====================================================================
+-- Security review, 17 Oct 2026 (Lokesh chose: fix the medium and low
+-- findings). Report: build/tmp/plans/security-report-2026-10-17.md.
+-- =====================================================================
+
+-- L1. A profile's email is always the account's own sign-in email. The
+-- staff portal shows it and writes "reply by email" links with it, and
+-- before this anyone could type any address there through the API -
+-- someone else's included. Only a signed-in app user's own writes are
+-- corrected; the backend and the SQL Editor (no auth.uid()) are left as
+-- they are. Phone-only accounts get no email.
+create or replace function public.profiles_email_from_auth()
+returns trigger
+language plpgsql security definer set search_path to '' as $$
+begin
+  if (select auth.uid()) is not null then
+    new.email := (select u.email from auth.users u where u.id = new.id);
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function public.profiles_email_from_auth() from public, anon, authenticated;
+
+drop trigger if exists profiles_email_from_auth on public.profiles;
+create trigger profiles_email_from_auth
+  before insert or update of email on public.profiles
+  for each row execute function public.profiles_email_from_auth();
+
+-- Every profile already matched its sign-in email on 17 Oct 2026; this
+-- keeps it so if any changed before v11 runs.
+update public.profiles p
+set email = u.email
+from auth.users u
+where u.id = p.id and u.email is not null and p.email is distinct from u.email;
+
+-- L5. "Is this person in that squad?" now answers only the squad's own
+-- members and staff. It was a yes/no for anyone who knew both ids. The
+-- expenses rule, its one user, always asks as a member; the backend and
+-- the SQL Editor (no auth.uid()) still get the answer.
+create or replace function public.is_user_in_group(p_group_id uuid, p_user_id uuid)
+returns boolean
+language sql stable security definer set search_path to '' as $$
+  select ((select auth.uid()) is null
+          or public.is_group_member(p_group_id)
+          or public.is_staff())
+     and exists (
+       select 1 from public.trip_group_members m
+       where m.group_id = p_group_id and m.user_id = p_user_id
+     );
+$$;
