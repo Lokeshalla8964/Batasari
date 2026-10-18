@@ -28,7 +28,7 @@ Future<void> main() async {
   // Opened from the Android app's Premium button to pay on the website.
   PremiumLink.capture();
 
-  // Light or dark, as chosen in Settings (the phone's by default).
+  // Light or dark, as chosen in Settings (light by default).
   // Before the first frame, so it doesn't flash the wrong one.
   await Appearance.load();
 

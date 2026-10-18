@@ -349,8 +349,9 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
         tripDate: tripDate!,
         returnDate: (isHiddenGems || isCityPlan) ? null : returnDate,
         notes: notesController.text.trim(),
-        transportCost:
-            double.tryParse(transportCostController.text.trim()) ?? 0,
+        transportCost: isCityPlan
+            ? 0
+            : double.tryParse(transportCostController.text.trim()) ?? 0,
         hotelCost: isCityPlan
             ? 0
             : double.tryParse(hotelCostController.text.trim()) ?? 0,
@@ -658,20 +659,12 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                   ),
               ],
 
-              _part("Costs"),
+              // A day plan asks no cost (Lokesh, 19 Oct 2026): a new one
+              // saves 0, so nothing about cost shows on it, and editing an
+              // older one keeps whatever it had.
+              if (!isCityPlan) ...[
+                _part("Costs"),
 
-              if (isCityPlan)
-                TextFormField(
-                  controller: transportCostController,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: "Rough cost per person (₹)",
-                    helperText:
-                        "Tickets, food, travel - so people know "
-                        "what to expect.",
-                  ),
-                )
-              else
                 Row(
                   children: [
                     Expanded(
@@ -698,18 +691,19 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
                   ],
                 ),
 
-              const SizedBox(height: 8),
+                const SizedBox(height: 8),
 
-              Text(
-                "Shown to travellers as a per-person estimate once "
-                "companions join. Nobody pays through the app for this - "
-                "everyone still books and pays their own way.",
-                style: TextStyle(
-                  fontSize: 12.5,
-                  height: 1.4,
-                  color: context.look.soft,
+                Text(
+                  "Shown to travellers as a per-person estimate once "
+                  "companions join. Nobody pays through the app for this - "
+                  "everyone still books and pays their own way.",
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    height: 1.4,
+                    color: context.look.soft,
+                  ),
                 ),
-              ),
+              ],
 
               _part("Who's coming"),
 

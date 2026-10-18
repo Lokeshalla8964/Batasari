@@ -1119,11 +1119,19 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _costRow("Transport", trip.transportCost),
-          _costRow("Hotel", trip.hotelCost),
-          Divider(height: 24, color: l.rule),
-          _costRow("Estimated cost per person", trip.costPerPerson, bold: true),
-          const SizedBox(height: 8),
+          // A day plan, or a trip posted without costs, would only list
+          // ₹0 three times.
+          if (trip.transportCost + trip.hotelCost > 0) ...[
+            _costRow("Transport", trip.transportCost),
+            _costRow("Hotel", trip.hotelCost),
+            Divider(height: 24, color: l.rule),
+            _costRow(
+              "Estimated cost per person",
+              trip.costPerPerson,
+              bold: true,
+            ),
+            const SizedBox(height: 8),
+          ],
           Text(
             "Each person books their own tickets - Batasari doesn't "
             "sell them. Record what you pay in the squad's Split costs "
