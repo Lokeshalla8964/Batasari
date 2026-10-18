@@ -27,20 +27,13 @@
       </div>
     </div>
 
-    <div class="phone-stage" aria-label="Screens from the Batasari app">
-      <div class="phone phone-back">
-        <img src="/assets/screens/explore.webp" width="390" height="844" alt="Batasari Explore screen: destination cards for Ananthagiri Hills, Tirupati, Araku Valley and Warangal with distance and budget" fetchpriority="high">
-      </div>
-      <div class="phone phone-front">
-        <img src="/assets/screens/destination.webp" width="390" height="844" alt="Tirupati destination page in Batasari showing duration, distance, budget and who's going" fetchpriority="high">
-      </div>
-      <div class="float-chip chip-a" aria-hidden="true">
-        <span class="chip-icon">{{icon:users}}</span>
-        <span>Who's going to Tirupati?<small>Ask to join their trip</small></span>
-      </div>
-      <div class="float-chip chip-b" aria-hidden="true">
-        <span class="chip-icon">{{icon:wallet}}</span>
-        <span>Split costs by UPI<small>Money goes straight to friends</small></span>
+    <div class="hero-media">
+      <figure class="place-card" style="--place:#7d5d2c">
+        <img src="/assets/places/gandikota.webp" width="900" height="1200" alt="Stone steps leading under the walls of Gandikota fort" fetchpriority="high">
+        <figcaption><strong>Gandikota</strong><span>Andhra Pradesh</span></figcaption>
+      </figure>
+      <div class="phone">
+        <img src="/assets/screens/home.webp" width="390" height="844" alt="Batasari home screen: your squads, and trips leaving this weekend that you can join">
       </div>
     </div>
   </div>
@@ -68,6 +61,29 @@
         <h3>Stay safe with strangers</h3>
         <p>Scam warnings, emergency contacts and a one-tap call to 112 – free for everyone, always.</p>
       </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="places">
+  <div class="container">
+    <div class="section-head reveal">
+      <h2>Weekend trips, all over India.</h2>
+      <p class="lead">Waterfalls, forests and misty hills – with people heading the same way.</p>
+    </div>
+    <div class="places reveal">
+      <figure class="place-card big" style="--place:#1c5191">
+        <img src="/assets/places/kuntala.webp" width="1000" height="1000" loading="lazy" alt="Kuntala Waterfall falling over rock shelves under a blue sky">
+        <figcaption><strong>Kuntala</strong><span>Telangana</span></figcaption>
+      </figure>
+      <figure class="place-card" style="--place:#266d64">
+        <img src="/assets/places/araku.webp" width="1200" height="675" loading="lazy" alt="Sunlit forest of tall trees at Araku Valley">
+        <figcaption><strong>Araku Valley</strong><span>Andhra Pradesh</span></figcaption>
+      </figure>
+      <figure class="place-card" style="--place:#5b6624">
+        <img src="/assets/places/ananthagiri.webp" width="1000" height="665" loading="lazy" alt="Clouds drifting over forested hills at Ananthagiri">
+        <figcaption><strong>Ananthagiri Hills</strong><span>Telangana</span></figcaption>
+      </figure>
     </div>
   </div>
 </section>
@@ -123,7 +139,7 @@
       </a>
     </div>
 
-    <p style="text-align:center;margin-top:32px">
+    <p style="margin-top:36px">
       <a class="btn btn-secondary" href="/features.html">See all features {{icon:arrow}}</a>
     </p>
   </div>
@@ -169,7 +185,7 @@
         <figcaption>Explore<span>Pick a vibe, find a place</span></figcaption>
       </figure>
       <figure class="reveal">
-        <div class="phone"><img src="/assets/screens/destination.webp" width="390" height="844" loading="lazy" alt="Tirupati page showing who's going there"></div>
+        <div class="phone"><img src="/assets/screens/destination.webp" width="390" height="844" loading="lazy" alt="Gandikota page showing who's going there, with a trip you can ask to join"></div>
         <figcaption>Who's going<span>Join a trip to the place you want</span></figcaption>
       </figure>
       <figure class="reveal">
@@ -186,7 +202,7 @@
 
 <section class="section section-white" id="safety">
   <div class="container">
-    <div class="split reverse">
+    <div class="split reverse panel">
       <div class="split-media reveal">
         <div class="phone"><img src="/assets/screens/safety.webp" width="390" height="844" loading="lazy" alt="Batasari scam warning: never pay in advance, never share an OTP or UPI PIN, meet in a public place"></div>
       </div>
@@ -252,8 +268,8 @@
   </div>
 </section>
 
-<section class="section section-white">
-  <div class="container" style="max-width:860px">
+<section class="section section-white" id="questions">
+  <div class="container">
     <div class="section-head center reveal">
       <span class="eyebrow">Questions</span>
       <h2>Good to know</h2>
@@ -276,7 +292,7 @@
         <div class="answer"><p>No. Batasari works in any browser at <a href="{{APP}}">app.batasariapp.com</a>, on phones and computers. You can look around without signing in; sign in with your email or mobile number to post, join or chat.</p></div>
       </details>
     </div>
-    <p style="text-align:center;margin-top:28px"><a class="btn btn-secondary" href="/faq.html">All questions {{icon:arrow}}</a></p>
+    <p style="margin-top:32px"><a class="btn btn-secondary" href="/faq.html">All questions {{icon:arrow}}</a></p>
   </div>
 </section>
 

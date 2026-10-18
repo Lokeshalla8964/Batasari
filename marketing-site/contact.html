@@ -6,7 +6,6 @@
   <title>Contact &amp; Support – Batasari</title>
   <meta name="description" content="Get help with Batasari: ask Dari in the app, raise a support ticket, send us a message or email support@batasariapp.com.">
   <link rel="canonical" href="https://batasariapp.com/contact.html">
-  <meta name="theme-color" content="#02204D">
   <!-- Awin publisher verification: Awin checks the source of the site
        named on the application for this tag. -->
   <meta name="awin-site-verification" content="Batasari - Awin publisher">
@@ -25,9 +24,11 @@
 
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0f17" media="(prefers-color-scheme: dark)">
+  <link rel="preload" href="/assets/fonts/general-sans-400.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="/assets/fonts/display-700.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/assets/site.css">
 </head>
 <body>
@@ -36,7 +37,10 @@
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="/" aria-label="Batasari home">
-      <img src="/assets/logo.png" alt="" width="30" height="35">
+      <picture>
+        <source srcset="/assets/logo-white.png" media="(prefers-color-scheme: dark)">
+        <img src="/assets/logo.png" alt="" width="28" height="33">
+      </picture>
       <span>Batasari</span>
     </a>
     <nav class="nav" aria-label="Main">
@@ -154,7 +158,7 @@
   <div class="container">
     <div class="footer-grid">
       <div>
-        <a class="brand" href="/"><img src="/assets/logo-white.png" alt="" width="30" height="35"><span>Batasari</span></a>
+        <a class="brand" href="/"><picture><source srcset="/assets/logo-white.png" media="(prefers-color-scheme: dark)"><img src="/assets/logo.png" alt="" width="28" height="33"></picture><span>Batasari</span></a>
         <p class="footer-about">Find people to travel with anywhere in India, plan the trip together and split the cost.</p>
         <div class="store-badges">
           <a class="store-badge" href="https://app.batasariapp.com"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span><small>Use it now</small>In your browser</span></a>
