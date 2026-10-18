@@ -29,8 +29,13 @@
 /// Left out until they can be checked: TTD's new Venkatadri app (not yet
 /// on Google Play), Bhadrachalam (its old booking address now belongs
 /// to a private company), Amarnath (the shrine board's site didn't
-/// load), Kukke Subramanya (site down), and Dharmasthala, Udupi,
-/// Baidyanath and Kamakhya (no independent source for their sites).
+/// load), Kukke Subramanya (site down), Dharmasthala, Udupi, Baidyanath
+/// and Kamakhya (no independent source for their sites), and Palani (its
+/// address forwards to the department's home page, not the temple's).
+///
+/// Every link was opened again on 18 Oct 2026 (Lokesh: "only in working
+/// condition"): each website loads its temple's own page and each app
+/// is live on Google Play and the App Store.
 library;
 
 class TempleLink {
@@ -209,18 +214,6 @@ const _temples = <_Temple>[
       ),
     ],
   ),
-  _Temple(
-    wikidata: ["Q3533841"], // Dhandayuthapani Swamy Temple, Palani
-    links: [
-      TempleLink(
-        title: "Palani Murugan Temple",
-        publisher: _tamilNadu,
-        about: _byTamilNadu,
-        webUrl: "https://palanimurugan.hrce.tn.gov.in/",
-      ),
-    ],
-  ),
-
   // ---------------- Kerala
   _Temple(
     wikidata: ["Q1520207"],
