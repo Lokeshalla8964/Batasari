@@ -146,6 +146,13 @@ test("the query searches around the traveller, longitude first", () => {
 
   // A state-sized search keeps only better-known places.
   assert.match(famous._sparqlFor(26.9, 73.8, 250), /FILTER\(\?links >= 10\)/);
+
+  // Nothing that is gone: an end date (Babri Masjid), or demolished.
+  assert.match(q, /FILTER NOT EXISTS \{ \?item wdt:P576 \?ended \. \}/);
+  assert.match(q, /FILTER NOT EXISTS \{ \?item wdt:P5817 wd:Q56556915 \. \}/);
+  // Markets and dams are sights.
+  assert.match(q, /wd:Q132510/);
+  assert.match(q, /wd:Q12323/);
 });
 
 test("search text can never break out of the query", () => {
@@ -366,7 +373,34 @@ test("suggestions: places in India to pick from, best known first, without stati
   // Only destinations: settlements, administrative areas, islands, sights.
   assert.match(q, /FILTER EXISTS/);
   assert.match(q, /wd:Q486972, wd:Q56061, wd:Q23442, wd:Q842402/);
+  // A city's streets (Marine Drive, MG Road), markets and malls too.
+  assert.match(q, /wd:Q34442/);
+  assert.match(q, /wd:Q132510/);
+  assert.match(q, /wd:Q11315/);
+  // Never a place that is gone.
+  assert.match(q, /FILTER NOT EXISTS \{ \?item wdt:P576 \?ended \. \}/);
+  assert.match(q, /FILTER NOT EXISTS \{ \?item wdt:P5817 wd:Q56556915 \. \}/);
   assert.match(famous._placeSparql("Q1437"), /VALUES \?item \{ wd:Q1437 \}/);
+});
+
+test("suggestions: a city's streets and markets, but no highways", () => {
+  const matches = [
+    { id: "Q985828", name: "Marine Drive", description: "promenade in Mumbai, India" },
+    { id: "Q6466530", name: "Laad Bazaar", description: "market in Hyderabad, India" },
+    { id: "Q2", name: "National Highway 44", description: "national highway in India" },
+    { id: "Q3", name: "Mumbai-Pune Expressway", description: "expressway in Maharashtra, India" },
+  ];
+  const rows = [
+    placeRow("Q985828", 72.82, 18.94, 20),
+    placeRow("Q6466530", 78.47, 17.36, 8),
+    placeRow("Q2", 78.5, 17.4, 30),
+    placeRow("Q3", 73.5, 18.8, 15),
+  ];
+
+  assert.deepEqual(
+    famous._shapeSuggestions(matches, rows).map((p) => p.name),
+    ["Marine Drive", "Laad Bazaar"]
+  );
 });
 
 // Both searches faked (Wikipedia's finds nothing unless given pages),

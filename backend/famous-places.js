@@ -145,6 +145,10 @@ const KINDS = [
   ["Q1107656", "Garden"],
   ["Q22698", "Park"],
   ["Q473972", "Nature reserve"],
+  // Laad Bazaar, Chandni Chowk's markets; Nagarjuna Sagar and Srisailam's
+  // dams, sights in their own right.
+  ["Q132510", "Market"],
+  ["Q12323", "Dam"],
   ["Q839954", "Heritage site"],
   ["Q4989906", "Monument"],
   ["Q24398318", "Place of worship"],
@@ -154,10 +158,23 @@ const KINDS = [
 const WORLD_HERITAGE = "Q9259";
 const HERITAGE_SITE = "Q839954";
 
+// A place that is gone is no sight: one with an end date (Babri Masjid,
+// demolished 1992; Delhi's Natural History museum, burnt down 2016) or
+// filed as demolished or destroyed (Bashirbagh Palace). Closed or under
+// repair is not gone.
+const DEMOLISHED = "Q56556915";
+const NOT_GONE = `FILTER NOT EXISTS { ?item wdt:P576 ?ended . }
+  FILTER NOT EXISTS { ?item wdt:P5817 wd:${DEMOLISHED} . }`;
+
 // What counts as somewhere to go in a search: human settlements (city,
 // town, village, hill station), administrative areas (district,
-// state), islands, and every kind of sight above.
-const DESTINATION_CLASSES = ["Q486972", "Q56061", "Q23442", ...KINDS.map(([q]) => q)]
+// state), islands, every kind of sight above, and a city's own places
+// people go to: roads and streets (Marine Drive, MG Road, Necklace
+// Road - Wikidata files promenades as roads) and shopping centres.
+// Highways are roads too; NOT_A_DESTINATION keeps them out.
+const ROAD = "Q34442";
+const SHOPPING_CENTRE = "Q11315";
+const DESTINATION_CLASSES = ["Q486972", "Q56061", "Q23442", ...KINDS.map(([q]) => q), ROAD, SHOPPING_CENTRE]
   .map((q) => `wd:${q}`)
   .join(", ");
 
@@ -181,6 +198,7 @@ SELECT ?item ?itemLabel ?desc ?coord ?links ?image ?article ?class WHERE {
   }
   ?item wikibase:sitelinks ?links .
   FILTER(?links >= ${minLinks})
+  ${NOT_GONE}
   ?article schema:about ?item ;
            schema:isPartOf <https://en.wikipedia.org/> .
   {
@@ -319,9 +337,11 @@ SELECT ?item ?itemLabel ?itemDescription ?coord ?area ?links WHERE {
   ?item wdt:P625 ?coord ;
         wdt:P17 wd:${INDIA_QID} ;
         wikibase:sitelinks ?links .
+  ${NOT_GONE}
   # Somewhere to go: a city, town or village, a district or state, an
-  # island, a sight, or anything with heritage status. Not an event, a
-  # port, a power station, a parliament or a hotel.
+  # island, a sight, a street or a mall, or anything with heritage
+  # status. Not an event, a port, a power station, a parliament or a
+  # hotel.
   FILTER EXISTS {
     { ?item wdt:P31/wdt:P279* ?cls . FILTER(?cls IN (${DESTINATION_CLASSES})) }
     UNION { ?item wdt:P1435 ?status . }
@@ -391,7 +411,7 @@ function shapeSearch(bindings) {
 }
 
 // Things with a position that nobody travels to see.
-const NOT_A_DESTINATION = /railway station|metro station|bus (station|stand|depot)|airport|air (force )?station|naval|military|army|constituency|school|college|university|hospital|company|headquarters|power (station|plant)/i;
+const NOT_A_DESTINATION = /railway station|metro station|bus (station|stand|depot)|airport|air (force )?station|naval|military|army|constituency|school|college|university|hospital|company|headquarters|power (station|plant)|highway|expressway/i;
 
 const SUGGESTIONS = 10;
 
@@ -455,16 +475,26 @@ function shapeSuggestions(matches, bindings) {
     .map(({ fame, order, ...place }) => place);
 }
 
+// The app waits 12 seconds for suggestions. The name searches take
+// under a second and the place check one or two, but Wikidata has slow
+// moments: past these limits the answer is an error the app can retry
+// on the next letter, never a list that arrives after it gave up.
+const SUGGEST_SEARCH_MS = 5000;
+const SUGGEST_PLACES_MS = 6000;
+
 /// Places in India whose names start with [text].
 async function findSuggestions(text) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 8000);
+  const timer = setTimeout(() => controller.abort(), SUGGEST_SEARCH_MS);
 
   try {
     const matches = await searchEntities(text, controller.signal);
     if (!matches.length) return [];
 
-    const bindings = await sparql(placesAmongSparql(matches.map((m) => m.id)));
+    const bindings = await sparql(
+      placesAmongSparql(matches.map((m) => m.id)),
+      SUGGEST_PLACES_MS
+    );
 
     return shapeSuggestions(matches, bindings);
   } finally {
@@ -868,8 +898,10 @@ async function nearestStoredArea(db, lat, lng, radiusKm, maxKm = 40) {
 
 // Fresh lookups per address per hour. Stored answers are free and never
 // limited; this only stops one script walking the map through Wikidata.
+// A phone network can put many people behind one address, and a search
+// takes two lookups: 30 an hour left people seeing "Couldn't load".
 const LOOKUP_WINDOW_MS = 60 * 60 * 1000;
-const LOOKUPS_PER_WINDOW = 30;
+const LOOKUPS_PER_WINDOW = 120;
 const lookups = new Map();
 
 function lookupLimited(ip) {
