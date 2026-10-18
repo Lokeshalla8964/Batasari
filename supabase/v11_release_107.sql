@@ -1079,8 +1079,13 @@ begin
       select 1 from public.nudge_sent s
       where s.user_id = me and s.line_id = l.id
     )
-  -- Lines built on live trips come up more often.
-  order by case when l.needs = 'none' then random() else random() * 0.6 end
+  -- Their own language first (Lokesh, 2026-10-18): someone who chose
+  -- Telugu or Hindi hears it every week, and English only once every line
+  -- in their language has been used. Lines built on live trips come up
+  -- more often.
+  order by
+    case when l.lang = 'en' then 1 else 0 end,
+    case when l.needs = 'none' then random() else random() * 0.6 end
   limit 1;
 
   if not found then
