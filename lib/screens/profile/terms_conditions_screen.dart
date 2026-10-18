@@ -41,7 +41,7 @@ class TermsConditionsScreen extends StatelessWidget {
 
             buildSection(
               "What Batasari is - and isn't",
-              "Batasari helps travellers find each other, plan trips, chat in squads, split costs and stay safe. We don't organise trips, sell tickets or stays, or act as a travel agent. Who you meet or travel with is your own decision. We can't check everyone: the Verified tick means our team checked a live selfie from the app's face check against the person's profile photo - not that a person is safe or honest.",
+              "Batasari helps travellers find each other, plan trips, chat in squads, split costs and stay safe. We don't organise trips, sell tickets or stays, or act as a travel agent. Who you meet or travel with is your own decision. We can't check everyone: the Verified tick means a person on our team checked two live photos from the app's face check, and that a face in the person's profile photo is theirs - not that a person is safe or honest.",
             ),
 
             buildSection(
