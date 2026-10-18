@@ -66,8 +66,13 @@ class IndiaPlace {
     this.photo,
   });
 
-  /// A [width]-pixel-wide copy of [photo], straight from Wikimedia - or
-  /// null when there is no photo.
+  /// Widths Wikimedia makes copies at. Any other width is refused
+  /// (HTTP 400): asking for 640 left every place page's photo blank.
+  static const photoWidths = [120, 250, 330, 500];
+
+  /// A copy of [photo] about [width] pixels wide, straight from Wikimedia
+  /// - or null when there is no photo. [width] is rounded down to one of
+  /// [photoWidths] (500 at most).
   String? photoUrl(int width) {
     final p = photo;
 
@@ -76,9 +81,13 @@ class IndiaPlace {
     final wiki = p.startsWith("c:") ? "commons" : "en";
     final hash = p.substring(2, 4);
     final file = Uri.encodeComponent(p.substring(5));
+    final size = photoWidths.lastWhere(
+      (w) => w <= width,
+      orElse: () => photoWidths.first,
+    );
 
     return "https://upload.wikimedia.org/wikipedia/$wiki/thumb/"
-        "${hash[0]}/$hash/$file/${width}px-$file";
+        "${hash[0]}/$hash/$file/${size}px-$file";
   }
 
   /// The photo's own page, naming its author and licence.

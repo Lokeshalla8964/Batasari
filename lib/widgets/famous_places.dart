@@ -54,6 +54,10 @@ IconData famousKindIcon(String kind) {
       return Icons.attractions_outlined;
     case "Museum":
       return Icons.museum_outlined;
+    case "Market":
+      return Icons.storefront_outlined;
+    case "Dam":
+      return Icons.water_outlined;
     case "World Heritage Site":
       return Icons.public;
     case "Heritage site":
