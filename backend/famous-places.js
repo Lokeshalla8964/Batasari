@@ -479,8 +479,8 @@ function shapeSuggestions(matches, bindings) {
 // under a second and the place check one or two, but Wikidata has slow
 // moments: past these limits the answer is an error the app can retry
 // on the next letter, never a list that arrives after it gave up.
-const SUGGEST_SEARCH_MS = 5000;
-const SUGGEST_PLACES_MS = 6000;
+const SUGGEST_SEARCH_MS = 3000;
+const SUGGEST_PLACES_MS = 8000;
 
 /// Places in India whose names start with [text].
 async function findSuggestions(text) {
@@ -850,8 +850,12 @@ async function wikidataEmergency(lat, lng, radiusKm) {
   return [...byId.values()].sort((a, b) => a.distanceM - b.distanceM).slice(0, 40);
 }
 
+// "famous2": lists stored before gone places were left out (Babri
+// Masjid in Ayodhya's) and markets and dams came in are left to expire
+// unread.
+const AREA_PREFIX = "famous2";
 const areaKey = (lat, lng, radiusKm = NEAR_RADIUS_KM) =>
-  `famous:${lat.toFixed(1)}:${lng.toFixed(1)}:${radiusKm}`;
+  `${AREA_PREFIX}:${lat.toFixed(1)}:${lng.toFixed(1)}:${radiusKm}`;
 
 // "v2": searches stored before the radius rule changed (Goa at 40 km)
 // are left to expire unread.
@@ -869,7 +873,7 @@ async function nearestStoredArea(db, lat, lng, radiusKm, maxKm = 40) {
     const { data } = await db
       .from("nearby_cache")
       .select("key")
-      .like("key", "famous:%");
+      .like("key", `${AREA_PREFIX}:%`);
 
     let best = null;
 

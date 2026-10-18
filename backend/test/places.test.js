@@ -142,7 +142,7 @@ test("the query searches around the traveller, longitude first", () => {
   assert.match(q, /wikibase:radius "120"/);
   assert.match(q, /FILTER\(\?links >= 5\)/);
   assert.match(q, /hint:optimizer "None"/);
-  assert.equal(famous._areaKey(13.0827, 80.2707), "famous:13.1:80.3:120");
+  assert.equal(famous._areaKey(13.0827, 80.2707), "famous2:13.1:80.3:120");
 
   // A state-sized search keeps only better-known places.
   assert.match(famous._sparqlFor(26.9, 73.8, 250), /FILTER\(\?links >= 10\)/);

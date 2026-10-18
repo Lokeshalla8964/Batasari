@@ -612,7 +612,9 @@ function registerNearby(app) {
     // always looked up on the map as well as Wikidata, and kept as a
     // list of its own.
     const more = category === "sights" && req.query.more === "1";
-    const listName = more ? "sights+all" : category;
+    // "sights2": sights stored before gone places were left out (Babri
+    // Masjid near Ayodhya) are left to expire unread.
+    const listName = more ? "sights2+all" : category === "sights" ? "sights2" : category;
 
     // Rounded to ~1 km so travellers standing near each other share a
     // cached answer instead of each costing the public server a query.
