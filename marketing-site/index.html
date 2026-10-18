@@ -6,7 +6,6 @@
   <title>Batasari – Find people to travel with, anywhere in India</title>
   <meta name="description" content="Post your trip or join someone else&#x27;s, plan it together in a squad, split the cost by UPI and compare every way to get there. Free travel-companion app for travellers across India.">
   <link rel="canonical" href="https://batasariapp.com/">
-  <meta name="theme-color" content="#02204D">
   <!-- Awin publisher verification: Awin checks the source of the site
        named on the application for this tag. -->
   <meta name="awin-site-verification" content="Batasari - Awin publisher">
@@ -25,9 +24,11 @@
 
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0f17" media="(prefers-color-scheme: dark)">
+  <link rel="preload" href="/assets/fonts/general-sans-400.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="/assets/fonts/display-700.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/assets/site.css">
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "Organization", "name": "Batasari", "alternateName": "Batasari App", "url": "https://batasariapp.com/", "description": "Batasari is a travel app for India: find people going the same way, plan the trip together, split costs and travel safely.", "logo": "https://batasariapp.com/assets/logo.png", "email": "support@batasariapp.com", "address": {"@type": "PostalAddress", "addressLocality": "Hyderabad", "addressRegion": "Telangana", "postalCode": "500085", "addressCountry": "IN"}}</script>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "Batasari", "alternateName": ["Batasari App", "batasariapp.com"], "url": "https://batasariapp.com/", "inLanguage": "en-IN"}</script>
@@ -39,7 +40,10 @@
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="/" aria-label="Batasari home">
-      <img src="/assets/logo.png" alt="" width="30" height="35">
+      <picture>
+        <source srcset="/assets/logo-white.png" media="(prefers-color-scheme: dark)">
+        <img src="/assets/logo.png" alt="" width="28" height="33">
+      </picture>
       <span>Batasari</span>
     </a>
     <nav class="nav" aria-label="Main">
@@ -82,20 +86,13 @@
       </div>
     </div>
 
-    <div class="phone-stage" aria-label="Screens from the Batasari app">
-      <div class="phone phone-back">
-        <img src="/assets/screens/explore.webp" width="390" height="844" alt="Batasari Explore screen: destination cards for Ananthagiri Hills, Tirupati, Araku Valley and Warangal with distance and budget" fetchpriority="high">
-      </div>
-      <div class="phone phone-front">
-        <img src="/assets/screens/destination.webp" width="390" height="844" alt="Tirupati destination page in Batasari showing duration, distance, budget and who's going" fetchpriority="high">
-      </div>
-      <div class="float-chip chip-a" aria-hidden="true">
-        <span class="chip-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg></span>
-        <span>Who's going to Tirupati?<small>Ask to join their trip</small></span>
-      </div>
-      <div class="float-chip chip-b" aria-hidden="true">
-        <span class="chip-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 7H5a2 2 0 0 1 0-4h13v4"/><path d="M3 5v14a2 2 0 0 0 2 2h15V7"/><circle cx="16" cy="14" r="1.5"/></svg></span>
-        <span>Split costs by UPI<small>Money goes straight to friends</small></span>
+    <div class="hero-media">
+      <figure class="place-card" style="--place:#7d5d2c">
+        <img src="/assets/places/gandikota.webp" width="900" height="1200" alt="Stone steps leading under the walls of Gandikota fort" fetchpriority="high">
+        <figcaption><strong>Gandikota</strong><span>Andhra Pradesh</span></figcaption>
+      </figure>
+      <div class="phone">
+        <img src="/assets/screens/home.webp" width="390" height="844" alt="Batasari home screen: your squads, and trips leaving this weekend that you can join">
       </div>
     </div>
   </div>
@@ -123,6 +120,29 @@
         <h3>Stay safe with strangers</h3>
         <p>Scam warnings, emergency contacts and a one-tap call to 112 – free for everyone, always.</p>
       </div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="places">
+  <div class="container">
+    <div class="section-head reveal">
+      <h2>Weekend trips, all over India.</h2>
+      <p class="lead">Waterfalls, forests and misty hills – with people heading the same way.</p>
+    </div>
+    <div class="places reveal">
+      <figure class="place-card big" style="--place:#1c5191">
+        <img src="/assets/places/kuntala.webp" width="1000" height="1000" loading="lazy" alt="Kuntala Waterfall falling over rock shelves under a blue sky">
+        <figcaption><strong>Kuntala</strong><span>Telangana</span></figcaption>
+      </figure>
+      <figure class="place-card" style="--place:#266d64">
+        <img src="/assets/places/araku.webp" width="1200" height="675" loading="lazy" alt="Sunlit forest of tall trees at Araku Valley">
+        <figcaption><strong>Araku Valley</strong><span>Andhra Pradesh</span></figcaption>
+      </figure>
+      <figure class="place-card" style="--place:#5b6624">
+        <img src="/assets/places/ananthagiri.webp" width="1000" height="665" loading="lazy" alt="Clouds drifting over forested hills at Ananthagiri">
+        <figcaption><strong>Ananthagiri Hills</strong><span>Telangana</span></figcaption>
+      </figure>
     </div>
   </div>
 </section>
@@ -178,7 +198,7 @@
       </a>
     </div>
 
-    <p style="text-align:center;margin-top:32px">
+    <p style="margin-top:36px">
       <a class="btn btn-secondary" href="/features.html">See all features <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
     </p>
   </div>
@@ -224,7 +244,7 @@
         <figcaption>Explore<span>Pick a vibe, find a place</span></figcaption>
       </figure>
       <figure class="reveal">
-        <div class="phone"><img src="/assets/screens/destination.webp" width="390" height="844" loading="lazy" alt="Tirupati page showing who's going there"></div>
+        <div class="phone"><img src="/assets/screens/destination.webp" width="390" height="844" loading="lazy" alt="Gandikota page showing who's going there, with a trip you can ask to join"></div>
         <figcaption>Who's going<span>Join a trip to the place you want</span></figcaption>
       </figure>
       <figure class="reveal">
@@ -241,7 +261,7 @@
 
 <section class="section section-white" id="safety">
   <div class="container">
-    <div class="split reverse">
+    <div class="split reverse panel">
       <div class="split-media reveal">
         <div class="phone"><img src="/assets/screens/safety.webp" width="390" height="844" loading="lazy" alt="Batasari scam warning: never pay in advance, never share an OTP or UPI PIN, meet in a public place"></div>
       </div>
@@ -308,8 +328,8 @@
   </div>
 </section>
 
-<section class="section section-white">
-  <div class="container" style="max-width:860px">
+<section class="section section-white" id="questions">
+  <div class="container">
     <div class="section-head center reveal">
       <span class="eyebrow">Questions</span>
       <h2>Good to know</h2>
@@ -332,7 +352,7 @@
         <div class="answer"><p>No. Batasari works in any browser at <a href="https://app.batasariapp.com">app.batasariapp.com</a>, on phones and computers. You can look around without signing in; sign in with your email or mobile number to post, join or chat.</p></div>
       </details>
     </div>
-    <p style="text-align:center;margin-top:28px"><a class="btn btn-secondary" href="/faq.html">All questions <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
+    <p style="margin-top:32px"><a class="btn btn-secondary" href="/faq.html">All questions <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></p>
   </div>
 </section>
 
@@ -354,7 +374,7 @@
   <div class="container">
     <div class="footer-grid">
       <div>
-        <a class="brand" href="/"><img src="/assets/logo-white.png" alt="" width="30" height="35"><span>Batasari</span></a>
+        <a class="brand" href="/"><picture><source srcset="/assets/logo-white.png" media="(prefers-color-scheme: dark)"><img src="/assets/logo.png" alt="" width="28" height="33"></picture><span>Batasari</span></a>
         <p class="footer-about">Find people to travel with anywhere in India, plan the trip together and split the cost.</p>
         <div class="store-badges">
           <a class="store-badge" href="https://app.batasariapp.com"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span><small>Use it now</small>In your browser</span></a>

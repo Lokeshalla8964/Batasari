@@ -93,7 +93,6 @@ HEAD = """<!doctype html>
   <title>{title}</title>
   <meta name="description" content="{description}">
   <link rel="canonical" href="{canonical}">
-  <meta name="theme-color" content="#02204D">
   <!-- Awin publisher verification: Awin checks the source of the site
        named on the application for this tag. -->
   <meta name="awin-site-verification" content="Batasari - Awin publisher">
@@ -112,9 +111,11 @@ HEAD = """<!doctype html>
 
   <link rel="icon" type="image/png" href="/favicon.png">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0b0f17" media="(prefers-color-scheme: dark)">
+  <link rel="preload" href="/assets/fonts/general-sans-400.woff" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="/assets/fonts/display-700.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/assets/site.css">
 {jsonld}</head>
 <body>
@@ -123,7 +124,10 @@ HEAD = """<!doctype html>
 <header class="site-header">
   <div class="container header-inner">
     <a class="brand" href="/" aria-label="Batasari home">
-      <img src="/assets/logo.png" alt="" width="30" height="35">
+      <picture>
+        <source srcset="/assets/logo-white.png" media="(prefers-color-scheme: dark)">
+        <img src="/assets/logo.png" alt="" width="28" height="33">
+      </picture>
       <span>Batasari</span>
     </a>
     <nav class="nav" aria-label="Main">
@@ -147,7 +151,7 @@ FOOT = """</main>
   <div class="container">
     <div class="footer-grid">
       <div>
-        <a class="brand" href="/"><img src="/assets/logo-white.png" alt="" width="30" height="35"><span>Batasari</span></a>
+        <a class="brand" href="/"><picture><source srcset="/assets/logo-white.png" media="(prefers-color-scheme: dark)"><img src="/assets/logo.png" alt="" width="28" height="33"></picture><span>Batasari</span></a>
         <p class="footer-about">Find people to travel with anywhere in India, plan the trip together and split the cost.</p>
         <div class="store-badges">
           <a class="store-badge" href="{app}">{globe}<span><small>Use it now</small>In your browser</span></a>
