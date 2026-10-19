@@ -1049,3 +1049,38 @@ test("nearby route: Fun keeps a website only if it opens", async () => {
     }
   );
 });
+
+// ------------------------------------------------------------
+// A place's own website, for its page (Lokesh, 19 Oct 2026)
+// ------------------------------------------------------------
+
+test("place links: the official website, only if it opens", async () => {
+  const claims = (sites) => new Response(JSON.stringify({ claims: { P856: sites.map((s, i) => ({
+    rank: i === 0 ? "normal" : "preferred",
+    mainsnak: { datavalue: { value: s } },
+  })) } }), { status: 200 });
+
+  await withNearby(
+    async (url) => {
+      if (url.includes("wbgetclaims") && url.includes("Q100")) return claims(["https://old-zoo.example/", "zoo.example"]);
+      if (url.includes("wbgetclaims") && url.includes("Q200")) return claims(["https://gone.example/"]);
+      if (url.includes("wbgetclaims")) return claims([]);
+      if (url.includes("zoo.example") && !url.includes("old-zoo")) return new Response("ok", { status: 200 });
+      return new Response("gone", { status: 404 });
+    },
+    async (base, get) => {
+      const zoo = await (await get(`${base}/api/places/links?id=Q100`)).json();
+      assert.equal(zoo.success, true);
+      assert.equal(zoo.website, "https://zoo.example/", "the preferred one, and it opens");
+
+      const gone = await (await get(`${base}/api/places/links?id=Q200`)).json();
+      assert.equal(gone.website, null, "a site that's gone isn't shown");
+
+      const none = await (await get(`${base}/api/places/links?id=Q300`)).json();
+      assert.equal(none.website, null);
+
+      const bad = await get(`${base}/api/places/links?id=Charminar`);
+      assert.equal(bad.status, 400);
+    }
+  );
+});

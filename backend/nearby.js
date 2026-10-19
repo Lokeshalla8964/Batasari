@@ -899,6 +899,8 @@ module.exports = {
   metresBetween,
   approxLocation,
   USER_AGENT,
+  normalWebsite,
+  linkWorks,
   _shape: shape,
   _shapeGeoapify: shapeGeoapify,
   _queryFor: queryFor,

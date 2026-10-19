@@ -56,6 +56,8 @@ const {
   metresBetween,
   approxLocation,
   USER_AGENT,
+  normalWebsite,
+  linkWorks,
 } = require("./nearby.js");
 
 const SPARQL_URL = "https://query.wikidata.org/sparql";
@@ -949,6 +951,49 @@ function suggestLimited(ip) {
 class Unavailable extends Error {}
 class NotFound extends Error {}
 
+// A place's website is looked up once a week at most.
+const LINKS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+/// The place's official website on Wikidata, if one is listed and it
+/// opens. { website: null } when there's none, or it's gone.
+async function officialWebsite(id) {
+  const url =
+    "https://www.wikidata.org/w/api.php?action=wbgetclaims&format=json" +
+    `&entity=${encodeURIComponent(id)}&property=P856`;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+
+  let claims;
+
+  try {
+    const response = await fetch(url, {
+      headers: { "User-Agent": USER_AGENT },
+      signal: controller.signal,
+    });
+
+    if (!response.ok) throw new Error(`Wikidata ${response.status}`);
+
+    claims = (await response.json())?.claims?.P856 || [];
+  } finally {
+    clearTimeout(timer);
+  }
+
+  // The preferred one first; a deprecated one never.
+  const order = { preferred: 0, normal: 1 };
+  const sites = claims
+    .filter((c) => c.rank !== "deprecated")
+    .sort((a, b) => (order[a.rank] ?? 2) - (order[b.rank] ?? 2))
+    .map((c) => normalWebsite(c?.mainsnak?.datavalue?.value))
+    .filter(Boolean);
+
+  for (const site of sites.slice(0, 2)) {
+    if (await linkWorks(site)) return { website: site };
+  }
+
+  return { website: null };
+}
+
 const memory = new Map();
 const MEMORY_MAX = 300;
 
@@ -1004,6 +1049,36 @@ function registerFamousPlaces(app) {
       throw new Unavailable(error.message);
     }
   }
+
+  // A place's own website (Wikidata's "official website", P856), only if
+  // it opens - for the "book or visit" button on its page (Lokesh, 19 Oct
+  // 2026: "show them their website, they can book from there directly").
+  // Looked up when someone opens the place, and kept a week either way.
+  app.get("/api/places/links", async (req, res) => {
+    const ip =
+      String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
+      req.socket?.remoteAddress ||
+      "unknown";
+    const id = String(req.query.id || "").toUpperCase();
+
+    if (!PLACE_ID.test(id)) {
+      return res.status(400).json({ success: false, message: "id must be a Wikidata ID like Q1437." });
+    }
+
+    try {
+      const { value } = await kept(
+        `links1:${id}`,
+        LINKS_TTL_MS,
+        () => !lookupLimited(ip),
+        () => officialWebsite(id),
+        () => false
+      );
+
+      return res.json({ success: true, id, website: value.website || null });
+    } catch {
+      return res.status(503).json({ success: false, message: "Unavailable right now." });
+    }
+  });
 
   app.get("/api/places/famous", async (req, res) => {
     const ip =
@@ -1199,6 +1274,7 @@ function registerFamousPlaces(app) {
 
 module.exports = {
   registerFamousPlaces,
+  _officialWebsite: officialWebsite,
   addWikipediaPhotos,
   wikidataSights,
   wikidataEmergency,
