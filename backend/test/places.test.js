@@ -970,3 +970,82 @@ test("nearby route: See all adds the map's small places even when Wikidata has p
     }
   );
 });
+
+// ------------------------------------------------------------
+// Fun (Lokesh, 19 Oct 2026): parks, zoos, go-karting - and each place's
+// own website only if it opens
+// ------------------------------------------------------------
+
+test("nearby fun: asks the map for parks, zoos, go-karting and the like", () => {
+  const q = nearby._queryFor("fun", 17.385, 78.4867, 40000);
+
+  assert.match(q, /theme_park\|zoo\|aquarium/);
+  assert.match(q, /water_park/);
+  assert.match(q, /bowling_alley/);
+  assert.match(q, /karting\|paintball/);
+  assert.match(q, /boat_rental/);
+  assert.match(q, /around:40000,17.385,78.4867/);
+});
+
+test("nearby fun: kinds read as people say them", () => {
+  const places = nearby._shape([
+    { type: "way", id: 1, center: { lat: 17.2, lon: 78.6 }, tags: { name: "Wonderla Hyderabad", tourism: "theme_park" } },
+    { type: "way", id: 2, center: { lat: 17.45, lon: 78.35 }, tags: { name: "Speed Track", leisure: "track", sport: "karting" } },
+    { type: "node", id: 3, lat: 17.4, lon: 78.4, tags: { name: "Strike Lanes", leisure: "bowling_alley" } },
+    { type: "node", id: 4, lat: 17.42, lon: 78.47, tags: { name: "Lake Boats", amenity: "boat_rental" } },
+  ], 17.385, 78.4867);
+
+  const kind = (n) => places.find((p) => p.name === n).kind;
+  assert.equal(kind("Wonderla Hyderabad"), "Amusement park");
+  assert.equal(kind("Speed Track"), "Go-karting");
+  assert.equal(kind("Strike Lanes"), "Bowling");
+  assert.equal(kind("Lake Boats"), "Boating");
+});
+
+test("nearby fun: a WhatsApp number only from a WhatsApp tag, ready for wa.me", () => {
+  assert.equal(nearby._whatsappOf({ "contact:whatsapp": "+91 98765 43210" }), "919876543210");
+  assert.equal(nearby._whatsappOf({ whatsapp: "09876543210" }), "919876543210");
+  assert.equal(nearby._whatsappOf({ "contact:whatsapp": "https://wa.me/919876543210" }), "919876543210");
+  assert.equal(nearby._whatsappOf({ "contact:whatsapp": "12345" }), null);
+  assert.equal(nearby._whatsappOf({ phone: "+91 98765 43210" }), null);
+});
+
+test("nearby route: Fun keeps a website only if it opens", async () => {
+  const checked = [];
+
+  await withNearby(
+    async (url) => {
+      if (isOverpass(url)) {
+        return new Response(JSON.stringify({
+          elements: [
+            { type: "way", id: 1, center: { lat: 17.2, lon: 78.6 },
+              tags: { name: "Wonderla Hyderabad", tourism: "theme_park", website: "wonderla.example" } },
+            { type: "way", id: 2, center: { lat: 17.45, lon: 78.35 },
+              tags: { name: "Speed Track", leisure: "track", sport: "karting", website: "https://gone-karts.example/",
+                      "contact:whatsapp": "+91 98765 43210" } },
+            { type: "node", id: 3, lat: 17.4, lon: 78.4,
+              tags: { name: "Strike Lanes", leisure: "bowling_alley", website: "https://slow-bowl.example/" } },
+          ],
+        }), { status: 200 });
+      }
+
+      checked.push(url);
+      if (url.includes("wonderla.example")) return new Response("ok", { status: 200 });
+      if (url.includes("gone-karts.example")) return new Response("gone", { status: 404 });
+      throw new Error("timed out");
+    },
+    async (base, get) => {
+      const body = await (await get(`${base}/api/nearby?lat=17.385&lng=78.4867&category=fun`)).json();
+      const place = (n) => body.places.find((p) => p.name === n);
+
+      assert.equal(body.success, true);
+      assert.equal(body.radius, 40000);
+      assert.equal(place("Wonderla Hyderabad").website, "https://wonderla.example/");
+      assert.equal(place("Speed Track").website, null);
+      assert.equal(place("Speed Track").whatsapp, "919876543210");
+      assert.equal(place("Strike Lanes").website, null);
+      assert.equal(checked.length, 3);
+      assert.match(body.attribution, /OpenStreetMap/);
+    }
+  );
+});

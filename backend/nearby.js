@@ -68,9 +68,14 @@ const DEFAULT_RADIUS = {
   food: 2000,
   stays: 8000,
   emergency: 10000,
+  // Fun (Lokesh, 19 Oct 2026): amusement and water parks, zoos,
+  // go-karting, bowling and the like - worth a longer drive than a cup
+  // of tea. Wonderla is 30 km out of Hyderabad.
+  fun: 40000,
 };
 
 const MAX_RADIUS = 30000;
+const MAX_FUN_RADIUS = 40000;
 
 // Results live six hours. Places do not move; a museum's opening hours
 // changing within the afternoon is not a risk worth another query to a
@@ -216,6 +221,12 @@ function queryFor(category, lat, lng, radius, { more = false } = {}) {
     emergency: [
       `nwr["amenity"~"^(hospital|clinic|police|pharmacy|fire_station)$"]["name"]${around};`,
     ],
+    fun: [
+      `nwr["tourism"~"^(theme_park|zoo|aquarium)$"]["name"]${around};`,
+      `nwr["leisure"~"^(water_park|amusement_arcade|bowling_alley|trampoline_park|ice_rink|escape_game|miniature_golf)$"]["name"]${around};`,
+      `nwr["sport"~"^(karting|paintball)$"]["name"]${around};`,
+      `nwr["amenity"="boat_rental"]["name"]${around};`,
+    ],
   };
 
   // 80 places are plenty for a list; asking for fewer is what keeps a
@@ -248,6 +259,11 @@ function smallPlacesQuery(lat, lng, radius) {
 function kindOf(tags) {
   const t = tags || {};
 
+  // A go-kart track is mapped as a race track, or a sports centre, with
+  // the sport saying what is raced.
+  if (/(^|;)\s*karting\s*($|;)/.test(t.sport || "")) return "Go-karting";
+  if (/(^|;)\s*paintball\s*($|;)/.test(t.sport || "")) return "Paintball";
+
   if (t.amenity === "place_of_worship") {
     return ({ hindu: "Temple", muslim: "Mosque", christian: "Church",
               sikh: "Gurudwara", buddhist: "Buddhist site", jain: "Jain temple" })[t.religion]
@@ -256,7 +272,11 @@ function kindOf(tags) {
 
   const labels = {
     viewpoint: "Viewpoint", museum: "Museum", attraction: "Attraction",
-    zoo: "Zoo", theme_park: "Theme park", gallery: "Gallery",
+    zoo: "Zoo", theme_park: "Amusement park", gallery: "Gallery",
+    // Fun.
+    aquarium: "Aquarium", water_park: "Water park", amusement_arcade: "Gaming zone",
+    bowling_alley: "Bowling", trampoline_park: "Trampoline park", ice_rink: "Snow & ice",
+    escape_game: "Escape room", miniature_golf: "Mini golf", boat_rental: "Boating",
     monument: "Monument", fort: "Fort", castle: "Fort", memorial: "Memorial",
     archaeological_site: "Heritage site", ruins: "Ruins", palace: "Palace",
     waterfall: "Waterfall", peak: "Hilltop", cave_entrance: "Cave", beach: "Beach",
@@ -291,6 +311,94 @@ function metresBetween(lat1, lng1, lat2, lng2) {
   return Math.round(2 * 6371000 * Math.asin(Math.sqrt(a)));
 }
 
+/// The place's own WhatsApp number from the map, as wa.me wants it
+/// (digits, with the country code), or null. Only a WhatsApp tag counts:
+/// a phone number may not be on WhatsApp at all.
+function whatsappOf(tags) {
+  const raw = String(tags["contact:whatsapp"] || tags.whatsapp || "").split(";")[0];
+  let digits = raw.replace(/\D/g, "");
+
+  if (digits.length === 11 && digits.startsWith("0")) digits = digits.slice(1);
+  if (digits.length === 10 && /^[6-9]/.test(digits)) digits = "91" + digits;
+
+  return digits.length >= 11 && digits.length <= 13 ? digits : null;
+}
+
+// ------------------------------------------------------------
+// LINKS THAT WORK
+// ------------------------------------------------------------
+//
+// A Fun place's own website is shown only if it opens (Lokesh, 19 Oct
+// 2026, as for the temples: "they should be only in working condition").
+// Checked when an area's list is made, and stored with it for a week. A
+// site that answers at all - even "forbidden" to a robot - is kept; one
+// that's gone (404, 410, 5xx) or silent for 3 seconds is left out.
+
+const LINK_TIMEOUT_MS = 3000;
+const LINK_CHECKS_AT_ONCE = 10;
+
+function normalWebsite(raw) {
+  let url = String(raw || "").split(";")[0].trim();
+
+  if (!url) return null;
+  if (!/^https?:\/\//i.test(url)) url = "https://" + url;
+
+  try {
+    const u = new URL(url);
+
+    return /^https?:$/.test(u.protocol) && u.hostname.includes(".") ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+async function linkWorks(url) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), LINK_TIMEOUT_MS);
+
+  try {
+    const response = await fetch(url, {
+      method: "GET",
+      redirect: "follow",
+      signal: controller.signal,
+      headers: { "User-Agent": USER_AGENT, Accept: "text/html,*/*" },
+    });
+
+    // The status is all that matters; don't download the page.
+    try {
+      await response.body?.cancel();
+    } catch {
+      // Already closed.
+    }
+
+    return response.status < 400 || [401, 403, 405, 429].includes(response.status);
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/// Leaves each place's website only if it opens.
+async function keepWorkingLinks(places) {
+  for (const p of places) p.website = normalWebsite(p.website);
+
+  const todo = places.filter((p) => p.website);
+  let next = 0;
+
+  await Promise.all(
+    Array.from({ length: Math.min(LINK_CHECKS_AT_ONCE, todo.length) }, async () => {
+      while (next < todo.length) {
+        const p = todo[next++];
+
+        if (!(await linkWorks(p.website))) p.website = null;
+      }
+    })
+  );
+
+  return places;
+}
+
 function shape(elements, lat, lng, limit = 60) {
   const byName = new Map();
 
@@ -316,6 +424,7 @@ function shape(elements, lat, lng, limit = 60) {
       openingHours: tags.opening_hours || null,
       phone: tags.phone || tags["contact:phone"] || null,
       website: tags.website || tags["contact:website"] || null,
+      whatsapp: whatsappOf(tags),
     };
 
     // The same place is often mapped twice - a node and the building
@@ -604,7 +713,7 @@ function registerNearby(app) {
     }
 
     const radius = Math.min(
-      MAX_RADIUS,
+      category === "fun" ? MAX_FUN_RADIUS : MAX_RADIUS,
       Math.max(500, Number(req.query.radius) || DEFAULT_RADIUS[category])
     );
 
@@ -614,7 +723,7 @@ function registerNearby(app) {
     const more = category === "sights" && req.query.more === "1";
     // "sights2": sights stored before gone places were left out (Babri
     // Masjid near Ayodhya) are left to expire unread.
-    const listName = more ? "sights2+all" : category === "sights" ? "sights2" : category;
+    const listName = more ? "sights2+all" : category === "sights" ? "sights2" : category === "fun" ? "fun1" : category;
 
     // Rounded to ~1 km so travellers standing near each other share a
     // cached answer instead of each costing the public server a query.
@@ -726,6 +835,9 @@ function registerNearby(app) {
           .slice(0, 60);
       }
 
+      // Fun: each place's own website, only if it opens.
+      if (category === "fun") await keepWorkingLinks(places);
+
       console.log(`[nearby] ${category}: ${places.length} places in ${Date.now() - started} ms`);
 
       const body = {
@@ -790,6 +902,8 @@ module.exports = {
   _shape: shape,
   _shapeGeoapify: shapeGeoapify,
   _queryFor: queryFor,
+  _whatsappOf: whatsappOf,
+  _keepWorkingLinks: keepWorkingLinks,
   _overpass: overpass,
   _servers: OVERPASS_SERVERS,
 };
