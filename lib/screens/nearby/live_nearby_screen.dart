@@ -9,6 +9,7 @@ import '../../services/nearby_service.dart';
 import '../../services/secret_place_service.dart';
 import '../../services/user_location.dart';
 import '../../widgets/famous_places.dart';
+import '../../widgets/fun_places.dart';
 import '../../widgets/network_photo.dart';
 import '../../widgets/secret_places.dart';
 import '../../theme/look.dart';
@@ -67,6 +68,9 @@ class _Category {
 
 const _categories = [
   _Category("sights", "Sights", Icons.photo_camera_outlined),
+  // Everything fun around in one tab (Lokesh, 19 Oct 2026): parks, zoos,
+  // go-karting and the like, with their own websites (fun_places.dart).
+  _Category("fun", "Fun", Icons.attractions_outlined),
   _Category("food", "Food", Icons.restaurant_outlined),
   _Category("stays", "Stays", Icons.hotel_outlined),
   _Category("emergency", "Emergency", Icons.local_hospital_outlined),
@@ -562,12 +566,22 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
           Icon(Icons.explore_off_outlined, size: 44, color: context.look.soft),
           SizedBox(height: 12),
           Text(
-            "Nothing of this kind is mapped around here yet. Try another "
-            "category.",
+            _category == "fun"
+                ? "No parks, zoos or go-karting are on the map within 40 km "
+                      "yet."
+                : "Nothing of this kind is mapped around here yet. Try "
+                      "another category.",
             textAlign: TextAlign.center,
             style: TextStyle(color: context.look.soft, height: 1.45),
           ),
         ],
+      );
+    }
+
+    if (_category == "fun") {
+      return FunPlacesView(
+        places: places,
+        attribution: _result?.attribution ?? "© OpenStreetMap contributors",
       );
     }
 

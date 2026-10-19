@@ -23,7 +23,14 @@ class LivePlace {
   final bool notable;
   final String? openingHours;
   final String? phone;
+
+  /// The place's own website. On Fun places the server keeps it only if
+  /// it opens (backend/nearby.js, keepWorkingLinks).
   final String? website;
+
+  /// The place's own WhatsApp number, digits with the country code -
+  /// only from a WhatsApp tag on the map, never guessed from a phone.
+  final String? whatsapp;
 
   /// For sights from Wikidata: what it is in a line, a photo and the
   /// photo's page (author and licence), and its Wikipedia article.
@@ -43,6 +50,7 @@ class LivePlace {
     this.openingHours,
     this.phone,
     this.website,
+    this.whatsapp,
     this.description,
     this.image,
     this.imagePage,
@@ -52,6 +60,21 @@ class LivePlace {
   String get distanceLabel => distanceM < 1000
       ? "$distanceM m"
       : "${(distanceM / 1000).toStringAsFixed(distanceM < 10000 ? 1 : 0)} km";
+
+  /// wa.me opens a chat with the place in WhatsApp, on a phone or the web.
+  String? get whatsappLink =>
+      whatsapp == null ? null : "https://wa.me/$whatsapp";
+
+  /// What the website button says: many small places' "website" is their
+  /// Instagram or Facebook page.
+  String get websiteLabel {
+    final host = Uri.tryParse(website ?? "")?.host.toLowerCase() ?? "";
+
+    if (host.contains("instagram.com")) return "Instagram";
+    if (host.contains("facebook.com")) return "Facebook";
+
+    return "Website";
+  }
 
   /// The first number in OSM's phone field, which often holds several
   /// separated by ";" - dialling the whole string would fail.
@@ -79,6 +102,7 @@ class LivePlace {
       openingHours: openingHours,
       phone: phone,
       website: website,
+      whatsapp: whatsapp,
       description: description,
       image: image,
       imagePage: imagePage,
@@ -98,6 +122,7 @@ class LivePlace {
       openingHours: json["openingHours"] as String?,
       phone: json["phone"] as String?,
       website: json["website"] as String?,
+      whatsapp: json["whatsapp"] as String?,
       description: json["description"] as String?,
       image: json["image"] as String?,
       imagePage: json["imagePage"] as String?,
@@ -116,6 +141,7 @@ class LivePlace {
     if (openingHours != null) "openingHours": openingHours,
     if (phone != null) "phone": phone,
     if (website != null) "website": website,
+    if (whatsapp != null) "whatsapp": whatsapp,
     if (description != null) "description": description,
     if (image != null) "image": image,
     if (imagePage != null) "imagePage": imagePage,

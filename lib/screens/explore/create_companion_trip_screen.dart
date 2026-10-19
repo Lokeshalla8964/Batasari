@@ -42,6 +42,10 @@ class CreateCompanionTripScreen extends StatefulWidget {
   final int? initialHotelCost;
   final int? initialSpots;
 
+  /// A day plan started from a place (Near you > Fun): what you'll do
+  /// there, one of [CompanionTrip.activities].
+  final String? initialActivity;
+
   const CreateCompanionTripScreen({
     super.key,
     required this.category,
@@ -53,6 +57,7 @@ class CreateCompanionTripScreen extends StatefulWidget {
     this.initialTransportCost,
     this.initialHotelCost,
     this.initialSpots,
+    this.initialActivity,
   });
 
   @override
@@ -120,6 +125,11 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
       }
       if (widget.initialNotes != null) {
         notesController.text = widget.initialNotes!;
+      }
+      // A day plan started from a place (Near you > Fun): its activity.
+      if (widget.initialActivity != null &&
+          CompanionTrip.activities.contains(widget.initialActivity)) {
+        activity = widget.initialActivity;
       }
       if (widget.initialTransportCost != null) {
         transportCostController.text = "${widget.initialTransportCost}";
