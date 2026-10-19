@@ -14,6 +14,7 @@ import '../services/launch_service.dart';
 import '../services/user_location.dart';
 import 'network_photo.dart';
 import 'photo_credit.dart';
+import 'place_website_card.dart';
 import 'temple_official_card.dart';
 import '../theme/look.dart';
 import 'look_widgets.dart';
@@ -1145,6 +1146,13 @@ class _FamousPlaceSheet extends StatelessWidget {
             // A temple's own app or booking site. Nothing for other
             // places.
             TempleOfficialCard(
+              place: place.name,
+              wikidata: place.id,
+              color: context.look.canvas,
+            ),
+
+            // Any other place's own website, to book or check timings.
+            PlaceWebsiteCard(
               place: place.name,
               wikidata: place.id,
               color: context.look.canvas,
