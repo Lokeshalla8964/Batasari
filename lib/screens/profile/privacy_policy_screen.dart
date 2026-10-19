@@ -36,7 +36,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             buildSection(
               "What we collect",
-              "Your name, email address or phone number, and date of birth (to confirm you're 18 or older); your gender (female, male, or that you'd rather not say) and the languages you speak; your profile photo and anything else you add to your profile; the trips, posts, photos and messages you share; the secret places you share; where you're going next, if you add it in Connect, and who you connect with; when you last had the app open (for Online now); your live location on a trip, if you share it (only the latest place); if you're a man in a chat with women travellers, when you tapped I understand on our note about respect; your UPI ID if you add one for Split costs; two photos from the app's face check (the front of your face and one side), if you ask to be verified; your Premium payments (handled by Razorpay - we never see your card or UPI PIN); and any feedback or support messages you send.",
+              "Your name, email address or phone number, and date of birth (to confirm you're 18 or older); your gender (female, male, or that you'd rather not say) and the languages you speak; your profile photo and anything else you add to your profile; the trips, posts, comments, photos and messages you share; the secret places you share; where you're going next, if you add it in Connect, and who you connect with; when you last had the app open (for Online now); your live location on a trip, if you share it (only the latest place); if you're a man in a chat with women travellers, when you tapped I understand on our note about respect; your UPI ID if you add one for Split costs; two photos from the app's face check (the front of your face and one side), if you ask to be verified; your Premium payments (handled by Razorpay - we never see your card or UPI PIN); and any feedback or support messages you send.",
             ),
 
             buildSection(
@@ -66,7 +66,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             buildSection(
               "Your rights",
-              "You can see and update your profile, change your privacy settings, and delete your account at any time - in the app under Profile → Privacy & Security, or at batasariapp.com/delete-account.html. Deleting your account deletes your profile, posts, photos and feedback.",
+              "You can see and update your profile, change your privacy settings, and delete your account at any time - in the app under Profile → Privacy & Security, or at batasariapp.com/delete-account.html. Deleting your account deletes your profile, posts, comments, photos and feedback.",
             ),
 
             buildSection(

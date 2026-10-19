@@ -51,7 +51,7 @@ class CommunityGuidelinesScreen extends StatelessWidget {
 
             buildSection(
               "Post what's yours, and what's okay",
-              "No illegal, hateful, sexual, violent or misleading posts, no spam or advertising, and no one else's photo or personal details without their permission.",
+              "No illegal, hateful, sexual, violent or misleading posts or comments, no spam or advertising, and no one else's photo or personal details without their permission.",
             ),
 
             buildSection(

@@ -66,7 +66,7 @@ class TermsConditionsScreen extends StatelessWidget {
 
             buildSection(
               "Your posts and messages",
-              "You own what you post - trips, photos, posts and messages. You let Batasari store it and show it to the people it's meant for, only to run the app. Don't post anything illegal, hateful, sexual, violent or misleading, or anyone's photo or personal details without their permission. We can remove content that breaks these rules. You can report or block anyone from the ⋮ menu. Chats are monitored for safety: if someone in a chat reports another member, our safety team can read that chat to look into it.",
+              "You own what you post - trips, photos, posts, comments and messages. You let Batasari store it and show it to the people it's meant for, only to run the app. Don't post anything illegal, hateful, sexual, violent or misleading, or anyone's photo or personal details without their permission. We can remove content that breaks these rules. You can report or block anyone from the ⋮ menu. Chats are monitored for safety: if someone in a chat reports another member, our safety team can read that chat to look into it.",
             ),
 
             buildSection(
