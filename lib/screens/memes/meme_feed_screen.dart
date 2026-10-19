@@ -2,10 +2,12 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../../models/meme_model.dart';
+import '../../models/post_comment_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/post_service.dart';
 import '../../services/share_service.dart';
 import '../../widgets/network_photo.dart';
+import '../../widgets/post_comments_sheet.dart';
 import 'create_post_screen.dart';
 import '../../widgets/block_person.dart';
 import '../../theme/look.dart';
@@ -15,9 +17,14 @@ import '../../widgets/look_widgets.dart';
 /// A scrollable feed of travel humour.
 ///
 /// Real user posts only (from `travel_posts`, via PostService), newest
-/// first. Likes are saved (travel_post_likes) and counted.
+/// first. Likes are saved (travel_post_likes) and counted; comments,
+/// with a heart on each, open in a sheet (supabase/v12_comments.sql).
 class MemeFeedScreen extends StatefulWidget {
-  const MemeFeedScreen({super.key});
+  const MemeFeedScreen({super.key, this.openCommentsFor});
+
+  /// A post whose comments open once the feed is in - from a "commented
+  /// on your post" notification.
+  final String? openCommentsFor;
 
   @override
   State<MemeFeedScreen> createState() => _MemeFeedScreenState();
@@ -28,6 +35,12 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
   /// server, so they're the same everywhere and the poster sees them.
   final Set<String> liked = {};
   final Map<String, int> likeCounts = {};
+
+  /// How many comments each post has, and the newest one.
+  final Map<String, PostCommentSummary> commentSummaries = {};
+
+  /// [MemeFeedScreen.openCommentsFor] has been opened.
+  bool _openedFromNotification = false;
 
   /// Hides the Instagram button when Instagram is not installed, so it
   /// is never a button that can only fail.
@@ -69,9 +82,16 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
       loadingPosts = false;
     });
 
-    final likes = await PostService.likes([for (final p in posts) p.id]);
+    final ids = [for (final p in posts) p.id];
+    final results = await Future.wait([
+      PostService.likes(ids),
+      PostService.commentSummaries(ids),
+    ]);
 
     if (!mounted) return;
+
+    final likes = results[0] as ({Map<String, int> counts, Set<String> mine});
+    final summaries = results[1] as Map<String, PostCommentSummary>;
 
     setState(() {
       liked
@@ -80,7 +100,58 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
       likeCounts
         ..clear()
         ..addAll(likes.counts);
+      commentSummaries
+        ..clear()
+        ..addAll(summaries);
     });
+
+    // Opened from a notification: that post's comments, once.
+    final want = widget.openCommentsFor;
+
+    if (want != null && !_openedFromNotification) {
+      _openedFromNotification = true;
+
+      for (final p in posts) {
+        if (p.id == want) {
+          _openComments(p);
+          break;
+        }
+      }
+    }
+  }
+
+  // ============================================================
+  // COMMENTS
+  // ============================================================
+
+  void _openComments(TravelMeme meme, {bool focus = false}) {
+    showPostComments(
+      context,
+      post: meme,
+      focusInput: focus,
+      onChanged: (summary) {
+        if (mounted) setState(() => commentSummaries[meme.id] = summary);
+      },
+    );
+  }
+
+  Future<void> _setCommentsOff(TravelMeme meme, bool off) async {
+    final ok = await PostService.setCommentsOff(meme.id, off);
+
+    if (!mounted) return;
+
+    if (!ok) {
+      _say("Couldn't change that. Check your connection.");
+      return;
+    }
+
+    _say(
+      off
+          ? "Comments are off for this post."
+          : "Comments are on again for this post.",
+    );
+
+    await _loadPosts();
   }
 
   Future<void> _openCreatePost() async {
@@ -584,6 +655,31 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                   ),
                 ),
 
+                if (PostService.commentsAvailable) ...[
+                  const SizedBox(width: 6),
+                  IconButton(
+                    tooltip: "Comments",
+                    onPressed: () => _openComments(meme),
+                    icon: Icon(
+                      Icons.chat_bubble_outline,
+                      color: context.look.soft,
+                      size: 21,
+                    ),
+                  ),
+                  if ((commentSummaries[meme.id]?.count ?? 0) > 0)
+                    GestureDetector(
+                      onTap: () => _openComments(meme),
+                      child: Text(
+                        "${commentSummaries[meme.id]!.count}",
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: context.look.soft,
+                        ),
+                      ),
+                    ),
+                ],
+
                 const Spacer(),
 
                 if (sharingId == meme.id)
@@ -620,6 +716,9 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                       onSelected: (value) {
                         if (value == "edit") _editCaption(meme);
                         if (value == "delete") _deletePost(meme);
+                        if (value == "comments") {
+                          _setCommentsOff(meme, !meme.commentsOff);
+                        }
                       },
                       itemBuilder: (_) => [
                         const PopupMenuItem(
@@ -631,6 +730,24 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
                             title: Text("Edit caption"),
                           ),
                         ),
+                        if (PostService.commentsAvailable)
+                          PopupMenuItem(
+                            value: "comments",
+                            child: ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: Icon(
+                                meme.commentsOff
+                                    ? Icons.chat_bubble_outline
+                                    : Icons.comments_disabled_outlined,
+                              ),
+                              title: Text(
+                                meme.commentsOff
+                                    ? "Turn on comments"
+                                    : "Turn off comments",
+                              ),
+                            ),
+                          ),
                         PopupMenuItem(
                           value: "delete",
                           child: ListTile(
@@ -688,6 +805,87 @@ class _MemeFeedScreenState extends State<MemeFeedScreen> {
               ],
             ),
           ),
+
+          if (PostService.commentsAvailable) _commentLines(meme),
+        ],
+      ),
+    );
+  }
+
+  /// Under a post, as on Instagram: "View all 12 comments", the newest
+  /// one, and "Add a comment…".
+  Widget _commentLines(TravelMeme meme) {
+    final l = context.look;
+    final s = commentSummaries[meme.id] ?? PostCommentSummary.none;
+    final open = meme.commentsOff == false || _isMine(meme);
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (s.count > 1)
+            GestureDetector(
+              onTap: () => _openComments(meme),
+              child: Text(
+                "View all ${s.count} comments",
+                style: TextStyle(fontSize: 13, color: l.soft),
+              ),
+            ),
+          if (s.count > 0 && (s.lastBody ?? "").isNotEmpty)
+            GestureDetector(
+              onTap: () => _openComments(meme),
+              child: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text.rich(
+                  TextSpan(
+                    style: TextStyle(fontSize: 13.5, height: 1.4, color: l.ink),
+                    children: [
+                      TextSpan(
+                        text: "${s.lastName ?? "Traveller"}  ",
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      TextSpan(text: s.lastBody),
+                    ],
+                  ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ),
+          if (open)
+            GestureDetector(
+              onTap: () => _openComments(meme, focus: true),
+              behavior: HitTestBehavior.opaque,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Row(
+                  children: [
+                    ValueListenableBuilder<String?>(
+                      valueListenable: AuthService.avatarUrl,
+                      builder: (_, url, _) => LookAvatar(
+                        name: AuthService.displayName,
+                        photo: url,
+                        radius: 13,
+                      ),
+                    ),
+                    const SizedBox(width: 9),
+                    Text(
+                      "Add a comment…",
+                      style: TextStyle(fontSize: 13.5, color: l.faint),
+                    ),
+                  ],
+                ),
+              ),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Text(
+                "Comments are off for this post.",
+                style: TextStyle(fontSize: 12.5, color: l.faint),
+              ),
+            ),
         ],
       ),
     );

@@ -1,8 +1,10 @@
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/meme_model.dart';
+import '../models/post_comment_model.dart';
 import 'auth_service.dart';
 import 'block_service.dart';
 import 'support_service.dart';
@@ -83,6 +85,165 @@ class PostService {
             .eq("user_id", uid);
       }
       return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  // ============================================================
+  // COMMENTS (supabase/v12_comments.sql)
+  // ============================================================
+  //
+  // Everything goes through the database's functions, which hold the
+  // rules: no phone numbers or links, 20 comments in 10 minutes, blocked
+  // people kept apart, comments off when the author says so.
+
+  /// Whether the database has comments yet. Until v12 is run the feed
+  /// shows no comment buttons at all, rather than ones that can only
+  /// fail. Set by [commentSummaries].
+  static bool commentsAvailable = false;
+
+  /// How many comments each post has, and the newest one.
+  static Future<Map<String, PostCommentSummary>> commentSummaries(
+    List<String> postIds,
+  ) async {
+    if (postIds.isEmpty) return const {};
+
+    try {
+      final rows = await _client.rpc(
+        "post_comment_counts",
+        params: {"p_posts": postIds},
+      );
+
+      commentsAvailable = true;
+
+      return {
+        for (final r in rows as List)
+          "${r["post_id"]}": PostCommentSummary.fromRow(
+            Map<String, dynamic>.from(r as Map),
+          ),
+      };
+    } on PostgrestException catch (e) {
+      // PGRST202: no such function - v12 isn't in the database yet.
+      if (e.code == "PGRST202") commentsAvailable = false;
+      return const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// One post's comments, or null if they couldn't be loaded.
+  static Future<PostCommentsPage?> comments(String postId) async {
+    try {
+      final data = await _client.rpc(
+        "post_comments",
+        params: {"p_post": postId},
+      );
+
+      return PostCommentsPage.fromJson(Map<String, dynamic>.from(data as Map));
+    } catch (e) {
+      debugPrint("PostService.comments: $e");
+      return null;
+    }
+  }
+
+  /// The database's own words for a refusal ("Please leave out phone
+  /// numbers and links"), or a plain one for anything else.
+  static String _why(Object e, String fallback) {
+    if (e is PostgrestException &&
+        const {"42501", "P0001", "P0002", "22023"}.contains(e.code) &&
+        e.message.trim().isNotEmpty) {
+      return e.message.trim();
+    }
+
+    return fallback;
+  }
+
+  /// Posts a comment, or a reply under [parentId]. Null when it was
+  /// saved; otherwise why not, in words.
+  static Future<String?> addComment(
+    String postId,
+    String body, {
+    String? parentId,
+  }) async {
+    try {
+      await _client.rpc(
+        "add_post_comment",
+        params: {"p_post": postId, "p_body": body, "p_parent": parentId},
+      );
+      return null;
+    } catch (e) {
+      return _why(e, "Couldn't post that. Check your connection.");
+    }
+  }
+
+  /// Mine, or any comment on my own post. Null when deleted; otherwise
+  /// why not.
+  static Future<String?> deleteComment(String commentId) async {
+    try {
+      final ok = await _client.rpc(
+        "delete_post_comment",
+        params: {"p_comment": commentId},
+      );
+      return ok == true ? null : "That comment was already deleted.";
+    } catch (e) {
+      return _why(e, "Couldn't delete it. Check your connection.");
+    }
+  }
+
+  /// Hearts a comment, or takes the heart back. The new count, or null
+  /// if it couldn't be saved.
+  static Future<int?> setCommentLiked(String commentId, bool liked) async {
+    try {
+      final n = await _client.rpc(
+        "set_post_comment_like",
+        params: {"p_comment": commentId, "p_liked": liked},
+      );
+      return n is num ? n.toInt() : int.tryParse("$n");
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Reports someone else's comment: counted in the database (three
+  /// reports hide it until staff look), and sent to the team as an
+  /// urgent Safety ticket naming it.
+  static Future<bool> reportComment(
+    PostComment comment, {
+    required String postId,
+    required String reason,
+  }) async {
+    try {
+      await _client.rpc(
+        "report_post_comment",
+        params: {"p_comment": comment.id, "p_reason": reason.trim()},
+      );
+    } catch (e) {
+      debugPrint("PostService.reportComment: $e");
+    }
+
+    final ticket = await SupportService.raise(
+      subject: "Comment report",
+      body:
+          "${reason.trim().isEmpty ? "No reason given." : reason.trim()}\n\n"
+          "Comment id: ${comment.id}\n"
+          "On post: $postId\n"
+          "Written by: ${comment.name} (${comment.userId})\n"
+          "Comment: ${comment.body}",
+      category: "Safety",
+    );
+
+    return ticket != null;
+  }
+
+  /// The post's author turns comments off, or on again.
+  static Future<bool> setCommentsOff(String postId, bool off) async {
+    try {
+      final ok = await _client.rpc(
+        "set_post_comments_off",
+        params: {"p_post": postId, "p_off": off},
+      );
+      return ok == true;
     } catch (_) {
       return false;
     }

@@ -18,6 +18,10 @@ class TravelMeme {
   /// When it was posted. Null for curated memes.
   final DateTime? createdAt;
 
+  /// The author has turned comments off for this post
+  /// (supabase/v12_comments.sql).
+  final bool commentsOff;
+
   const TravelMeme({
     required this.id,
     required this.caption,
@@ -26,6 +30,7 @@ class TravelMeme {
     this.authorName,
     this.authorId,
     this.createdAt,
+    this.commentsOff = false,
   });
 
   Map<String, dynamic> toJson() {
@@ -58,6 +63,7 @@ class TravelMeme {
       createdAt: DateTime.tryParse(
         row["created_at"]?.toString() ?? "",
       )?.toLocal(),
+      commentsOff: row["comments_off"] == true,
     );
   }
 }
