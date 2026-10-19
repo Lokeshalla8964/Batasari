@@ -94,9 +94,12 @@ create policy travel_post_comment_reports_staff_read on public.travel_post_comme
 -- Reading
 -- ------------------------------------------------------------
 
--- How many comments each post in the feed has, as the caller sees them.
+-- How many comments each post in the feed has, as the caller sees them,
+-- and the newest one for the line under the post. (Dropped first so a
+-- second run can't trip over the shape of an older copy.)
+drop function if exists public.post_comment_counts(uuid[]);
 create or replace function public.post_comment_counts(p_posts uuid[])
-returns table (post_id uuid, comments integer)
+returns table (post_id uuid, comments integer, last_name text, last_body text)
 language sql
 stable
 security definer
@@ -106,17 +109,32 @@ as $$
     select blocked_id as uid from public.user_blocks where blocker_id = (select auth.uid())
     union
     select blocker_id from public.user_blocks where blocked_id = (select auth.uid())
+  ),
+  visible as (
+    select c.post_id, c.user_id, c.body, c.created_at
+    from public.travel_post_comments c
+    where c.post_id = any (p_posts)
+      and not c.hidden
+      and c.user_id not in (select uid from hidden)
+      and (c.parent_id is null or exists (
+            select 1 from public.travel_post_comments top
+            where top.id = c.parent_id and not top.hidden
+              and top.user_id not in (select uid from hidden)))
+  ),
+  counts as (
+    select v.post_id, count(*)::integer as n from visible v group by v.post_id
+  ),
+  newest as (
+    select distinct on (v.post_id) v.post_id,
+           coalesce(nullif(split_part(btrim(p.full_name), ' ', 1), ''), 'Traveller') as name,
+           v.body
+    from visible v
+    left join public.profiles p on p.id = v.user_id
+    order by v.post_id, v.created_at desc
   )
-  select c.post_id, count(*)::integer
-  from public.travel_post_comments c
-  where c.post_id = any (p_posts)
-    and not c.hidden
-    and c.user_id not in (select uid from hidden)
-    and (c.parent_id is null or exists (
-          select 1 from public.travel_post_comments top
-          where top.id = c.parent_id and not top.hidden
-            and top.user_id not in (select uid from hidden)))
-  group by c.post_id;
+  select c.post_id, c.n, n.name, n.body
+  from counts c
+  left join newest n on n.post_id = c.post_id;
 $$;
 
 -- One post's comments, oldest first, with first names, photos, hearts,
