@@ -71,7 +71,7 @@ TERMS = [
      "policy: batasariapp.com/refund.html"),
 
     ("Your posts and messages",
-     "You own what you post - trips, photos, posts and messages. You let "
+     "You own what you post - trips, photos, posts, comments and messages. You let "
      "Batasari store it and show it to the people it's meant for, only to "
      "run the app. Don't post anything illegal, hateful, sexual, violent or "
      "misleading, or anyone's photo or personal details without their "
@@ -138,7 +138,7 @@ PRIVACY = [
      "confirm you're 18 or older); your gender (female, male, or that you'd "
      "rather not say) and the languages you speak; your profile photo and "
      "anything else you "
-     "add to your profile; the trips, posts, photos and messages you share; "
+     "add to your profile; the trips, posts, comments, photos and messages you share; "
      "the secret places you share; where you're going next, if you add it "
      "in Connect, and who you connect with; when you last had the app open "
      "(for Online now); your live location on a trip, if you share it "
@@ -223,7 +223,7 @@ PRIVACY = [
      "You can see and update your profile, change your privacy settings, "
      "and delete your account at any time - in the app under Profile → "
      "Privacy & Security, or at batasariapp.com/delete-account.html. "
-     "Deleting your account deletes your profile, posts, photos and "
+     "Deleting your account deletes your profile, posts, comments, photos and "
      "feedback."),
 
     ("Changes to this policy",
@@ -267,7 +267,7 @@ GUIDELINES = [
      "use the Safety tools in the app. In an emergency, call 112."),
 
     ("Post what's yours, and what's okay",
-     "No illegal, hateful, sexual, violent or misleading posts, no spam or "
+     "No illegal, hateful, sexual, violent or misleading posts or comments, no spam or "
      "advertising, and no one else's photo or personal details without "
      "their permission."),
 
