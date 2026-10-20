@@ -539,7 +539,7 @@ class _ConnectScreenState extends State<ConnectScreen> {
       ("unspecified", false) =>
         "Everyone can see you. Tap Prefer not to say so only they can see "
             "you.",
-      _ => "Everyone can see you, except women who chose to see only women.",
+      _ => "Everyone can see you, except women who choose to see only women.",
     };
 
     return Column(
