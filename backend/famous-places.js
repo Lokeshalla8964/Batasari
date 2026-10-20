@@ -58,6 +58,8 @@ const {
   USER_AGENT,
   normalWebsite,
   linkWorks,
+  whatsappOf,
+  overpass,
 } = require("./nearby.js");
 
 const SPARQL_URL = "https://query.wikidata.org/sparql";
@@ -1021,6 +1023,22 @@ class NotFound extends Error {}
 // A place's website is looked up once a week at most.
 const LINKS_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
+// A map place's links (by its id) change rarely: a month.
+const REF_LINKS_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+/// A map place's own website (only if it opens) and WhatsApp, by its id
+/// on the map - for the stops of someone else's day plan, whose links
+/// never come from what the organiser typed.
+async function mapPlaceLinks(type, id) {
+  const elements = await overpass(`[out:json][timeout:8];${type}(${id});out tags;`, 8000);
+  const tags = elements[0]?.tags || {};
+  let website = normalWebsite(tags.website || tags["contact:website"]);
+
+  if (website && !(await linkWorks(website))) website = null;
+
+  return { website, whatsapp: whatsappOf(tags) };
+}
+
 /// The place's official website on Wikidata, if one is listed and it
 /// opens. { website: null } when there's none, or it's gone.
 async function officialWebsite(id) {
@@ -1142,6 +1160,36 @@ function registerFamousPlaces(app) {
       );
 
       return res.json({ success: true, id, website: value.website || null });
+    } catch {
+      return res.status(503).json({ success: false, message: "Unavailable right now." });
+    }
+  });
+
+  // A map place's own website and WhatsApp by its id ("node/123"), for
+  // the stops of someone else's day plan (Lokesh, 19 Oct 2026): checked
+  // here, never taken from what the organiser typed. Kept a month.
+  app.get("/api/places/ref-links", async (req, res) => {
+    const ip =
+      String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
+      req.socket?.remoteAddress ||
+      "unknown";
+    const ref = String(req.query.ref || "");
+    const parts = /^(node|way|relation)\/([0-9]{1,12})$/.exec(ref);
+
+    if (!parts) {
+      return res.status(400).json({ success: false, message: "ref must be a map id like node/123." });
+    }
+
+    try {
+      const { value } = await kept(
+        `reflinks1:${ref}`,
+        REF_LINKS_TTL_MS,
+        () => !lookupLimited(ip),
+        () => mapPlaceLinks(parts[1], parts[2]),
+        () => false
+      );
+
+      return res.json({ success: true, ref, website: value.website || null, whatsapp: value.whatsapp || null });
     } catch {
       return res.status(503).json({ success: false, message: "Unavailable right now." });
     }

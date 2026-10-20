@@ -1154,3 +1154,57 @@ test("place links: the official website, only if it opens", async () => {
     }
   );
 });
+
+// ------------------------------------------------------------
+// Town, and a map place's links by its id (day plans, 19 Oct 2026)
+// ------------------------------------------------------------
+
+test("nearby town: cinemas, malls, markets, gyms - each kind exactly", () => {
+  const q = nearby._queryFor("town", 17.44, 78.38, 8000);
+
+  assert.match(q, /nwr\["amenity"="cinema"\]\["name"\]/);
+  assert.match(q, /nwr\["shop"="mall"\]/);
+  assert.match(q, /nwr\["leisure"="fitness_centre"\]/);
+  assert.doesNotMatch(q, /~/);
+
+  const places = nearby._shape([
+    { type: "node", id: 1, lat: 17.44, lon: 78.38, tags: { name: "Prasads", amenity: "cinema" } },
+    { type: "way", id: 2, center: { lat: 17.45, lon: 78.39 }, tags: { name: "Inorbit Mall", shop: "mall" } },
+    { type: "node", id: 3, lat: 17.43, lon: 78.37, tags: { name: "Iron Gym", leisure: "fitness_centre" } },
+  ], 17.44, 78.38);
+  const kind = (n) => places.find((p) => p.name === n).kind;
+
+  assert.equal(kind("Prasads"), "Cinema");
+  assert.equal(kind("Inorbit Mall"), "Mall");
+  assert.equal(kind("Iron Gym"), "Gym");
+});
+
+test("ref links: a map place's own website (if it opens) and WhatsApp", async () => {
+  await withNearby(
+    async (url, opts) => {
+      if (isOverpass(url)) {
+        const query = decodeURIComponent(String(opts?.body || "")).replace(/^data=/, "");
+        if (query.includes("node(123)")) {
+          return new Response(JSON.stringify({ elements: [{ type: "node", id: 123,
+            tags: { name: "Speed Track", website: "speedtrack.example", "contact:whatsapp": "+91 98765 43210" } }] }), { status: 200 });
+        }
+        return new Response(JSON.stringify({ elements: [{ type: "way", id: 9,
+          tags: { name: "Gone Cafe", website: "https://gone.example/" } }] }), { status: 200 });
+      }
+
+      if (url.includes("speedtrack.example")) return new Response("ok", { status: 200 });
+      return new Response("gone", { status: 404 });
+    },
+    async (base, get) => {
+      const track = await (await get(`${base}/api/places/ref-links?ref=node/123`)).json();
+      assert.equal(track.website, "https://speedtrack.example/");
+      assert.equal(track.whatsapp, "919876543210");
+
+      const cafe = await (await get(`${base}/api/places/ref-links?ref=way/9`)).json();
+      assert.equal(cafe.website, null);
+
+      const bad = await get(`${base}/api/places/ref-links?ref=https://evil.example`);
+      assert.equal(bad.status, 400);
+    }
+  );
+});

@@ -72,6 +72,8 @@ const DEFAULT_RADIUS = {
   // go-karting, bowling and the like - worth a longer drive than a cup
   // of tea. Wonderla is 30 km out of Hyderabad.
   fun: 40000,
+  // Town: cinemas, malls, gyms - across a city, not just round the corner.
+  town: 8000,
 };
 
 const MAX_RADIUS = 30000;
@@ -205,6 +207,17 @@ const FUN_TAGS = [
   ["amenity", "boat_rental"],
 ];
 
+// Town: what a day out in the city needs that Food, Sights and Fun don't
+// have - cinemas, malls and markets, gyms and sports, theatres and event
+// venues - for Plan a day out's place picker (Lokesh, 19 Oct 2026).
+// Exact tags too, for the same reason.
+const TOWN_TAGS = [
+  ["amenity", "cinema"], ["shop", "mall"], ["amenity", "marketplace"],
+  ["shop", "department_store"], ["leisure", "fitness_centre"], ["leisure", "sports_centre"],
+  ["leisure", "stadium"], ["amenity", "theatre"], ["amenity", "arts_centre"],
+  ["amenity", "events_venue"],
+];
+
 /// A box around a point, as the map server writes one: (s,w,n,e).
 function boxAround(lat, lng, radius) {
   const dLat = radius / 111320;
@@ -225,6 +238,14 @@ function queryFor(category, lat, lng, radius, { more = false } = {}) {
     return `[out:json][timeout:${Math.round(FUN_BUDGET_MS / 1000)}];(` +
       FUN_TAGS.map(([k, v]) => `nwr["${k}"="${v}"]["name"]${box};`).join("") +
       ");out center tags 120;";
+  }
+
+  if (category === "town") {
+    const box = boxAround(lat, lng, radius);
+
+    return "[out:json][timeout:12];(" +
+      TOWN_TAGS.map(([k, v]) => `nwr["${k}"="${v}"]["name"]${box};`).join("") +
+      ");out center tags 100;";
   }
 
   const parts = {
@@ -299,6 +320,10 @@ function kindOf(tags) {
     aquarium: "Aquarium", water_park: "Water park", amusement_arcade: "Gaming zone",
     bowling_alley: "Bowling", trampoline_park: "Trampoline park", ice_rink: "Snow & ice",
     escape_game: "Escape room", miniature_golf: "Mini golf", boat_rental: "Boating",
+    // Town.
+    cinema: "Cinema", mall: "Mall", marketplace: "Market", department_store: "Department store",
+    fitness_centre: "Gym", sports_centre: "Sports centre", stadium: "Stadium",
+    theatre: "Theatre", arts_centre: "Arts centre", events_venue: "Event venue",
     monument: "Monument", fort: "Fort", castle: "Fort", memorial: "Memorial",
     archaeological_site: "Heritage site", ruins: "Ruins", palace: "Palace",
     waterfall: "Waterfall", peak: "Hilltop", cave_entrance: "Cave", beach: "Beach",
@@ -314,7 +339,7 @@ function kindOf(tags) {
     city_gate: "Old gate", building: "Heritage building",
   };
 
-  const key = t.tourism || t.historic || t.natural || t.leisure || t.amenity;
+  const key = t.tourism || t.historic || t.natural || t.leisure || t.amenity || t.shop;
 
   if (labels[key]) return labels[key];
 
@@ -928,7 +953,7 @@ function registerNearby(app) {
       }
 
       // Fun: each place's own website, only if it opens.
-      if (category === "fun") await keepWorkingLinks(places);
+      if (category === "fun" || category === "town") await keepWorkingLinks(places);
 
       console.log(`[nearby] ${category}: ${places.length} places in ${Date.now() - started} ms`);
 
@@ -1005,6 +1030,8 @@ module.exports = {
   USER_AGENT,
   normalWebsite,
   linkWorks,
+  whatsappOf,
+  overpass,
   _shape: shape,
   _shapeGeoapify: shapeGeoapify,
   _queryFor: queryFor,
