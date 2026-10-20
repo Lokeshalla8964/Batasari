@@ -102,6 +102,12 @@ class NotificationRouter {
           await push(CompanionTripDetailScreen(tripId: tripId));
         }
 
+      // Invited to a private day plan (supabase/v13): the plan, to join.
+      case "plan_invite":
+        if (tripId != null) {
+          await push(CompanionTripDetailScreen(tripId: tripId));
+        }
+
       case "message":
         final squadId = data["squad_id"];
         if (squadId == null) return;

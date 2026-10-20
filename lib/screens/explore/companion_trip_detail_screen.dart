@@ -26,6 +26,10 @@ import '../../theme/place_colours.dart';
 import '../../widgets/look_page.dart';
 import '../../widgets/look_widgets.dart';
 import '../../widgets/place_image.dart';
+import '../../services/day_plan_service.dart';
+import '../../widgets/day_stops.dart';
+import '../plan/day_plan_builder_screen.dart';
+import '../plan/plan_invite_sheet.dart';
 
 /// Full view of one posted trip: request-to-join for anyone else,
 /// a pending-requests inbox for the creator, and the accepted view -
@@ -65,6 +69,10 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
 
   bool loading = true;
   bool acting = false;
+
+  /// Invited to this private day plan by its organiser: joins straight
+  /// away (supabase/v13).
+  bool invited = false;
 
   bool get isMine => trip?.creatorId == AuthService.user?.id;
 
@@ -111,6 +119,9 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
           ? Future.value(null)
           : CompanionTripService.myRequestFor(widget.tripId),
       SquadService.forCompanionTrip(widget.tripId),
+      !mine && loadedTrip.isPrivate
+          ? DayPlanService.amInvited(widget.tripId)
+          : Future.value(false),
     ]);
 
     if (!mounted) return;
@@ -120,6 +131,7 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       incomingRequests = results[0] as List<CompanionTripRequest>;
       myRequest = results[1] as CompanionTripRequest?;
       squad = results[2] as Squad?;
+      invited = results[3] as bool;
       loading = false;
     });
 
@@ -245,9 +257,26 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
     // Women: an emergency contact and Safe Mode before joining a trip.
     if (!await TripSafetyGate.ensureReady(context) || !mounted) return;
 
+    // A day plan: the whole day, or only some stops.
+    final t = trip;
+    List<String>? stopIds;
+    if (t != null && t.hasStops) {
+      final picked = await pickStopsToJoin(
+        context,
+        organiser: t.creatorName ?? "the organiser",
+        stops: t.stops,
+        action: "Ask to join",
+      );
+      if (picked == null || !mounted) return;
+      stopIds = picked.isEmpty ? null : picked;
+    }
+
     setState(() => acting = true);
 
-    final error = await CompanionTripService.requestToJoin(widget.tripId);
+    final error = await CompanionTripService.requestToJoin(
+      widget.tripId,
+      stopIds: stopIds,
+    );
 
     if (!mounted) return;
 
@@ -276,6 +305,39 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
               : null,
         ),
       );
+      return;
+    }
+
+    await _load();
+  }
+
+  /// Invited by the organiser: join straight away, for the whole day or
+  /// some stops (Lokesh, 20 Oct 2026).
+  Future<void> _joinInvited() async {
+    final t = trip;
+    if (t == null) return;
+
+    if (!await TripSafetyGate.ensureReady(context) || !mounted) return;
+
+    List<String>? stopIds;
+    if (t.hasStops) {
+      final picked = await pickStopsToJoin(
+        context,
+        organiser: t.creatorName ?? "the organiser",
+        stops: t.stops,
+        action: "Join",
+      );
+      if (picked == null || !mounted) return;
+      stopIds = picked.isEmpty ? null : picked;
+    }
+
+    setState(() => acting = true);
+    final why = await DayPlanService.joinInvited(t.id, stopIds: stopIds);
+    if (!mounted) return;
+    setState(() => acting = false);
+
+    if (why != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(why)));
       return;
     }
 
@@ -342,11 +404,13 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       appBar: LookBar(
         transparent: shown,
         actions: [
-          if (t != null)
+          if (t != null && (!t.isPrivate || isMine))
             LookRoundButton(
-              icon: Icons.ios_share,
-              tooltip: "Invite others",
-              onPressed: () => _invite(t),
+              icon: t.isPrivate ? Icons.person_add_alt : Icons.ios_share,
+              tooltip: t.isPrivate ? "Invite people" : "Invite others",
+              onPressed: () => t.isPrivate
+                  ? showPlanInvites(context, tripId: t.id, title: t.headline)
+                  : _invite(t),
             ),
 
           // Only the person who posted it can change or remove it -
@@ -414,8 +478,12 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            CreateCompanionTripScreen(category: trip.category, existing: trip),
+        builder: (_) => trip.hasStops
+            ? DayPlanBuilderScreen(existing: trip)
+            : CreateCompanionTripScreen(
+                category: trip.category,
+                existing: trip,
+              ),
       ),
     );
 
@@ -558,6 +626,22 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
 
           const LookSection(title: "The plan"),
           _pad(_tripCard(trip)),
+
+          // A day plan's stops, in order, each with its own links.
+          if (trip.hasStops) ...[
+            LookSection(
+              title: "The day",
+              hint: trip.isPrivate
+                  ? "Private - only the people invited see it."
+                  : "${trip.stops.length} stops. Ask to join all of them, or some.",
+            ),
+            _pad(
+              DayStopsTimeline(
+                stops: trip.stops,
+                asked: myRequest?.stopIds?.toSet(),
+              ),
+            ),
+          ],
 
           if (isMine) ...[
             LookSection(
@@ -731,7 +815,15 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
       LookFact(
         icon: Icons.how_to_reg_outlined,
         label: "Who can join",
-        value: _whoLine(trip.whoCanJoin),
+        value: trip.isPrivate
+            ? "Only people invited${switch (trip.withWho) {
+                "family" => " · Family",
+                "friends" => " · Friends",
+                "colleagues" => " · Colleagues",
+                "other" => "",
+                _ => "",
+              }}"
+            : _whoLine(trip.whoCanJoin),
       ),
       if (total > 0)
         LookFact(
@@ -874,8 +966,13 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
 
     if (trip.isFull && request == null) {
       return const _Join.line("This trip is full", Icons.event_busy_outlined);
+    } else if (request == null && invited) {
+      return _Join.button("Join", acting ? null : _joinInvited);
     } else if (request == null) {
-      return _Join.button("Request to Join", acting ? null : _requestToJoin);
+      return _Join.button(
+        trip.hasStops ? "Ask to join" : "Request to Join",
+        acting ? null : _requestToJoin,
+      );
     } else if (request.isPending) {
       return const _Join.line(
         "Request sent - waiting for the poster",
@@ -1096,6 +1193,18 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
               ),
             ],
           ),
+
+          // A day plan: the stops they asked for.
+          if (request.stopIds != null && trip.hasStops)
+            Padding(
+              padding: const EdgeInsets.only(left: 52, right: 8, bottom: 4),
+              child: Text(
+                "Asked for ${request.stopIds!.length} of ${trip.stops.length} stops: "
+                "${[for (final s in trip.stops)
+                  if (request.stopIds!.contains(s.id)) s.activity].join(", ")}",
+                style: TextStyle(fontSize: 12.5, color: l.soft),
+              ),
+            ),
 
           // Who is asking - before deciding.
           Padding(

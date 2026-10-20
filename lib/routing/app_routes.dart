@@ -6,6 +6,7 @@ import '../screens/auth/login_screen.dart';
 import '../screens/home/home_screen.dart';
 import '../screens/onboarding/onboarding_screen.dart';
 import '../screens/splash/splash_screen.dart';
+import '../screens/plan/plan_link_screen.dart';
 import '../screens/safety/safe_link_screen.dart';
 
 /// The URLs the app answers to in a browser.
@@ -49,6 +50,9 @@ class AppRoutes {
 
   /// The start of a private live-location link: /safe/<link>.
   static const String safeLink = "/safe/";
+
+  /// A private day plan's link: /plan/<code> (supabase/v13).
+  static const String planLink = "/plan/";
   static const String welcome = "/welcome";
 
   /// The sign-in code and the new-account details screens. Pushed, not
@@ -85,6 +89,14 @@ class AppRoutes {
       );
     }
 
+    // A private day plan, from its link.
+    if (path.startsWith(planLink)) {
+      return _page(
+        PlanLinkScreen(code: path.substring(planLink.length)),
+        settings,
+      );
+    }
+
     switch (path) {
       case login:
         return _page(const LoginScreen(), settings);
@@ -107,7 +119,8 @@ class AppRoutes {
   /// family link (safeLink). Flutter would put the splash screen under
   /// it, and the splash moves whatever is on top along to Home - so
   /// family would never see where the traveller is.
-  static bool opensAlone(String route) => route.startsWith(safeLink);
+  static bool opensAlone(String route) =>
+      route.startsWith(safeLink) || route.startsWith(planLink);
 
   /// The page alone, for MaterialApp.onGenerateInitialRoutes.
   static List<Route<dynamic>> aloneRoutes(String route) => [
