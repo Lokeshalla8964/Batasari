@@ -166,7 +166,10 @@ PRIVACY = [
      "phone's messages app, so you see every message before it goes. A "
      "secret place you share shows where that place is; others see it two "
      "hours after you share it, so nobody can tell you are there at that "
-     "moment."),
+     "moment. On the day of a day plan, while Batasari is open, your phone "
+     "checks whether you have reached each stop; only that you reached it, "
+     "and when, is saved and shown to the people on that plan - never your "
+     "position."),
 
     ("How we use it",
      "To run Batasari: to show your profile and trips to other travellers, "
