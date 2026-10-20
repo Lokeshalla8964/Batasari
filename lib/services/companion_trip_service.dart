@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/companion_trip_model.dart';
 import 'auth_service.dart';
 import 'block_service.dart';
+import 'day_plan_service.dart';
 import 'public_profiles.dart';
 
 /// Posting and joining a travel-companion trip.
@@ -79,6 +80,26 @@ class CompanionTripService {
     );
   }
 
+  /// Day plans with their stops (supabase/v13), all in one request.
+  /// Trips, and day plans from before stops, come back as they were.
+  static Future<List<CompanionTrip>> _withStops(
+    List<CompanionTrip> trips,
+  ) async {
+    final plans = [
+      for (final t in trips)
+        if (t.isCityPlan) t.id,
+    ];
+    if (plans.isEmpty) return trips;
+
+    final stops = await DayPlanService.stopsFor(plans);
+    if (stops.isEmpty) return trips;
+
+    return [
+      for (final t in trips)
+        stops[t.id] == null ? t : t.withStops(stops[t.id]!),
+    ];
+  }
+
   // ============================================================
   // CREATE
   // ============================================================
@@ -98,6 +119,11 @@ class CompanionTripService {
     String whoCanJoin = "anyone",
     String? activity,
     String? startTime,
+
+    /// "public" or "private"; and for a private plan, who it's with
+    /// (supabase/v13). Left out, the plan is public as before.
+    String? visibility,
+    String? withWho,
   }) async {
     final uid = AuthService.user?.id;
 
@@ -152,6 +178,8 @@ class CompanionTripService {
             "spots_total": spotsTotal,
             "activity": activity,
             "start_time": startTime,
+            "visibility": ?visibility,
+            "with_who": ?withWho,
           })
           .select("id")
           .single();
@@ -427,9 +455,12 @@ class CompanionTripService {
           .where((t) => !hidden.contains(t.creatorId))
           .toList();
 
-      final profiles = await PublicProfiles.of(trips.map((t) => t.creatorId));
+      final (profiles, withStops) = await (
+        PublicProfiles.of(trips.map((t) => t.creatorId)),
+        _withStops(trips),
+      ).wait;
 
-      return [for (final trip in trips) _withCreator(trip, profiles)];
+      return [for (final trip in withStops) _withCreator(trip, profiles)];
     } catch (_) {
       return const [];
     }
@@ -445,8 +476,10 @@ class CompanionTripService {
           .eq("id", tripId)
           .single();
 
-      final trip = CompanionTrip.fromJson(row);
-      final profile = await PublicProfiles.one(trip.creatorId);
+      final (trip, profile) = await (
+        _withStops([CompanionTrip.fromJson(row)]).then((t) => t.first),
+        PublicProfiles.one(row["creator_id"].toString()),
+      ).wait;
 
       return trip.withCreatorProfile(
         name: profile.name,
@@ -472,9 +505,11 @@ class CompanionTripService {
           .eq("creator_id", uid)
           .order("trip_date", ascending: true);
 
-      return List<Map<String, dynamic>>.from(
-        rows as List,
-      ).map(CompanionTrip.fromJson).toList();
+      return await _withStops(
+        List<Map<String, dynamic>>.from(
+          rows as List,
+        ).map(CompanionTrip.fromJson).toList(),
+      );
     } catch (_) {
       return const [];
     }
@@ -517,9 +552,12 @@ class CompanionTripService {
           .where((t) => !hidden.contains(t.creatorId))
           .toList();
 
-      final profiles = await PublicProfiles.of(trips.map((t) => t.creatorId));
+      final (profiles, withStops) = await (
+        PublicProfiles.of(trips.map((t) => t.creatorId)),
+        _withStops(trips),
+      ).wait;
 
-      return [for (final trip in trips) _withCreator(trip, profiles)];
+      return [for (final trip in withStops) _withCreator(trip, profiles)];
     } catch (_) {
       return const [];
     }
@@ -539,7 +577,12 @@ class CompanionTripService {
   /// the free-account limit of 5 open requests - because "Could not
   /// send your request" told someone at their limit to keep retrying a
   /// request that could never go through.
-  static Future<String?> requestToJoin(String tripId) async {
+  static Future<String?> requestToJoin(
+    String tripId, {
+
+    /// A day plan's stops to join; null for the whole day (or a trip).
+    List<String>? stopIds,
+  }) async {
     final uid = AuthService.user?.id;
 
     if (uid == null) {
@@ -552,6 +595,7 @@ class CompanionTripService {
       await _client.from(_requestsTable).insert({
         "trip_id": tripId,
         "requester_id": uid,
+        if (stopIds != null && stopIds.isNotEmpty) "stop_ids": stopIds,
       });
 
       return null;

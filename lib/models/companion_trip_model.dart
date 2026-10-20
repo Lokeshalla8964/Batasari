@@ -1,3 +1,5 @@
+import 'day_plan_model.dart';
+
 /// A posted "I'm going here on this date, join me" trip.
 ///
 /// Deliberately not the same model as TripPlan (trip_plan_model.dart):
@@ -50,6 +52,19 @@ class CompanionTrip {
 
   final DateTime createdAt;
 
+  /// "public" (anyone can find it) or "private" (only people invited,
+  /// supabase/v13). Older plans are public.
+  final String visibility;
+
+  /// Who a private plan is with: "family", "friends", "colleagues" or
+  /// "other".
+  final String? withWho;
+
+  /// A day plan's stops, in order - empty for a trip, or a day plan made
+  /// before plans had many stops. Filled in separately
+  /// (DayPlanService.stopsFor).
+  final List<DayStop> stops;
+
   /// Filled in from a separate public_profile() RPC call, not a join -
   /// see CompanionTripService.browse. Null until that lookup runs.
   final String? creatorName;
@@ -74,10 +89,21 @@ class CompanionTrip {
     required this.spotsFilled,
     required this.status,
     required this.createdAt,
+    this.visibility = "public",
+    this.withWho,
+    this.stops = const [],
     this.creatorName,
     this.creatorAvatarUrl,
     this.creatorVerified = false,
   });
+
+  bool get isPrivate => visibility == "private";
+
+  /// A day out with its stops in order (supabase/v13).
+  bool get hasStops => stops.isNotEmpty;
+
+  /// "Temple -> Lunch -> Zoo": the day's stops as their activities.
+  List<String> get chain => [for (final s in stops) s.activity];
 
   bool get isHiddenGems => category == "Hidden Gems";
 
@@ -110,6 +136,14 @@ class CompanionTrip {
     "Temple visit",
     "Museum",
     "Photo walk",
+    // Day plans with many stops (supabase/v13).
+    "Breakfast",
+    "Lunch",
+    "Dinner",
+    "Zoo",
+    "Caves",
+    "Waterfall",
+    "Boating",
     "Something else",
   ];
 
@@ -124,9 +158,10 @@ class CompanionTrip {
         "Go-karting",
         "Amusement or water park",
         "Bowling or gaming",
+        "Boating",
       ],
     ),
-    ("Food", ["Food walk", "Cafe hopping"]),
+    ("Food", ["Breakfast", "Lunch", "Dinner", "Food walk", "Cafe hopping"]),
     ("Chill", ["Hangout spot", "Park or lake", "Shopping"]),
     ("Active", ["Sports", "Gym", "Morning ride or trek"]),
     (
@@ -135,7 +170,10 @@ class CompanionTrip {
         "Roam the city",
         "Local sightseeing",
         "Temple visit",
+        "Zoo",
         "Museum",
+        "Caves",
+        "Waterfall",
         "Photo walk",
       ],
     ),
@@ -144,6 +182,12 @@ class CompanionTrip {
   /// The one-line title for a trip or plan, used on cards and the
   /// detail screen alike.
   String get headline {
+    // A day plan with many stops: its own name, or the day in its city.
+    if (isCityPlan && hasStops) {
+      final name = notes?.trim() ?? "";
+      return name.isNotEmpty && name.length <= 48 ? name : "A day out in $city";
+    }
+
     if (isCityPlan) {
       final what = (activity == null || activity == "Something else")
           ? "Day out"
@@ -236,8 +280,17 @@ class CompanionTrip {
       spotsFilled: asInt(json["spots_filled"]),
       status: json["status"]?.toString() ?? "open",
       createdAt: asDate(json["created_at"]) ?? DateTime.now(),
+      visibility: json["visibility"]?.toString() ?? "public",
+      withWho: json["with_who"]?.toString(),
+      stops: [
+        for (final s in (json["stops"] as List? ?? const []))
+          if (s is Map) DayStop.fromJson(Map<String, dynamic>.from(s)),
+      ],
     );
   }
+
+  /// The same trip with its day plan's [stops].
+  CompanionTrip withStops(List<DayStop> stops) => _copy(stops: stops);
 
   /// A copy carrying the creator's public profile fields, fetched
   /// separately (public_profile() is a function call, not a
@@ -246,6 +299,21 @@ class CompanionTrip {
     String? name,
     String? avatarUrl,
     bool verified = false,
+  }) {
+    return _copy(
+      name: name,
+      avatarUrl: avatarUrl,
+      verified: verified,
+      profile: true,
+    );
+  }
+
+  CompanionTrip _copy({
+    List<DayStop>? stops,
+    String? name,
+    String? avatarUrl,
+    bool verified = false,
+    bool profile = false,
   }) {
     return CompanionTrip(
       id: id,
@@ -265,9 +333,12 @@ class CompanionTrip {
       spotsFilled: spotsFilled,
       status: status,
       createdAt: createdAt,
-      creatorName: name,
-      creatorAvatarUrl: avatarUrl,
-      creatorVerified: verified,
+      visibility: visibility,
+      withWho: withWho,
+      stops: stops ?? this.stops,
+      creatorName: profile ? name : creatorName,
+      creatorAvatarUrl: profile ? avatarUrl : creatorAvatarUrl,
+      creatorVerified: profile ? verified : creatorVerified,
     );
   }
 }
@@ -280,6 +351,10 @@ class CompanionTripRequest {
   final String status;
   final DateTime createdAt;
   final DateTime? respondedAt;
+
+  /// The day plan's stops this person asked to join; null for the whole
+  /// day (supabase/v13).
+  final List<String>? stopIds;
 
   /// Filled in via public_profile(), same as CompanionTrip's creator
   /// fields - who is asking, shown to the trip's creator.
@@ -294,6 +369,7 @@ class CompanionTripRequest {
     required this.status,
     required this.createdAt,
     this.respondedAt,
+    this.stopIds,
     this.requesterName,
     this.requesterAvatarUrl,
     this.requesterVerified = false,
@@ -316,6 +392,9 @@ class CompanionTripRequest {
       status: json["status"]?.toString() ?? "pending",
       createdAt: asDate(json["created_at"]) ?? DateTime.now(),
       respondedAt: asDate(json["responded_at"]),
+      stopIds: json["stop_ids"] is List
+          ? [for (final id in json["stop_ids"] as List) "$id"]
+          : null,
     );
   }
 
@@ -331,6 +410,7 @@ class CompanionTripRequest {
       status: status,
       createdAt: createdAt,
       respondedAt: respondedAt,
+      stopIds: stopIds,
       requesterName: name,
       requesterAvatarUrl: avatarUrl,
       requesterVerified: verified,
