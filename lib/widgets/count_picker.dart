@@ -122,9 +122,23 @@ class _CountPickerState extends State<CountPicker> {
                   fontSize: 18,
                   fontWeight: FontWeight.w800,
                 ),
-                decoration: const InputDecoration(
-                  border: OutlineInputBorder(),
+                // Plainly a box to type in, not only a label (Lokesh, 21 Oct
+                // 2026: "let me type the number").
+                decoration: InputDecoration(
                   isDense: true,
+                  filled: true,
+                  fillColor: context.look.surface,
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(
+                      color: context.look.faint,
+                      width: 1.4,
+                    ),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: BorderSide(color: context.look.navy, width: 2),
+                  ),
                 ),
                 onChanged: _typed,
                 onSubmitted: (_) => _showValue(),
@@ -137,13 +151,11 @@ class _CountPickerState extends State<CountPicker> {
             ),
           ],
         ),
-        if (widget.helperText != null) ...[
-          const SizedBox(height: 6),
-          Text(
-            widget.helperText!,
-            style: TextStyle(fontSize: 11.5, color: context.look.soft),
-          ),
-        ],
+        const SizedBox(height: 6),
+        Text(
+          ["Type a number, or use − and +.", ?widget.helperText].join(" "),
+          style: TextStyle(fontSize: 11.5, color: context.look.soft),
+        ),
       ],
     );
   }

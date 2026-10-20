@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -243,20 +245,59 @@ class SquadService {
   /// The squad's chat, live. Supabase pushes each new row as it lands,
   /// so a message sent from one phone appears on the others without a
   /// refresh.
+  /// A squad's messages, kept current as new ones come in.
+  ///
+  /// The live list only starts once its realtime channel is joined -
+  /// a second or more on a phone network, with the chat a spinner till
+  /// then (Lokesh, 21 Oct 2026: squads took time to open). So the
+  /// messages so far are fetched straight away too and shown first,
+  /// until the live list takes over.
   static Stream<List<SquadMessage>> messages(String squadId) {
-    return _client
-        .from("trip_group_messages")
-        .stream(primaryKey: ["id"])
-        .eq("group_id", squadId)
-        .order("created_at", ascending: true)
-        .limit(300)
-        .map(
-          (rows) => rows
-              .map(SquadMessage.fromJson)
-              // Messages from anyone on either side of a block are hidden.
-              .where((m) => !BlockService.hiddenNow.contains(m.userId))
-              .toList(),
-        );
+    List<SquadMessage> shown(List<Map<String, dynamic>> rows) => rows
+        .map(SquadMessage.fromJson)
+        // Messages from anyone on either side of a block are hidden.
+        .where((m) => !BlockService.hiddenNow.contains(m.userId))
+        .toList();
+
+    StreamSubscription<List<SquadMessage>>? live;
+    var liveStarted = false;
+    late final StreamController<List<SquadMessage>> out;
+
+    out = StreamController<List<SquadMessage>>(
+      onListen: () {
+        live = _client
+            .from("trip_group_messages")
+            .stream(primaryKey: ["id"])
+            .eq("group_id", squadId)
+            .order("created_at", ascending: true)
+            .limit(300)
+            .map(shown)
+            .listen(
+              (list) {
+                liveStarted = true;
+                out.add(list);
+              },
+              onError: out.addError,
+              onDone: out.close,
+            );
+
+        _client
+            .from("trip_group_messages")
+            .select()
+            .eq("group_id", squadId)
+            .order("created_at", ascending: true)
+            .limit(300)
+            .then((rows) {
+              if (!liveStarted && !out.isClosed) out.add(shown(rows));
+            })
+            .catchError((Object e) {
+              debugPrint("SquadService.messages first: $e");
+            });
+      },
+      onCancel: () => live?.cancel(),
+    );
+
+    return out.stream;
   }
 
   static Future<void> send(String squadId, String body) async {

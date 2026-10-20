@@ -5,9 +5,10 @@ import '../theme/look.dart';
 
 /// The free photos of places are other people's work, and their licences
 /// ask for a credit. Instead of "Photo: Wikimedia Commons" written over
-/// the page (Lokesh's list, item 17), a small ⓘ: on a photo it opens
-/// that photo's page - who took it, and its licence; next to a list of
-/// photos it says where they come from.
+/// the page (Lokesh's list, item 17), a small ⓘ on the photo, which
+/// opens that photo's page - who took it, and its licence. Lists of
+/// places don't have one of their own any more; each photo does (Lokesh,
+/// 21 Oct 2026).
 
 /// The ⓘ for the corner of one photo. [page] is the photo's Wikimedia
 /// page; without one, it explains where the photos come from.
@@ -33,26 +34,6 @@ class PhotoCreditBadge extends StatelessWidget {
             child: Icon(Icons.info_outline, size: 17, color: context.look.ink),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The ⓘ next to a list of places with photos.
-class PhotoCreditNote extends StatelessWidget {
-  const PhotoCreditNote({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Align(
-      alignment: Alignment.centerLeft,
-      child: IconButton(
-        tooltip: "About these photos",
-        visualDensity: VisualDensity.compact,
-        iconSize: 17,
-        color: context.look.soft,
-        onPressed: () => showPhotoCredits(context),
-        icon: const Icon(Icons.info_outline),
       ),
     );
   }

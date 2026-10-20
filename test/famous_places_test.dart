@@ -249,7 +249,8 @@ void main() {
       expect(find.text("Chhatrapati Shivaji Maharaj Terminus"), findsOneWidget);
       expect(find.text("World Heritage"), findsWidgets);
       // The credit is a small (i) now, not words over the page.
-      expect(find.byTooltip("About these photos"), findsOneWidget);
+      // The photo credit is on each photo, not under the list.
+      expect(find.byTooltip("About these photos"), findsNothing);
 
       // The sheet: what it is, and the four things to do about it.
       await tester.tap(find.text("Chhatrapati Shivaji Maharaj Terminus"));

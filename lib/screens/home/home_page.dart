@@ -174,10 +174,12 @@ class _HomePageState extends State<HomePage> {
 
     if (here == null) return;
 
+    // Fun and Town take seconds the first time for a city: fetched now,
+    // Plan a day out's places are there when it opens.
     NearbyService.prefetch(
       lat: here.lat,
       lng: here.lng,
-      categories: const ["sights"],
+      categories: const ["sights", "fun", "town", "food"],
     );
   }
 

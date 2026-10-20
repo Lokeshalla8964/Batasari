@@ -300,8 +300,7 @@ void main() {
       expect(find.text("Women"), findsNothing);
       expect(
         find.text(
-          "Everyone in All can see you. Women who chose Women see only "
-          "women.",
+          "Everyone can see you, except women who chose to see only women.",
         ),
         findsOneWidget,
       );

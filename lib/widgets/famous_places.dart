@@ -366,13 +366,6 @@ class _RetryCard extends StatelessWidget {
   }
 }
 
-class _Credit extends StatelessWidget {
-  const _Credit();
-
-  @override
-  Widget build(BuildContext context) => const PhotoCreditNote();
-}
-
 // ============================================================
 // HOME: FAMOUS PLACES NEAR YOU
 // ============================================================
@@ -553,10 +546,6 @@ class _FamousPlacesNearYouState extends State<FamousPlacesNearYou> {
                 separatorBuilder: (_, _) => const SizedBox(width: 14),
                 itemBuilder: (_, i) => FamousPlaceCard(place: places[i]),
               ),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 10, 20, 0),
-              child: _Credit(),
             ),
           ],
         );
@@ -901,7 +890,6 @@ class _FamousSearchResultsState extends State<FamousSearchResults> {
       children: [
         _header("Famous places in $name"),
         for (final p in result.places) FamousPlaceTile(place: p),
-        const Padding(padding: EdgeInsets.only(bottom: 12), child: _Credit()),
       ],
     );
   }

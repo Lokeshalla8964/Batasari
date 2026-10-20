@@ -10,6 +10,7 @@ import '../../services/squad_service.dart';
 import '../premium/premium_upsell_dialog.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/count_picker.dart';
+import '../../widgets/place_field.dart';
 import '../../services/verified_gate.dart';
 import '../profile/community_guidelines_screen.dart';
 import '../../widgets/trip_safety.dart';
@@ -61,7 +62,8 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
 
   String joinMethod = "Anyone Can Join";
 
-  String maxMembers = "15";
+  // A usual group to start with; type or step to change it.
+  String maxMembers = "6";
 
   bool acceptedRules = false;
 
@@ -211,9 +213,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               // ============================================================
               // DESTINATION
               // ============================================================
-              TextFormField(
+              // Places suggested as you type (Lokesh, 21 Oct 2026).
+              PlaceField(
                 controller: destinationController,
-                decoration: const InputDecoration(labelText: 'Destination'),
+                label: 'Destination',
                 validator: (value) {
                   if (value == null || value.trim().isEmpty) {
                     return 'Destination is required';
@@ -228,9 +231,9 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               // ============================================================
               // FROM + DATES
               // ============================================================
-              TextFormField(
+              PlaceField(
                 controller: fromCityController,
-                decoration: const InputDecoration(labelText: 'Starting from'),
+                label: 'Starting from',
               ),
 
               const SizedBox(height: 18),

@@ -7,7 +7,6 @@ import '../screens/explore/place_trips_screen.dart';
 import '../services/famous_places_service.dart';
 import 'famous_places.dart';
 import 'network_photo.dart';
-import 'photo_credit.dart';
 import '../theme/look.dart';
 import 'look_page.dart';
 
@@ -249,9 +248,6 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
                 style: TextStyle(fontSize: 12, color: context.look.soft),
               ),
             ),
-          // The photos are other people's work, credited as their
-          // licences ask.
-          if (places.any((p) => p.photo != null)) const PhotoCreditNote(),
         ],
       ),
     );
