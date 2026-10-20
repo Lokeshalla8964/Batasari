@@ -81,6 +81,11 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
       return "Today · ${_formatDate(trip.tripDate)}";
     }
 
+    if (trip.isCityPlan && trip.hasStops) {
+      final time = trip.startTime == null ? "" : " · from ${trip.startTime}";
+      return "${trip.city}$time · ${trip.stops.length} stops";
+    }
+
     if (trip.isCityPlan) {
       final time = trip.startTime == null ? "" : " · ${trip.startTime}";
       final where = trip.destination?.trim().isNotEmpty == true
@@ -194,6 +199,54 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
                       style: TextStyle(fontSize: 12.5, color: l.soft),
                     ),
 
+                    // A day plan's stops as a chain: Temple → Lunch → Zoo.
+                    if (trip.hasStops) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (trip.isPrivate)
+                            Icon(Icons.lock_outline, size: 14, color: l.soft),
+                          for (
+                            var i = 0;
+                            i < trip.chain.length && i < 6;
+                            i++
+                          ) ...[
+                            if (i > 0)
+                              Text(
+                                "→",
+                                style: TextStyle(fontSize: 11, color: l.faint),
+                              ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: l.wash,
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                trip.chain[i],
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: l.navy,
+                                ),
+                              ),
+                            ),
+                          ],
+                          if (trip.chain.length > 6)
+                            Text(
+                              "+${trip.chain.length - 6}",
+                              style: TextStyle(fontSize: 11.5, color: l.soft),
+                            ),
+                        ],
+                      ),
+                    ],
+
                     const SizedBox(height: 12),
 
                     // ------------------------------------------------
@@ -277,7 +330,11 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
     final request = myRequest;
 
     if (request == null) {
-      return _pill("Request to Join", context.look.navy, filled: true);
+      return _pill(
+        widget.trip.hasStops ? "Ask to join" : "Request to Join",
+        context.look.navy,
+        filled: true,
+      );
     }
 
     if (request.isPending) {

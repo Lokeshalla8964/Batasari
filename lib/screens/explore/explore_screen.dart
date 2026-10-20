@@ -20,6 +20,7 @@ import '../../theme/look.dart';
 import '../../theme/place_colours.dart';
 import '../../widgets/look_widgets.dart';
 import '../../widgets/place_image.dart';
+import '../../widgets/day_plan_search.dart';
 
 /// Categories a user can browse.
 ///
@@ -318,6 +319,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
           query: query,
           otherResults: found.isNotEmpty || famous,
         ),
+
+        // Day plans with a stop matching the search ("zoo").
+        DayPlanSearchResults(query: query),
 
         if (found.isNotEmpty) ...[
           const SizedBox(height: 22),
