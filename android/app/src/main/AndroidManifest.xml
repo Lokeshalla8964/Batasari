@@ -13,14 +13,15 @@
     <!-- Trip update notifications (Android 13+ asks the user). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
 
-    <!-- No foreground services. Live location (1.0.6) updates while the
-         app is open, so Play needs no foreground-service declaration or
-         demo video. Sharing in the background, with a notification, comes
-         with the next update and that declaration (Lokesh, 10 Oct 2026;
-         docs/play-store/listing.md). WorkManager (the background update
-         check) also declares a short-service it never starts. -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove"/>
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" tools:node="remove"/>
+    <!-- Live location for a trip, and a day plan's stops ticking, carry
+         on with the app closed, with a notification saying so: the
+         location plugin's foreground service (back in 1.0.10; Lokesh,
+         20 Oct 2026). Play needs a foreground-service declaration and a
+         short video - docs/play-store/listing.md. WorkManager (the
+         background update check) still declares a short-service it never
+         starts, so that one stays out. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SHORT_SERVICE" tools:node="remove"/>
 
     <!-- The face check for the Verified tick uses the front camera (the
@@ -39,7 +40,7 @@
         tools:replace="android:required"/>
 
     <application
-        android:label="Batasari"
+        android:label="${appLabel}"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:networkSecurityConfig="@xml/network_security_config">

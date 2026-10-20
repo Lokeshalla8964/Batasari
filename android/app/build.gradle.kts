@@ -57,6 +57,17 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "Batasari"
+
+        // A second copy of the app, "Batasari Video", that installs next
+        // to the one from Play - for recording Play's foreground-service
+        // video without touching the closed-testing app (Lokesh, 20 Oct
+        // 2026). Built with:
+        //   flutter build apk --android-project-arg=videoCopy=true
+        if (project.hasProperty("videoCopy")) {
+            applicationIdSuffix = ".video"
+            manifestPlaceholders["appLabel"] = "Batasari Video"
+        }
     }
 
     signingConfigs {

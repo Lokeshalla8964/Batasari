@@ -156,8 +156,8 @@ PRIVACY = [
      "that squad's chat - once, or live until the trip ends. Your family "
      "link is separate: anyone you send it to sees your first name, the "
      "trip and where you are, until you stop it or the trip ends, and the "
-     "link then stops working. Live location updates while Batasari is "
-     "open, and we keep only your latest position - deleted when "
+     "link then stops working. While live location runs, your phone shows "
+     "a notification, and we keep only your latest position - deleted when "
      "sharing stops. For Near you in Connect, the app works out on your "
      "phone only the name of the city you're in and sends just that name; "
      "it counts for 3 days, and Near you never shows anyone your exact "
@@ -166,10 +166,10 @@ PRIVACY = [
      "phone's messages app, so you see every message before it goes. A "
      "secret place you share shows where that place is; others see it two "
      "hours after you share it, so nobody can tell you are there at that "
-     "moment. On the day of a day plan, while Batasari is open, your phone "
-     "checks whether you have reached each stop; only that you reached it, "
-     "and when, is saved and shown to the people on that plan - never your "
-     "position."),
+     "moment. On the day of a day plan, your phone checks whether you have "
+     "reached each stop - with Batasari closed too, while a notification "
+     "shows, until you stop it; only that you reached it, and when, is "
+     "saved and shown to the people on that plan - never your position."),
 
     ("How we use it",
      "To run Batasari: to show your profile and trips to other travellers, "

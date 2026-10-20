@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../models/day_plan_model.dart';
@@ -161,6 +162,9 @@ class _TodayPlansState extends State<TodayPlans> with WidgetsBindingObserver {
     "Dec",
   ];
 
+  static bool get _inBackgroundToo =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
   String _date(DateTime d) =>
       "${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}";
 
@@ -282,19 +286,33 @@ class _TodayPlansState extends State<TodayPlans> with WidgetsBindingObserver {
               ],
             ),
           ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-            child: Row(
-              children: [
-                Icon(Icons.place_outlined, size: 14, color: l.navy),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    "Stops tick themselves when you reach the place. Tap a box to tick or untick it.",
-                    style: TextStyle(fontSize: 11.5, color: l.soft),
+          ValueListenableBuilder<bool>(
+            valueListenable: DayPlanTicker.following,
+            builder: (context, following, _) => Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 8, 6),
+              child: Row(
+                children: [
+                  Icon(Icons.place_outlined, size: 14, color: l.navy),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      following && _inBackgroundToo
+                          ? "Following your day: stops tick themselves when "
+                                "you reach them, even with Batasari closed. "
+                                "Tap a box to tick or untick it."
+                          : "Stops tick themselves when you reach the place. "
+                                "Tap a box to tick or untick it.",
+                      style: TextStyle(fontSize: 11.5, color: l.soft),
+                    ),
                   ),
-                ),
-              ],
+                  // The notification can't have a button: stopping is here.
+                  if (following && _inBackgroundToo)
+                    TextButton(
+                      onPressed: DayPlanTicker.stopForToday,
+                      child: const Text("Stop for today"),
+                    ),
+                ],
+              ),
             ),
           ),
           Padding(

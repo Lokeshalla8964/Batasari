@@ -85,16 +85,18 @@ Batasari is free to use.
 
 **News app:** No. **Government app:** No. **Health app:** No. **Financial features:** No (Split costs only opens the user's UPI app; Batasari never holds money).
 
-**Foreground service permissions (for the NEXT update, not 1.0.6):**
-1.0.6 shares live location only while Batasari is open, with no foreground-service permissions, so Play asks for nothing (Lokesh, 10 Oct 2026). The next update keeps sharing with the screen off, which Android allows only with a notification on screen (a "location" foreground service) - then Play asks for a declaration: App content → Foreground service permissions.
+**Foreground service permissions (1.0.10):**
+1.0.6 to 1.0.9 used location only while Batasari was open, with no foreground-service permissions, so Play asked for nothing. 1.0.10 carries on with the app closed (Lokesh, 20 Oct 2026: "I need background location"), which Android allows only with a notification on screen (a "location" foreground service), so Play asks for a declaration before any release, testing tracks included: App content → Foreground service permissions. Lokesh records the video with "Batasari Video", a second copy of the app that installs next to the Play one (flutter build apk --android-project-arg=videoCopy=true), so the closed-testing app isn't touched.
 - Type: **Location**. Use case: the one about sharing location with others (if none fits, choose Other).
-- Describe the feature: "Live location for a trip. When a traveller chooses to share their live location in a trip's chat – with their squad, or with family through a private link – the app keeps sending where they are until the trip ends or they tap Stop sharing. A notification shows the whole time. It is only ever started by the traveller."
-- If the task is deferred or interrupted: "Their squad or family would see an old position while the traveller is on the road, which defeats the safety purpose – it has to keep going when the screen is off or another app is open."
-- Video link: an unlisted YouTube video (or a Google Drive link anyone can open), about 30 seconds, recorded on the test phone with the reviewer account in a test squad – no real people's chats or phone numbers:
-  1. Open a trip's chat, tap the location button, turn on Live location for the squad.
-  2. The "Sharing your live location" notification appears.
-  3. Press Home or lock the screen for a few seconds, then open the app again: the live location bubble shows it's still updating.
-  4. Tap Stop sharing: the notification goes away.
+- Describe the feature: "Two features the traveller starts. 1) Live location for a trip: when a traveller chooses to share their live location in a trip's chat - with their squad, or with family through a private link - the app keeps sending where they are until the trip ends or they tap Stop sharing. 2) A day plan's stops: on the day of a plan the traveller made or joined (for example temple, lunch, zoo), the app checks on the phone when they reach each stop and ticks it, until the day's stops are done or they tap Stop for today. Only "reached" is sent, never the position. A notification shows the whole time in both."
+- If the task is deferred or interrupted: "Live location: their squad or family would see an old position while the traveller is on the road, which defeats the safety purpose. Day plan: the phone is in a pocket while the traveller is out, so stops would not tick and the group would not know who has reached."
+- Video link: an unlisted YouTube video (not Private - Google's reviewers must open it), about 45 seconds, recorded on the phone with "Batasari Video", signed in to the reviewer account, in the Demo squad - no real people's chats or phone numbers:
+  1. Open the Demo squad's chat, tap the location button (beside the photo button), turn on "Live location for the squad".
+  2. Pull down the notifications: "Sharing your live location" is there.
+  3. Press Home, open another app for a few seconds, then come back: the live location bubble shows a fresh "updated" time.
+  4. Tap Stop sharing, pull down the notifications: it's gone.
+  5. On Home, the Today card of a day plan for today: "Following your day" is in the notifications. Press Home; it stays.
+  6. Back in Batasari, tap Stop for today on the Today card: the notification goes away.
 - No background location permission is asked for, so the separate "Location permissions" form isn't needed.
 
 **Data deletion:**

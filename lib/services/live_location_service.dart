@@ -5,6 +5,8 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'background_location.dart';
+
 const _months = [
   "Jan",
   "Feb",
@@ -110,11 +112,11 @@ class MyShare {
 ///
 /// Shared from a trip's chat with the squad, with emergency contacts
 /// through a private link (with Safe Mode on), or both, until the end
-/// of the trip's last day or until it's stopped. Positions go while
-/// Batasari is open - on a phone and on the website (sharing in the
-/// background, with a notification, waits for the next update and its
-/// Play declaration). Only the latest position is kept, and it is
-/// deleted when sharing stops. Sending a pin once is still there too
+/// of the trip's last day or until it's stopped. On Android it carries
+/// on in the background and with the screen off, with a notification
+/// saying so (BackgroundLocation); on the website, while the page is
+/// open. Only the latest position is kept, and it is deleted when
+/// sharing stops. Sending a pin once is still there too
 /// (SquadService.shareLocation).
 ///
 /// Only the device that started a share sends positions: the phone on
@@ -462,16 +464,26 @@ class LiveLocationService {
     if (_driving.isEmpty) {
       _positions?.cancel();
       _positions = null;
+      BackgroundLocation.release(BackgroundLocation.live);
       return;
     }
 
-    _positions ??=
-        (debugPositions?.call() ??
-                Geolocator.getPositionStream(locationSettings: _settings()))
-            .listen(
-              _moved,
-              onError: (Object e) => debugPrint("LiveLocationService: $e"),
-            );
+    // Tests send positions straight in.
+    final test = debugPositions;
+    if (test != null) {
+      _positions ??= test().listen(
+        _moved,
+        onError: (Object e) => debugPrint("LiveLocationService: $e"),
+      );
+      return;
+    }
+
+    // The phone's GPS, shared with a day plan's ticks - on Android it
+    // carries on with the app closed, with a "Sharing your live
+    // location" notification.
+    if (!BackgroundLocation.isWanted(BackgroundLocation.live)) {
+      BackgroundLocation.want(BackgroundLocation.live, _moved);
+    }
   }
 
   static Future<void> _moved(Position at) async {
@@ -504,25 +516,6 @@ class LiveLocationService {
         debugPrint("LiveLocationService.update: $e");
       }
     }
-  }
-
-  static LocationSettings _settings() {
-    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      // A fix every minute, moving or not: "updated 1 min ago" tells
-      // family the phone is fine; an old time tells them it isn't. No
-      // foreground notification: the app has no foreground-service
-      // permission until the next update (AndroidManifest.xml).
-      return AndroidSettings(
-        accuracy: LocationAccuracy.high,
-        distanceFilter: 0,
-        intervalDuration: const Duration(minutes: 1),
-      );
-    }
-
-    return const LocationSettings(
-      accuracy: LocationAccuracy.high,
-      distanceFilter: 0,
-    );
   }
 
   /// Everyone sharing with [groupId]'s squad right now, kept current as
