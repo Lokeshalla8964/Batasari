@@ -713,6 +713,7 @@ as $$
     'id', p.id,
     'city', p.city,
     'destination', p.destination,
+    'notes', p.notes,
     'trip_date', p.trip_date,
     'visibility', p.visibility,
     'with_who', p.with_who,
