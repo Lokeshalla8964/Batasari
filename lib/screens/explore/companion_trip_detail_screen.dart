@@ -799,7 +799,10 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   Widget _tripCard(CompanionTrip trip) {
     final l = context.look;
     final total = trip.transportCost + trip.hotelCost;
-    final notes = trip.notes?.trim() ?? "";
+    // A day plan's name is already its headline: not again as its words.
+    final notes = trip.headline == trip.notes?.trim()
+        ? ""
+        : trip.notes?.trim() ?? "";
 
     final facts = <Widget>[
       LookFact(

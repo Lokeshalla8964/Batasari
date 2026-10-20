@@ -47,6 +47,9 @@ typedef _Ticks = ({
 });
 
 class _SquadDayPlanCardState extends State<SquadDayPlanCard> {
+  /// Two buttons side by side on a phone, each on one line.
+  static const _tight = EdgeInsets.symmetric(horizontal: 12, vertical: 12);
+
   CompanionTrip? _trip;
   Map<String, _Ticks> _ticks = const {};
   bool _open = true;
@@ -208,19 +211,22 @@ class _SquadDayPlanCardState extends State<SquadDayPlanCard> {
                 children: [
                   if (next != null)
                     Expanded(
+                      flex: 2,
                       child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(padding: _tight),
                         onPressed: () => widget.onRunningLate(
                           "Running late for ${next.activity.toLowerCase()} - "
                           "I'll be there soon.",
                         ),
-                        child: const Text("Running late"),
+                        child: const Text("Running late", maxLines: 1),
                       ),
                     ),
                   if (next != null && next.hasPlace) ...[
                     const SizedBox(width: 8),
                     Expanded(
-                      flex: 2,
+                      flex: 3,
                       child: FilledButton(
+                        style: FilledButton.styleFrom(padding: _tight),
                         onPressed: () => LaunchService.directionsTo(
                           lat: next.placeLat!,
                           lng: next.placeLng!,

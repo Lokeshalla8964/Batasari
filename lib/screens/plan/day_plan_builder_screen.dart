@@ -109,13 +109,13 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
       _cityLat = place?.lat;
       _cityLng = place?.lng;
     } else {
-      final here = UserLocation.position.value;
-      final city = here == null ? null : nearestIndiaCity(here.lat, here.lng);
+      _cityFromHere();
 
-      if (city != null) {
-        _city = city.name;
-        _cityLat = city.lat;
-        _cityLng = city.lng;
+      // Where the phone is may come a moment later: the city then, unless
+      // one was chosen by hand.
+      if (_city.isEmpty) {
+        UserLocation.position.addListener(_locationCame);
+        UserLocation.refreshIfOlderThan(const Duration(minutes: 10));
       }
 
       final activity = widget.initialActivity;
@@ -142,8 +142,29 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
 
   @override
   void dispose() {
+    UserLocation.position.removeListener(_locationCame);
     _title.dispose();
     super.dispose();
+  }
+
+  /// The city the phone is in (or near), if known.
+  bool _cityFromHere() {
+    final here = UserLocation.position.value;
+    final city = here == null ? null : nearestIndiaCity(here.lat, here.lng);
+    if (city == null) return false;
+
+    _city = city.name;
+    _cityLat = city.lat;
+    _cityLng = city.lng;
+    return true;
+  }
+
+  void _locationCame() {
+    UserLocation.position.removeListener(_locationCame);
+    if (!mounted || _city.isNotEmpty || !_cityFromHere()) return;
+
+    setState(() {});
+    _loadLists();
   }
 
   static String? _refOf(String id) =>
@@ -966,16 +987,21 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
             InkWell(
               onTap: () => _pickTime(i),
               child: SizedBox(
-                width: 56,
+                width: 64,
                 child: Padding(
                   padding: const EdgeInsets.only(top: 12),
-                  child: Text(
-                    stop.startTime ?? "Time",
-                    textAlign: TextAlign.right,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
-                      color: l.ink,
+                  // "10:00 AM" on one line, whatever the phone's text size.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      stop.startTime ?? "Time",
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: l.ink,
+                      ),
                     ),
                   ),
                 ),
@@ -1062,27 +1088,24 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
                         ],
                       ),
                     ),
-                    Column(
-                      children: [
-                        ReorderableDragStartListener(
-                          index: i,
-                          child: Padding(
-                            padding: const EdgeInsets.all(6),
-                            child: Icon(
-                              Icons.drag_indicator,
-                              size: 20,
-                              color: l.faint,
-                            ),
-                          ),
+                    // Side by side, so a stop stays two lines tall.
+                    InkWell(
+                      onTap: () => setState(() => _stops.removeAt(i)),
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Icon(Icons.close, size: 18, color: l.faint),
+                      ),
+                    ),
+                    ReorderableDragStartListener(
+                      index: i,
+                      child: Padding(
+                        padding: const EdgeInsets.all(6),
+                        child: Icon(
+                          Icons.drag_indicator,
+                          size: 20,
+                          color: l.faint,
                         ),
-                        InkWell(
-                          onTap: () => setState(() => _stops.removeAt(i)),
-                          child: Padding(
-                            padding: const EdgeInsets.all(6),
-                            child: Icon(Icons.close, size: 18, color: l.faint),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ],
                 ),

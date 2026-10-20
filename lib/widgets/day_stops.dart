@@ -63,16 +63,21 @@ class _StopRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 56,
+          width: 64,
           child: Padding(
             padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              stop.startTime ?? "",
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: l.ink,
+            // "10:30 AM" on one line, whatever the phone's text size.
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerRight,
+              child: Text(
+                stop.startTime ?? "",
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: l.ink,
+                ),
               ),
             ),
           ),
