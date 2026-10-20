@@ -217,6 +217,11 @@ class CompanionTripService {
     String? whoCanJoin,
     String? activity,
     String? startTime,
+
+    /// A day plan made public or private, and who a private one is with
+    /// (supabase/v13). Null leaves them as they were.
+    String? visibility,
+    String? withWho,
   }) async {
     final uid = AuthService.user?.id;
 
@@ -241,6 +246,8 @@ class CompanionTripService {
             "spots_total": spotsTotal,
             "activity": activity,
             "start_time": startTime,
+            "visibility": ?visibility,
+            if (visibility != null) "with_who": withWho,
           })
           .eq("id", tripId)
           .eq("creator_id", uid);

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show rootBundle;
@@ -837,4 +838,41 @@ IndiaPlace? exactIndiaPlace(String query) {
   final q = query.trim();
 
   return q.length < 2 ? null : IndiaPlaceIndex.named(q);
+}
+
+/// The town or city nearest [lat], [lng] within [withinKm], the better
+/// known first when two are about as near - for a day plan that starts
+/// where the traveller is ("Hyderabad"), worked out on the phone.
+IndiaPlace? nearestIndiaCity(double lat, double lng, {double withinKm = 30}) {
+  IndiaPlace? best;
+  double bestScore = double.infinity;
+
+  for (final e in IndiaPlaceIndex._entries) {
+    final p = e.place;
+    final pLat = p.lat;
+    final pLng = p.lng;
+
+    if (pLat == null || pLng == null) continue;
+    if (p.kind != PlaceKind.city && p.label != "City" && p.label != "Town") {
+      continue;
+    }
+
+    final dLat = (pLat - lat) * 111.32;
+    final dLng = (pLng - lng) * 111.32 * math.cos(lat * math.pi / 180);
+    final km = math.sqrt(dLat * dLat + dLng * dLng);
+
+    if (km > withinKm) continue;
+
+    // A big city 12 km away is where people say they are, more than a
+    // small town 8 km away: fame (Wikipedia editions) counts, up to a
+    // point.
+    final score = km - math.min(p.fame, 100) * 0.3;
+
+    if (score < bestScore) {
+      best = p;
+      bestScore = score;
+    }
+  }
+
+  return best;
 }

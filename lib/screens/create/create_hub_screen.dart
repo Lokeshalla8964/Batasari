@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
 import '../../services/squad_service.dart';
 import '../../widgets/join_squad_sheet.dart';
@@ -14,6 +13,7 @@ import '../../services/verified_gate.dart';
 import '../../theme/look.dart';
 import '../../widgets/look_widgets.dart';
 import '../../widgets/place_image.dart';
+import '../plan/day_plan_builder_screen.dart';
 
 /// The Create tab: every way to start something in Batasari.
 ///
@@ -90,12 +90,13 @@ class CreateHubScreen extends StatelessWidget {
             const SizedBox(height: 14),
 
             _DayPlanCard(
-              onTap: () => _pushVerified(
-                context,
-                const CreateCompanionTripScreen(
-                  category: CompanionTrip.cityPlansCategory,
-                ),
-              ),
+              onTap: () async {
+                if (!await VerifiedGate.ensureVerified(context) ||
+                    !context.mounted) {
+                  return;
+                }
+                await openPlanADayOut(context);
+              },
             ),
 
             const SizedBox(height: 14),

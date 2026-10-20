@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../models/companion_trip_model.dart';
-import '../screens/explore/create_companion_trip_screen.dart';
+import '../screens/plan/day_plan_builder_screen.dart';
 import '../services/launch_service.dart';
 import '../services/nearby_service.dart';
 import '../services/verified_gate.dart';
@@ -619,13 +618,9 @@ Future<void> _planHere(BuildContext sheet, LivePlace place) async {
 
   if (!await VerifiedGate.ensureVerified(context) || !context.mounted) return;
 
-  await navigator.push(
-    MaterialPageRoute(
-      builder: (_) => CreateCompanionTripScreen(
-        category: CompanionTrip.cityPlansCategory,
-        initialDestination: place.name,
-        initialActivity: funActivityOf(place.kind),
-      ),
-    ),
+  await openPlanADayOut(
+    context,
+    activity: funActivityOf(place.kind),
+    place: place,
   );
 }

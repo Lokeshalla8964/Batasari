@@ -6,13 +6,13 @@ import '../../services/premium_gate.dart';
 import '../../widgets/companion_trip_card.dart';
 import 'companion_trip_detail_screen.dart';
 import '../../widgets/scam_alert.dart';
-import 'create_companion_trip_screen.dart';
 import '../../widgets/place_search_field.dart';
 import '../../services/verified_gate.dart';
 import '../../widgets/verify_banner.dart';
 import '../../theme/look.dart';
 import '../../widgets/look_page.dart';
 import '../../widgets/look_widgets.dart';
+import '../plan/day_plan_builder_screen.dart';
 
 /// Every open companion trip, across all four categories - what Home's
 /// "This weekend" opens with See all.
@@ -149,14 +149,7 @@ class _OpenTripsScreenState extends State<OpenTripsScreen> {
   Future<void> _postDayPlan() async {
     if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
 
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => const CreateCompanionTripScreen(
-          category: CompanionTrip.cityPlansCategory,
-        ),
-      ),
-    );
+    await openPlanADayOut(context);
 
     if (mounted) _load();
   }
