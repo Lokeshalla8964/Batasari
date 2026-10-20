@@ -38,6 +38,7 @@ import '../../services/user_location.dart';
 import '../../widgets/verify_banner.dart';
 import '../../widgets/look_widgets.dart';
 import '../../widgets/place_image.dart';
+import '../../widgets/today_plans.dart';
 
 /// What Home lists, fetched together.
 typedef _HomeLists = ({
@@ -149,7 +150,10 @@ class _HomePageState extends State<HomePage> {
   }
 
   /// A quiet refresh: what's on screen stays until the new lists arrive.
-  void _reload() => _load();
+  void _reload() {
+    _load();
+    TodayPlans.reload.value++;
+  }
 
   @override
   void dispose() {
@@ -614,6 +618,8 @@ class _HomePageState extends State<HomePage> {
     // row of tools above the people - the reason anyone opens this.
     return [
       const PremiumRenewBanner(),
+      // On the day of a plan: its stops as tick boxes (supabase/v13).
+      const TodayPlans(),
       _yourSquads(),
       _tripRow(
         title: "This weekend",

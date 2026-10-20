@@ -22,6 +22,7 @@ import '../explore/create_companion_trip_screen.dart';
 import '../premium/premium_upsell_dialog.dart';
 import 'place_picker_sheet.dart';
 import 'plan_invite_sheet.dart';
+import '../../widgets/today_plans.dart';
 
 /// Plan a day out with as many stops as the day holds (Lokesh, 19-20 Oct
 /// 2026; the pictures in build/tmp/samples-2026-10-18 and -19):
@@ -447,6 +448,7 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
     }
 
     setState(() => _saving = false);
+    TodayPlans.reload.value++;
 
     final title = _title.text.trim().isNotEmpty
         ? _title.text.trim()

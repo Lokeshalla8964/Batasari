@@ -14,6 +14,7 @@ import 'squad_expenses_screen.dart';
 import 'squad_info_screen.dart';
 import 'trip_recap_screen.dart';
 import '../../widgets/scam_alert.dart';
+import '../../widgets/squad_day_plan.dart';
 import '../../services/block_service.dart';
 import '../../services/verified_gate.dart';
 import '../../services/live_location_service.dart';
@@ -52,7 +53,12 @@ class SquadChatScreen extends StatefulWidget {
 
 class _SquadChatScreenState extends State<SquadChatScreen> {
   final TextEditingController _input = TextEditingController();
+  final FocusNode _inputFocus = FocusNode();
   final ScrollController _scroll = ScrollController();
+
+  /// How many "reached" lines the chat has: a day plan's card reloads its
+  /// ticks when one comes in.
+  final ValueNotifier<int> _reachedLines = ValueNotifier(0);
 
   late final Stream<List<SquadMessage>> _messages;
 
@@ -124,12 +130,21 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
     _tick?.cancel();
     LiveLocationService.sharing.removeListener(_sharingChanged);
     _input.dispose();
+    _inputFocus.dispose();
+    _reachedLines.dispose();
     _scroll.dispose();
     super.dispose();
   }
 
   void _sharingChanged() {
     if (mounted) setState(() {});
+  }
+
+  /// A line for the message box, to send as it is or change first.
+  void _prefill(String text) {
+    _input.text = text;
+    _input.selection = TextSelection.collapsed(offset: text.length);
+    _inputFocus.requestFocus();
   }
 
   /// The family link for this trip (with Safe Mode on), sent from the
@@ -195,6 +210,9 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
 
     setState(() => _members = members);
   }
+
+  /// A day plan's "Ravi reached the zoo" line (supabase/v13).
+  static bool _isReached(SquadMessage m) => m.body.startsWith("reached ");
 
   SquadMember? _member(String userId) {
     for (final m in _members) {
@@ -918,6 +936,14 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
         children: [
           if (LiveLocationService.sharing.value[squad.id] case final share?)
             _sharingBar(share),
+          // A day plan's squad, on the day: who has reached each stop.
+          if (!squad.isDirect && squad.companionTripId != null)
+            SquadDayPlanCard(
+              tripId: squad.companionTripId!,
+              members: _members.length,
+              reachedLines: _reachedLines,
+              onRunningLate: _prefill,
+            ),
           Expanded(
             child: StreamBuilder<List<SquadMessage>>(
               stream: _messages,
@@ -934,6 +960,15 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                 }
 
                 final messages = snapshot.data!;
+
+                final reached = messages
+                    .where((m) => m.kind == "system" && _isReached(m))
+                    .length;
+                if (reached != _reachedLines.value) {
+                  WidgetsBinding.instance.addPostFrameCallback(
+                    (_) => _reachedLines.value = reached,
+                  );
+                }
 
                 _latestLive = {
                   for (final m in messages)
@@ -988,7 +1023,9 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
-            "$name ${message.body}",
+            // "You reached the zoo", as the day plan's card says it.
+            "${message.userId == _me && _isReached(message) ? "You" : name} "
+            "${message.body}",
             style: TextStyle(
               fontSize: 12,
               color: context.look.navy,
@@ -1238,6 +1275,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
             Expanded(
               child: TextField(
                 controller: _input,
+                focusNode: _inputFocus,
                 minLines: 1,
                 maxLines: 4,
                 textCapitalization: TextCapitalization.sentences,
