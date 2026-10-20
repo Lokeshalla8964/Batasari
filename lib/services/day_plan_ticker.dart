@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:geolocator/geolocator.dart' show Position;
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/day_plan_model.dart';
 import 'auth_service.dart';
@@ -50,6 +51,13 @@ class DayPlanTicker with WidgetsBindingObserver {
   static bool _watching = false;
   static DateTime? _stoppedOn;
 
+  /// "Stop for today" is kept on the phone, so reopening Batasari the
+  /// same day doesn't start following again.
+  static const String _stoppedKey = "day_plan_stopped_on";
+  static bool _restored = false;
+
+  static String _ymd(DateTime d) => "${d.year}-${d.month}-${d.day}";
+
   static bool get _inBackgroundToo =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
@@ -61,6 +69,19 @@ class DayPlanTicker with WidgetsBindingObserver {
   /// Today's plans, as the Today card loaded them: followed while one of
   /// them has a stop with a place still to reach.
   static void watch(List<MyDayPlan> plans) {
+    if (!_restored) {
+      _restored = true;
+      SharedPreferences.getInstance()
+          .then((prefs) {
+            if (prefs.getString(_stoppedKey) == _ymd(_today)) {
+              _stoppedOn = _today;
+            }
+          })
+          .catchError((Object e) => debugPrint("DayPlanTicker: $e"))
+          .whenComplete(() => watch(plans));
+      return;
+    }
+
     _plans = [
       for (final p in plans)
         if (_isToday(p.date)) p,
@@ -133,6 +154,12 @@ class DayPlanTicker with WidgetsBindingObserver {
   static void stopForToday() {
     _stoppedOn = _today;
     stop();
+    SharedPreferences.getInstance()
+        .then((prefs) => prefs.setString(_stoppedKey, _ymd(_today)))
+        .catchError((Object e) {
+          debugPrint("DayPlanTicker.stopForToday: $e");
+          return false;
+        });
   }
 
   /// Unticked by hand: leave it unticked for the rest of the day.
