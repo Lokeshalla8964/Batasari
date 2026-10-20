@@ -81,19 +81,18 @@ android {
                 signingConfigs.getByName("debug")
             }
 
-            // Code shrinking is deliberately OFF for now.
+            // Code shrinking (R8) is on since 1.0.10 (Oct 2026): Play asks
+            // for it, and each bundle then carries its mapping file so
+            // crash reports read as real class names.
             //
-            // R8 strips classes that are only reached by reflection, and
-            // Razorpay's checkout is one of them - the payment sheet
-            // silently never opens. The payment path is already unproven
-            // (the keys return 401), so enabling this would make a
-            // failure ambiguous: bad key, or stripped class?
-            //
-            // proguard-rules.pro already has the keep rules. Turn these
-            // two lines on once payments demonstrably work, then test a
-            // real payment on the release build before shipping.
-            isMinifyEnabled = false
-            isShrinkResources = false
+            // R8 strips classes only reached by reflection; the keep
+            // rules for those are in proguard-rules.pro. Razorpay's are
+            // there too, though the Android app doesn't take payments
+            // (Premium is bought on the website - Play's rules).
+            // Check every release on Play's internal testing track first
+            // (its pre-launch report) before it reaches testers.
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
