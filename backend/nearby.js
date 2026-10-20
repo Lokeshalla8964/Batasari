@@ -194,10 +194,38 @@ const GENERIC_NAMES = new Set([
   "petrol bunk", "petrol pump", "bus stop", "view point", "viewpoint",
 ]);
 
+// Fun's kinds, each asked for exactly: an exact tag uses the map
+// server's index, where a pattern ("theme_park|zoo") reads every
+// tourism tag in 40 km of a city - 56 seconds for Hyderabad.
+const FUN_TAGS = [
+  ["tourism", "theme_park"], ["tourism", "zoo"], ["tourism", "aquarium"],
+  ["leisure", "water_park"], ["leisure", "amusement_arcade"], ["leisure", "bowling_alley"],
+  ["leisure", "trampoline_park"], ["leisure", "ice_rink"], ["leisure", "escape_game"],
+  ["leisure", "miniature_golf"], ["sport", "karting"], ["sport", "paintball"],
+  ["amenity", "boat_rental"],
+];
+
+/// A box around a point, as the map server writes one: (s,w,n,e).
+function boxAround(lat, lng, radius) {
+  const dLat = radius / 111320;
+  const dLng = radius / (111320 * Math.cos((lat * Math.PI) / 180));
+
+  return `(${(lat - dLat).toFixed(4)},${(lng - dLng).toFixed(4)},` +
+    `${(lat + dLat).toFixed(4)},${(lng + dLng).toFixed(4)})`;
+}
+
 function queryFor(category, lat, lng, radius, { more = false } = {}) {
   const around = `(around:${radius},${lat},${lng})`;
 
   if (category === "sights" && more) return smallPlacesQuery(lat, lng, radius);
+
+  if (category === "fun") {
+    const box = boxAround(lat, lng, radius);
+
+    return `[out:json][timeout:${Math.round(FUN_BUDGET_MS / 1000)}];(` +
+      FUN_TAGS.map(([k, v]) => `nwr["${k}"="${v}"]["name"]${box};`).join("") +
+      ");out center tags 120;";
+  }
 
   const parts = {
     sights: [
@@ -220,12 +248,6 @@ function queryFor(category, lat, lng, radius, { more = false } = {}) {
     ],
     emergency: [
       `nwr["amenity"~"^(hospital|clinic|police|pharmacy|fire_station)$"]["name"]${around};`,
-    ],
-    fun: [
-      `nwr["tourism"~"^(theme_park|zoo|aquarium)$"]["name"]${around};`,
-      `nwr["leisure"~"^(water_park|amusement_arcade|bowling_alley|trampoline_park|ice_rink|escape_game|miniature_golf)$"]["name"]${around};`,
-      `nwr["sport"~"^(karting|paintball)$"]["name"]${around};`,
-      `nwr["amenity"="boat_rental"]["name"]${around};`,
     ],
   };
 
@@ -379,6 +401,35 @@ async function linkWorks(url) {
   }
 }
 
+/// The map's Fun places, with Wikidata's big ones added where the map
+/// lacks them - and Wikidata's website where the map has none. The same
+/// place is matched by its Wikidata id when the map has one, otherwise
+/// by name close by ("Wonderla" and "Wonderla amusement park").
+function mergeFun(fromMap, fromWikidata) {
+  const places = [...fromMap];
+  const firstWord = (name) => name.toLowerCase().split(/\s+/)[0];
+
+  for (const w of fromWikidata) {
+    const qid = w.id.replace("wikidata/", "");
+    const same = places.find(
+      (p) =>
+        p.wikidata === qid ||
+        (metresBetween(p.lat, p.lng, w.lat, w.lng) < 2000 &&
+          (p.name.toLowerCase().includes(firstWord(w.name)) ||
+            w.name.toLowerCase().includes(firstWord(p.name))))
+    );
+
+    if (same) {
+      same.notable = true;
+      if (!same.website && w.website) same.website = w.website;
+    } else {
+      places.push(w);
+    }
+  }
+
+  return places.sort((a, b) => a.distanceM - b.distanceM).slice(0, 100);
+}
+
 /// Leaves each place's website only if it opens.
 async function keepWorkingLinks(places) {
   for (const p of places) p.website = normalWebsite(p.website);
@@ -421,6 +472,7 @@ function shape(elements, lat, lng, limit = 60) {
       lng: pLng,
       distanceM: metresBetween(lat, lng, pLat, pLng),
       notable: Boolean(tags.wikidata || tags.wikipedia),
+      wikidata: /^Q\d+$/.test(tags.wikidata || "") ? tags.wikidata : null,
       openingHours: tags.opening_hours || null,
       phone: tags.phone || tags["contact:phone"] || null,
       website: tags.website || tags["contact:website"] || null,
@@ -450,6 +502,10 @@ function shape(elements, lat, lng, limit = 60) {
 // has given up; better to answer from a stored area, or say so, than
 // keep the spinner going to the function's 30-second limit.
 const LOOKUP_BUDGET_MS = 15000;
+
+// Fun's map lookup gets a little less: Wikidata's big places are already
+// in hand by then, and the websites still have to be checked.
+const FUN_BUDGET_MS = 14000;
 
 async function askServer(server, query, signal) {
   const response = await fetch(server, {
@@ -483,7 +539,7 @@ async function askServer(server, query, signal) {
 /// and returns the first answer. The rest are cancelled. Each server's
 /// result and time is logged, so the logs show which ones work from
 /// Vercel.
-function overpass(query) {
+function overpass(query, budgetMs = LOOKUP_BUDGET_MS) {
   const controller = new AbortController();
   const errors = [];
 
@@ -532,7 +588,7 @@ function overpass(query) {
 
     const budget = setTimeout(
       () => finish(new Error(`No Overpass server answered in time (${errors.join("; ") || "all slow"})`)),
-      LOOKUP_BUDGET_MS
+      budgetMs
     );
 
     hedge = setInterval(startNext, HEDGE_AFTER_MS);
@@ -727,7 +783,12 @@ function registerNearby(app) {
 
     // Rounded to ~1 km so travellers standing near each other share a
     // cached answer instead of each costing the public server a query.
-    const key = cacheKey(listName, lat, lng, radius);
+    // Fun reaches 40 km, so its lists are shared across ~10 km: one
+    // lookup a week does for a whole city.
+    const key =
+      category === "fun"
+        ? `${listName}:${lat.toFixed(1)}:${lng.toFixed(1)}:${radius}`
+        : cacheKey(listName, lat, lng, radius);
     let hit = cache.get(key);
 
     // Sights stored before Wikipedia photos were added get them once,
@@ -759,7 +820,7 @@ function registerNearby(app) {
     // it at once, re-measured from here, rather than make someone wait
     // on a busy public server for a list that would barely differ.
     if (!hit) {
-      const close = await nearestStored(db, listName, lat, lng, 3000);
+      const close = await nearestStored(db, listName, lat, lng, category === "fun" ? 20000 : 3000);
 
       if (close) {
         return res.json({ success: true, cached: true, ...(await withPhotos(close, false)), ...where });
@@ -775,7 +836,32 @@ function registerNearby(app) {
 
       // Required here, not at the top: famous-places.js requires this
       // file, and by the first request both have finished loading.
-      const { wikidataSights, wikidataEmergency } = require("./famous-places.js");
+      const { wikidataSights, wikidataEmergency, wikidataFun } = require("./famous-places.js");
+
+      // Fun: Wikidata's big places (parks, zoos - in a second or two) and
+      // the map's small ones (go-karting, bowling) asked together. The
+      // map is often too busy; then Wikidata's places answer alone, as a
+      // partial list that isn't stored, so the next look asks again.
+      if (category === "fun") {
+        const big = wikidataFun(lat, lng, radius / 1000).catch((error) => {
+          console.error("[nearby] wikidata fun failed:", error.message);
+          return [];
+        });
+
+        let fromMap = [];
+
+        try {
+          fromMap = shape(await overpass(queryFor("fun", lat, lng, radius), FUN_BUDGET_MS), lat, lng, 100);
+          usedMap = true;
+        } catch (error) {
+          mapFailed = true;
+          console.error("[nearby] fun map lookup failed:", error.message);
+        }
+
+        places = mergeFun(fromMap, await big);
+
+        if (!places.length && mapFailed) throw new Error("No fun places answered");
+      }
 
       if (category === "sights") {
         places = await wikidataSights(lat, lng, radius / 1000).catch((error) => {
@@ -795,7 +881,7 @@ function registerNearby(app) {
             })
           : null;
 
-      if (category !== "sights" || more || places.length < ENOUGH_SIGHTS) {
+      if (category !== "fun" && (category !== "sights" || more || places.length < ENOUGH_SIGHTS)) {
         try {
           // Geoapify when it is set up and answers; the public map
           // servers otherwise.
@@ -847,7 +933,7 @@ function registerNearby(app) {
         attribution:
           (!usedMap
             ? "Places: Wikidata"
-            : category === "sights" || category === "emergency"
+            : category === "sights" || category === "emergency" || category === "fun"
               ? "Places: Wikidata and © OpenStreetMap contributors"
               : "© OpenStreetMap contributors") + (usedGeoapify ? " · Powered by Geoapify" : ""),
       };
@@ -855,6 +941,14 @@ function registerNearby(app) {
       // "See all" without the map's small places is only half a list:
       // say so, and keep nothing, so the next look asks the map again.
       if (more && mapFailed) {
+        return res.json({ success: true, cached: false, partial: true, ...body, ...where });
+      }
+
+      // Fun with only Wikidata's big places: shown, kept here for an hour
+      // so a busy map server isn't asked again on every open, and not
+      // stored for the week.
+      if (category === "fun" && mapFailed) {
+        cache.set(key, { at: Date.now() - CACHE_TTL_MS + 60 * 60 * 1000, body: { ...body, partial: true } });
         return res.json({ success: true, cached: false, partial: true, ...body, ...where });
       }
 
@@ -906,6 +1000,7 @@ module.exports = {
   _queryFor: queryFor,
   _whatsappOf: whatsappOf,
   _keepWorkingLinks: keepWorkingLinks,
+  _mergeFun: mergeFun,
   _overpass: overpass,
   _servers: OVERPASS_SERVERS,
 };

@@ -824,6 +824,73 @@ SELECT ?item ?itemLabel ?coord ?type ?phone WHERE {
 }`;
 }
 
+// Fun (Near you > Fun): the big places - amusement, theme and water
+// parks, zoos and aquariums - from Wikidata, with their official
+// websites. It answers in a second or two, where the busy public map
+// servers can take a minute for the same area (19 Oct 2026: 43 s for
+// Hyderabad); the map adds the small places (go-karting, bowling) when
+// it answers in time.
+const FUN_CLASSES = {
+  Q194195: "Amusement park",
+  Q2416723: "Amusement park",
+  Q740326: "Water park",
+  Q43501: "Zoo",
+  Q2281788: "Aquarium",
+};
+
+function funSparql(lat, lng, radiusKm) {
+  return `
+SELECT ?item ?itemLabel ?coord ?class ?site WHERE {
+  SERVICE wikibase:around {
+    ?item wdt:P625 ?coord .
+    bd:serviceParam wikibase:center "Point(${lng} ${lat})"^^geo:wktLiteral .
+    bd:serviceParam wikibase:radius "${radiusKm}" .
+  }
+  VALUES ?class { ${Object.keys(FUN_CLASSES).map((q) => `wd:${q}`).join(" ")} }
+  ?item wdt:P31 ?class .
+  OPTIONAL { ?item wdt:P856 ?site . }
+  ${NOT_GONE}
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . }
+}`;
+}
+
+async function wikidataFun(lat, lng, radiusKm) {
+  const bindings = await sparql(funSparql(lat, lng, radiusKm), 8000);
+  const byId = new Map();
+
+  for (const row of bindings) {
+    const id = lastSegment(row.item?.value);
+    const point = parsePoint(row.coord?.value);
+    const name = row.itemLabel?.value || "";
+
+    if (!id || !point || !name || name === id) continue;
+
+    const existing = byId.get(id);
+
+    // One row per website: keep the first that has one.
+    if (existing) {
+      if (!existing.website && row.site?.value) existing.website = row.site.value;
+      continue;
+    }
+
+    byId.set(id, {
+      id: `wikidata/${id}`,
+      name,
+      kind: FUN_CLASSES[lastSegment(row.class?.value)] || "Amusement park",
+      lat: point.lat,
+      lng: point.lng,
+      distanceM: metresBetween(lat, lng, point.lat, point.lng),
+      notable: true,
+      openingHours: null,
+      phone: null,
+      website: row.site?.value || null,
+      whatsapp: null,
+    });
+  }
+
+  return [...byId.values()].sort((a, b) => a.distanceM - b.distanceM).slice(0, 40);
+}
+
 async function wikidataEmergency(lat, lng, radiusKm) {
   const bindings = await sparql(emergencySparql(lat, lng, radiusKm), 9000);
   const byId = new Map();
@@ -1278,6 +1345,7 @@ module.exports = {
   addWikipediaPhotos,
   wikidataSights,
   wikidataEmergency,
+  wikidataFun,
   _sparqlFor: sparqlFor,
   _searchSparql: searchSparql,
   _placesAmongSparql: placesAmongSparql,
