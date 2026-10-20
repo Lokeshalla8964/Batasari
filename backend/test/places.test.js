@@ -1085,14 +1085,19 @@ test("nearby route: Fun keeps a website only if it opens", async () => {
   );
 });
 
-test("nearby route: a busy map still gives Wikidata's parks and zoos, not kept for the week", async () => {
+test("nearby route: a busy map still gives Wikidata's parks and zoos, kept a while", async () => {
+  let mapAsked = 0;
+
   await withNearby(
     async (url) => {
       if (isSparql(url)) {
         return new Response(JSON.stringify({ results: { bindings: [WONDERLA_ROW] } }), { status: 200 });
       }
 
-      if (isOverpass(url)) return new Response("busy", { status: 504 });
+      if (isOverpass(url)) {
+        mapAsked++;
+        return new Response("busy", { status: 504 });
+      }
 
       return new Response("ok", { status: 200 });
     },
@@ -1104,6 +1109,13 @@ test("nearby route: a busy map still gives Wikidata's parks and zoos, not kept f
       assert.deepEqual(body.places.map((p) => p.name), ["Wonderla"]);
       assert.equal(body.places[0].kind, "Amusement park");
       assert.equal(body.attribution, "Places: Wikidata");
+
+      // The next person nearby gets it at once, without the map again.
+      const asked = mapAsked;
+      const again = await (await get(`${base}/api/nearby?lat=17.39&lng=78.49&category=fun`)).json();
+      assert.equal(again.cached, true);
+      assert.equal(again.partial, true);
+      assert.equal(mapAsked, asked);
     }
   );
 });

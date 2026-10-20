@@ -503,9 +503,15 @@ function shape(elements, lat, lng, limit = 60) {
 // keep the spinner going to the function's 30-second limit.
 const LOOKUP_BUDGET_MS = 15000;
 
-// Fun's map lookup gets a little less: Wikidata's big places are already
-// in hand by then, and the websites still have to be checked.
-const FUN_BUDGET_MS = 14000;
+// Fun's map lookup gets less: Wikidata's big places are already in hand
+// by then, and the websites still have to be checked. When the public
+// servers answer at all, a city takes a few seconds.
+const FUN_BUDGET_MS = 10000;
+
+// A Fun list with only Wikidata's places (the map was too busy) is kept
+// six hours rather than the week, so the map is asked again later and
+// nobody waits on it in between.
+const PARTIAL_TTL_MS = 6 * 60 * 60 * 1000;
 
 async function askServer(server, query, signal) {
   const response = await fetch(server, {
@@ -809,7 +815,7 @@ function registerNearby(app) {
 
     const stored = await readStore(db, key);
 
-    if (stored && Date.now() - stored.at < STORE_TTL_MS) {
+    if (stored && Date.now() - stored.at < (stored.body?.partial ? PARTIAL_TTL_MS : STORE_TTL_MS)) {
       cache.set(key, stored);
       return res.json({ success: true, cached: true, ...(await withPhotos(stored.body, true)), ...where });
     }
@@ -944,12 +950,16 @@ function registerNearby(app) {
         return res.json({ success: true, cached: false, partial: true, ...body, ...where });
       }
 
-      // Fun with only Wikidata's big places: shown, kept here for an hour
-      // so a busy map server isn't asked again on every open, and not
-      // stored for the week.
+      // Fun with only Wikidata's big places: shown, and kept six hours
+      // (PARTIAL_TTL_MS), so the next person isn't kept waiting on a busy
+      // map server; then the map is asked again.
       if (category === "fun" && mapFailed) {
-        cache.set(key, { at: Date.now() - CACHE_TTL_MS + 60 * 60 * 1000, body: { ...body, partial: true } });
-        return res.json({ success: true, cached: false, partial: true, ...body, ...where });
+        const partial = { ...body, partial: true };
+
+        cache.set(key, { at: Date.now(), body: partial });
+        writeStore(db, key, partial);
+
+        return res.json({ success: true, cached: false, ...partial, ...where });
       }
 
       if (cache.size >= CACHE_MAX) {
