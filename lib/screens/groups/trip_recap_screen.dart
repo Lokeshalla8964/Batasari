@@ -333,7 +333,11 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
                         height: 1.02,
                       ),
                     ),
-                    if (squad.fromCity != null) ...[
+                    // A day out in its own city: not "Hyderabad, from
+                    // Hyderabad".
+                    if (squad.fromCity != null &&
+                        squad.fromCity!.trim().toLowerCase() !=
+                            destination.trim().toLowerCase()) ...[
                       const SizedBox(height: 6),
                       Text(
                         "from ${squad.fromCity}",
