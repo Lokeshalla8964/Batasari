@@ -32,6 +32,17 @@ class _SplashScreenState extends State<SplashScreen> {
         return;
       }
 
+      // Opened at an address of its own - a shared link to Explore, the
+      // website's Sign in - that page is on top of this one: leave it,
+      // and step out from under it. Replacing "the current page" used to
+      // replace that page with Home, so every such link opened Home
+      // (found checking every screen, 21 Oct 2026).
+      final route = ModalRoute.of(context);
+      if (route != null && !route.isCurrent) {
+        Navigator.of(context).removeRoute(route);
+        return;
+      }
+
       // Supabase restores a stored session during initialize(), so by
       // now this is the real answer.
       final signedIn = AuthService.isSignedIn;

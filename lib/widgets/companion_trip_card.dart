@@ -135,7 +135,12 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
     final l = context.look;
     final place = trip.trendPlace;
     final colour = placeColour(PlaceImage.guideFor(place)?.name ?? place);
-    final name = trip.creatorName?.trim().isNotEmpty == true
+    // Your own trip says "You" - no profile is looked up for you, so it
+    // said "A traveller" beside "Your trip" (found checking every screen,
+    // 21 Oct 2026).
+    final name = isMine
+        ? "You"
+        : trip.creatorName?.trim().isNotEmpty == true
         ? trip.creatorName!
         : "A traveller";
 

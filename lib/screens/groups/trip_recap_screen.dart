@@ -315,8 +315,11 @@ class _TripRecapScreenState extends State<TripRecapScreen> {
                       ],
                     ),
 
-                    // The name starts where the photo has melted away.
-                    const SizedBox(height: 190),
+                    // The name starts where the photo has melted away -
+                    // closer up when "from", the dates and a long name
+                    // need the room (they overflowed the card by 23 px:
+                    // found checking every screen, 21 Oct 2026).
+                    const Flexible(flex: 5, child: SizedBox(height: 190)),
 
                     CapsLabel("Trip recap", color: soft),
                     const SizedBox(height: 6),

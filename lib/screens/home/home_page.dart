@@ -1129,9 +1129,15 @@ class HomeTripCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final where = (trip.destination == null || trip.destination!.trim().isEmpty)
+    // A day out is in its city, under its own name - not "Chutneys", its
+    // first stop (found checking every screen, 21 Oct 2026).
+    final where =
+        trip.isCityPlan ||
+            trip.destination == null ||
+            trip.destination!.trim().isEmpty
         ? trip.city
         : trip.destination!;
+    final title = trip.isCityPlan ? trip.headline : where;
 
     final photo = trip.creatorAvatarUrl?.isNotEmpty == true
         ? trip.creatorAvatarUrl
@@ -1160,7 +1166,7 @@ class HomeTripCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        where,
+                        title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: LookText.heading(21, color: Colors.white),

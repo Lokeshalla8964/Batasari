@@ -129,9 +129,11 @@ class _TodayPlansState extends State<TodayPlans> with WidgetsBindingObserver {
       for (final p in _plans)
         if (_isToday(p.date)) p,
     ];
+    // Only days still to come: a plan from yesterday isn't "coming".
+    final now = CompanionTripService.todayInIndia;
     final later = [
       for (final p in _plans)
-        if (!_isToday(p.date)) p,
+        if (!_isToday(p.date) && p.date.isAfter(now)) p,
     ];
 
     return Padding(

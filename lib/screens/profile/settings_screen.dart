@@ -249,12 +249,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
               LookRow(
                 icon: Icons.info_outline,
                 title: "About Batasari",
-                subtitle: "Version 1.0.0",
+                // The version this build was made as (flutter build
+                // --build-name, or pubspec.yaml) - it said 1.0.0 always.
+                subtitle:
+                    "Version ${const String.fromEnvironment("FLUTTER_BUILD_NAME", defaultValue: "1.0.10")}",
                 onTap: () {
                   showAboutDialog(
                     context: context,
                     applicationName: "Batasari",
-                    applicationVersion: "1.0.0",
+                    applicationVersion: const String.fromEnvironment(
+                      "FLUTTER_BUILD_NAME",
+                      defaultValue: "1.0.10",
+                    ),
                     applicationLegalese:
                         "© 2026 Batasari. All rights reserved.",
                   );

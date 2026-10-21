@@ -248,11 +248,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     showDialog(
       context: context,
       builder: (_) => AlertDialog(
-        title: const Text("Verified Traveler"),
+        title: const Text("Verified traveller"),
         content: const Text(
-          "Verified Travelers have completed profile verification.\n\n"
+          "Verified travellers have completed profile verification.\n\n"
           "Benefits:\n"
-          "• More trusted by other travelers\n"
+          "• More trusted by other travellers\n"
           "• Higher visibility\n"
           "• Better connection requests",
         ),

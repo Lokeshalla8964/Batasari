@@ -16,8 +16,14 @@ class PaymentService {
   BuildContext? _context;
 
   PaymentService() {
-    // The website's payment window, loading while the plan is chosen.
-    if (kIsWeb) preloadWebCheckout();
+    // The website's payment window, loading while the plan is chosen. The
+    // website pays through it alone: razorpay_flutter has no web side, and
+    // listening to it there threw "MissingPluginException ... resync" as
+    // the Premium page opened (found checking every screen, 21 Oct 2026).
+    if (kIsWeb) {
+      preloadWebCheckout();
+      return;
+    }
 
     _razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, _handlePaymentSuccess);
 

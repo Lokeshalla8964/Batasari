@@ -610,9 +610,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
       "Dec",
     ];
 
-    final where = (trip.destination == null || trip.destination!.trim().isEmpty)
+    // A day out is in its city, under its own name - not its first stop.
+    final where =
+        trip.isCityPlan ||
+            trip.destination == null ||
+            trip.destination!.trim().isEmpty
         ? trip.city
         : trip.destination!;
+    final title = trip.isCityPlan ? trip.headline : where;
     final spots = trip.spotsTotal - trip.spotsFilled;
     final date = "${trip.tripDate.day} ${months[trip.tripDate.month - 1]}";
 
@@ -667,14 +672,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        where,
+                        title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: LookText.heading(21, color: Colors.white),
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        "from ${trip.city}",
+                        trip.isCityPlan
+                            ? "Day out · ${trip.city}"
+                            : "from ${trip.city}",
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(

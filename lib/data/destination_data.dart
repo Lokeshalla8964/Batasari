@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import '../models/destination_model.dart';
 import '../models/nearby_place_model.dart';
 
-// Photos are generic stock travel imagery served over HTTPS with
-// permissive CORS headers - not pictures of these exact places.
-// Everything renders through NetworkPhoto, so swapping to a photo
-// API later means changing one widget, not these records.
-const String _u = "https://images.unsplash.com/photo";
+// No stock photos (removed 21 Oct 2026): they weren't these places - the
+// Taj Mahal for a Telangana temple, the pyramids for Araku's Tribal
+// Museum, the Alps for Ananthagiri - and three no longer loaded. A guide
+// shows its own photo (assets/images/destinations); a place to visit
+// shows its icon until it has a real photo of itself.
 
 // Entry fees are indicative only. Batasari does not collect them -
 // they are paid at the location.
@@ -36,11 +36,6 @@ final List<Destination> destinations = [
       "Hidden Gems",
     ],
     image: "assets/images/destinations/ananthagiri.jpg",
-    images: const [
-      "$_u-1506905925346-21bda4d32df4?w=900&q=75",
-      "$_u-1441974231531-c6227db76b6e?w=900&q=75",
-      "$_u-1447933601403-0c6688de566e?w=900&q=75",
-    ],
     description:
         "Beautiful hill station with forests, viewpoints and trekking.",
     duration: "2 Days",
@@ -59,10 +54,6 @@ final List<Destination> destinations = [
         icon: Icons.landscape,
         isPaid: false,
         address: "Ananthagiri Hills, Vikarabad, Telangana",
-        images: const [
-          "$_u-1464822759023-fed622ff2c3b?w=800&q=70",
-          "$_u-1506905925346-21bda4d32df4?w=800&q=70",
-        ],
       ),
 
       NearbyPlace(
@@ -75,10 +66,6 @@ final List<Destination> destinations = [
         icon: Icons.temple_hindu,
         isPaid: false,
         address: "Anantha Padmanabha Swamy Temple, Ananthagiri, Telangana",
-        images: const [
-          "$_u-1524492412937-b28074a5d7da?w=800&q=70",
-          "$_u-1609619385002-f40f1df9b7eb?w=800&q=70",
-        ],
       ),
 
       NearbyPlace(
@@ -92,10 +79,6 @@ final List<Destination> destinations = [
         isPaid: true,
         price: 150,
         address: "Kotepally Reservoir, Vikarabad, Telangana",
-        images: const [
-          "$_u-1439066615861-d1af74d74000?w=800&q=70",
-          "$_u-1552083375-1447ce886485?w=800&q=70",
-        ],
       ),
 
       NearbyPlace(
@@ -108,10 +91,6 @@ final List<Destination> destinations = [
         icon: Icons.park,
         isPaid: false,
         address: "Coffee Plantation, Ananthagiri Hills, Telangana",
-        images: const [
-          "$_u-1447933601403-0c6688de566e?w=800&q=70",
-          "$_u-1509785307050-d4066910ec1e?w=800&q=70",
-        ],
       ),
 
       NearbyPlace(
@@ -124,10 +103,6 @@ final List<Destination> destinations = [
         icon: Icons.forest,
         isPaid: false,
         address: "Ananthagiri Forest, Vikarabad, Telangana",
-        images: const [
-          "$_u-1441974231531-c6227db76b6e?w=800&q=70",
-          "$_u-1425913397330-cf8af2ff40a1?w=800&q=70",
-        ],
       ),
     ],
   ),
@@ -141,11 +116,6 @@ final List<Destination> destinations = [
     // adventurous, nor undiscovered.
     categories: const ["Spiritual Trips"],
     image: "assets/images/destinations/tirupati.webp",
-    images: const [
-      "$_u-1621492402595-e9f8d3e05a6f?w=900&q=75",
-      "$_u-1524492412937-b28074a5d7da?w=900&q=75",
-      "$_u-1582510003544-4d00b7f74220?w=900&q=75",
-    ],
     description: "World-famous spiritual destination.",
     duration: "2 Days",
     distance: "560 km",
@@ -163,10 +133,6 @@ final List<Destination> destinations = [
         icon: Icons.temple_hindu,
         isPaid: false,
         address: "Sri Venkateswara Temple, Tirumala, Andhra Pradesh",
-        images: const [
-          "$_u-1621492402595-e9f8d3e05a6f?w=800&q=70",
-          "$_u-1582510003544-4d00b7f74220?w=800&q=70",
-        ],
       ),
 
       NearbyPlace(
@@ -179,10 +145,6 @@ final List<Destination> destinations = [
         icon: Icons.waterfall_chart,
         isPaid: false,
         address: "Akasa Ganga Theertham, Tirumala, Andhra Pradesh",
-        images: const [
-          "$_u-1432405972618-c60b0225b8f9?w=800&q=70",
-          "$_u-1467890947394-8171244e5410?w=800&q=70",
-        ],
       ),
 
       NearbyPlace(
@@ -195,10 +157,6 @@ final List<Destination> destinations = [
         icon: Icons.landscape,
         isPaid: false,
         address: "Papavinasam Theertham, Tirumala, Andhra Pradesh",
-        images: const [
-          "$_u-1470071459604-3b5ec3a7fe05?w=800&q=70",
-          "$_u-1501785888041-af3ef285b470?w=800&q=70",
-        ],
       ),
 
       NearbyPlace(
@@ -212,10 +170,6 @@ final List<Destination> destinations = [
         isPaid: true,
         price: 50,
         address: "Srivari Museum, Tirumala, Andhra Pradesh",
-        images: const [
-          "$_u-1566127992631-137a642a90f4?w=800&q=70",
-          "$_u-1554907984-15263bfd63bd?w=800&q=70",
-        ],
       ),
     ],
   ),
@@ -232,11 +186,6 @@ final List<Destination> destinations = [
       "Hidden Gems",
     ],
     image: "assets/images/destinations/araku.jpg",
-    images: const [
-      "$_u-1504280390367-361c6d9f38f4?w=900&q=75",
-      "$_u-1520637836862-4d197d17c93a?w=900&q=75",
-      "$_u-1495474472287-4d71bcdd2085?w=900&q=75",
-    ],
     description:
         "A beautiful hill station famous for coffee plantations, waterfalls, caves and scenic valleys.",
     duration: "2 Days",
@@ -256,10 +205,6 @@ final List<Destination> destinations = [
         isPaid: true,
         price: 100,
         address: "Borra Caves, Ananthagiri Mandal, Andhra Pradesh",
-        images: const [
-          "$_u-1520637836862-4d197d17c93a?w=800&q=70",
-          "$_u-1504457047772-27faf1c00561?w=800&q=70",
-        ],
       ),
 
       NearbyPlace(
@@ -273,10 +218,6 @@ final List<Destination> destinations = [
         isPaid: true,
         price: 60,
         address: "Araku Valley Coffee Museum, Andhra Pradesh",
-        images: const [
-          "$_u-1495474472287-4d71bcdd2085?w=800&q=70",
-          "$_u-1442512595331-e89e73853f31?w=800&q=70",
-        ],
       ),
 
       NearbyPlace(
@@ -289,10 +230,6 @@ final List<Destination> destinations = [
         icon: Icons.water,
         isPaid: false,
         address: "Chaparai Water Cascade, Araku Valley, Andhra Pradesh",
-        images: const [
-          "$_u-1432405972618-c60b0225b8f9?w=800&q=70",
-          "$_u-1444927714506-8492d94b4e3d?w=800&q=70",
-        ],
       ),
 
       NearbyPlace(
@@ -305,10 +242,6 @@ final List<Destination> destinations = [
         icon: Icons.landscape,
         isPaid: false,
         address: "Galikonda View Point, Araku Valley, Andhra Pradesh",
-        images: const [
-          "$_u-1506905925346-21bda4d32df4?w=800&q=70",
-          "$_u-1454496522488-7a8e488e8606?w=800&q=70",
-        ],
       ),
 
       NearbyPlace(
@@ -322,10 +255,6 @@ final List<Destination> destinations = [
         isPaid: true,
         price: 40,
         address: "Araku Tribal Museum, Araku Valley, Andhra Pradesh",
-        images: const [
-          "$_u-1553913861-c0fddf2619ee?w=800&q=70",
-          "$_u-1518998053901-5348d3961a04?w=800&q=70",
-        ],
       ),
     ],
   ),
