@@ -17,6 +17,7 @@ import 'widgets/web_layout.dart';
 import 'services/premium_link.dart';
 import 'services/live_location_service.dart';
 import 'services/safe_mode_service.dart';
+import 'services/session_watch.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -49,6 +50,13 @@ Future<void> main() async {
   // as before until its kept lists are read.
   IndiaPlaceIndex.load();
   NearbyService.restore();
+
+  // A sign-in that ends on its own goes back to the start, saying so.
+  try {
+    SessionWatch.start();
+  } catch (e) {
+    debugPrint("SessionWatch.start: $e");
+  }
 
   // Verified to connect: follows sign-in, resume and "You're verified".
   try {

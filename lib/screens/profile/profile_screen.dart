@@ -7,7 +7,6 @@ import 'my_trip_screen.dart';
 import 'settings_screen.dart';
 import 'saved_travellers_screen.dart';
 import '../splash/splash_screen.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'help_support_screen.dart';
 import 'feedback_screen.dart';
 import '../../models/companion_trip_model.dart';
@@ -763,7 +762,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                   navigator.pop();
 
-                  await Supabase.instance.client.auth.signOut();
+                  await AuthService.signOut();
 
                   navigator.pushAndRemoveUntil(
                     MaterialPageRoute(builder: (_) => const SplashScreen()),
