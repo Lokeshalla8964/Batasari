@@ -8,6 +8,7 @@ import '../../widgets/block_person.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../../widgets/connect_person_tile.dart';
 import '../../widgets/network_photo.dart';
+import '../../widgets/photo_viewer.dart';
 import '../../widgets/traveller_about.dart';
 import '../../widgets/direct_message.dart';
 import '../explore/companion_trip_detail_screen.dart';
@@ -229,7 +230,17 @@ class _TravellerProfileScreenState extends State<TravellerProfileScreen> {
           // -------------------------------------------------
           Row(
             children: [
-              TravellerPhoto(traveller: t, radius: 44),
+              // Tap to see it big (Lokesh, 22 Oct 2026).
+              GestureDetector(
+                onTap: t.photo == null
+                    ? null
+                    : () => showPhotoViewer(
+                        context,
+                        url: t.photo!,
+                        title: t.name,
+                      ),
+                child: TravellerPhoto(traveller: t, radius: 44),
+              ),
               const SizedBox(width: 18),
               Expanded(
                 child: Column(

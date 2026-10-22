@@ -151,6 +151,8 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
                                 key: ValueKey("c-${p.id}"),
                                 person: p,
                                 onChanged: _changed,
+                                // Their card pops up (Lokesh, 22 Oct 2026).
+                                openAsCard: true,
                               ),
                           ],
                         ]),

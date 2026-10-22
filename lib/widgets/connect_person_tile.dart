@@ -6,7 +6,9 @@ import '../screens/profile/traveller_profile_screen.dart';
 import '../services/connect_service.dart';
 import '../services/verified_gate.dart';
 import 'look_widgets.dart';
+import 'direct_message.dart';
 import 'network_photo.dart';
+import 'profile_card.dart';
 import '../theme/look.dart';
 import '../theme/place_colours.dart';
 
@@ -250,9 +252,14 @@ class ConnectPersonTile extends StatefulWidget {
     required this.person,
     this.onChanged,
     this.showDecline = false,
+    this.openAsCard = false,
   });
 
   final ConnectPerson person;
+
+  /// Tapping them pops up their profile card instead of opening their
+  /// full profile - in My connections (Lokesh, 22 Oct 2026).
+  final bool openAsCard;
 
   /// After a request, an accept, a cancel or a removal.
   final ValueChanged<ConnectPerson>? onChanged;
@@ -293,6 +300,34 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
   }
 
   Future<void> _open() async {
+    if (!widget.openAsCard) return _openFullProfile();
+
+    // The card grows out of this row.
+    final box = context.findRenderObject() as RenderBox?;
+    final from = box != null && box.hasSize
+        ? box.localToGlobal(Offset.zero) & box.size
+        : null;
+
+    final choice = await showProfileCard(context, person: _person, from: from);
+
+    if (!mounted) return;
+
+    switch (choice) {
+      case ProfileCardChoice.message:
+        await openDirectMessage(
+          context,
+          userId: _person.id,
+          name: _person.name,
+          onBusy: (_) {},
+        );
+      case ProfileCardChoice.profile:
+        await _openFullProfile();
+      case null:
+        break;
+    }
+  }
+
+  Future<void> _openFullProfile() async {
     final after = await Navigator.push<ConnectState>(
       context,
       MaterialPageRoute(
@@ -338,7 +373,7 @@ class _ConnectPersonTileState extends State<ConnectPersonTile> {
     );
 
     if (!mounted) return;
-    if (choice == "profile") await _open();
+    if (choice == "profile") await _openFullProfile();
     if (choice == "remove") await _act(removeTap);
   }
 

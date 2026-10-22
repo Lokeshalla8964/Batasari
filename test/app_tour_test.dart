@@ -63,8 +63,11 @@ void main() {
   });
 
   test("Chat's words never say strangers", () {
-    for (final step in AppTour.steps) {
+    for (final step in [...AppTour.steps, AppTour.safety]) {
       expect(step.text.toLowerCase(), isNot(contains("stranger")));
+      for (final (_, line) in step.points) {
+        expect(line.toLowerCase(), isNot(contains("stranger")));
+      }
     }
     expect(AppTour.steps.map((s) => s.title), [
       "Home",
@@ -75,20 +78,30 @@ void main() {
     ]);
   });
 
-  testWidgets("welcome, five tabs, then Start exploring", (t) async {
+  testWidgets("welcome, five tabs, staying safe, then Start exploring", (
+    t,
+  ) async {
     await open(t);
 
     expect(find.text("Welcome to Batasari"), findsOneWidget);
     expect(
-      find.text("A 30-second tour of how to find people to travel with."),
+      find.text(
+        "Find people to travel with, plan your days out, and stay safe. "
+        "Here's how it works, tab by tab.",
+      ),
       findsOneWidget,
     );
     expect(RequestPopup.paused.value, isTrue);
 
     await t.tap(find.text("Show me"));
     await t.pump(const Duration(milliseconds: 100));
-    expect(find.text("1 of 5"), findsOneWidget);
+    expect(find.text("1 of 6"), findsOneWidget);
     expect(find.text("Home"), findsOneWidget);
+    // Each tab's features, explained.
+    expect(
+      find.text("Today's plan - each stop ticks itself when you get there."),
+      findsOneWidget,
+    );
 
     for (final title in ["Explore", "Connect", "Create", "Chat"]) {
       await t.tap(find.text("Next"));
@@ -96,13 +109,18 @@ void main() {
       expect(find.text(title), findsOneWidget);
     }
 
-    expect(find.text("5 of 5"), findsOneWidget);
-    expect(find.text("Skip"), findsNothing);
+    expect(find.text("5 of 6"), findsOneWidget);
+    await t.tap(find.text("Next"));
+    await t.pump(const Duration(milliseconds: 100));
+
+    // Last: staying safe.
+    expect(find.text("Stay safe, always"), findsOneWidget);
+    expect(find.text("In an emergency, call 112 in one tap."), findsOneWidget);
     await t.tap(find.text("Start exploring"));
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
 
-    expect(find.text("5 of 5"), findsNothing);
+    expect(find.text("Stay safe, always"), findsNothing);
     expect(RequestPopup.paused.value, isFalse);
     expect(await AppTour.shouldShow(), isFalse);
   });

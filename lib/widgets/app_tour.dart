@@ -5,12 +5,22 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'request_popup.dart';
 import '../theme/look.dart';
 
-/// One step of the tour: the tab it points at, and what to say.
-typedef TourStep = ({IconData icon, String title, String text});
+/// One step of the tour: the tab it points at, what it's for, and how
+/// its main features work - one short line each.
+typedef TourStep = ({
+  IconData icon,
+  String title,
+  String text,
+  List<(IconData, String)> points,
+});
 
-/// The first-time app tour (Lokesh's list, item 3): a welcome card -
-/// "A 30-second tour of how to find people to travel with" - then one
-/// step per bottom tab, each lit up with a pointing hand.
+/// The first-time app tour (Lokesh's list, item 3): a welcome card, then
+/// one step per tab, each lit up with a pointing hand - and, since 22 Oct
+/// 2026, explaining what the app does and how (Lokesh: "like telling
+/// about the app, explaining features ... how it works, the app and the
+/// website also"): each tab's main features in three short lines, then a
+/// last card on staying safe. The same tour runs on the website, where
+/// the tabs are in the header.
 ///
 /// Every account sees it once - new ones after sign-up, older ones on
 /// their first open of this version - and anyone can replay it from
@@ -25,39 +35,108 @@ class AppTour {
     (
       icon: Icons.home_outlined,
       title: "Home",
-      text:
-          "Trips leaving this weekend, your squads and places near you, "
-          "all in one place.",
+      text: "Your travel day at a glance.",
+      points: [
+        (
+          Icons.checklist,
+          "Today's plan - each stop ticks itself when you get there.",
+        ),
+        (
+          Icons.event_available_outlined,
+          "Trips leaving this weekend: ask to join in one tap.",
+        ),
+        (
+          Icons.groups_outlined,
+          "Your squads, travellers' posts, and places near you.",
+        ),
+      ],
     ),
     (
       icon: Icons.explore_outlined,
       title: "Explore",
-      text:
-          "Find places across India and see who's going. Ask to join a "
-          "trip in one tap.",
+      text: "Find places, and who's going.",
+      points: [
+        (
+          Icons.search,
+          "Search any place in India: what to see and what it costs.",
+        ),
+        (
+          Icons.people_alt_outlined,
+          "See who's going there, and ask to join their trip.",
+        ),
+        (
+          Icons.attractions_outlined,
+          "Near you: food, stays, and fun - zoos, water parks, go-karting.",
+        ),
+      ],
     ),
     (
       icon: Icons.people_outline,
       title: "Connect",
-      text:
-          "Meet travellers going your way. Send a request; once they "
-          "accept, you can chat.",
+      text: "Meet travellers going your way.",
+      points: [
+        (
+          Icons.person_add_alt_1_outlined,
+          "Send a request to people heading where you are.",
+        ),
+        (
+          Icons.chat_bubble_outline,
+          "Once they accept, you can message each other.",
+        ),
+        (Icons.lock_outline, "Women can choose to be seen only by women."),
+      ],
     ),
     (
       icon: Icons.add_circle_outline,
       title: "Create",
-      text:
-          "Post a trip, plan a day out in your city, or start a squad "
-          "with friends.",
+      text: "Make your own plans.",
+      points: [
+        (
+          Icons.flight_takeoff,
+          "Post a trip - people going the same way ask to join.",
+        ),
+        (
+          Icons.location_city_outlined,
+          "Plan a day out with many stops: temple, lunch, a movie.",
+        ),
+        (
+          Icons.photo_camera_outlined,
+          "Start a squad with friends, or share a photo from your trip.",
+        ),
+      ],
     ),
     (
       icon: Icons.chat_bubble_outline,
       title: "Chat",
-      text:
-          "Your squads and the people you've connected with. Plan the "
-          "trip and split the cost here.",
+      text: "Plan it together.",
+      points: [
+        (Icons.forum_outlined, "Every trip gets a squad chat for its people."),
+        (Icons.currency_rupee, "Split costs: who paid, and who owes whom."),
+        (
+          Icons.my_location,
+          "Share your live location with your squad, if you want.",
+        ),
+      ],
     ),
   ];
+
+  /// The last card, about staying safe - it points at no tab.
+  static const TourStep safety = (
+    icon: Icons.shield_outlined,
+    title: "Stay safe, always",
+    text: "Safety tools are free for everyone.",
+    points: [
+      (
+        Icons.verified_outlined,
+        "Get the Verified tick to join trips and message people.",
+      ),
+      (
+        Icons.family_restroom,
+        "Safe Mode sends your family a private live link.",
+      ),
+      (Icons.call_outlined, "In an emergency, call 112 in one tap."),
+    ],
+  );
 
   /// Help & Support > App tour asks Home to run it again.
   static final ValueNotifier<int> replays = ValueNotifier(0);
@@ -204,8 +283,11 @@ class _TourOverlayState extends State<_TourOverlay>
     super.dispose();
   }
 
+  /// The welcome card is -1; after the tabs comes the safety card.
+  bool get _onSafety => _step == AppTour.steps.length;
+
   void _next() {
-    if (_step >= AppTour.steps.length - 1) {
+    if (_step >= AppTour.steps.length) {
       Navigator.pop(context);
       return;
     }
@@ -220,7 +302,11 @@ class _TourOverlayState extends State<_TourOverlay>
       // Back skips the tour.
       child: Material(
         type: MaterialType.transparency,
-        child: _step < 0 ? _welcome() : _coach(),
+        child: _step < 0
+            ? _welcome()
+            : _onSafety
+            ? _safetyCard()
+            : _coach(),
       ),
     );
   }
@@ -262,7 +348,8 @@ class _TourOverlayState extends State<_TourOverlay>
               ),
               const SizedBox(height: 8),
               Text(
-                "A 30-second tour of how to find people to travel with.",
+                "Find people to travel with, plan your days out, and stay "
+                "safe. Here's how it works, tab by tab.",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 15,
@@ -300,6 +387,120 @@ class _TourOverlayState extends State<_TourOverlay>
     );
   }
 
+  /// A step's features, an icon beside each.
+  List<Widget> _points(TourStep step) => [
+    for (final (icon, text) in step.points)
+      Padding(
+        padding: const EdgeInsets.only(bottom: 7, right: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: context.look.wash,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(icon, size: 16, color: context.look.navy),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  text,
+                  style: TextStyle(
+                    fontSize: 14,
+                    height: 1.35,
+                    color: context.look.ink,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+  ];
+
+  /// The last card: staying safe, and on to the app.
+  Widget _safetyCard() {
+    const step = AppTour.safety;
+
+    return Container(
+      color: _dim,
+      alignment: Alignment.center,
+      padding: const EdgeInsets.symmetric(horizontal: 24),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 380),
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(22, 24, 22, 14),
+          decoration: BoxDecoration(
+            color: context.look.surface,
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: context.look.success.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(step.icon, size: 30, color: context.look.success),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Center(
+                child: Text(
+                  step.title,
+                  textAlign: TextAlign.center,
+                  style: LookText.heading(26, color: context.look.ink),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Center(
+                child: Text(
+                  step.text,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 15, color: context.look.soft),
+                ),
+              ),
+              const SizedBox(height: 16),
+              ..._points(step),
+              const SizedBox(height: 12),
+              SizedBox(
+                width: double.infinity,
+                height: 50,
+                child: ElevatedButton.icon(
+                  onPressed: _next,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: context.look.brand,
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.check, size: 18),
+                  label: const Text(
+                    "Start exploring",
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _coach() {
     return LayoutBuilder(
       builder: (context, constraints) => _coachIn(constraints.biggest),
@@ -308,7 +509,6 @@ class _TourOverlayState extends State<_TourOverlay>
 
   Widget _coachIn(Size size) {
     final step = AppTour.steps[_step];
-    final last = _step == AppTour.steps.length - 1;
     final tabs = widget.tabs();
     final target = _step < tabs.length ? tabs[_step] : null;
     final hole = target?.inflate(4);
@@ -342,7 +542,7 @@ class _TourOverlayState extends State<_TourOverlay>
               borderRadius: BorderRadius.circular(99),
             ),
             child: Text(
-              "${_step + 1} of ${AppTour.steps.length}",
+              "${_step + 1} of ${AppTour.steps.length + 1}",
               style: const TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
@@ -369,16 +569,19 @@ class _TourOverlayState extends State<_TourOverlay>
               style: TextStyle(
                 fontSize: 15,
                 height: 1.45,
+                fontWeight: FontWeight.w600,
                 color: context.look.ink,
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
+          ..._points(step),
+          const SizedBox(height: 8),
           // The dots on their own line, so the buttons always fit on a
           // narrow phone.
           Row(
             children: [
-              for (var i = 0; i < AppTour.steps.length; i++)
+              for (var i = 0; i <= AppTour.steps.length; i++)
                 Container(
                   margin: const EdgeInsets.only(right: 6),
                   width: i == _step ? 18 : 7,
@@ -396,8 +599,7 @@ class _TourOverlayState extends State<_TourOverlay>
           Row(
             children: [
               const Spacer(),
-              if (!last)
-                TextButton(onPressed: _skip, child: const Text("Skip")),
+              TextButton(onPressed: _skip, child: const Text("Skip")),
               const SizedBox(width: 4),
               ElevatedButton.icon(
                 onPressed: _next,
@@ -411,10 +613,10 @@ class _TourOverlayState extends State<_TourOverlay>
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
-                icon: Icon(last ? Icons.check : Icons.arrow_forward, size: 18),
-                label: Text(
-                  last ? "Start exploring" : "Next",
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                icon: const Icon(Icons.arrow_forward, size: 18),
+                label: const Text(
+                  "Next",
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ],

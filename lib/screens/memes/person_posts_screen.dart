@@ -10,6 +10,7 @@ import '../../theme/look.dart';
 import '../../widgets/connect_person_tile.dart';
 import '../../widgets/direct_message.dart';
 import '../../widgets/look_page.dart';
+import '../../widgets/photo_viewer.dart';
 import 'create_post_screen.dart';
 import 'post_actions.dart';
 import 'post_screen.dart';
@@ -294,7 +295,20 @@ class _PersonPostsScreenState extends State<PersonPostsScreen>
         children: [
           Row(
             children: [
-              LookAvatar(name: _name, photo: _who?.avatarUrl, radius: 36),
+              GestureDetector(
+                onTap: _who?.avatarUrl == null
+                    ? null
+                    : () => showPhotoViewer(
+                        context,
+                        url: _who!.avatarUrl!,
+                        title: _name,
+                      ),
+                child: LookAvatar(
+                  name: _name,
+                  photo: _who?.avatarUrl,
+                  radius: 36,
+                ),
+              ),
               const SizedBox(width: 16),
               Expanded(
                 child: Column(

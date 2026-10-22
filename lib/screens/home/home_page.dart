@@ -1338,8 +1338,15 @@ class _SquadCard extends StatelessWidget {
                   child: PlaceImage(place: place),
                 ),
               ),
+              // 14 round and 6 under the pill: a name on two lines with
+              // its place under it fits the 132 the row gives (18 and 9
+              // overflowed by 11 px - found checking every screen,
+              // 22 Oct 2026).
               Padding(
-                padding: const EdgeInsets.all(18),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 14,
+                ),
                 child: SizedBox(
                   width: 200,
                   child: Column(
@@ -1347,7 +1354,7 @@ class _SquadCard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       GlassPill(label ?? "Open chat"),
-                      const SizedBox(height: 9),
+                      const SizedBox(height: 6),
                       Text(
                         squad.name,
                         maxLines: 2,
