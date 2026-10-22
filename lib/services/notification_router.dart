@@ -9,6 +9,7 @@ import '../screens/explore/open_trips_screen.dart';
 import '../screens/explore/place_trips_screen.dart';
 import '../screens/groups/squad_chat_screen.dart';
 import '../screens/memes/meme_feed_screen.dart';
+import '../screens/memes/post_screen.dart';
 import '../screens/profile/get_verified_screen.dart';
 import '../screens/support/my_tickets_screen.dart';
 import '../widgets/request_popup.dart';
@@ -124,10 +125,15 @@ class NotificationRouter {
       case "connected":
         await push(const ConnectionsScreen());
 
-      // A comment on my post, or a reply to my comment: the posts, with
-      // that post's comments open.
+      // A comment on my post, or a reply to my comment: that post, on its
+      // own, its comments under it.
       case "comment":
-        await push(MemeFeedScreen(openCommentsFor: data["post_id"]));
+        final postId = data["post_id"];
+        await push(
+          postId != null && postId.isNotEmpty
+              ? PostScreen(postId: postId)
+              : const MemeFeedScreen(),
+        );
 
       // A fun nudge: the place it names, or trips leaving soon.
       case "nudge":

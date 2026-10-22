@@ -39,6 +39,7 @@ import '../../widgets/verify_banner.dart';
 import '../../widgets/look_widgets.dart';
 import '../../widgets/place_image.dart';
 import '../../widgets/today_plans.dart';
+import '../memes/post_screen.dart';
 
 /// What Home lists, fetched together.
 typedef _HomeLists = ({
@@ -959,7 +960,8 @@ class _HomePageState extends State<HomePage> {
 
   Widget _meme(TravelMeme meme) {
     return InkWell(
-      onTap: () => _openAndRefresh(const MemeFeedScreen()),
+      // On its own, like Instagram (Lokesh, 22 Oct 2026).
+      onTap: () => _openAndRefresh(PostScreen(post: meme)),
       borderRadius: BorderRadius.circular(24),
       child: Container(
         decoration: BoxDecoration(

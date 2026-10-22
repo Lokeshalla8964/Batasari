@@ -33,6 +33,18 @@ class TravelMeme {
     this.commentsOff = false,
   });
 
+  /// The same post with a new caption, or comments turned off or on.
+  TravelMeme copyWith({String? caption, bool? commentsOff}) => TravelMeme(
+    id: id,
+    caption: caption ?? this.caption,
+    imageUrl: imageUrl,
+    category: category,
+    authorName: authorName,
+    authorId: authorId,
+    createdAt: createdAt,
+    commentsOff: commentsOff ?? this.commentsOff,
+  );
+
   Map<String, dynamic> toJson() {
     return {
       "id": id,

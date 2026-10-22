@@ -33,7 +33,7 @@ Future<void> showPostComments(
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
     ),
-    builder: (_) => _CommentsSheet(
+    builder: (_) => PostCommentsView(
       post: post,
       focusInput: focusInput,
       onChanged: onChanged,
@@ -41,24 +41,43 @@ Future<void> showPostComments(
   );
 }
 
-class _CommentsSheet extends StatefulWidget {
-  const _CommentsSheet({
+/// A post's comments with their hearts, replies and the box to write one:
+/// in the sheet above, or as a whole page under the post itself
+/// ([asPage], with the post as [header] - Lokesh, 22 Oct 2026: a post
+/// opens alone, like Instagram, its comments under it).
+class PostCommentsView extends StatefulWidget {
+  const PostCommentsView({
+    super.key,
     required this.post,
-    required this.focusInput,
+    this.focusInput = false,
     this.onChanged,
+    this.header,
+    this.asPage = false,
+    this.inputFocus,
   });
 
   final TravelMeme post;
   final bool focusInput;
   final ValueChanged<PostCommentSummary>? onChanged;
 
+  /// Shown above the comments and scrolled with them - the post.
+  final Widget? header;
+
+  /// Fills a page (no handle or title, and the page makes room for the
+  /// keyboard) instead of sizing itself as a sheet.
+  final bool asPage;
+
+  /// The comment box's focus, when the page wants to focus it - its
+  /// comment button does.
+  final FocusNode? inputFocus;
+
   @override
-  State<_CommentsSheet> createState() => _CommentsSheetState();
+  State<PostCommentsView> createState() => _CommentsSheetState();
 }
 
-class _CommentsSheetState extends State<_CommentsSheet> {
+class _CommentsSheetState extends State<PostCommentsView> {
   final _input = TextEditingController();
-  final _focus = FocusNode();
+  late final FocusNode _focus = widget.inputFocus ?? FocusNode();
   final _scroll = ScrollController();
 
   PostCommentsPage? _page;
@@ -91,7 +110,8 @@ class _CommentsSheetState extends State<_CommentsSheet> {
   @override
   void dispose() {
     _input.dispose();
-    _focus.dispose();
+    // The page's own focus is the page's to dispose.
+    if (widget.inputFocus == null) _focus.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -475,6 +495,43 @@ class _CommentsSheetState extends State<_CommentsSheet> {
     final page = _page;
     final author = widget.post.authorName?.trim();
 
+    final below = <Widget>[
+      if (page != null && page.commentsOff)
+        _banner(
+          page.isOwner
+              ? "Comments are off - only you can comment. Turn them "
+                    "back on from your post's ••• menu."
+              : "Comments are off for this post.",
+        ),
+      if (_note != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+          child: Text(
+            _note!,
+            style: TextStyle(
+              fontSize: 12.5,
+              color: _noteIsError ? l.danger : l.soft,
+            ),
+          ),
+        ),
+      if (_canWrite) ...[
+        Divider(height: 1, color: l.rule),
+        _emojiRow(),
+        if (_replyTo != null) _replyingBar(),
+        _inputRow(author),
+      ] else if (!AuthService.isSignedIn)
+        _banner("Sign in to comment."),
+    ];
+
+    if (widget.asPage) {
+      return Column(
+        children: [
+          Expanded(child: _list()),
+          ...below,
+        ],
+      );
+    }
+
     return Padding(
       padding: EdgeInsets.only(bottom: keyboard),
       child: SizedBox(
@@ -502,31 +559,7 @@ class _CommentsSheetState extends State<_CommentsSheet> {
             const SizedBox(height: 10),
             Divider(height: 1, color: l.rule),
             Expanded(child: _list()),
-            if (page != null && page.commentsOff)
-              _banner(
-                page.isOwner
-                    ? "Comments are off - only you can comment. Turn them "
-                          "back on from your post's ••• menu."
-                    : "Comments are off for this post.",
-              ),
-            if (_note != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
-                child: Text(
-                  _note!,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: _noteIsError ? l.danger : l.soft,
-                  ),
-                ),
-              ),
-            if (_canWrite) ...[
-              Divider(height: 1, color: l.rule),
-              _emojiRow(),
-              if (_replyTo != null) _replyingBar(),
-              _inputRow(author),
-            ] else if (!AuthService.isSignedIn)
-              _banner("Sign in to comment."),
+            ...below,
           ],
         ),
       ),
@@ -549,6 +582,9 @@ class _CommentsSheetState extends State<_CommentsSheet> {
   }
 
   Widget _list() {
+    final header = widget.header;
+    if (header != null) return _withHeader(header);
+
     final l = context.look;
     final page = _page;
 
@@ -615,6 +651,69 @@ class _CommentsSheetState extends State<_CommentsSheet> {
       padding: const EdgeInsets.symmetric(vertical: 6),
       itemCount: rows.length,
       itemBuilder: (_, i) => _row(rows[i]),
+    );
+  }
+
+  /// The post, then "12 comments" and every comment, all one scroll.
+  Widget _withHeader(Widget header) {
+    final l = context.look;
+    final page = _page;
+
+    Widget note(String text, {Widget? action}) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      child: Column(
+        children: [
+          Text(text, style: TextStyle(color: l.soft)),
+          if (action != null) ...[const SizedBox(height: 10), action],
+        ],
+      ),
+    );
+
+    final rows = page?.threaded ?? const <PostComment>[];
+
+    return ListView(
+      controller: _scroll,
+      padding: const EdgeInsets.only(bottom: 12),
+      children: [
+        header,
+        if (_loading)
+          const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+          )
+        else if (_failed || page == null)
+          note(
+            "Couldn't load the comments.",
+            action: OutlinedButton(
+              onPressed: () {
+                setState(() => _loading = true);
+                _load();
+              },
+              child: const Text("Try again"),
+            ),
+          )
+        else if (rows.isEmpty)
+          note(
+            page.commentsOff
+                ? "Comments are off for this post."
+                : "No comments yet - be the first to say something.",
+          )
+        else ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 2),
+            child: Text(
+              rows.length == 1 ? "1 COMMENT" : "${rows.length} COMMENTS",
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.4,
+                color: l.soft,
+              ),
+            ),
+          ),
+          for (final c in rows) _row(c),
+        ],
+      ],
     );
   }
 

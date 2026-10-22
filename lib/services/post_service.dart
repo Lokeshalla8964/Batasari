@@ -410,6 +410,76 @@ class PostService {
     return true;
   }
 
+  // ============================================================
+  // PAGES (Lokesh, 22 Oct 2026: "while scrolling we can see more")
+  // ============================================================
+
+  /// How many posts a page brings.
+  static const int pageSize = 12;
+
+  /// One page of posts, newest first, from [offset] on - everyone's, or
+  /// one person's ([authorId]). [more] says whether another page may
+  /// follow. Null when it couldn't be loaded. Posts of people on either
+  /// side of a block are left out.
+  static Future<({List<TravelMeme> posts, bool more})?> page({
+    String? authorId,
+    int offset = 0,
+    int limit = pageSize,
+  }) async {
+    try {
+      var query = _client.from(_table).select();
+      if (authorId != null) query = query.eq("author_id", authorId);
+
+      final rows = await query
+          .order("created_at", ascending: false)
+          .range(offset, offset + limit - 1);
+
+      final list = List<Map<String, dynamic>>.from(rows as List);
+      final hidden = await BlockService.hiddenIds();
+
+      return (
+        posts: list
+            .map(TravelMeme.fromPostRow)
+            .where((m) => m.authorId == null || !hidden.contains(m.authorId))
+            .toList(),
+        more: list.length == limit,
+      );
+    } catch (e) {
+      debugPrint("PostService.page: $e");
+      return null;
+    }
+  }
+
+  /// One post - from a notification about it. Null when it's gone.
+  static Future<TravelMeme?> get(String id) async {
+    try {
+      final row = await _client
+          .from(_table)
+          .select()
+          .eq("id", id)
+          .maybeSingle();
+      return row == null ? null : TravelMeme.fromPostRow(row);
+    } catch (e) {
+      debugPrint("PostService.get: $e");
+      return null;
+    }
+  }
+
+  /// How many posts someone has; null when it couldn't be counted.
+  static Future<int?> countBy(String authorId) async {
+    try {
+      final res = await _client
+          .from(_table)
+          .select("id")
+          .eq("author_id", authorId)
+          .count(CountOption.exact);
+      return res.count;
+    } catch (e) {
+      debugPrint("PostService.countBy: $e");
+      return null;
+    }
+  }
+
   /// Every user's posts, newest first, capped so the feed doesn't
   /// grow unbounded.
   static Future<List<TravelMeme>> feed({int limit = 50}) async {
