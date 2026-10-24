@@ -5,6 +5,7 @@ import '../../models/day_plan_model.dart';
 import '../../services/launch_service.dart';
 import '../../services/nearby_service.dart';
 import '../../theme/look.dart';
+import '../../widgets/place_link_pills.dart';
 
 /// "Pick a place" for one stop of a day plan (Lokesh, 19 Oct 2026: "not
 /// only one item... we will get multiple, based on that the user will
@@ -224,8 +225,8 @@ class _PlacePickerState extends State<_PlacePicker> {
                     ? (_failed
                           ? "The map is busy right now. Type the place below, or try again in a bit."
                           : "None found near ${widget.near} on the map. Type the place below.")
-                    : "${places.length} near ${widget.near}. "
-                          "${_checked ? "Open their website or WhatsApp to check and book." : "Tap one for your day."}",
+                    : "${places.length} near ${widget.near}. Tap one for "
+                          "your day.",
                 style: LookText.hint(size: 14, color: l.soft),
               ),
             ),
@@ -239,6 +240,9 @@ class _PlacePickerState extends State<_PlacePicker> {
                     for (var i = 0; i < 4; i++) _placeholderRow()
                   else
                     for (final p in places.take(30)) _row(p),
+                  if (places != null &&
+                      DayActivities.sources.containsKey(widget.stop.activity))
+                    _moreOnMaps(),
                   const SizedBox(height: 14),
                   _typeRow(),
                   const SizedBox(height: 6),
@@ -253,8 +257,8 @@ class _PlacePickerState extends State<_PlacePicker> {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    "Links are each place's own - you book and pay them "
-                    "directly. Batasari takes no money.",
+                    "Booking links are each place's own - you book and pay "
+                    "them directly. Batasari takes no money.",
                     textAlign: TextAlign.center,
                     style: TextStyle(fontSize: 11.5, color: l.soft),
                   ),
@@ -322,33 +326,20 @@ class _PlacePickerState extends State<_PlacePicker> {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(fontSize: 12, color: l.soft),
                       ),
-                      if (website != null || whatsapp != null) ...[
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            if (website != null)
-                              _pill(
-                                Icons.public,
-                                p.websiteLabel,
-                                l.navy,
-                                l.wash,
-                                () => LaunchService.openBooking(website),
-                              ),
-                            if (whatsapp != null)
-                              _pill(
-                                Icons.chat_outlined,
-                                "WhatsApp",
-                                const Color(0xFF13804A),
-                                const Color(
-                                  0xFF13804A,
-                                ).withValues(alpha: l.isDark ? 0.22 : 0.10),
-                                () => LaunchService.openLink(whatsapp),
-                              ),
-                          ],
-                        ),
-                      ],
+                      const SizedBox(height: 8),
+                      // A way to book or call every place (Lokesh, 24 Oct
+                      // 2026): its booking page, website, WhatsApp, and
+                      // Google Maps for all.
+                      PlaceLinkPills(
+                        name: p.name,
+                        lat: p.lat,
+                        lng: p.lng,
+                        booking: p.booking,
+                        website: website,
+                        websiteLabel: p.websiteLabel,
+                        whatsapp: whatsapp,
+                        maps: MapsPill.always,
+                      ),
                     ],
                   ),
                 ),
@@ -360,36 +351,19 @@ class _PlacePickerState extends State<_PlacePicker> {
     );
   }
 
-  Widget _pill(
-    IconData icon,
-    String label,
-    Color fg,
-    Color bg,
-    VoidCallback onTap,
-  ) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(99),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-        decoration: BoxDecoration(
-          color: bg,
-          borderRadius: BorderRadius.circular(99),
+  /// More of this activity on Google Maps than the free map knows - a
+  /// city's go-kart tracks are often missing from it.
+  Widget _moreOnMaps() {
+    return Center(
+      child: TextButton.icon(
+        onPressed: () => LaunchService.searchNear(
+          DayActivities.mapsWords(widget.stop.activity),
+          lat: widget.lat,
+          lng: widget.lng,
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 13, color: fg),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w600,
-                color: fg,
-              ),
-            ),
-          ],
+        icon: const Icon(Icons.map_outlined, size: 18),
+        label: Text(
+          "More ${DayActivities.mapsWords(widget.stop.activity)} on Google Maps",
         ),
       ),
     );

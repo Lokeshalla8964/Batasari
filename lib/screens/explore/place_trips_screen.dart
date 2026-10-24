@@ -107,7 +107,12 @@ class PlaceTripsScreen extends StatelessWidget {
           TempleOfficialCard(place: place, wikidata: info?.wikidata),
 
           // Any other place's own website, to book or check timings.
-          PlaceWebsiteCard(place: place, wikidata: info?.wikidata),
+          PlaceWebsiteCard(
+            place: place,
+            wikidata: info?.wikidata,
+            lat: info?.lat,
+            lng: info?.lng,
+          ),
 
           const SizedBox(height: 18),
 

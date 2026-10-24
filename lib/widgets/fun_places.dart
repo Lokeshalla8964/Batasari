@@ -5,6 +5,7 @@ import '../services/launch_service.dart';
 import '../services/nearby_service.dart';
 import '../services/verified_gate.dart';
 import '../theme/look.dart';
+import 'place_link_pills.dart';
 
 /// Near you > Fun (Lokesh, 19 Oct 2026): everything fun around, in one
 /// tab - amusement and water parks, zoos, go-karting, bowling and games,
@@ -292,79 +293,39 @@ class _FunPicture extends StatelessWidget {
   }
 }
 
-/// The place's own links, as small pills: tap one to open it.
+/// The place's ways to book, as small pills: its booking page, website
+/// and WhatsApp - or, with none, Google Maps (Lokesh, 24 Oct 2026: a way
+/// to book every place).
 class _LinkPills extends StatelessWidget {
-  const _LinkPills({required this.place, this.book = false});
+  const _LinkPills({required this.place, this.book = false, this.one = false});
 
   final LivePlace place;
 
   /// "Book on website" rather than just "Website".
   final bool book;
 
+  /// Only the best of them, for a small card, where one row fits: the
+  /// booking page, else the website, else WhatsApp, else Google Maps.
+  final bool one;
+
   @override
   Widget build(BuildContext context) {
-    final l = context.look;
-    final website = place.website;
-    final whatsapp = place.whatsappLink;
+    final booking = place.booking;
+    final website = one && booking != null ? null : place.website;
+    final whatsapp = one && (booking != null || place.website != null)
+        ? null
+        : place.whatsappLink;
 
-    Widget pill(
-      IconData icon,
-      String label,
-      Color fg,
-      Color bg,
-      VoidCallback onTap,
-    ) {
-      return InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(99),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(99),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 13, color: fg),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: fg,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    return Wrap(
-      spacing: 6,
-      runSpacing: 6,
-      children: [
-        if (website != null)
-          pill(
-            Icons.public,
-            book && place.websiteLabel == "Website"
-                ? "Book on website"
-                : place.websiteLabel,
-            l.navy,
-            l.wash,
-            () => LaunchService.openBooking(website),
-          ),
-        if (whatsapp != null)
-          pill(
-            Icons.chat_outlined,
-            "WhatsApp",
-            const Color(0xFF13804A),
-            const Color(0xFF13804A).withValues(alpha: l.isDark ? 0.22 : 0.10),
-            () => LaunchService.openLink(whatsapp),
-          ),
-      ],
+    return PlaceLinkPills(
+      name: place.name,
+      lat: place.lat,
+      lng: place.lng,
+      booking: booking,
+      website: website,
+      websiteLabel: book && place.websiteLabel == "Website"
+          ? "Book on website"
+          : place.websiteLabel,
+      whatsapp: whatsapp,
     );
   }
 }
@@ -418,7 +379,7 @@ class _FunCard extends StatelessWidget {
               const Spacer(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(11, 0, 11, 11),
-                child: _LinkPills(place: place),
+                child: _LinkPills(place: place, one: true),
               ),
             ],
           ),
@@ -503,6 +464,7 @@ Future<void> showFunPlaceSheet(BuildContext context, LivePlace place) {
       borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
     ),
     builder: (sheet) {
+      final booking = place.booking;
       final website = place.website;
       final whatsapp = place.whatsappLink;
 
@@ -536,6 +498,30 @@ Future<void> showFunPlaceSheet(BuildContext context, LivePlace place) {
                     ),
                   ],
                   const SizedBox(height: 18),
+                  // Its official booking page, from Batasari's checked
+                  // list - HMDA's parks.
+                  if (booking != null) ...[
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: l.accent,
+                          foregroundColor: Colors.white,
+                        ),
+                        onPressed: () => LaunchService.openBooking(booking),
+                        icon: const Icon(
+                          Icons.confirmation_number_outlined,
+                          size: 18,
+                        ),
+                        label: Text(
+                          place.bookingBy == null
+                              ? "Book tickets"
+                              : "Book tickets on ${place.bookingBy}'s site",
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   if (website != null) ...[
                     SizedBox(
                       width: double.infinity,
@@ -586,13 +572,33 @@ Future<void> showFunPlaceSheet(BuildContext context, LivePlace place) {
                       label: const Text("Directions"),
                     ),
                   ),
+                  // No link of its own: Google Maps has its phone and
+                  // timings, and often booking.
+                  if (booking == null &&
+                      website == null &&
+                      whatsapp == null) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => LaunchService.placeOnMaps(
+                          place.name,
+                          lat: place.lat,
+                          lng: place.lng,
+                        ),
+                        icon: const Icon(Icons.map_outlined, size: 18),
+                        label: const Text("Call or book on Google Maps"),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 14),
                   Text(
-                    website != null || whatsapp != null
+                    booking != null || website != null || whatsapp != null
                         ? "These links are the place's own. You book and pay "
                               "them directly - Batasari takes no money."
-                        : "No website or WhatsApp for this place on the map "
-                              "yet.",
+                        : "No booking page, website or WhatsApp for this "
+                              "place on the map yet - Google Maps has its "
+                              "phone and timings.",
                     style: TextStyle(
                       fontSize: 12.5,
                       height: 1.4,

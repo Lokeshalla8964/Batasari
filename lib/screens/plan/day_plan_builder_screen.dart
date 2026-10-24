@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../data/day_activities.dart';
+import '../../data/day_ideas.dart';
 import '../../data/india_places.dart';
 import '../../models/companion_trip_model.dart';
 import '../../models/day_plan_model.dart';
@@ -15,6 +16,7 @@ import '../../services/user_location.dart';
 import '../../services/verified_gate.dart';
 import '../../theme/look.dart';
 import '../../widgets/count_picker.dart';
+import '../../widgets/day_stops.dart';
 import '../../widgets/look_page.dart';
 import '../../widgets/trip_safety.dart';
 import '../explore/companion_trip_detail_screen.dart';
@@ -74,6 +76,21 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
     "town": null,
     "sights": null,
   };
+
+  /// Lists that came back short because the map was busy: no sign that a
+  /// kind of place isn't in the city, so they hide no chip (they hid
+  /// go-karting).
+  final Set<String> _partial = {};
+
+  /// The lists as the chips read them: a partial one is as good as
+  /// unknown.
+  Map<String, List<LivePlace>?> get _chipLists => {
+    for (final e in _lists.entries)
+      e.key: _partial.contains(e.key) ? null : e.value,
+  };
+
+  /// A ready-made day's stops still looking for their place.
+  final Set<DayStop> _finding = {};
 
   bool _private = false;
   String? _withWho;
@@ -187,7 +204,10 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
       unawaited(
         NearbyService.fetch(lat: lat, lng: lng, category: category).then((r) {
           if (!mounted || lat != _cityLat || r == null) return;
-          setState(() => _lists[category] = r.places);
+          setState(() {
+            _lists[category] = r.places;
+            r.partial ? _partial.add(category) : _partial.remove(category);
+          });
         }),
       );
     }
@@ -257,6 +277,7 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
       for (final k in _lists.keys.toList()) {
         _lists[k] = null;
       }
+      _partial.clear();
     });
 
     _loadLists();
@@ -739,6 +760,7 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
             ),
           ),
         ),
+        if (!_editing) _ideas(),
         for (final (group, items) in DayActivities.groups) ...[
           if (items.any(_shows)) ...[
             Padding(
@@ -796,10 +818,212 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
     );
   }
 
+  // ------------------------------------------------------------
+  // Ready-made days
+  // ------------------------------------------------------------
+
+  /// Ready-made days to start from (Lokesh, 24 Oct 2026: "Plan a day for
+  /// all those go-kartings, whatever in it, give them"): only those whose
+  /// every stop is in the city.
+  Widget _ideas() {
+    final l = context.look;
+    final lists = _chipLists;
+    final ideas = [
+      for (final idea in DayIdeas.all)
+        if (DayIdeas.fits(idea, lists)) idea,
+    ];
+
+    if (ideas.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 16, bottom: 8),
+          child: Text(
+            "READY-MADE DAYS",
+            style: TextStyle(
+              fontSize: 11,
+              letterSpacing: 1.4,
+              fontWeight: FontWeight.w600,
+              color: l.soft,
+            ),
+          ),
+        ),
+        SizedBox(
+          height: 112,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            itemCount: ideas.length,
+            separatorBuilder: (_, _) => const SizedBox(width: 10),
+            itemBuilder: (_, i) => _ideaCard(ideas[i]),
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          "Tap one: real places near you go in, each with its way to book. "
+          "Change anything after.",
+          style: TextStyle(fontSize: 12, color: l.soft),
+        ),
+      ],
+    );
+  }
+
+  Widget _ideaCard(DayIdea idea) {
+    final l = context.look;
+
+    return SizedBox(
+      width: 200,
+      child: Material(
+        color: l.surface,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => _useIdea(idea),
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: l.rule),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: l.accent.withValues(
+                          alpha: l.isDark ? 0.22 : 0.10,
+                        ),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(idea.icon, size: 19, color: l.accent),
+                    ),
+                    const SizedBox(width: 9),
+                    Expanded(
+                      child: Text(
+                        idea.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: LookText.heading(16, color: l.ink),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  idea.line,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, height: 1.35, color: l.soft),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The day of [idea], straight to step 2, its stops filling with real
+  /// places one after another - each near the stop before it, so lunch is
+  /// by the go-kart track.
+  Future<void> _useIdea(DayIdea idea) async {
+    final lat = _cityLat;
+    final lng = _cityLng;
+
+    if (_city.isEmpty || lat == null || lng == null) {
+      setState(() => _error = "Choose the city first, at the top.");
+      return;
+    }
+
+    final before = List<DayStop>.of(_stops);
+    final stops = [
+      for (final (activity, at) in idea.stops)
+        DayStop(activity: activity, startTime: timeOfDay(at)),
+    ];
+    final name = "${idea.title} in $_city";
+
+    setState(() {
+      _error = null;
+      _stops
+        ..clear()
+        ..addAll(stops);
+      _finding
+        ..clear()
+        ..addAll(stops);
+      if (_title.text.trim().isEmpty) {
+        _title.text = name.length <= 48 ? name : idea.title;
+      }
+      _step = 1;
+    });
+
+    // What was ticked before comes back with Undo.
+    if (before.isNotEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text("Started from “${idea.title}”."),
+          action: SnackBarAction(
+            label: "Undo",
+            onPressed: () {
+              if (!mounted) return;
+              setState(() {
+                _stops
+                  ..clear()
+                  ..addAll(before);
+                _finding.clear();
+                _step = 0;
+              });
+            },
+          ),
+        ),
+      );
+    }
+
+    var hereLat = lat;
+    var hereLng = lng;
+    final used = <String>{};
+
+    for (final stop in stops) {
+      final place = await DayIdeas.placeFor(
+        stop.activity,
+        lat: hereLat,
+        lng: hereLng,
+        used: used,
+      );
+      if (!mounted) return;
+
+      // Changed or taken away meanwhile: left as it is now.
+      final i = _stops.indexWhere((s) => identical(s, stop));
+
+      setState(() {
+        _finding.remove(stop);
+        if (place != null && i >= 0) {
+          _stops[i] = stop.copyWith(
+            placeName: place.name,
+            placeLat: place.lat,
+            placeLng: place.lng,
+            placeRef: _refOf(place.id),
+          );
+        }
+      });
+
+      if (place != null) {
+        used.add(place.id);
+        hereLat = place.lat;
+        hereLng = place.lng;
+      }
+    }
+  }
+
   /// A chip shows when its kind of place is in the city - or it's
   /// already ticked.
   bool _shows(String activity) =>
-      _indexOf(activity) >= 0 || DayActivities.isThere(activity, _lists);
+      _indexOf(activity) >= 0 || DayActivities.isThere(activity, _chipLists);
 
   Widget _chip(String activity) {
     final l = context.look;
@@ -949,6 +1173,7 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
   Widget _stopRow(int i) {
     final l = context.look;
     final stop = _stops[i];
+    final finding = _finding.contains(stop);
     final travel = i == 0 ? null : StopTravel.between(_stops[i - 1], stop);
     final gap = i == 0
         ? null
@@ -1059,20 +1284,35 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
                                 : null,
                             child: Row(
                               children: [
-                                Icon(
-                                  Icons.place_outlined,
-                                  size: 14,
-                                  color: l.soft,
-                                ),
+                                if (finding)
+                                  const Padding(
+                                    padding: EdgeInsets.all(1),
+                                    child: SizedBox(
+                                      width: 12,
+                                      height: 12,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 1.6,
+                                      ),
+                                    ),
+                                  )
+                                else
+                                  Icon(
+                                    Icons.place_outlined,
+                                    size: 14,
+                                    color: l.soft,
+                                  ),
                                 const SizedBox(width: 4),
                                 Expanded(
                                   child: Text(
-                                    stop.placeName ??
-                                        (DayActivities.sources.containsKey(
-                                              stop.activity,
-                                            )
-                                            ? "Pick a place"
-                                            : "No place needed"),
+                                    finding
+                                        ? "Finding a place…"
+                                        : stop.placeName ??
+                                              (DayActivities.sources
+                                                      .containsKey(
+                                                        stop.activity,
+                                                      )
+                                                  ? "Pick a place"
+                                                  : "No place needed"),
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       color: stop.placeName == null
@@ -1096,6 +1336,11 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
                               ],
                             ),
                           ),
+                          // The place's way to book - its booking page,
+                          // website, WhatsApp or Google Maps - while the
+                          // day is planned.
+                          if (stop.hasPlace)
+                            StopLinks(stop: stop, directions: false),
                         ],
                       ),
                     ),

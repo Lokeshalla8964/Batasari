@@ -4,10 +4,12 @@ import '../models/day_plan_model.dart';
 import '../services/day_plan_service.dart';
 import '../services/launch_service.dart';
 import '../theme/look.dart';
+import 'place_link_pills.dart';
 
 /// A day plan's stops in order: the time, what, where - with each place's
-/// own website or WhatsApp (from Batasari's server, checked) and
-/// directions (Lokesh, 19 Oct 2026).
+/// official booking page, own website or WhatsApp (from Batasari's server,
+/// checked), Google Maps for a place with none, and directions (Lokesh,
+/// 19 and 24 Oct 2026).
 class DayStopsTimeline extends StatelessWidget {
   const DayStopsTimeline({super.key, required this.stops, this.asked});
 
@@ -131,7 +133,7 @@ class _StopRow extends StatelessWidget {
                       style: TextStyle(fontSize: 11.5, color: l.faint),
                     ),
                   ),
-                _StopLinks(stop: stop),
+                StopLinks(stop: stop),
               ],
             ),
           ),
@@ -141,95 +143,64 @@ class _StopRow extends StatelessWidget {
   }
 }
 
-/// The place's own website and WhatsApp, and directions.
-class _StopLinks extends StatelessWidget {
-  const _StopLinks({required this.stop});
+/// The place's ways to book - its official booking page, website and
+/// WhatsApp, or Google Maps when it has none - and directions.
+class StopLinks extends StatelessWidget {
+  const StopLinks({super.key, required this.stop, this.directions = true});
 
   final DayStop stop;
+
+  /// The Directions pill too: on a plan's page, not while planning.
+  final bool directions;
 
   @override
   Widget build(BuildContext context) {
     final l = context.look;
 
-    Widget pill(
-      IconData icon,
-      String label,
-      Color fg,
-      Color bg,
-      VoidCallback onTap,
-    ) {
-      return InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(99),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(99),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 13, color: fg),
-              const SizedBox(width: 4),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w600,
-                  color: fg,
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-    }
-
-    final directions = stop.hasPlace
-        ? pill(
-            Icons.directions,
-            "Directions",
-            l.ink,
-            l.raised,
-            () => LaunchService.directionsTo(
+    final directions = this.directions && stop.hasPlace
+        ? LinkPill(
+            icon: Icons.directions,
+            label: "Directions",
+            fg: l.ink,
+            bg: l.raised,
+            onTap: () => LaunchService.directionsTo(
               lat: stop.placeLat!,
               lng: stop.placeLng!,
             ),
           )
         : null;
 
-    return FutureBuilder<({String? website, String? whatsapp})>(
-      future: DayPlanService.linksFor(stop.placeRef),
+    return FutureBuilder<StopLinksData>(
+      future: DayPlanService.linksFor(
+        stop.placeRef,
+        name: stop.placeName,
+        lat: stop.placeLat,
+        lng: stop.placeLng,
+      ),
       builder: (context, snap) {
-        final website = snap.data?.website;
-        final whatsapp = snap.data?.whatsapp;
+        final links = snap.data ?? StopLinksData.none;
+        final whatsapp = links.whatsapp;
+        final anyLink =
+            links.booking != null || links.website != null || whatsapp != null;
 
-        final pills = [
-          if (website != null)
-            pill(
-              Icons.public,
-              "Book on website",
-              l.navy,
-              l.wash,
-              () => LaunchService.openBooking(website),
-            ),
-          if (whatsapp != null)
-            pill(
-              Icons.chat_outlined,
-              "WhatsApp",
-              const Color(0xFF13804A),
-              const Color(0xFF13804A).withValues(alpha: l.isDark ? 0.22 : 0.10),
-              () => LaunchService.openLink("https://wa.me/$whatsapp"),
-            ),
-          ?directions,
-        ];
-
-        if (pills.isEmpty) return const SizedBox.shrink();
+        if (!stop.hasPlace && !anyLink) return const SizedBox.shrink();
 
         return Padding(
           padding: const EdgeInsets.only(top: 8),
-          child: Wrap(spacing: 6, runSpacing: 6, children: pills),
+          child: PlaceLinkPills(
+            name: stop.where,
+            lat: stop.placeLat,
+            lng: stop.placeLng,
+            booking: links.booking,
+            website: links.website,
+            websiteLabel: "Book on website",
+            whatsapp: whatsapp == null ? null : "https://wa.me/$whatsapp",
+            // Google Maps once the links are known, so it doesn't flash.
+            maps: snap.connectionState == ConnectionState.done
+                ? MapsPill.whenNoLink
+                : MapsPill.never,
+            trailing: [?directions],
+          ),
         );
       },
     );

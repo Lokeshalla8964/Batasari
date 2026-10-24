@@ -53,6 +53,22 @@ class LaunchService {
     );
   }
 
+  /// The place on Google Maps - its phone, timings, reviews and, for many,
+  /// booking - found by its name with the map on its spot. Most names
+  /// open the place itself (Lumbini Park, Nehru Zoological Park); a name
+  /// Google knows differently opens the matches right there.
+  static Future<bool> placeOnMaps(
+    String name, {
+    required double lat,
+    required double lng,
+  }) {
+    final at = "${lat.toStringAsFixed(5)},${lng.toStringAsFixed(5)}";
+
+    return _open(
+      "https://www.google.com/maps/search/${Uri.encodeComponent(name)}/@$at,16z",
+    );
+  }
+
   /// Opens a web page - a Wikipedia article, a photo's licence page.
   static Future<bool> openLink(String? url) {
     if (url == null || url.trim().isEmpty) {

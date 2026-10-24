@@ -181,6 +181,33 @@ class DayActivities {
     "Local sightseeing": ["sightseeing", "sights", "tour"],
   };
 
+  /// What Google Maps is searched for, for more of an activity's places
+  /// than the free map knows: "go-karting", "restaurants".
+  static String mapsWords(String activity) => switch (activity) {
+    "Breakfast" => "breakfast places",
+    "Lunch" || "Dinner" => "restaurants",
+    "Food walk" => "street food",
+    "Cafe hopping" || "Hangout spot" => "cafes",
+    "Movie" => "cinemas",
+    "Shopping" => "malls",
+    "Gym" => "gyms",
+    "Sports" => "sports centres",
+    "Event or concert" => "event venues",
+    "Go-karting" => "go-karting",
+    "Amusement or water park" => "amusement parks",
+    "Bowling or gaming" => "bowling and gaming",
+    "Zoo" => "zoos",
+    "Boating" => "boating",
+    "Temple visit" => "temples",
+    "Museum" => "museums",
+    "Park or lake" => "parks",
+    "Caves" => "caves",
+    "Waterfall" => "waterfalls",
+    "Morning ride or trek" => "treks",
+    "Local sightseeing" || "Photo walk" => "tourist attractions",
+    _ => activity.toLowerCase(),
+  };
+
   /// Every activity in a chip, in order.
   static List<String> get all => [for (final g in groups) ...g.$2];
 

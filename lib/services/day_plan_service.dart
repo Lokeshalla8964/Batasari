@@ -1,12 +1,33 @@
 import 'dart:convert';
 
-import 'package:flutter/foundation.dart' show debugPrint;
+import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/day_plan_model.dart';
 import 'api_config.dart';
 import 'auth_service.dart';
+
+/// A stop's place's ways to book, checked by Batasari's server.
+class StopLinksData {
+  const StopLinksData({
+    this.website,
+    this.whatsapp,
+    this.booking,
+    this.bookingBy,
+  });
+
+  final String? website;
+
+  /// Digits with the country code.
+  final String? whatsapp;
+
+  /// Its official booking page, and who runs it ("HMDA").
+  final String? booking;
+  final String? bookingBy;
+
+  static const none = StopLinksData();
+}
 
 /// Day plans with many stops (supabase/v13_day_plans.sql; Lokesh, 19-20
 /// Oct 2026): the stops, invites and the private link, joining some
@@ -313,47 +334,91 @@ class DayPlanService {
   // A stop's own links, checked by Batasari's server
   // ------------------------------------------------------------
 
-  static final Map<String, Future<({String? website, String? whatsapp})>>
-  _links = {};
+  static final Map<String, Future<StopLinksData>> _links = {};
 
-  /// The place's own website and WhatsApp by its reference - from the
-  /// server, checked, never from the plan.
-  static Future<({String? website, String? whatsapp})> linksFor(String? ref) {
-    if (ref == null || ref.isEmpty) {
-      return Future.value((website: null, whatsapp: null));
-    }
-    return _links[ref] ??= _fetchLinks(ref);
+  /// Replaced in tests.
+  @visibleForTesting
+  static http.Client? httpClient;
+
+  /// The place's own website and WhatsApp by its reference, and its
+  /// official booking page by its name and spot - all from the server,
+  /// checked, never from the plan.
+  static Future<StopLinksData> linksFor(
+    String? ref, {
+    String? name,
+    double? lat,
+    double? lng,
+  }) {
+    final mapRef =
+        ref != null &&
+        RegExp(r"^((node|way|relation)/\d+|wikidata/Q\d+)$").hasMatch(ref);
+    final named =
+        name != null && name.trim().isNotEmpty && lat != null && lng != null;
+
+    if (!mapRef && !named) return Future.value(StopLinksData.none);
+
+    final key = [
+      ref,
+      name,
+      lat?.toStringAsFixed(4),
+      lng?.toStringAsFixed(4),
+    ].join("|");
+
+    return _links[key] ??= _fetchLinks(
+      key,
+      mapRef ? ref : null,
+      named ? (name: name.trim(), lat: lat, lng: lng) : null,
+    );
   }
 
-  static Future<({String? website, String? whatsapp})> _fetchLinks(
-    String ref,
+  static Future<StopLinksData> _fetchLinks(
+    String key,
+    String? ref,
+    ({String name, double lat, double lng})? place,
   ) async {
     try {
-      final wikidata = ref.startsWith("wikidata/");
-      final uri = wikidata
-          ? Uri.parse("${ApiConfig.baseUrl}/api/places/links").replace(
-              queryParameters: {"id": ref.substring("wikidata/".length)},
-            )
-          : Uri.parse(
-              "${ApiConfig.baseUrl}/api/places/ref-links",
-            ).replace(queryParameters: {"ref": ref});
+      final where = place == null
+          ? const <String, String>{}
+          : {
+              "name": place.name,
+              "lat": place.lat.toStringAsFixed(5),
+              "lng": place.lng.toStringAsFixed(5),
+            };
 
-      final response = await http.get(uri).timeout(const Duration(seconds: 15));
+      final uri = ref != null && !ref.startsWith("wikidata/")
+          ? Uri.parse(
+              "${ApiConfig.baseUrl}/api/places/ref-links",
+            ).replace(queryParameters: {"ref": ref, ...where})
+          : Uri.parse("${ApiConfig.baseUrl}/api/places/links").replace(
+              queryParameters: {
+                if (ref != null) "id": ref.substring("wikidata/".length),
+                ...where,
+              },
+            );
+
+      final response = await (httpClient?.get(uri) ?? http.get(uri)).timeout(
+        const Duration(seconds: 15),
+      );
       if (response.statusCode != 200) {
-        _links.remove(ref);
-        return (website: null, whatsapp: null);
+        _links.remove(key);
+        return StopLinksData.none;
       }
 
       final data = jsonDecode(response.body);
-      if (data is! Map) return (website: null, whatsapp: null);
+      if (data is! Map) return StopLinksData.none;
 
-      return (
+      return StopLinksData(
         website: data["website"] as String?,
         whatsapp: data["whatsapp"] as String?,
+        booking: data["booking"] as String?,
+        bookingBy: data["bookingBy"] as String?,
       );
     } catch (_) {
-      _links.remove(ref);
-      return (website: null, whatsapp: null);
+      _links.remove(key);
+      return StopLinksData.none;
     }
   }
+
+  @visibleForTesting
+  static void forgetLinks() => _links.clear();
 }

@@ -1143,6 +1143,8 @@ class _FamousPlaceSheet extends StatelessWidget {
             PlaceWebsiteCard(
               place: place.name,
               wikidata: place.id,
+              lat: place.lat,
+              lng: place.lng,
               color: context.look.canvas,
             ),
           ],

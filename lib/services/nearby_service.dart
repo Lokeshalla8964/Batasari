@@ -32,6 +32,12 @@ class LivePlace {
   /// only from a WhatsApp tag on the map, never guessed from a phone.
   final String? whatsapp;
 
+  /// Its official booking page, and who runs it ("HMDA"), from the
+  /// server's checked list (backend/official-booking.js) - never from the
+  /// map.
+  final String? booking;
+  final String? bookingBy;
+
   /// For sights from Wikidata: what it is in a line, a photo and the
   /// photo's page (author and licence), and its Wikipedia article.
   final String? description;
@@ -51,6 +57,8 @@ class LivePlace {
     this.phone,
     this.website,
     this.whatsapp,
+    this.booking,
+    this.bookingBy,
     this.description,
     this.image,
     this.imagePage,
@@ -103,6 +111,8 @@ class LivePlace {
       phone: phone,
       website: website,
       whatsapp: whatsapp,
+      booking: booking,
+      bookingBy: bookingBy,
       description: description,
       image: image,
       imagePage: imagePage,
@@ -123,6 +133,8 @@ class LivePlace {
       phone: json["phone"] as String?,
       website: json["website"] as String?,
       whatsapp: json["whatsapp"] as String?,
+      booking: json["booking"] as String?,
+      bookingBy: json["bookingBy"] as String?,
       description: json["description"] as String?,
       image: json["image"] as String?,
       imagePage: json["imagePage"] as String?,
@@ -142,6 +154,8 @@ class LivePlace {
     if (phone != null) "phone": phone,
     if (website != null) "website": website,
     if (whatsapp != null) "whatsapp": whatsapp,
+    if (booking != null) "booking": booking,
+    if (bookingBy != null) "bookingBy": bookingBy,
     if (description != null) "description": description,
     if (image != null) "image": image,
     if (imagePage != null) "imagePage": imagePage,
