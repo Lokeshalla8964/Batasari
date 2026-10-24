@@ -69,13 +69,23 @@ class LaunchService {
     );
   }
 
+  /// Whether [url] is a web page: http or https, with a host. The only
+  /// kind of link openLink and openBooking open - a link that comes from
+  /// a map, Wikidata or a server can't reach javascript:, file:, intent:
+  /// or another app (security review, 24 Oct 2026).
+  static bool isWebLink(String? url) {
+    final uri = Uri.tryParse(url?.trim() ?? "");
+
+    return uri != null &&
+        (uri.scheme == "http" || uri.scheme == "https") &&
+        uri.host.isNotEmpty;
+  }
+
   /// Opens a web page - a Wikipedia article, a photo's licence page.
   static Future<bool> openLink(String? url) {
-    if (url == null || url.trim().isEmpty) {
-      return Future.value(false);
-    }
+    if (!isWebLink(url)) return Future.value(false);
 
-    return _open(url);
+    return _open(url!.trim());
   }
 
   /// Opens a provider's booking page.
@@ -84,11 +94,9 @@ class LaunchService {
   /// account, which is a separate piece of work - keeping it behind
   /// this method means the UI does not change when that lands.
   static Future<bool> openBooking(String? url) {
-    if (url == null || url.trim().isEmpty) {
-      return Future.value(false);
-    }
+    if (!isWebLink(url)) return Future.value(false);
 
-    return _open(url);
+    return _open(url!.trim());
   }
 
   /// Starts a phone call to [phone].
@@ -114,6 +122,20 @@ class LaunchService {
         : "?body=${Uri.encodeComponent(message)}";
 
     return _open("sms:$number$body");
+  }
+
+  /// The SMS composer for several people at once, prefilled - SOS and
+  /// the family link to every emergency contact.
+  static Future<bool> smsMany(Iterable<String> phones, {String? message}) {
+    final numbers = phones.map(_cleanNumber).whereType<String>().toList();
+
+    if (numbers.isEmpty) return Future.value(false);
+
+    final body = message == null || message.isEmpty
+        ? ""
+        : "?body=${Uri.encodeComponent(message)}";
+
+    return _open("sms:${numbers.join(",")}$body");
   }
 
   /// Strips spaces, dashes and brackets, which tel: and sms: URIs do

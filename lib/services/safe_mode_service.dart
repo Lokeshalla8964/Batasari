@@ -44,12 +44,9 @@ class EmergencyContactsStore {
     final contacts = await load();
     if (contacts.isEmpty) return false;
 
-    final numbers = contacts
-        .map((c) => c.phone.replaceAll(RegExp(r"[\s\-()]"), ""))
-        .join(",");
-
-    return LaunchService.openLink(
-      "sms:$numbers?body=${Uri.encodeComponent(message)}",
+    return LaunchService.smsMany(
+      contacts.map((c) => c.phone),
+      message: message,
     );
   }
 }
