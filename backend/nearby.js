@@ -29,6 +29,10 @@
 // "© OpenStreetMap contributors". The app does; the response carries
 // the line so it cannot be forgotten.
 
+const dns = require("dns");
+const http = require("http");
+const https = require("https");
+const net = require("net");
 const { createClient } = require("@supabase/supabase-js");
 const { addedPlacesNear } = require("./added-places.js");
 const { withBooking } = require("./official-booking.js");
@@ -402,6 +406,142 @@ function whatsappOf(tags) {
 const LINK_TIMEOUT_MS = 3000;
 const LINK_CHECKS_AT_ONCE = 10;
 
+// A site may move a few times (to https, to www, to /en/); more than
+// this is a loop or a trap.
+const LINK_REDIRECTS = 5;
+
+// Addresses a website check must never reach (security review, 24 Oct
+// 2026): the server's own machine and network, and anything else that
+// isn't the public internet. A website's address comes from
+// OpenStreetMap or Wikidata, which anyone can edit - without this, an
+// edit could point our server at itself.
+// Two lists: one holding both kinds would also test an IPv4 address
+// against the IPv6 rules, as ::ffff:a.b.c.d, and refuse every one.
+const NOT_PUBLIC_V4 = new net.BlockList();
+const NOT_PUBLIC_V6 = new net.BlockList();
+
+for (const [address, bits] of [
+  ["0.0.0.0", 8], // "this network"
+  ["10.0.0.0", 8], // private
+  ["100.64.0.0", 10], // carrier-grade NAT
+  ["127.0.0.0", 8], // this machine
+  ["169.254.0.0", 16], // link-local, cloud metadata
+  ["172.16.0.0", 12], // private
+  ["192.0.0.0", 24], // protocol assignments
+  ["192.0.2.0", 24], // documentation
+  ["192.88.99.0", 24], // old 6to4 relays
+  ["192.168.0.0", 16], // private
+  ["198.18.0.0", 15], // benchmarking
+  ["198.51.100.0", 24], // documentation
+  ["203.0.113.0", 24], // documentation
+  ["224.0.0.0", 4], // multicast
+  ["240.0.0.0", 4], // reserved, broadcast
+]) {
+  NOT_PUBLIC_V4.addSubnet(address, bits, "ipv4");
+}
+
+// IPv6: only global addresses (2000::/3), less the special ones in it.
+for (const [address, bits] of [
+  ["::", 3], // this machine, IPv4-mapped, everything below 2000::
+  ["4000::", 2],
+  ["8000::", 1], // private (fc00::/7), link-local (fe80::/10), multicast
+  ["2001::", 23], // protocol assignments, Teredo
+  ["2001:db8::", 32], // documentation
+  ["2002::", 16], // 6to4, which can wrap a private IPv4 address
+]) {
+  NOT_PUBLIC_V6.addSubnet(address, bits, "ipv6");
+}
+
+function isPublicAddress(address) {
+  const family = net.isIP(address);
+
+  if (!family) return false;
+
+  try {
+    return family === 4 ? !NOT_PUBLIC_V4.check(address, "ipv4") : !NOT_PUBLIC_V6.check(address, "ipv6");
+  } catch {
+    return false;
+  }
+}
+
+/// The address a website check may open: http or https on the usual
+/// port, with no name and password in it, and - when it is written as
+/// numbers - a public one. Null for anything else. A name is checked
+/// where the connection is made (publicLookup), so it can't be switched
+/// to a private address after being checked.
+function checkableUrl(raw) {
+  let url;
+
+  try {
+    url = new URL(raw);
+  } catch {
+    return null;
+  }
+
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password) return null;
+  if (url.port && !["80", "443"].includes(url.port)) return null;
+
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+
+  if (net.isIP(host)) return isPublicAddress(host) ? url : null;
+
+  // A name needs a dot, and can't be one that works only inside a network.
+  if (!host.includes(".") || /\.(localhost|local|internal|lan|home\.arpa)\.?$/i.test(host)) return null;
+
+  return url;
+}
+
+/// dns.lookup that refuses a name if any of its addresses isn't public.
+/// It's what the connection itself uses, so what was checked is exactly
+/// what is reached.
+function publicLookup(hostname, options, callback) {
+  const opts = options && typeof options === "object" ? options : {};
+
+  dns.lookup(hostname, { ...opts, all: true }, (error, addresses) => {
+    if (error) return callback(error);
+
+    if (!addresses.length || addresses.some((a) => !isPublicAddress(a.address))) {
+      const refused = new Error(`${hostname} is not on the public internet`);
+
+      refused.code = "ENOTPUBLIC";
+      return callback(refused);
+    }
+
+    if (opts.all) return callback(null, addresses);
+
+    return callback(null, addresses[0].address, addresses[0].family);
+  });
+}
+
+/// Opens [url] for its status and where it moves to, without downloading
+/// the page. Connects only to public addresses.
+function statusOf(url, signal) {
+  return new Promise((resolve, reject) => {
+    const request = (url.protocol === "https:" ? https : http).request(
+      url,
+      {
+        method: "GET",
+        headers: { "User-Agent": USER_AGENT, Accept: "text/html,*/*" },
+        lookup: publicLookup,
+        agent: false,
+        signal,
+      },
+      (response) => {
+        resolve({ status: response.statusCode, location: response.headers.location || null });
+
+        // The status is all that matters; don't download the page.
+        response.destroy();
+      }
+    );
+
+    request.on("error", reject);
+    request.end();
+  });
+}
+
+// How a website is opened to check it. Tests put their own here.
+const linkCheck = { open: statusOf };
+
 function normalWebsite(raw) {
   let url = String(raw || "").split(";")[0].trim();
 
@@ -417,26 +557,26 @@ function normalWebsite(raw) {
   }
 }
 
-async function linkWorks(url) {
+async function linkWorks(raw) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), LINK_TIMEOUT_MS);
 
   try {
-    const response = await fetch(url, {
-      method: "GET",
-      redirect: "follow",
-      signal: controller.signal,
-      headers: { "User-Agent": USER_AGENT, Accept: "text/html,*/*" },
-    });
+    let url = checkableUrl(raw);
 
-    // The status is all that matters; don't download the page.
-    try {
-      await response.body?.cancel();
-    } catch {
-      // Already closed.
+    for (let moves = 0; url && moves <= LINK_REDIRECTS; moves++) {
+      const { status, location } = await linkCheck.open(url, controller.signal);
+
+      if (status >= 300 && status < 400 && location) {
+        // Where it moves to is checked as the first address was.
+        url = checkableUrl(new URL(location, url).toString());
+        continue;
+      }
+
+      return status < 400 || [401, 403, 405, 429].includes(status);
     }
 
-    return response.status < 400 || [401, 403, 405, 429].includes(response.status);
+    return false;
   } catch {
     return false;
   } finally {
@@ -518,7 +658,8 @@ function shape(elements, lat, lng, limit = 60) {
       wikidata: /^Q\d+$/.test(tags.wikidata || "") ? tags.wikidata : null,
       openingHours: tags.opening_hours || null,
       phone: tags.phone || tags["contact:phone"] || null,
-      website: tags.website || tags["contact:website"] || null,
+      // A web address only: the map's tag can hold anything.
+      website: normalWebsite(tags.website || tags["contact:website"]),
       whatsapp: whatsappOf(tags),
     };
 
@@ -712,7 +853,7 @@ function shapeGeoapify(json, lat, lng) {
       notable: Boolean(raw.wikidata || raw.wikipedia),
       openingHours: p.opening_hours || raw.opening_hours || null,
       phone: p.contact?.phone || raw.phone || raw["contact:phone"] || null,
-      website: p.website || raw.website || raw["contact:website"] || null,
+      website: normalWebsite(p.website || raw.website || raw["contact:website"]),
     };
 
     const key = name.toLowerCase();
@@ -1188,27 +1329,56 @@ async function photonSearch(q, lat, lng) {
   return shapePhotonSearch((await photonGet(`/api/?${params}`)).features, lat, lng);
 }
 
+/// The caller's network address. Vercel sets x-forwarded-for itself and
+/// drops any the caller sent, so it can't be faked.
+function clientIp(req) {
+  return (
+    String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
+    req.socket?.remoteAddress ||
+    "unknown"
+  );
+}
+
+/// A per-address limit: the function answers true once an address has
+/// gone over [perWindow] calls in the last [windowMs]. Kept by each
+/// server copy.
+function limiter(windowMs, perWindow) {
+  const hits = new Map();
+
+  return (ip) => {
+    const now = Date.now();
+    const recent = (hits.get(ip) || []).filter((t) => now - t < windowMs);
+
+    recent.push(now);
+    // Enough to know it's over; no more, however fast someone asks.
+    if (recent.length > perWindow + 1) recent.splice(0, recent.length - perWindow - 1);
+    hits.set(ip, recent);
+
+    if (hits.size > 5000) {
+      for (const [key, times] of hits) {
+        if (!times.some((t) => now - t < windowMs)) hits.delete(key);
+      }
+    }
+
+    return recent.length > perWindow;
+  };
+}
+
 // Typing sends a request per pause: 60 fresh searches a minute per
 // address, as for /api/places/suggest.
 const SEARCH_WINDOW_MS = 60 * 1000;
 const SEARCHES_PER_WINDOW = 60;
-const searchHits = new Map();
+const searchLimited = limiter(SEARCH_WINDOW_MS, SEARCHES_PER_WINDOW);
 
-function searchLimited(ip) {
-  const now = Date.now();
-  const hits = (searchHits.get(ip) || []).filter((t) => now - t < SEARCH_WINDOW_MS);
-
-  hits.push(now);
-  searchHits.set(ip, hits);
-
-  if (searchHits.size > 5000) {
-    for (const [key, times] of searchHits) {
-      if (!times.some((t) => now - t < SEARCH_WINDOW_MS)) searchHits.delete(key);
-    }
-  }
-
-  return hits.length > SEARCHES_PER_WINDOW;
-}
+// A fresh Near you list asks the public map servers - another one every
+// two seconds while none answers - and Photon and Wikidata too. One
+// address may start 60 in 10 minutes; stored lists never count. Without
+// a limit, a script stepping across India could get Batasari's server
+// blocked by those free services, and everyone's lists would be empty
+// (security review, 24 Oct 2026).
+const FRESH_WINDOW_MS = 10 * 60 * 1000;
+const FRESH_PER_WINDOW = 60;
+const freshLimited = limiter(FRESH_WINDOW_MS, FRESH_PER_WINDOW);
 
 const SEARCH_TTL_MS = 24 * 60 * 60 * 1000;
 const searchCache = new Map();
@@ -1362,6 +1532,21 @@ function registerNearby(app) {
       if (close) {
         return res.json({ success: true, cached: true, ...finished(await withPhotos(close, false)), ...where });
       }
+    }
+
+    // Too many fresh lists asked for from one address: what's kept for
+    // here or close by, if anything, and otherwise "try again later".
+    if (freshLimited(clientIp(req))) {
+      const kept = hit ? hit.body : await nearestStored(db, listName, lat, lng);
+
+      if (kept) {
+        return res.json({ success: true, cached: true, stale: true, ...finished(kept), ...where });
+      }
+
+      return res.status(429).json({
+        success: false,
+        message: "Too many new places asked for from your network. Try again in a few minutes.",
+      });
     }
 
     try {
@@ -1617,12 +1802,7 @@ function registerNearby(app) {
     let places = kept && Date.now() - kept.at < SEARCH_TTL_MS ? kept.places : null;
 
     if (!places) {
-      const ip =
-        String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
-        req.socket?.remoteAddress ||
-        "unknown";
-
-      if (searchLimited(ip)) {
+      if (searchLimited(clientIp(req))) {
         return res.status(429).json({ success: false, message: "Too many searches. Try again in a minute." });
       }
 
@@ -1670,6 +1850,7 @@ module.exports = {
   USER_AGENT,
   normalWebsite,
   linkWorks,
+  clientIp,
   whatsappOf,
   overpass,
   _shape: shape,
@@ -1677,6 +1858,11 @@ module.exports = {
   _queryFor: queryFor,
   _whatsappOf: whatsappOf,
   _keepWorkingLinks: keepWorkingLinks,
+  _linkCheck: linkCheck,
+  _checkableUrl: checkableUrl,
+  _isPublicAddress: isPublicAddress,
+  _publicLookup: publicLookup,
+  _freshPerWindow: FRESH_PER_WINDOW,
   _mergeFun: mergeFun,
   _overpass: overpass,
   _servers: OVERPASS_SERVERS,

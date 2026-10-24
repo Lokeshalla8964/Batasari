@@ -73,6 +73,14 @@ async function withRoutes(fakeFetch, fn) {
   const fresh = require("../nearby.js");
   const { registerFamousPlaces } = require("../famous-places.js");
 
+  // Website checks through the fake network too (nearby.js opens sites
+  // itself; test/link-safety.test.js covers that).
+  fresh._linkCheck.open = async (url) => {
+    const response = await global.fetch(url.toString(), { redirect: "manual" });
+
+    return { status: response.status, location: response.headers.get("location") };
+  };
+
   Object.assign(fresh._photon, { url: "http://photon.test", afterMs: 300 });
 
   const app = express();

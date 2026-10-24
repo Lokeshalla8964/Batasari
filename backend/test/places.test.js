@@ -207,6 +207,17 @@ function serve(app) {
   });
 }
 
+// Website checks go through the fake network too: nearby.js opens each
+// site itself (connecting only to public addresses), so it's pointed at
+// the faked fetch here. test/link-safety.test.js covers the real one.
+function checkLinksWithFetch(mod) {
+  mod._linkCheck.open = async (url) => {
+    const response = await global.fetch(url.toString(), { redirect: "manual" });
+
+    return { status: response.status, location: response.headers.get("location") };
+  };
+}
+
 // Wikipedia's photo lookup (addWikipediaPhotos), answered apart from
 // Wikidata so tests that count Wikidata calls are not thrown off: no
 // photos, unless a test brings its own answer.
@@ -225,6 +236,7 @@ async function withRoute(fakeFetch, fn, { wikipedia = noWikipediaPhotos } = {}) 
   // Fresh module state (memory cache, limiter) for each route test.
   delete require.cache[require.resolve("../famous-places.js")];
   const { registerFamousPlaces } = require("../famous-places.js");
+  checkLinksWithFetch(require("../nearby.js"));
 
   const app = express();
   registerFamousPlaces(app);
@@ -608,6 +620,7 @@ async function withNearby(fakeFetch, fn, { wikipedia = noWikipediaPhotos } = {})
   delete require.cache[require.resolve("../famous-places.js")];
   const { registerNearby } = require("../nearby.js");
   const { registerFamousPlaces } = require("../famous-places.js");
+  checkLinksWithFetch(require("../nearby.js"));
 
   const app = express();
   registerNearby(app);
