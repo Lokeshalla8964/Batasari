@@ -989,7 +989,14 @@ test("nearby fun: asks the map for each kind exactly, in a box around the place"
   assert.match(q, /nwr\["sport"="karting"\]/);
   assert.match(q, /nwr\["leisure"="bowling_alley"\]/);
   assert.match(q, /nwr\["amenity"="boat_rental"\]/);
-  assert.doesNotMatch(q, /~/, "no patterns: they read every tag of a kind");
+  // A name pattern after an exact tag is cheap: the tag finds the few
+  // jetties first ("Boats to Budha Statue").
+  assert.match(q, /nwr\["amenity"="ferry_terminal"\]\["name"~"boat",i\]/);
+  assert.doesNotMatch(
+    q.replace(/\["name"~"boat",i\]/g, ""),
+    /~/,
+    "no patterns on a kind: they read every tag of a kind"
+  );
 });
 
 test("nearby fun: Wikidata's big places join the map's, the same place once", () => {

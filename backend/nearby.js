@@ -243,6 +243,9 @@ function queryFor(category, lat, lng, radius, { more = false } = {}) {
 
     return `[out:json][timeout:${Math.round(FUN_BUDGET_MS / 1000)}];(` +
       FUN_TAGS.map(([k, v]) => `nwr["${k}"="${v}"]["name"]${box};`).join("") +
+      // Boat rides are often mapped as a jetty named for its boats -
+      // "Boats to Budha Statue" on Hussain Sagar - not as boat rental.
+      `nwr["amenity"="ferry_terminal"]["name"~"boat",i]${box};` +
       ");out center tags 120;";
   }
 
@@ -332,6 +335,9 @@ function kindOf(tags) {
     aquarium: "Aquarium", water_park: "Water park", amusement_arcade: "Gaming zone",
     bowling_alley: "Bowling", trampoline_park: "Trampoline park", ice_rink: "Snow & ice",
     escape_game: "Escape room", miniature_golf: "Mini golf", boat_rental: "Boating",
+    // Only boat rides reach a list as one (the Fun query asks for jetties
+    // named for their boats).
+    ferry_terminal: "Boating",
     // Town.
     cinema: "Cinema", mall: "Mall", marketplace: "Market", department_store: "Department store",
     fitness_centre: "Gym", sports_centre: "Sports centre", stadium: "Stadium",
@@ -908,6 +914,8 @@ const FUN_BY_NAME = [
   ["trampoline", /\btrampoline\b/i, "Trampoline park"],
   ["bowling", /\bbowling\b/i, "Bowling"],
   ["escape room", /\bescape rooms?\b/i, "Escape room"],
+  // "Boats to Budha Statue": Hussain Sagar's boat ride, a ferry jetty.
+  ["boat", /\bboats?\b|\bboating\b/i, "Boating"],
 ];
 
 // What a place found by name can't be: a road, an area, a bus stop.
@@ -1280,10 +1288,11 @@ function registerNearby(app) {
     // list of its own.
     const more = category === "sights" && req.query.more === "1";
     // "sights2": sights stored before gone places were left out (Babri
-    // Masjid near Ayodhya) are left to expire unread. "fun2": Fun lists
+    // Masjid near Ayodhya) are left to expire unread. "fun3": Fun lists
     // stored before Photon's places came in (24 Oct 2026) - Wikidata's
-    // five big parks a whole city shared for six hours, no go-karting.
-    const listName = more ? "sights2+all" : category === "sights" ? "sights2" : category === "fun" ? "fun2" : category;
+    // five big parks a whole city shared for six hours, no go-karting -
+    // and before boat rides mapped as jetties.
+    const listName = more ? "sights2+all" : category === "sights" ? "sights2" : category === "fun" ? "fun3" : category;
 
     // Rounded to ~1 km so travellers standing near each other share a
     // cached answer instead of each costing the public server a query.

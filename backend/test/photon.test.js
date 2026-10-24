@@ -559,3 +559,21 @@ test("Fun route: the map down, Photon's go-karting comes with Wikidata's big par
     }
   );
 });
+
+test("photon fun: a boat ride mapped as a jetty is Boating; a commuter ferry is not", async () => {
+  const BOATS = {
+    features: [
+      feature("Boats to Budha Statue", "amenity", "ferry_terminal", 78.4737, 17.4153, 47),
+      feature("Over head water tank", "amenity", "ferry_terminal", 78.48, 17.42, 48),
+    ],
+  };
+
+  await withSources([], (url) => json(/q=boat/.test(url) ? BOATS : { features: [] }), async () => {
+    const places = await nearby._photonFun(17.39, 78.49, 40000);
+
+    assert.deepEqual(places.map((p) => [p.name, p.kind]), [["Boats to Budha Statue", "Boating"]]);
+  });
+
+  // The map query asks for them too.
+  assert.match(nearby._queryFor("fun", 17.39, 78.49, 40000), /ferry_terminal"\]\["name"~"boat",i\]/);
+});
