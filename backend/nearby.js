@@ -888,6 +888,81 @@ async function photonNearby(category, lat, lng, radius) {
   return places;
 }
 
+// Fun when the map servers are too busy - it used to fall back to
+// Wikidata's few big parks, and the go-karting for Plan a day out was
+// gone (Lokesh, 24 Oct 2026): Photon's nearest places of Fun's kinds, and,
+// since a go-kart track is filed as a race track or a sports centre, which
+// Photon can't tell from any other, the places whose names say what they
+// are ("Pitstop - Go Karting"). A whole word, so Karthik Nagar is no
+// go-kart track.
+const PHOTON_FUN_TAGS = [
+  "tourism:theme_park", "tourism:zoo", "tourism:aquarium", "leisure:water_park",
+  "leisure:amusement_arcade", "leisure:bowling_alley", "leisure:trampoline_park",
+  "leisure:ice_rink", "leisure:escape_game", "leisure:miniature_golf", "amenity:boat_rental",
+];
+
+const FUN_BY_NAME = [
+  ["karting", /\bkarting\b|\bgo[\s-]?karts?\b/i, "Go-karting"],
+  ["go kart", /\bkarting\b|\bgo[\s-]?karts?\b/i, "Go-karting"],
+  ["paintball", /\bpaintball\b/i, "Paintball"],
+  ["trampoline", /\btrampoline\b/i, "Trampoline park"],
+  ["bowling", /\bbowling\b/i, "Bowling"],
+  ["escape room", /\bescape rooms?\b/i, "Escape room"],
+];
+
+// What a place found by name can't be: a road, an area, a bus stop.
+const NOT_A_FUN_PLACE = new Set(["highway", "boundary", "landuse", "place", "railway", "public_transport", "waterway", "route"]);
+
+async function photonFun(lat, lng, radius) {
+  const dLat = radius / 111320;
+  const dLng = radius / (111320 * Math.cos((lat * Math.PI) / 180));
+  const bbox = [lng - dLng, lat - dLat, lng + dLng, lat + dLat].map((v) => v.toFixed(3)).join(",");
+
+  const nearest = async () => {
+    const params = new URLSearchParams({
+      lat: lat.toFixed(5),
+      lon: lng.toFixed(5),
+      radius: String(Math.max(1, Math.round(radius / 1000))),
+      limit: "50",
+      lang: "en",
+    });
+
+    for (const tag of PHOTON_FUN_TAGS) params.append("osm_tag", tag);
+
+    return shapePhoton((await photonGet(`/reverse?${params}`)).features, lat, lng, { limit: 100 });
+  };
+
+  const named = async ([word, pattern, kind]) => {
+    const params = new URLSearchParams({ q: word, lat: lat.toFixed(3), lon: lng.toFixed(3), limit: "20", lang: "en", bbox });
+    const features = ((await photonGet(`/api/?${params}`)).features || []).filter(
+      (f) => !NOT_A_FUN_PLACE.has(f.properties?.osm_key) && pattern.test(String(f.properties?.name || ""))
+    );
+
+    return shapePhoton(features, lat, lng, { limit: 20 }).map((p) => ({ ...p, kind }));
+  };
+
+  const began = Date.now();
+  const lists = await Promise.allSettled([nearest(), ...FUN_BY_NAME.map(named)]);
+
+  if (lists.every((l) => l.status === "rejected")) throw lists[0].reason;
+
+  // The same place found twice: the first answer's kind stays.
+  const byName = new Map();
+
+  for (const list of lists) {
+    if (list.status !== "fulfilled") continue;
+
+    for (const p of list.value) {
+      if (!byName.has(p.name.toLowerCase())) byName.set(p.name.toLowerCase(), p);
+    }
+  }
+
+  const places = [...byName.values()].sort((a, b) => a.distanceM - b.distanceM).slice(0, 100);
+  console.log(`[nearby] photon fun: ${places.length} places in ${Date.now() - began} ms`);
+
+  return places;
+}
+
 /// The map servers' list, or Photon's if it answers first: Photon is
 /// asked once the map servers have been quiet for photon.afterMs, or at
 /// once when they've all failed. { places, from: "map" | "photon" }.
@@ -1309,6 +1384,15 @@ function registerNearby(app) {
         } catch (error) {
           mapFailed = true;
           console.error("[nearby] fun map lookup failed:", error.message);
+
+          // Photon's places then, without their websites - so still a
+          // partial list, asked again in six hours.
+          fromMap = await photonFun(lat, lng, radius).catch((photonError) => {
+            console.error("[nearby] photon fun failed:", photonError.message);
+            return [];
+          });
+          usedMap = fromMap.length > 0;
+          usedPhoton = usedMap;
         }
 
         places = mergeFun(fromMap, await big);
@@ -1591,4 +1675,5 @@ module.exports = {
   _worshipKind: worshipKind,
   _mapOrPhoton: mapOrPhoton,
   _mergeTemples: mergeTemples,
+  _photonFun: photonFun,
 };

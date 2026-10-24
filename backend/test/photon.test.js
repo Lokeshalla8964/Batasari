@@ -496,3 +496,66 @@ test("search route: Photon down is a clear 502", async () => {
     }
   );
 });
+
+// ------------------------------------------------------------
+// Fun when the map is too busy: Photon's places, go-karting by name
+// ------------------------------------------------------------
+
+const FUN_NEAREST = {
+  features: [
+    feature("Wonderla amusement park", "tourism", "theme_park", 78.629, 17.2195, 41),
+    feature("Nehru Zoological Park", "tourism", "zoo", 78.451, 17.3507, 42),
+  ],
+};
+
+const KARTING = {
+  features: [
+    feature("Pitstop - Go Karting", "leisure", "sports_centre", 78.39, 17.45, 43),
+    // Not go-karting, whatever the search matched.
+    feature("Karthik Nagar", "place", "suburb", 78.4, 17.44, 44),
+    feature("Karthikeya Stores", "shop", "convenience", 78.41, 17.44, 45),
+    feature("Go Kart Road", "highway", "residential", 78.42, 17.44, 46),
+  ],
+};
+
+test("photon fun: the nearest of Fun's kinds, and go-karting found by name - only by name", async () => {
+  await withSources([], (url) => {
+    if (url.includes("/reverse")) return json(FUN_NEAREST);
+    if (/q=(karting|go\+kart|go%20kart)/.test(url)) return json(KARTING);
+    return json({ features: [] });
+  }, async () => {
+    const places = await nearby._photonFun(17.44, 78.38, 40000);
+
+    assert.deepEqual(
+      places.map((p) => [p.name, p.kind]),
+      [
+        ["Pitstop - Go Karting", "Go-karting"],
+        ["Nehru Zoological Park", "Zoo"],
+        ["Wonderla amusement park", "Amusement park"],
+      ]
+    );
+  });
+});
+
+test("Fun route: the map down, Photon's go-karting comes with Wikidata's big parks, kept six hours", async () => {
+  await withRoutes(
+    async (url) => {
+      if (/interpreter/.test(url)) return new Response("busy", { status: 504 });
+      if (url.startsWith(PHOTON)) {
+        if (url.includes("/reverse")) return json(FUN_NEAREST);
+        return json(/q=(karting|go\+kart|go%20kart)/.test(url) ? KARTING : { features: [] });
+      }
+      // Wikidata's big Fun places: none here.
+      return json({ results: { bindings: [] } });
+    },
+    async (base, get) => {
+      const body = await (await get(`${base}/api/nearby?lat=17.44&lng=78.38&category=fun`)).json();
+
+      assert.equal(body.success, true);
+      assert.equal(body.partial, true);
+      assert.ok(body.places.some((p) => p.name === "Pitstop - Go Karting" && p.kind === "Go-karting"));
+      assert.ok(!body.places.some((p) => /Karthik/.test(p.name)));
+      assert.match(body.attribution, /OpenStreetMap/);
+    }
+  );
+});
