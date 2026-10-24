@@ -30,6 +30,7 @@
 // the line so it cannot be forgotten.
 
 const { createClient } = require("@supabase/supabase-js");
+const { famousTemplesNear } = require("./famous-temples.js");
 
 const OVERPASS_SERVERS = [
   "https://overpass-api.de/api/interpreter",
@@ -74,6 +75,10 @@ const DEFAULT_RADIUS = {
   fun: 40000,
   // Town: cinemas, malls, gyms - across a city, not just round the corner.
   town: 8000,
+  // Temples (Lokesh, 24 Oct 2026: "some of the temples are missing"):
+  // every named temple, Jain temple, gurudwara and Buddhist site, not
+  // only the famous few that Sights shows - worth a drive across a city.
+  temples: 15000,
 };
 
 const MAX_RADIUS = 30000;
@@ -270,11 +275,17 @@ function queryFor(category, lat, lng, radius, { more = false } = {}) {
     emergency: [
       `nwr["amenity"~"^(hospital|clinic|police|pharmacy|fire_station)$"]["name"]${around};`,
     ],
+    temples: [
+      `nwr["amenity"="place_of_worship"]["religion"~"^(hindu|jain|buddhist|sikh)$"]["name"]${around};`,
+    ],
   };
 
   // 80 places are plenty for a list; asking for fewer is what keeps a
-  // busy city centre's food query quick.
-  return `[out:json][timeout:12];(${(parts[category] || parts.sights).join("")});out center tags 80;`;
+  // busy city centre's food query quick. A city has hundreds of temples:
+  // 150 of them, the famous ones added on top (mergeTemples).
+  const most = category === "temples" ? 150 : 80;
+
+  return `[out:json][timeout:12];(${(parts[category] || parts.sights).join("")});out center tags ${most};`;
 }
 
 /// "See all places around here": the small places locals know - a
@@ -569,12 +580,14 @@ async function askServer(server, query, signal) {
 /// [HEDGE_AFTER_MS] while none has answered (or at once when one fails),
 /// and returns the first answer. The rest are cancelled. Each server's
 /// result and time is logged, so the logs show which ones work from
-/// Vercel.
-function overpass(query, budgetMs = LOOKUP_BUDGET_MS) {
+/// Vercel. [stop] ends the lookup early - Photon answered first.
+function overpass(query, budgetMs = LOOKUP_BUDGET_MS, stop = null) {
   const controller = new AbortController();
   const errors = [];
 
   return new Promise((resolve, reject) => {
+    stop?.addEventListener("abort", () => finish(new Error("Stopped: another source answered")));
+
     let started = 0;
     let running = 0;
     let done = false;
@@ -734,6 +747,388 @@ async function geoapify(category, lat, lng, radius) {
   }
 }
 
+// ------------------------------------------------------------
+// PHOTON (free, quick)
+// ------------------------------------------------------------
+//
+// Photon (photon.komoot.io, run by komoot) searches the same
+// OpenStreetMap places as the map servers, with no key and no account,
+// and answers in about a second. The public map servers are shared by
+// thousands of apps: from Vercel they often take 15 seconds or say "too
+// busy", and Around Gulbarga showed "The map service is slow right now"
+// on every tab (Lokesh, 24 Oct 2026).
+//
+// So Photon is asked when the map servers haven't answered in
+// photon.afterMs (at once when they have all failed), and whichever
+// answers first is shown. Photon has no phone numbers, websites or
+// opening hours, so a list from it is "lite" and kept six hours, not a
+// week: then the map is asked again for the fuller one.
+//
+// It also finds places inside a city by name, for "Where to meet" in
+// Plan a day out (/api/places/search below).
+
+// Settings in one object so the tests can point them elsewhere.
+const photon = {
+  url: "https://photon.komoot.io",
+  afterMs: 3000,
+  timeoutMs: 6000,
+};
+
+// What each list asks Photon for: the same kinds as the map query.
+const PHOTON_TAGS = {
+  food: ["amenity:restaurant", "amenity:cafe", "amenity:fast_food", "amenity:food_court"],
+  stays: ["tourism:hotel", "tourism:guest_house", "tourism:hostel", "tourism:resort", "tourism:motel"],
+  emergency: ["amenity:hospital", "amenity:clinic", "amenity:police", "amenity:pharmacy", "amenity:fire_station"],
+  town: TOWN_TAGS.map(([k, v]) => `${k}:${v}`),
+  temples: ["amenity:place_of_worship"],
+};
+
+const OSM_TYPES = { N: "node", W: "way", R: "relation" };
+
+async function photonGet(path) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), photon.timeoutMs);
+
+  try {
+    const response = await fetch(photon.url + path, {
+      headers: { "User-Agent": USER_AGENT },
+      signal: controller.signal,
+    });
+
+    if (!response.ok) throw new Error(`Photon ${response.status}`);
+
+    return await response.json();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Places of worship that aren't temples, by name: Photon doesn't say
+// which religion a place is, and "Temple visit" shouldn't offer a mosque.
+const NOT_A_TEMPLE =
+  /\b(masjid|masjeed|musjid|mosque|jamia|jama|eidgah|idgah|edgah|madrasa|madarsa|madrasah|imambara|ashoor|ashur|ashurkhana|dargah|darga|durgah|church|chapel|cathedral|basilica|parish|convent|kingdom hall|fellowship|ministries|tabernacle|prayer hall|kabristan|qabristan|graveyard|cemetery)\b/i;
+
+const TEMPLE_KINDS = new Set(["Temple", "Jain temple", "Gurudwara", "Buddhist site"]);
+
+/// What a place of worship is, from its name, when the map doesn't say.
+function worshipKind(name) {
+  if (/\b(masjid|masjeed|musjid|mosque|jamia|jama|eidgah|idgah|edgah)\b/i.test(name)) return "Mosque";
+  if (/\b(dargah|darga|durgah)\b/i.test(name)) return "Dargah";
+  if (/\b(church|chapel|cathedral|basilica|parish)\b/i.test(name)) return "Church";
+  if (NOT_A_TEMPLE.test(name)) return "Place of worship";
+  if (/\b(gurudwara|gurdwara|gurudwar)\b/i.test(name)) return "Gurudwara";
+  if (/\b(jain|basadi|derasar|jinalaya)\b/i.test(name)) return "Jain temple";
+  if (/\b(buddha|buddhist|vihar|vihara|stupa|monastery|gompa)\b/i.test(name)) return "Buddhist site";
+
+  return "Temple";
+}
+
+/// Photon's places -> Nearby's, nearest first. For "temples", only the
+/// temples (a mosque or a church is left out).
+function shapePhoton(features, lat, lng, { category = null, limit = 60 } = {}) {
+  const byName = new Map();
+
+  for (const f of features || []) {
+    const p = f.properties || {};
+    const name = String(p.name || "").trim();
+    const [pLng, pLat] = f.geometry?.coordinates || [];
+
+    if (name.length < 3 || GENERIC_NAMES.has(name.toLowerCase())) continue;
+    if (typeof pLat !== "number" || typeof pLng !== "number" || !p.osm_id) continue;
+
+    const worship = p.osm_key === "amenity" && p.osm_value === "place_of_worship";
+    const kind = worship ? worshipKind(name) : kindOf({ [p.osm_key]: p.osm_value });
+
+    if (category === "temples" && !TEMPLE_KINDS.has(kind)) continue;
+
+    const place = {
+      id: `${OSM_TYPES[p.osm_type] || "node"}/${p.osm_id}`,
+      name,
+      kind,
+      lat: pLat,
+      lng: pLng,
+      distanceM: metresBetween(lat, lng, pLat, pLng),
+      notable: false,
+      wikidata: null,
+      openingHours: null,
+      phone: null,
+      website: null,
+      whatsapp: null,
+    };
+
+    const key = name.toLowerCase();
+    const existing = byName.get(key);
+
+    if (!existing || place.distanceM < existing.distanceM) byName.set(key, place);
+  }
+
+  return [...byName.values()].sort((a, b) => a.distanceM - b.distanceM).slice(0, limit);
+}
+
+/// The nearest places of [category]'s kinds within [radius] metres, from
+/// Photon - at most 50, the most it gives at once.
+async function photonNearby(category, lat, lng, radius) {
+  const params = new URLSearchParams({
+    lat: lat.toFixed(5),
+    lon: lng.toFixed(5),
+    radius: String(Math.max(1, Math.round(radius / 1000))),
+    limit: "50",
+    lang: "en",
+  });
+
+  for (const tag of PHOTON_TAGS[category]) params.append("osm_tag", tag);
+
+  const began = Date.now();
+  const json = await photonGet(`/reverse?${params}`);
+  const places = shapePhoton(json.features, lat, lng, { category });
+
+  console.log(`[nearby] photon ${category}: ${places.length} places in ${Date.now() - began} ms`);
+
+  return places;
+}
+
+/// The map servers' list, or Photon's if it answers first: Photon is
+/// asked once the map servers have been quiet for photon.afterMs, or at
+/// once when they've all failed. { places, from: "map" | "photon" }.
+function mapOrPhoton(category, lat, lng, radius, { limit = 60 } = {}) {
+  return new Promise((resolve, reject) => {
+    const stop = new AbortController();
+    let settled = false;
+    let mapError = null;
+    let photonError = null;
+    let photonEmpty = null;
+    let photonAsked = false;
+
+    const done = (error, answer) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      stop.abort();
+      error ? reject(error) : resolve(answer);
+    };
+
+    // Both have failed, or Photon has no list of this kind.
+    const bothFailed = () => {
+      if (mapError && (photonError || !PHOTON_TAGS[category])) done(mapError);
+    };
+
+    const askPhoton = () => {
+      if (settled || photonAsked || !PHOTON_TAGS[category]) return;
+      photonAsked = true;
+
+      photonNearby(category, lat, lng, radius).then(
+        (places) => {
+          // Nothing of this kind near, by Photon's count: the map may
+          // know better, so wait for it - unless it has failed too.
+          if (places.length || mapError) return done(null, { places, from: "photon" });
+          photonEmpty = { places, from: "photon" };
+        },
+        (error) => {
+          console.error("[nearby] photon failed:", error.message);
+          photonError = error;
+          bothFailed();
+        }
+      );
+    };
+
+    const timer = setTimeout(askPhoton, photon.afterMs);
+
+    overpass(queryFor(category, lat, lng, radius), LOOKUP_BUDGET_MS, stop.signal).then(
+      (elements) => done(null, { places: shape(elements, lat, lng, limit), from: "map" }),
+      (error) => {
+        if (settled) return;
+        mapError = error;
+        if (photonEmpty) return done(null, photonEmpty);
+        askPhoton();
+        bothFailed();
+      }
+    );
+  });
+}
+
+/// Every temple around, from the map (or Photon), with Wikidata's famous
+/// ones marked - or added where the map lacks them - and the famous
+/// temples no free map has yet (famous-temples.js). Famous first, then
+/// nearest.
+function mergeTemples(fromMap, fromWikidata, famous) {
+  const places = [...fromMap];
+
+  // "Sri Venkateswara Temple" and "Venkateswara Swamy Temple" are the
+  // same place: the first word that isn't a title of respect decides.
+  const firstWord = (name) =>
+    name.toLowerCase().split(/\s+/).find((w) => !/^(sri|shri|shree|sree|sre|the)$/.test(w)) || "";
+
+  for (const w of [...famous, ...fromWikidata]) {
+    const qid = w.id.startsWith("wikidata/") ? w.id.slice("wikidata/".length) : null;
+    const same = places.find(
+      (p) =>
+        (qid && p.wikidata === qid) ||
+        (metresBetween(p.lat, p.lng, w.lat, w.lng) < 1500 &&
+          (p.name.toLowerCase().includes(firstWord(w.name)) ||
+            w.name.toLowerCase().includes(firstWord(p.name))))
+    );
+
+    if (same) {
+      same.notable = true;
+
+      // Wikidata's photo and line about it, for the place's card.
+      for (const k of ["description", "image", "imagePage", "wikipedia"]) {
+        if (!same[k] && w[k]) same[k] = w[k];
+      }
+    } else {
+      places.push({ ...w, notable: true });
+    }
+  }
+
+  return places
+    .sort((a, b) => (a.notable !== b.notable ? (a.notable ? -1 : 1) : a.distanceM - b.distanceM))
+    .slice(0, 150);
+}
+
+// "Where to meet": what a place found by name is, for the line under it.
+// Roads, borders and land use aren't places to meet.
+const SEARCH_SKIP = new Set(["highway", "boundary", "landuse", "waterway", "power", "barrier", "route", "man_made"]);
+
+function searchKind(key, value, name) {
+  if (key === "place") {
+    return (
+      {
+        city: "City", town: "Town", village: "Village", hamlet: "Village",
+        suburb: "Area", neighbourhood: "Area", quarter: "Area", locality: "Area",
+      }[value] || null
+    );
+  }
+
+  // Hyderabad's metro stations are named "Ameerpet (Red Line)" or just
+  // "Ameerpet": only a name that says so is called a metro or railway
+  // station.
+  if (
+    (key === "railway" && ["station", "halt", "stop"].includes(value)) ||
+    (key === "public_transport" && value === "station")
+  ) {
+    if (/\bmetro\b|\((red|blue|green|purple|yellow|pink|aqua|orange|grey|magenta|violet) line\)/i.test(name)) {
+      return "Metro station";
+    }
+
+    return /\brailway\b|\bjunction\b|\bjn\.?$/i.test(name) ? "Railway station" : "Station";
+  }
+
+  if (key === "railway" || key === "public_transport") return null;
+
+  if (key === "aeroway") return value === "aerodrome" ? "Airport" : null;
+  if (key === "amenity" && value === "bus_station") return "Bus station";
+  if (key === "amenity" && value === "place_of_worship") return worshipKind(name);
+  if (key === "office") return "Office";
+  if (SEARCH_SKIP.has(key)) return null;
+
+  const known = kindOf({ [key]: value });
+  if (known !== "Place") return known;
+
+  // Anything else by its own word: "shopping_centre" -> "Shopping centre".
+  if (!value || value === "yes") return key === "building" ? "Building" : "Place";
+
+  return value[0].toUpperCase() + value.slice(1).replace(/_/g, " ");
+}
+
+/// Where a found place is: its area and city ("Ghansi Bazaar, Hyderabad").
+function searchArea(p, name) {
+  const parts = [];
+
+  for (const part of [p.locality || p.district, p.city || p.county]) {
+    const text = String(part || "").trim();
+
+    if (text && text !== name && !parts.includes(text)) parts.push(text);
+  }
+
+  return parts.join(", ") || String(p.state || "").trim() || null;
+}
+
+/// Photon's search answer -> places near the city, in Photon's order (the
+/// best match first, nearer ones ahead).
+function shapePhotonSearch(features, lat, lng) {
+  const seen = new Set();
+  const places = [];
+
+  for (const f of features || []) {
+    const p = f.properties || {};
+    const name = String(p.name || "").trim();
+    const [pLng, pLat] = f.geometry?.coordinates || [];
+
+    if (name.length < 2 || typeof pLat !== "number" || typeof pLng !== "number" || !p.osm_id) continue;
+
+    // Not built yet: "Charminar (u/c)" is a metro station to come.
+    if (/\(u\/c\)|under construction/i.test(name)) continue;
+
+    const kind = searchKind(p.osm_key, p.osm_value, name);
+    if (!kind) continue;
+
+    const distanceM = metresBetween(lat, lng, pLat, pLng);
+    if (distanceM > 60000) continue;
+
+    const key = `${name.toLowerCase()}|${pLat.toFixed(3)}|${pLng.toFixed(3)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    places.push({
+      id: `${OSM_TYPES[p.osm_type] || "node"}/${p.osm_id}`,
+      name,
+      kind,
+      area: searchArea(p, name),
+      lat: pLat,
+      lng: pLng,
+      distanceM,
+    });
+  }
+
+  // A building known only as a building (often someone's house) comes
+  // after the places people meet at.
+  return [
+    ...places.filter((p) => p.kind !== "Building"),
+    ...places.filter((p) => p.kind === "Building"),
+  ].slice(0, 8);
+}
+
+/// Places whose names match [q], near [lat], [lng] and within about
+/// 50 km of it.
+async function photonSearch(q, lat, lng) {
+  const d = 0.45;
+  const params = new URLSearchParams({
+    q,
+    lat: lat.toFixed(3),
+    lon: lng.toFixed(3),
+    limit: "15",
+    lang: "en",
+    bbox: [lng - d, lat - d, lng + d, lat + d].map((v) => v.toFixed(3)).join(","),
+  });
+
+  return shapePhotonSearch((await photonGet(`/api/?${params}`)).features, lat, lng);
+}
+
+// Typing sends a request per pause: 60 fresh searches a minute per
+// address, as for /api/places/suggest.
+const SEARCH_WINDOW_MS = 60 * 1000;
+const SEARCHES_PER_WINDOW = 60;
+const searchHits = new Map();
+
+function searchLimited(ip) {
+  const now = Date.now();
+  const hits = (searchHits.get(ip) || []).filter((t) => now - t < SEARCH_WINDOW_MS);
+
+  hits.push(now);
+  searchHits.set(ip, hits);
+
+  if (searchHits.size > 5000) {
+    for (const [key, times] of searchHits) {
+      if (!times.some((t) => now - t < SEARCH_WINDOW_MS)) searchHits.delete(key);
+    }
+  }
+
+  return hits.length > SEARCHES_PER_WINDOW;
+}
+
+const SEARCH_TTL_MS = 24 * 60 * 60 * 1000;
+const searchCache = new Map();
+
 /// Where a request comes from, roughly: the city Vercel works out from
 /// the network address. For a traveller who has location off - so the
 /// screen shows places around their city instead of nothing. Only in
@@ -834,15 +1229,32 @@ function registerNearby(app) {
       return body;
     };
 
+    // Famous temples no free source has yet (famous-temples.js) lead every
+    // Sights and Temples answer - stored ones too, so a temple added there
+    // shows at once, not when the stored list expires. Wikidata's order of
+    // the rest stays as it is.
+    const withFamous = (body) => {
+      if (category !== "sights" && category !== "temples") return body;
+
+      const named = new Set((body.places || []).map((p) => p.name.toLowerCase()));
+      const famous = famousTemplesNear(lat, lng, radius).filter((t) => !named.has(t.name.toLowerCase()));
+
+      return famous.length ? { ...body, places: [...famous, ...(body.places || [])] } : body;
+    };
+
     if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
-      return res.json({ success: true, cached: true, ...(await withPhotos(hit.body, true)), ...where });
+      return res.json({ success: true, cached: true, ...withFamous(await withPhotos(hit.body, true)), ...where });
     }
 
     const stored = await readStore(db, key);
 
-    if (stored && Date.now() - stored.at < (stored.body?.partial ? PARTIAL_TTL_MS : STORE_TTL_MS)) {
+    // A partial or lite list (Photon's: no phones or websites) is kept six
+    // hours; a full one a week.
+    const shortLived = stored?.body?.partial || stored?.body?.lite;
+
+    if (stored && Date.now() - stored.at < (shortLived ? PARTIAL_TTL_MS : STORE_TTL_MS)) {
       cache.set(key, stored);
-      return res.json({ success: true, cached: true, ...(await withPhotos(stored.body, true)), ...where });
+      return res.json({ success: true, cached: true, ...withFamous(await withPhotos(stored.body, true)), ...where });
     }
 
     hit = hit || stored;
@@ -854,7 +1266,7 @@ function registerNearby(app) {
       const close = await nearestStored(db, listName, lat, lng, category === "fun" ? 20000 : 3000);
 
       if (close) {
-        return res.json({ success: true, cached: true, ...(await withPhotos(close, false)), ...where });
+        return res.json({ success: true, cached: true, ...withFamous(await withPhotos(close, false)), ...where });
       }
     }
 
@@ -863,11 +1275,13 @@ function registerNearby(app) {
       let places = [];
       let usedMap = false;
       let usedGeoapify = false;
+      let usedPhoton = false;
       let mapFailed = false;
+      let wikidataFailed = false;
 
       // Required here, not at the top: famous-places.js requires this
       // file, and by the first request both have finished loading.
-      const { wikidataSights, wikidataEmergency, wikidataFun } = require("./famous-places.js");
+      const { wikidataSights, wikidataEmergency, wikidataFun, wikidataTemples } = require("./famous-places.js");
 
       // Fun: Wikidata's big places (parks, zoos - in a second or two) and
       // the map's small ones (go-karting, bowling) asked together. The
@@ -899,6 +1313,44 @@ function registerNearby(app) {
           console.error("[nearby] wikidata sights failed:", error.message);
           return [];
         });
+
+      }
+
+      // Temples: every one the map has (or Photon, when the map is too
+      // busy), with Wikidata's famous ones and famous-temples.js on top.
+      if (category === "temples") {
+        // Wikidata's Jain temples, gurudwaras and plain "temples" come
+        // without a kind of their own: their names say which.
+        const famous = wikidataTemples(lat, lng, radius / 1000)
+          .then((found) =>
+            found
+              .map((p) => (TEMPLE_KINDS.has(p.kind) ? p : { ...p, kind: worshipKind(p.name) }))
+              .filter((p) => TEMPLE_KINDS.has(p.kind))
+          )
+          .catch((error) => {
+            console.error("[nearby] wikidata temples failed:", error.message);
+            return null;
+          });
+
+        let fromMap = [];
+
+        try {
+          const answer = await mapOrPhoton("temples", lat, lng, radius, { limit: 150 });
+
+          fromMap = answer.places;
+          usedPhoton = answer.from === "photon";
+          usedMap = fromMap.length > 0 || !usedPhoton;
+        } catch (error) {
+          mapFailed = true;
+          console.error("[nearby] temples map lookup failed:", error.message);
+        }
+
+        const fromWikidata = await famous;
+
+        places = mergeTemples(fromMap, fromWikidata || [], []);
+        wikidataFailed = fromWikidata === null;
+
+        if (!places.length && mapFailed) throw new Error("No temples answered");
       }
 
       // Hospitals and police from Wikidata come back in a second; the
@@ -912,10 +1364,14 @@ function registerNearby(app) {
             })
           : null;
 
-      if (category !== "fun" && (category !== "sights" || more || places.length < ENOUGH_SIGHTS)) {
+      if (
+        category !== "fun" &&
+        category !== "temples" &&
+        (category !== "sights" || more || places.length < ENOUGH_SIGHTS)
+      ) {
         try {
           // Geoapify when it is set up and answers; the public map
-          // servers otherwise.
+          // servers otherwise, with Photon when they're slow.
           const quick = await geoapify(category, lat, lng, radius).catch((error) => {
             console.error("[nearby] geoapify failed:", error.message);
             return null;
@@ -924,13 +1380,24 @@ function registerNearby(app) {
           usedGeoapify = Boolean(quick && quick.length);
 
           const limit = more ? 150 : 60;
-          const fromMap = usedGeoapify
-            ? quick
-            : shape(await overpass(queryFor(category, lat, lng, radius, { more })), lat, lng, limit);
+          let fromMap;
+
+          if (usedGeoapify) {
+            fromMap = quick;
+          } else if (more) {
+            fromMap = shape(await overpass(queryFor(category, lat, lng, radius, { more })), lat, lng, limit);
+          } else {
+            const answer = await mapOrPhoton(category, lat, lng, radius, { limit });
+
+            fromMap = answer.places;
+            usedPhoton = answer.from === "photon";
+          }
+
           const named = new Set(places.map((p) => p.name.toLowerCase()));
 
           places = [...places, ...fromMap.filter((p) => !named.has(p.name.toLowerCase()))].slice(0, limit);
-          usedMap = true;
+          // Photon finding nothing (the map having failed) gave no places.
+          usedMap = fromMap.length > 0 || !usedPhoton;
         } catch (error) {
           if (emergencyFirst) places = await emergencyFirst;
 
@@ -941,9 +1408,9 @@ function registerNearby(app) {
         }
       }
 
-      if (emergencyFirst && usedMap) {
-        // Both answered: the map's list, plus any Wikidata hospital or
-        // police station it lacks, nearest first.
+      if (emergencyFirst && (usedMap || usedPhoton)) {
+        // Both answered: the map's list (or Photon's), plus any Wikidata
+        // hospital or police station it lacks, nearest first.
         const fromWikidata = await emergencyFirst;
         const named = new Set(places.map((p) => p.name.toLowerCase()));
 
@@ -961,10 +1428,12 @@ function registerNearby(app) {
         category,
         radius,
         places,
+        // Photon's list: no phones or websites, so kept six hours.
+        ...(usedPhoton ? { lite: true } : {}),
         attribution:
           (!usedMap
             ? "Places: Wikidata"
-            : category === "sights" || category === "emergency" || category === "fun"
+            : ["sights", "emergency", "fun", "temples"].includes(category)
               ? "Places: Wikidata and © OpenStreetMap contributors"
               : "© OpenStreetMap contributors") + (usedGeoapify ? " · Powered by Geoapify" : ""),
       };
@@ -972,19 +1441,21 @@ function registerNearby(app) {
       // "See all" without the map's small places is only half a list:
       // say so, and keep nothing, so the next look asks the map again.
       if (more && mapFailed) {
-        return res.json({ success: true, cached: false, partial: true, ...body, ...where });
+        return res.json({ success: true, cached: false, partial: true, ...withFamous(body), ...where });
       }
 
       // Fun with only Wikidata's big places: shown, and kept six hours
       // (PARTIAL_TTL_MS), so the next person isn't kept waiting on a busy
       // map server; then the map is asked again.
-      if (category === "fun" && mapFailed) {
+      // Temples without the map's list or without Wikidata's famous ones
+      // likewise: the next look, after six hours, asks again.
+      if ((category === "fun" || category === "temples") && (mapFailed || wikidataFailed)) {
         const partial = { ...body, partial: true };
 
         cache.set(key, { at: Date.now(), body: partial });
         writeStore(db, key, partial);
 
-        return res.json({ success: true, cached: false, ...partial, ...where });
+        return res.json({ success: true, cached: false, ...withFamous(partial), ...where });
       }
 
       if (cache.size >= CACHE_MAX) {
@@ -994,20 +1465,20 @@ function registerNearby(app) {
       cache.set(key, { at: Date.now(), body });
       writeStore(db, key, body);
 
-      return res.json({ success: true, cached: false, ...body, ...where });
+      return res.json({ success: true, cached: false, ...withFamous(body), ...where });
     } catch (error) {
       console.error("[nearby] lookup failed:", error.message);
 
       // A stale answer beats none for someone standing somewhere
       // unfamiliar looking for a hospital.
       if (hit) {
-        return res.json({ success: true, cached: true, stale: true, ...hit.body, ...where });
+        return res.json({ success: true, cached: true, stale: true, ...withFamous(hit.body), ...where });
       }
 
       const near = await nearestStored(db, listName, lat, lng);
 
       if (near) {
-        return res.json({ success: true, cached: true, ...near, ...where });
+        return res.json({ success: true, cached: true, ...withFamous(near), ...where });
       }
 
       return res.status(502).json({
@@ -1015,6 +1486,61 @@ function registerNearby(app) {
         message: "Nearby places are unavailable right now. Try again shortly.",
       });
     }
+  });
+
+  // GET /api/places/search?q=charm&lat=17.4&lng=78.5
+  //
+  // Places in and around a city whose names match what's typed - a
+  // landmark, a mall, a metro station, a temple, an area - for "Where to
+  // meet" in Plan a day out, which used to offer other cities (Lokesh,
+  // 24 Oct 2026). From Photon, near the city and within about 50 km of
+  // it. Answers are the same for everyone, so Vercel's edge keeps them a
+  // day and most keystrokes never reach this function or Photon.
+  app.get("/api/places/search", async (req, res) => {
+    const q = String(req.query.q || "").replace(/\s+/g, " ").trim().slice(0, 60);
+    const lat = Number(req.query.lat);
+    const lng = Number(req.query.lng);
+
+    if (q.length < 2) {
+      return res.status(400).json({ success: false, message: "Type at least two letters." });
+    }
+
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 6 || lat > 37.5 || lng < 68 || lng > 98) {
+      return res.status(400).json({ success: false, message: "Places are searched around a city in India." });
+    }
+
+    const key = `${q.toLowerCase()}:${lat.toFixed(1)}:${lng.toFixed(1)}`;
+    const kept = searchCache.get(key);
+    let places = kept && Date.now() - kept.at < SEARCH_TTL_MS ? kept.places : null;
+
+    if (!places) {
+      const ip =
+        String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
+        req.socket?.remoteAddress ||
+        "unknown";
+
+      if (searchLimited(ip)) {
+        return res.status(429).json({ success: false, message: "Too many searches. Try again in a minute." });
+      }
+
+      try {
+        places = await photonSearch(q, lat, lng);
+
+        if (searchCache.size >= CACHE_MAX) searchCache.delete(searchCache.keys().next().value);
+        searchCache.set(key, { at: Date.now(), places });
+      } catch (error) {
+        console.error("[places] search failed:", error.message);
+
+        return res.status(502).json({
+          success: false,
+          message: "Place search is unavailable right now. Try again shortly.",
+        });
+      }
+    }
+
+    res.set("Cache-Control", "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800");
+
+    return res.json({ success: true, places, attribution: "© OpenStreetMap contributors" });
   });
 }
 
@@ -1040,4 +1566,10 @@ module.exports = {
   _mergeFun: mergeFun,
   _overpass: overpass,
   _servers: OVERPASS_SERVERS,
+  _photon: photon,
+  _shapePhoton: shapePhoton,
+  _shapePhotonSearch: shapePhotonSearch,
+  _worshipKind: worshipKind,
+  _mapOrPhoton: mapOrPhoton,
+  _mergeTemples: mergeTemples,
 };

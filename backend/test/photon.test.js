@@ -1,0 +1,471 @@
+// node --test
+//
+// Photon in Nearby (nearby.js): the quick list when the public map
+// servers are slow, Temples, famous temples no free map has yet, and the
+// place search for "Where to meet". The map servers, Photon and Wikidata
+// are stood in by local fakes - no network.
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http");
+const express = require("express");
+
+const nearby = require("../nearby.js");
+const { FAMOUS_TEMPLES } = require("../famous-temples.js");
+
+const PHOTON = "http://photon.test";
+
+function feature(name, key, value, lng, lat, id, extra = {}) {
+  return {
+    type: "Feature",
+    geometry: { type: "Point", coordinates: [lng, lat] },
+    properties: { name, osm_key: key, osm_value: value, osm_id: id, osm_type: "N", ...extra },
+  };
+}
+
+// Around Charminar.
+const HERE = { lat: 17.3616, lng: 78.4747 };
+
+const WORSHIP = [
+  feature("Bhagyalaxmi Temple", "amenity", "place_of_worship", 78.4748, 17.3617, 1),
+  feature("Mecca Masjid", "amenity", "place_of_worship", 78.4733, 17.3605, 2),
+  feature("Bethany M.B Church", "amenity", "place_of_worship", 78.48, 17.37, 3),
+  feature("Sri Ranganatha Swamy Devalayam", "amenity", "place_of_worship", 78.47, 17.35, 4),
+  feature("Shri Digambar Jain Mandir", "amenity", "place_of_worship", 78.46, 17.38, 5),
+  feature("Gurudwara Sahib Gowliguda", "amenity", "place_of_worship", 78.48, 17.38, 6),
+  feature("Dargah Hazrat Sardar Baig", "amenity", "place_of_worship", 78.47, 17.36, 7),
+  // A name that says only what it is.
+  feature("Temple", "amenity", "place_of_worship", 78.47, 17.36, 8),
+];
+
+test("photon: temples are told apart by name; mosques, churches and dargahs are left out", () => {
+  const places = nearby._shapePhoton(WORSHIP, HERE.lat, HERE.lng, { category: "temples" });
+
+  assert.deepEqual(
+    places.map((p) => [p.name, p.kind]),
+    [
+      ["Bhagyalaxmi Temple", "Temple"],
+      ["Sri Ranganatha Swamy Devalayam", "Temple"],
+      ["Gurudwara Sahib Gowliguda", "Gurudwara"],
+      ["Shri Digambar Jain Mandir", "Jain temple"],
+    ]
+  );
+  assert.equal(places[0].id, "node/1");
+  assert.equal(places[0].notable, false);
+});
+
+test("photon: what a place of worship is, from its name", () => {
+  assert.equal(nearby._worshipKind("Jama Masjid Gulbarga"), "Mosque");
+  assert.equal(nearby._worshipKind("St Joseph's Cathedral"), "Church");
+  assert.equal(nearby._worshipKind("Yadagiri Gutta"), "Temple");
+  assert.equal(nearby._worshipKind("Mahabodhi Buddha Vihara"), "Buddhist site");
+});
+
+test("photon: food places get their kinds and map ids, nearest first", () => {
+  const places = nearby._shapePhoton(
+    [
+      feature("Hotel Shadab", "amenity", "restaurant", 78.4769, 17.3635, 11),
+      feature("Nimrah Cafe", "amenity", "cafe", 78.4748, 17.3618, 12, { osm_type: "W" }),
+      feature("Cafe", "amenity", "cafe", 78.4747, 17.3616, 13),
+    ],
+    HERE.lat,
+    HERE.lng
+  );
+
+  assert.deepEqual(
+    places.map((p) => [p.name, p.kind, p.id]),
+    [
+      ["Nimrah Cafe", "Café", "way/12"],
+      ["Hotel Shadab", "Restaurant", "node/11"],
+    ]
+  );
+});
+
+// ------------------------------------------------------------
+// The map servers, or Photon when they're slow
+// ------------------------------------------------------------
+
+function fakeServer(handler) {
+  return new Promise((resolve) => {
+    const server = http.createServer(handler);
+    server.listen(0, () => resolve(server));
+  });
+}
+
+/// The map servers replaced by [handlers], Photon by [photon] (a function
+/// of the URL), and photon.afterMs made short.
+async function withSources(handlers, photonAnswer, fn) {
+  const servers = await Promise.all(handlers.map(fakeServer));
+  const savedServers = [...nearby._servers];
+  const savedPhoton = { ...nearby._photon };
+  const realFetch = global.fetch;
+  const asked = { photon: 0 };
+
+  nearby._servers.splice(
+    0,
+    nearby._servers.length,
+    ...servers.map((s) => `http://127.0.0.1:${s.address().port}/api/interpreter`)
+  );
+  Object.assign(nearby._photon, { url: PHOTON, afterMs: 300 });
+
+  global.fetch = (url, opts) => {
+    if (!String(url).startsWith(PHOTON)) return realFetch(url, opts);
+
+    asked.photon++;
+    return Promise.resolve(photonAnswer(String(url)));
+  };
+
+  try {
+    await fn(asked);
+  } finally {
+    global.fetch = realFetch;
+    nearby._servers.splice(0, nearby._servers.length, ...savedServers);
+    Object.assign(nearby._photon, savedPhoton);
+    servers.forEach((s) => s.closeAllConnections?.() || s.close());
+  }
+}
+
+const json = (body) => new Response(JSON.stringify(body), { status: 200 });
+
+const FOOD = { features: [feature("Hotel Shadab", "amenity", "restaurant", 78.4769, 17.3635, 11)] };
+
+const mapAnswer = (name) => (req, res) =>
+  res.end(JSON.stringify({ elements: [{ type: "node", id: 1, lat: 17.362, lon: 78.475, tags: { name, amenity: "restaurant" } }] }));
+
+test("photon: a silent map gives way to Photon after a moment", async () => {
+  await withSources([() => {}, () => {}], () => json(FOOD), async (asked) => {
+    const t = Date.now();
+    const answer = await nearby._mapOrPhoton("food", HERE.lat, HERE.lng, 2000);
+    const took = Date.now() - t;
+
+    assert.equal(answer.from, "photon");
+    assert.deepEqual(answer.places.map((p) => p.name), ["Hotel Shadab"]);
+    assert.equal(asked.photon, 1);
+    assert.ok(took >= 250 && took < 1500, `took ${took} ms`);
+  });
+});
+
+test("photon: a map that answers quickly is used, and Photon never asked", async () => {
+  await withSources([mapAnswer("Paradise Biryani"), () => {}], () => json(FOOD), async (asked) => {
+    const answer = await nearby._mapOrPhoton("food", HERE.lat, HERE.lng, 2000);
+
+    assert.equal(answer.from, "map");
+    assert.deepEqual(answer.places.map((p) => p.name), ["Paradise Biryani"]);
+    assert.equal(asked.photon, 0);
+  });
+});
+
+test("photon: every map server failing asks Photon at once", async () => {
+  const fail = (req, res) => {
+    res.statusCode = 504;
+    res.end();
+  };
+
+  await withSources([fail, fail], () => json(FOOD), async () => {
+    const t = Date.now();
+    const answer = await nearby._mapOrPhoton("food", HERE.lat, HERE.lng, 2000);
+
+    assert.equal(answer.from, "photon");
+    assert.ok(Date.now() - t < 250, "did not wait for the moment");
+  });
+});
+
+test("photon: finding nothing waits for the map, which may know better", async () => {
+  const slowMap = (req, res) => setTimeout(() => mapAnswer("Paradise Biryani")(req, res), 700);
+
+  await withSources([slowMap], () => json({ features: [] }), async (asked) => {
+    const answer = await nearby._mapOrPhoton("food", HERE.lat, HERE.lng, 2000);
+
+    assert.equal(answer.from, "map");
+    assert.equal(asked.photon, 1);
+  });
+});
+
+test("photon: both failing is an error, not a hang", async () => {
+  const fail = (req, res) => {
+    res.statusCode = 504;
+    res.end();
+  };
+
+  await withSources([fail], () => new Response("down", { status: 503 }), async () => {
+    await assert.rejects(nearby._mapOrPhoton("food", HERE.lat, HERE.lng, 2000), /504/);
+  });
+});
+
+// ------------------------------------------------------------
+// Temples: every temple, the famous ones first
+// ------------------------------------------------------------
+
+const place = (name, lat, lng, extra = {}) => ({
+  id: `node/${name.length}`,
+  name,
+  kind: "Temple",
+  lat,
+  lng,
+  distanceM: nearby.metresBetween(HERE.lat, HERE.lng, lat, lng),
+  notable: false,
+  wikidata: null,
+  ...extra,
+});
+
+test("temples: Wikidata's famous ones are marked or added, and lead the list", () => {
+  const fromMap = [
+    place("Hanuman Temple", 17.3618, 78.4749),
+    place("Sri Venkateswara Swamy Temple", 17.37, 78.48),
+  ];
+
+  const fromWikidata = [
+    // The same temple, by a shorter name, 300 m off.
+    place("Venkateswara Temple", 17.3725, 78.4805, { id: "wikidata/Q1", notable: true, image: "temple.jpg" }),
+    place("Birla Mandir", 17.4062, 78.469, { id: "wikidata/Q2", notable: true }),
+  ];
+
+  const merged = nearby._mergeTemples(fromMap, fromWikidata, []);
+
+  assert.deepEqual(
+    merged.map((p) => [p.name, p.notable]),
+    [
+      ["Sri Venkateswara Swamy Temple", true],
+      ["Birla Mandir", true],
+      ["Hanuman Temple", false],
+    ]
+  );
+  assert.equal(merged[0].image, "temple.jpg");
+});
+
+function serve(app) {
+  return new Promise((resolve) => {
+    const server = app.listen(0, () => resolve(server));
+  });
+}
+
+/// The nearby routes on a local server; [fakeFetch] answers the map
+/// servers, Photon and Wikidata.
+async function withRoutes(fakeFetch, fn) {
+  const realFetch = global.fetch;
+  const env = { url: process.env.SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
+  delete process.env.SUPABASE_URL;
+  delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  delete require.cache[require.resolve("../nearby.js")];
+  delete require.cache[require.resolve("../famous-places.js")];
+  const fresh = require("../nearby.js");
+  const { registerFamousPlaces } = require("../famous-places.js");
+
+  Object.assign(fresh._photon, { url: PHOTON, afterMs: 300 });
+
+  const app = express();
+  fresh.registerNearby(app);
+  registerFamousPlaces(app);
+  const server = await serve(app);
+  const base = `http://127.0.0.1:${server.address().port}`;
+
+  global.fetch = (url, opts) =>
+    String(url).startsWith(base)
+      ? realFetch(url, opts)
+      : String(url).includes("prop=pageimages")
+        ? json({ query: { pages: [] } })
+        : fakeFetch(String(url), opts);
+
+  try {
+    await fn(base, realFetch);
+  } finally {
+    global.fetch = realFetch;
+    server.close();
+    if (env.url) process.env.SUPABASE_URL = env.url;
+    if (env.key) process.env.SUPABASE_SERVICE_ROLE_KEY = env.key;
+  }
+}
+
+const W = "http://www.wikidata.org/entity/";
+const BIRLA_MANDIR = {
+  item: { value: W + "Q2" },
+  itemLabel: { value: "Birla Mandir" },
+  coord: { value: "Point(78.469 17.4062)" },
+  links: { value: "20" },
+  article: { value: "https://en.wikipedia.org/wiki/Birla_Mandir,_Hyderabad" },
+  class: { value: W + "Q842402" },
+};
+
+const wd = (id, label, lng, lat, cls) => ({
+  item: { value: W + id },
+  itemLabel: { value: label },
+  coord: { value: `Point(${lng} ${lat})` },
+  links: { value: "5" },
+  class: { value: W + cls },
+});
+
+test("Wikidata temples: mosques, churches and dargahs left out, a Jain temple called one", async () => {
+  const famous = require("../famous-places.js");
+  const realFetch = global.fetch;
+  let query = "";
+
+  global.fetch = async (url, opts) => {
+    query = decodeURIComponent(String(opts.body)).replace(/\+/g, " ");
+
+    return json({
+      results: {
+        bindings: [
+          wd("Q2", "Birla Mandir", 78.469, 17.4062, "Q842402"),
+          wd("Q2", "Birla Mandir", 78.469, 17.4062, "Q24398318"),
+          // A religious building that is also a mosque.
+          wd("Q3", "Charminar", 78.4747, 17.3616, "Q24398318"),
+          wd("Q3", "Charminar", 78.4747, 17.3616, "Q32815"),
+          wd("Q4", "Peddamma temple", 78.4089, 17.4313, "Q24398318"),
+          wd("Q5", "Digambar Jain Temple", 78.47, 17.38, "Q2613100"),
+          wd("Q5", "Digambar Jain Temple", 78.47, 17.38, "Q44539"),
+        ],
+      },
+    });
+  };
+
+  try {
+    const temples = await famous.wikidataTemples(HERE.lat, HERE.lng, 15);
+
+    assert.deepEqual(
+      temples.map((p) => [p.name, p.kind]).sort(),
+      [
+        ["Birla Mandir", "Temple"],
+        ["Digambar Jain Temple", "Jain temple"],
+        ["Peddamma temple", "Place of worship"],
+      ]
+    );
+    assert.ok(temples.every((p) => p.notable && p.id.startsWith("wikidata/")));
+    assert.match(query, /wd:Q32815/);
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
+test("temples route: the map too busy, Photon's temples come back, the famous one first", async () => {
+  await withRoutes(
+    async (url) => {
+      if (/interpreter/.test(url)) return new Response("busy", { status: 504 });
+      if (url.startsWith(PHOTON)) return json({ features: WORSHIP });
+      return json({ results: { bindings: [BIRLA_MANDIR] } });
+    },
+    async (base, get) => {
+      const body = await (await get(`${base}/api/nearby?lat=17.3616&lng=78.4747&category=temples`)).json();
+
+      assert.equal(body.success, true);
+      assert.equal(body.lite, true);
+      assert.equal(body.places[0].name, "Birla Mandir");
+      assert.ok(body.places.some((p) => p.name === "Bhagyalaxmi Temple"));
+      assert.ok(!body.places.some((p) => /Masjid|Church|Dargah/.test(p.name)));
+      assert.match(body.attribution, /Wikidata and © OpenStreetMap/);
+    }
+  );
+});
+
+test("famous temples no free map has lead Temples and Sights, when within reach", async () => {
+  FAMOUS_TEMPLES.push({ name: "Test Hill Temple", town: "Test Town", lat: 17.37, lng: 78.48 });
+
+  try {
+    await withRoutes(
+      async (url) => {
+        if (/interpreter/.test(url)) return new Response("busy", { status: 504 });
+        if (url.startsWith(PHOTON)) return json({ features: WORSHIP });
+        return json({ results: { bindings: [BIRLA_MANDIR] } });
+      },
+      async (base, get) => {
+        for (const category of ["temples", "sights"]) {
+          const body = await (await get(`${base}/api/nearby?lat=17.3616&lng=78.4747&category=${category}`)).json();
+
+          assert.equal(body.places[0].name, "Test Hill Temple", category);
+          assert.equal(body.places[0].notable, true);
+        }
+
+        // 30 km away is out of the temples' 15 km.
+        const far = await (await get(`${base}/api/nearby?lat=17.63&lng=78.48&category=temples`)).json();
+        assert.ok(!far.places.some((p) => p.name === "Test Hill Temple"));
+      }
+    );
+  } finally {
+    FAMOUS_TEMPLES.pop();
+  }
+});
+
+// ------------------------------------------------------------
+// Where to meet: places in the city by name
+// ------------------------------------------------------------
+
+const CHARMINAR_SEARCH = {
+  features: [
+    feature("Charminar", "historic", "monument", 78.4747, 17.3616, 21, { city: "Hyderabad", district: "Ghansi Bazaar" }),
+    // Someone's house: after the places people meet at.
+    feature("Charmi's Ganesh Nilayam", "building", "yes", 78.39, 17.48, 27, { city: "Hyderabad" }),
+    // A station still being built.
+    feature("Charminar (u/c)", "railway", "station", 78.475, 17.364, 28, { city: "Hyderabad" }),
+    feature("Charminar Road", "highway", "primary", 78.47, 17.36, 22, { city: "Hyderabad" }),
+    feature("Charminar Bus Stop", "highway", "bus_stop", 78.475, 17.362, 23, { city: "Hyderabad" }),
+    feature("Charminar Metro Station", "railway", "station", 78.48, 17.36, 24, { city: "Hyderabad" }),
+    feature("Charminar Colony", "place", "neighbourhood", 78.5, 17.4, 25, { city: "Hyderabad" }),
+    // Far away: another state.
+    feature("Charminar Hotel", "amenity", "restaurant", 77.59, 12.97, 26, { city: "Bengaluru" }),
+  ],
+};
+
+test("search route: places in the city by name, no roads, kept at the edge", async () => {
+  const asked = [];
+
+  await withRoutes(
+    async (url) => {
+      asked.push(url);
+      return json(CHARMINAR_SEARCH);
+    },
+    async (base, get) => {
+      const response = await get(`${base}/api/places/search?q=charm&lat=17.4&lng=78.5`);
+      const body = await response.json();
+
+      assert.equal(body.success, true);
+      assert.deepEqual(
+        body.places.map((p) => [p.name, p.kind, p.area]),
+        [
+          ["Charminar", "Monument", "Ghansi Bazaar, Hyderabad"],
+          ["Charminar Metro Station", "Metro station", "Hyderabad"],
+          ["Charminar Colony", "Area", "Hyderabad"],
+          ["Charmi's Ganesh Nilayam", "Building", "Hyderabad"],
+        ]
+      );
+      assert.match(response.headers.get("cache-control"), /s-maxage=86400/);
+
+      // Photon was asked near the city, kept within about 50 km of it.
+      const photonUrl = new URL(asked[0]);
+      assert.equal(photonUrl.searchParams.get("q"), "charm");
+      assert.equal(photonUrl.searchParams.get("bbox"), "78.050,16.950,78.950,17.850");
+
+      // The same search again comes from memory.
+      await get(`${base}/api/places/search?q=Charm&lat=17.4&lng=78.5`);
+      assert.equal(asked.length, 1);
+    }
+  );
+});
+
+test("search route: too short, or not around a city in India, is refused without a lookup", async () => {
+  let asked = 0;
+
+  await withRoutes(
+    async () => {
+      asked++;
+      return json(CHARMINAR_SEARCH);
+    },
+    async (base, get) => {
+      assert.equal((await get(`${base}/api/places/search?q=c&lat=17.4&lng=78.5`)).status, 400);
+      assert.equal((await get(`${base}/api/places/search?q=charm&lat=51.5&lng=-0.12`)).status, 400);
+      assert.equal((await get(`${base}/api/places/search?q=charm`)).status, 400);
+      assert.equal(asked, 0);
+    }
+  );
+});
+
+test("search route: Photon down is a clear 502", async () => {
+  await withRoutes(
+    async () => new Response("down", { status: 503 }),
+    async (base, get) => {
+      const response = await get(`${base}/api/places/search?q=charm&lat=17.4&lng=78.5`);
+
+      assert.equal(response.status, 502);
+      assert.match((await response.json()).message, /unavailable/);
+    }
+  );
+});

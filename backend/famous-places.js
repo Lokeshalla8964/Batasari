@@ -893,6 +893,90 @@ async function wikidataFun(lat, lng, radiusKm) {
   return [...byId.values()].sort((a, b) => a.distanceM - b.distanceM).slice(0, 40);
 }
 
+// Nearby's Temples list (Lokesh, 24 Oct 2026: "some of the temples are
+// missing"): every temple around with any Wikipedia article - Telugu or
+// Hindi too - not just the few that Sights mixes in with forts and lakes.
+// Hindu, Jain and Buddhist temples, gurudwaras, temples of any kind, and
+// religious buildings - Birla Mandir and Peddamma temple are filed only
+// as that. Mosques, churches and dargahs are religious buildings too
+// (Charminar came in as a temple), so their classes are asked for as
+// well, and anything that is one is left out. Leaving them out inside
+// the query instead took Hyderabad past the time limit.
+const TEMPLE_CLASSES = [
+  "Q842402", // Hindu temple
+  "Q2613100", // Jain temple
+  "Q337986", // gurdwara
+  "Q5393308", // Buddhist temple
+  "Q44539", // temple
+  "Q24398318", // religious building
+];
+const NOT_TEMPLE_CLASSES = [
+  "Q32815", // mosque
+  "Q16970", // church building
+  "Q2639699", // dargah
+];
+const TEMPLE_KIND_OF = { Q2613100: "Jain temple", Q337986: "Gurudwara", Q5393308: "Buddhist site" };
+
+function templeSparql(lat, lng, radiusKm) {
+  return `
+SELECT ?item ?itemLabel ?desc ?coord ?links ?image ?article ?class WHERE {
+  hint:Query hint:optimizer "None" .
+  SERVICE wikibase:around {
+    ?item wdt:P625 ?coord .
+    bd:serviceParam wikibase:center "Point(${lng} ${lat})"^^geo:wktLiteral .
+    bd:serviceParam wikibase:radius "${radiusKm}" .
+  }
+  ?item wikibase:sitelinks ?links .
+  FILTER(?links >= 1)
+  ${NOT_GONE}
+  ?item wdt:P31/wdt:P279* ?class .
+  FILTER(?class IN (${[...TEMPLE_CLASSES, ...NOT_TEMPLE_CLASSES].map((q) => `wd:${q}`).join(", ")}))
+  OPTIONAL {
+    ?article schema:about ?item ;
+             schema:isPartOf <https://en.wikipedia.org/> .
+  }
+  OPTIONAL { ?item wdt:P18 ?image . }
+  OPTIONAL { ?item schema:description ?desc . FILTER(LANG(?desc) = "en") }
+  SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . }
+}`;
+}
+
+/// Temples within [radiusKm], in Nearby's shape, the better known first.
+/// A Jain temple, gurudwara or Buddhist temple says so; the rest are
+/// named by nearby.js.
+async function wikidataTemples(lat, lng, radiusKm) {
+  const rows = await sparql(templeSparql(lat, lng, radiusKm), 9000);
+  const notTemple = new Set();
+  const kindOf = new Map();
+
+  for (const row of rows) {
+    const id = lastSegment(row.item?.value);
+    const cls = lastSegment(row.class?.value);
+
+    if (NOT_TEMPLE_CLASSES.includes(cls)) notTemple.add(id);
+    if (TEMPLE_KIND_OF[cls]) kindOf.set(id, TEMPLE_KIND_OF[cls]);
+  }
+
+  const temples = shapeRows(rows.filter((row) => !notTemple.has(lastSegment(row.item?.value))));
+
+  return temples.map((p) => ({
+    id: `wikidata/${p.id}`,
+    name: p.name,
+    kind: kindOf.get(p.id) || p.kind,
+    lat: p.lat,
+    lng: p.lng,
+    distanceM: metresBetween(lat, lng, p.lat, p.lng),
+    notable: true,
+    openingHours: null,
+    phone: null,
+    website: null,
+    description: p.description,
+    image: p.image,
+    imagePage: p.imagePage,
+    wikipedia: p.wikipedia,
+  }));
+}
+
 async function wikidataEmergency(lat, lng, radiusKm) {
   const bindings = await sparql(emergencySparql(lat, lng, radiusKm), 9000);
   const byId = new Map();
@@ -1394,6 +1478,8 @@ module.exports = {
   wikidataSights,
   wikidataEmergency,
   wikidataFun,
+  wikidataTemples,
+  _templeSparql: templeSparql,
   _sparqlFor: sparqlFor,
   _searchSparql: searchSparql,
   _placesAmongSparql: placesAmongSparql,
