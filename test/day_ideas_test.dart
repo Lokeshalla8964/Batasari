@@ -101,6 +101,80 @@ void main() {
     });
   });
 
+  group("a whole day", () {
+    late Map<String, int> asked;
+
+    setUp(() {
+      SharedPreferences.setMockInitialValues({});
+      NearbyService.forget();
+      asked = {};
+
+      NearbyService.client = MockClient((request) async {
+        final category = request.url.queryParameters["category"] ?? "";
+        asked[category] = (asked[category] ?? 0) + 1;
+
+        return _json({
+          "success": true,
+          "attribution": "© OpenStreetMap contributors",
+          "places": switch (category) {
+            // The track nearer the middle of the city is 26 km from the
+            // only bowling alley; the other is 3 km from it.
+            "fun" => [
+              _place("Track 9 Go-Karting", "Go-karting", 17.2403, 78.4294),
+              _place("Speed Arena Karting", "Go-karting", 17.4400, 78.3489),
+              _place("Strike Zone Bowling", "Bowling", 17.4648, 78.3640),
+            ],
+            "food" => [
+              _place("Kart Side Meals", "Restaurant", 17.4405, 78.3495),
+              _place("Bowl Side Bites", "Restaurant", 17.4650, 78.3645),
+            ],
+            _ => [],
+          },
+        });
+      });
+    });
+
+    tearDown(() => NearbyService.client = null);
+
+    test(
+      "go-karting and bowling close together, each meal by the stop before",
+      () async {
+        final found = <int, String?>{};
+
+        await DayIdeas.fill(
+          ["Go-karting", "Lunch", "Bowling or gaming", "Dinner"],
+          cityLat: 17.36,
+          cityLng: 78.47,
+          onPlace: (i, p) => found[i] = p?.name,
+        );
+
+        expect(found, {
+          0: "Speed Arena Karting",
+          2: "Strike Zone Bowling",
+          1: "Kart Side Meals",
+          3: "Bowl Side Bites",
+        });
+
+        // The city's Fun list once, for both city-wide stops.
+        expect(asked["fun"], 1);
+      },
+    );
+
+    test("a meal first thing goes by the stop after it", () async {
+      final found = <int, String?>{};
+
+      await DayIdeas.fill(
+        ["Lunch", "Go-karting"],
+        cityLat: 17.44,
+        cityLng: 78.349,
+        onPlace: (i, p) => found[i] = p?.name,
+      );
+
+      expect(found[1], "Speed Arena Karting");
+      expect(found[0], "Kart Side Meals");
+    });
+  });
+
   group("a place for each stop", () {
     late List<Uri> asked;
 

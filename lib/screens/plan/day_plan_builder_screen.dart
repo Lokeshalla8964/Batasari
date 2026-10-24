@@ -930,8 +930,8 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
   }
 
   /// The day of [idea], straight to step 2, its stops filling with real
-  /// places one after another - each near the stop before it, so lunch is
-  /// by the go-kart track.
+  /// places (DayIdeas.fill): the go-kart track and the bowling alley close
+  /// together, lunch by the go-kart track.
   Future<void> _useIdea(DayIdea idea) async {
     final lat = _cityLat;
     final lng = _cityLng;
@@ -984,40 +984,30 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
       );
     }
 
-    var hereLat = lat;
-    var hereLng = lng;
-    final used = <String>{};
+    await DayIdeas.fill(
+      [for (final s in stops) s.activity],
+      cityLat: lat,
+      cityLng: lng,
+      onPlace: (index, place) {
+        if (!mounted) return;
 
-    for (final stop in stops) {
-      final place = await DayIdeas.placeFor(
-        stop.activity,
-        lat: hereLat,
-        lng: hereLng,
-        used: used,
-      );
-      if (!mounted) return;
+        // Changed or taken away meanwhile: left as it is now.
+        final stop = stops[index];
+        final i = _stops.indexWhere((s) => identical(s, stop));
 
-      // Changed or taken away meanwhile: left as it is now.
-      final i = _stops.indexWhere((s) => identical(s, stop));
-
-      setState(() {
-        _finding.remove(stop);
-        if (place != null && i >= 0) {
-          _stops[i] = stop.copyWith(
-            placeName: place.name,
-            placeLat: place.lat,
-            placeLng: place.lng,
-            placeRef: _refOf(place.id),
-          );
-        }
-      });
-
-      if (place != null) {
-        used.add(place.id);
-        hereLat = place.lat;
-        hereLng = place.lng;
-      }
-    }
+        setState(() {
+          _finding.remove(stop);
+          if (place != null && i >= 0) {
+            _stops[i] = stop.copyWith(
+              placeName: place.name,
+              placeLat: place.lat,
+              placeLng: place.lng,
+              placeRef: _refOf(place.id),
+            );
+          }
+        });
+      },
+    );
   }
 
   /// A chip shows when its kind of place is in the city - or it's
