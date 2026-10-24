@@ -38,6 +38,21 @@ class LaunchService {
     );
   }
 
+  /// Google Maps' search for [what] - "hospitals", "temples" - around a
+  /// point, for when our own list of them couldn't load.
+  static Future<bool> searchNear(
+    String what, {
+    required double lat,
+    required double lng,
+  }) {
+    final near = "${lat.toStringAsFixed(4)},${lng.toStringAsFixed(4)}";
+
+    return _open(
+      "https://www.google.com/maps/search/?api=1"
+      "&query=${Uri.encodeComponent("$what near $near")}",
+    );
+  }
+
   /// Opens a web page - a Wikipedia article, a photo's licence page.
   static Future<bool> openLink(String? url) {
     if (url == null || url.trim().isEmpty) {

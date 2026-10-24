@@ -6,6 +6,7 @@ import '../../services/auth_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../premium/premium_upsell_dialog.dart';
 import 'companion_trip_detail_screen.dart';
+import '../../widgets/meet_place_field.dart';
 import '../../widgets/place_search_field.dart';
 import '../../widgets/sign_in_required.dart';
 import '../../widgets/count_picker.dart';
@@ -595,18 +596,20 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
 
               const SizedBox(height: 16),
 
-              if (!isHiddenGems) ...[
+              if (isCityPlan) ...[
+                // Places in the city, not other cities (Lokesh, 24 Oct
+                // 2026).
+                MeetPlaceField(
+                  controller: destinationController,
+                  city: cityController,
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? "Required" : null,
+                ),
+                const SizedBox(height: 16),
+              ] else if (!isHiddenGems) ...[
                 PlaceSearchField(
                   controller: destinationController,
-                  decoration: InputDecoration(
-                    labelText: isCityPlan ? "Where to meet" : "Destination",
-                    hintText: isCityPlan
-                        ? "e.g. Charminar, Inorbit Mall, a metro station"
-                        : null,
-                    helperText: isCityPlan
-                        ? "Pick a busy public place to meet."
-                        : null,
-                  ),
+                  decoration: const InputDecoration(labelText: "Destination"),
                   validator: (v) =>
                       (v == null || v.trim().isEmpty) ? "Required" : null,
                 ),

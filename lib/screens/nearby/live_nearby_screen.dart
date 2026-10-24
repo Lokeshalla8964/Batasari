@@ -50,8 +50,8 @@ class LiveNearbyScreen extends StatefulWidget {
   final double? lng;
   final bool nearMe;
 
-  /// The tab to open on: "sights", "food", "stays", "emergency" or
-  /// "secret" - or "all": Sights with the small places too.
+  /// The tab to open on: "sights", "temples", "fun", "food", "stays",
+  /// "emergency" or "secret" - or "all": Sights with the small places too.
   final String initialCategory;
 
   @override
@@ -68,6 +68,9 @@ class _Category {
 
 const _categories = [
   _Category("sights", "Sights", Icons.photo_camera_outlined),
+  // Every temple around, the famous ones first (Lokesh, 24 Oct 2026: "some
+  // of the temples are missing") - Sights shows only a few.
+  _Category("temples", "Temples", Icons.temple_hindu_outlined),
   // Everything fun around in one tab (Lokesh, 19 Oct 2026): parks, zoos,
   // go-karting and the like, with their own websites (fun_places.dart).
   _Category("fun", "Fun", Icons.attractions_outlined),
@@ -75,6 +78,16 @@ const _categories = [
   _Category("stays", "Stays", Icons.hotel_outlined),
   _Category("emergency", "Emergency", Icons.local_hospital_outlined),
 ];
+
+/// What Google Maps is asked for on each tab, when the list can't help.
+const _mapsWords = {
+  "sights": "tourist attractions",
+  "temples": "temples",
+  "fun": "amusement parks",
+  "food": "restaurants",
+  "stays": "hotels",
+  "emergency": "hospitals",
+};
 
 /// Places travellers share - shown once the database has them
 /// (supabase/v5_secret_places.sql).
@@ -554,6 +567,7 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
               child: const Text("Try again"),
             ),
           ),
+          ..._mapsSearch(),
         ],
       );
     }
@@ -574,6 +588,7 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(color: context.look.soft, height: 1.45),
           ),
+          ..._mapsSearch(),
         ],
       );
     }
@@ -613,6 +628,28 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
         return _tile(places[i]);
       },
     );
+  }
+
+  /// Google Maps' own search for this tab's kind of place around here:
+  /// somewhere to go when the free map can't list them (Lokesh, 24 Oct
+  /// 2026: Around Gulbarga showed nothing on every tab).
+  List<Widget> _mapsSearch() {
+    final lat = _lat;
+    final lng = _lng;
+    final words = _mapsWords[_category];
+
+    if (lat == null || lng == null || words == null) return const [];
+
+    return [
+      const SizedBox(height: 6),
+      Center(
+        child: TextButton.icon(
+          onPressed: () => LaunchService.searchNear(words, lat: lat, lng: lng),
+          icon: const Icon(Icons.map_outlined, size: 18),
+          label: const Text("Search on Google Maps"),
+        ),
+      ),
+    ];
   }
 
   Widget _sightsHeader() {
@@ -663,7 +700,7 @@ class _LiveNearbyScreenState extends State<LiveNearbyScreen> {
 
   Widget _tile(LivePlace p) {
     final emergency = _category == "emergency";
-    final sight = _category == "sights";
+    final sight = _category == "sights" || _category == "temples";
     final image = p.image;
 
     // The look's card: a soft shadow in light, a hairline in dark.

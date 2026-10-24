@@ -53,10 +53,14 @@ class DayPlanService {
     } on PostgrestException catch (e) {
       if (e.code == "PGRST202") return false;
       _available = null;
-      return false;
+      return true;
     } catch (_) {
+      // A slow or dropped connection isn't a server without stops: the
+      // live one has had them since v13. Saying no here sent people to
+      // the old one-place form (Lokesh, 24 Oct 2026); the planner says
+      // so itself if saving fails.
       _available = null;
-      return false;
+      return true;
     }
   }();
 

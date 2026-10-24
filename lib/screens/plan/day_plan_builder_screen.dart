@@ -192,6 +192,17 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
       );
     }
 
+    // Lists no chip waits on - lunch places, temples - fetched now too, so
+    // "Pick a place" opens on them (Lokesh, 24 Oct 2026: "pick a place
+    // was also slow").
+    unawaited(
+      NearbyService.prefetch(
+        lat: lat,
+        lng: lng,
+        categories: const ["food", "temples"],
+      ),
+    );
+
     if (mounted) setState(() {});
   }
 

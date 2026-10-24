@@ -89,11 +89,22 @@ class _PlacePickerState extends State<_PlacePicker> {
 
     await NearbyService.restore();
 
-    final kept = NearbyService.peek(
-      lat: widget.lat,
-      lng: widget.lng,
-      category: source.$1,
-    );
+    // Temples came on 24 Oct 2026; before, Sights carried a few of them.
+    final fallback = source.$1 == "temples" ? "sights" : null;
+
+    final kept =
+        NearbyService.peek(
+          lat: widget.lat,
+          lng: widget.lng,
+          category: source.$1,
+        ) ??
+        (fallback == null
+            ? null
+            : NearbyService.peek(
+                lat: widget.lat,
+                lng: widget.lng,
+                category: fallback,
+              ));
     if (kept != null && mounted) {
       setState(
         () => _places = DayActivities.placesFor(
@@ -112,11 +123,20 @@ class _PlacePickerState extends State<_PlacePicker> {
       return;
     }
 
-    final result = await NearbyService.fetch(
+    var result = await NearbyService.fetch(
       lat: widget.lat,
       lng: widget.lng,
       category: source.$1,
     );
+
+    // A server without the Temples list yet says no: Sights' temples.
+    if (result == null && fallback != null && mounted) {
+      result = await NearbyService.fetch(
+        lat: widget.lat,
+        lng: widget.lng,
+        category: fallback,
+      );
+    }
 
     if (!mounted) return;
 
@@ -210,35 +230,36 @@ class _PlacePickerState extends State<_PlacePicker> {
               ),
             ),
             Expanded(
-              child: places == null
-                  ? const Center(
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                      children: [
-                        for (final p in places.take(30)) _row(p),
-                        const SizedBox(height: 14),
-                        _typeRow(),
-                        const SizedBox(height: 6),
-                        Center(
-                          child: TextButton(
-                            onPressed: () => Navigator.pop(
-                              context,
-                              widget.stop.copyWith(clearPlace: true),
-                            ),
-                            child: const Text("No place - just the activity"),
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          "Links are each place's own - you book and pay them "
-                          "directly. Batasari takes no money.",
-                          textAlign: TextAlign.center,
-                          style: TextStyle(fontSize: 11.5, color: l.soft),
-                        ),
-                      ],
+              // While the list is on its way the place can still be typed
+              // (Lokesh, 24 Oct 2026: "pick a place was also slow").
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
+                children: [
+                  if (places == null)
+                    for (var i = 0; i < 4; i++) _placeholderRow()
+                  else
+                    for (final p in places.take(30)) _row(p),
+                  const SizedBox(height: 14),
+                  _typeRow(),
+                  const SizedBox(height: 6),
+                  Center(
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(
+                        context,
+                        widget.stop.copyWith(clearPlace: true),
+                      ),
+                      child: const Text("No place - just the activity"),
                     ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    "Links are each place's own - you book and pay them "
+                    "directly. Batasari takes no money.",
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 11.5, color: l.soft),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
@@ -370,6 +391,18 @@ class _PlacePickerState extends State<_PlacePicker> {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// The shape of a place to come, while the list loads.
+  Widget _placeholderRow() {
+    return Container(
+      height: 64,
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: context.look.raised,
+        borderRadius: BorderRadius.circular(18),
       ),
     );
   }

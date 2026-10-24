@@ -207,5 +207,32 @@ void main() {
 
       expect(places.map((p) => p.distanceM), [800, 5000]);
     });
+
+    test("Temple visit: every temple from Temples, the famous ones first", () {
+      expect(DayActivities.sources["Temple visit"]?.$1, "temples");
+
+      final famous = LivePlace(
+        id: "wikidata/Q2",
+        name: "Birla Mandir",
+        kind: "Temple",
+        lat: 17.40,
+        lng: 78.46,
+        distanceM: 4200,
+        notable: true,
+      );
+
+      final places = DayActivities.placesFor("Temple visit", [
+        _place("Temple", 300),
+        famous,
+        _place("Gurudwara", 900),
+        _place("Mosque", 100),
+      ]);
+
+      expect(places.map((p) => p.name), [
+        "Birla Mandir",
+        "Temple 300",
+        "Gurudwara 900",
+      ]);
+    });
   });
 }

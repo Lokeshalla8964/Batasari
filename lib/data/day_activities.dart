@@ -97,7 +97,12 @@ class DayActivities {
     ),
     "Zoo": ("fun", ["Zoo", "Aquarium"]),
     "Boating": ("fun", ["Boating"]),
-    "Temple visit": ("sights", ["Temple"]),
+    // Every temple around, not only the few famous ones Sights carries
+    // (Lokesh, 24 Oct 2026: "some of the temples are missing").
+    "Temple visit": (
+      "temples",
+      ["Temple", "Jain temple", "Gurudwara", "Buddhist site"],
+    ),
     "Museum": ("sights", ["Museum", "Gallery"]),
     "Park or lake": ("sights", ["Park", "Lake", "Garden", "Nature reserve"]),
     "Caves": ("sights", ["Cave"]),
@@ -211,13 +216,21 @@ class DayActivities {
     return placesFor(activity, places).isNotEmpty;
   }
 
-  /// The places in [places] that fit [activity], nearest first.
+  /// The places in [places] that fit [activity], nearest first - for a
+  /// temple or a sight, the famous ones first (Birla Mandir before the
+  /// shrine round the corner).
   static List<LivePlace> placesFor(String activity, List<LivePlace> places) {
-    final kinds = sources[activity]?.$2 ?? const <String>[];
+    final source = sources[activity];
+    final kinds = source?.$2 ?? const <String>[];
+    final famousFirst = source?.$1 == "temples" || source?.$1 == "sights";
 
     return [
       for (final p in places)
         if (kinds.isEmpty || kinds.contains(p.kind)) p,
-    ]..sort((a, b) => a.distanceM.compareTo(b.distanceM));
+    ]..sort(
+      (a, b) => famousFirst && a.notable != b.notable
+          ? (a.notable ? -1 : 1)
+          : a.distanceM.compareTo(b.distanceM),
+    );
   }
 }

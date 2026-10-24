@@ -5,6 +5,7 @@ import '../../models/companion_trip_model.dart';
 import '../../services/companion_trip_service.dart';
 import '../../widgets/destination_card.dart';
 import '../../widgets/companion_trip_card.dart';
+import '../plan/day_plan_builder_screen.dart';
 import 'companion_trip_detail_screen.dart';
 import 'create_companion_trip_screen.dart';
 import 'destination_details_screen.dart';
@@ -161,13 +162,17 @@ class _CompanionsTabState extends State<_CompanionsTab> {
   Future<void> _openCreate() async {
     if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
 
-    final posted = await Navigator.push<bool>(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            CreateCompanionTripScreen(category: widget.categoryName),
-      ),
-    );
+    // A day out is planned stop by stop, as from Create - this opened the
+    // old one-place form (Lokesh, 24 Oct 2026).
+    final posted = widget.categoryName == CompanionTrip.cityPlansCategory
+        ? await openPlanADayOut(context)
+        : await Navigator.push<bool>(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  CreateCompanionTripScreen(category: widget.categoryName),
+            ),
+          );
 
     if (posted == true) {
       setState(() => trips = null);
