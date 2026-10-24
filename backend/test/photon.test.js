@@ -441,6 +441,33 @@ test("search route: places in the city by name, no roads, kept at the edge", asy
   );
 });
 
+test("search route: a famous temple no free map has is found by name, first", async () => {
+  FAMOUS_TEMPLES.push({ name: "Test Hill Temple", town: "Test Town", lat: 17.37, lng: 78.48 });
+
+  try {
+    await withRoutes(
+      async () => json({ features: [feature("Test Hill Colony", "place", "neighbourhood", 78.49, 17.38, 31, { city: "Hyderabad" })] }),
+      async (base, get) => {
+        const body = await (await get(`${base}/api/places/search?q=test hill&lat=17.4&lng=78.5`)).json();
+
+        assert.deepEqual(
+          body.places.map((p) => [p.name, p.kind, p.area]),
+          [
+            ["Test Hill Temple", "Temple", "Test Town"],
+            ["Test Hill Colony", "Area", "Hyderabad"],
+          ]
+        );
+
+        // Typed in another city, far away: not offered.
+        const far = await (await get(`${base}/api/places/search?q=test hill&lat=12.9&lng=77.6`)).json();
+        assert.ok(!far.places.some((p) => p.name === "Test Hill Temple"));
+      }
+    );
+  } finally {
+    FAMOUS_TEMPLES.pop();
+  }
+});
+
 test("search route: too short, or not around a city in India, is refused without a lookup", async () => {
   let asked = 0;
 

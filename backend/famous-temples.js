@@ -43,6 +43,7 @@ function famousTemplesNear(lat, lng, radius) {
     id: `famous/${t.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
     name: t.name,
     kind: "Temple",
+    town: t.town || null,
     lat: t.lat,
     lng: t.lng,
     distanceM: metresBetween(lat, lng, t.lat, t.lng),

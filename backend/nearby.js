@@ -1538,9 +1538,20 @@ function registerNearby(app) {
       }
     }
 
+    // Famous temples no free map has yet (famous-temples.js) are found by
+    // name too: "swarnagiri" found only Swarnagiri Colony in Ghatkesar.
+    const typed = q.toLowerCase();
+    const famous = famousTemplesNear(lat, lng, 60000)
+      .filter((t) => t.name.toLowerCase().includes(typed) && !places.some((p) => p.name === t.name))
+      .map((t) => ({ id: t.id, name: t.name, kind: "Temple", area: t.town || null, lat: t.lat, lng: t.lng, distanceM: t.distanceM }));
+
     res.set("Cache-Control", "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800");
 
-    return res.json({ success: true, places, attribution: "© OpenStreetMap contributors" });
+    return res.json({
+      success: true,
+      places: [...famous, ...places].slice(0, 8),
+      attribution: "© OpenStreetMap contributors",
+    });
   });
 }
 
