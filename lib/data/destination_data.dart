@@ -704,13 +704,31 @@ final List<Destination> destinations = [
         address: "Bhongir Rock, Yadadri Bhuvanagiri District, Telangana",
       ),
 
+      // Lokesh, 24 Oct 2026: "you missed the famous temples swarnagiri".
+      // Its place is from the Google Maps link he sent.
+      NearbyPlace(
+        name: "Swarnagiri Temple",
+        type: "Temple",
+        description:
+            "Sri Venkateswara's temple on the Manepally hills, carved "
+            "in grey stone, with a temple tank.",
+        distance: "5 km",
+        icon: Icons.temple_hindu,
+        isPaid: false,
+        address:
+            "Swarnagiri Sree Venkateswara Swamy Devasthanam, Manepally "
+            "Hills, Bhuvanagiri, Telangana",
+      ),
+
+      // Road distances from Bhongir: Yadagirigutta is 10 km away as the
+      // crow flies, Kolanupaka 25 (they read 35 and 20).
       NearbyPlace(
         name: "Yadadri Temple",
         type: "Temple",
         description:
             "The Lakshmi Narasimha hill temple, rebuilt in recent "
             "years entirely in black granite.",
-        distance: "35 km",
+        distance: "13 km",
         icon: Icons.temple_hindu,
         isPaid: false,
         address:
@@ -724,7 +742,7 @@ final List<Destination> destinations = [
         description:
             "A very old Jain centre with a jade Mahavira idol. Small, "
             "calm, and almost never busy.",
-        distance: "20 km",
+        distance: "30 km",
         icon: Icons.account_balance,
         isPaid: false,
         address: "Kolanupaka Jain Temple, Aler, Telangana",
