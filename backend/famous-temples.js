@@ -14,7 +14,15 @@
 // of its place, and directions go to exactly this point.
 
 const FAMOUS_TEMPLES = [
-  // { name: "Swarnagiri Temple", town: "Bhongir", lat: 0, lng: 0 },
+  // Pin from its Google Maps page, the link Lokesh sent on 24 Oct 2026
+  // ("Swarnagiri Sree Venkateswara Swamy Devasthanam").
+  {
+    name: "Swarnagiri Temple",
+    town: "Bhongir",
+    about: "Sri Venkateswara's temple on the Manepally hills, Bhongir",
+    lat: 17.49381,
+    lng: 78.85106,
+  },
 ];
 
 function metresBetween(lat1, lng1, lat2, lng2) {
@@ -39,7 +47,7 @@ function famousTemplesNear(lat, lng, radius) {
     lng: t.lng,
     distanceM: metresBetween(lat, lng, t.lat, t.lng),
     notable: true,
-    description: t.town ? `Famous temple at ${t.town}` : "Famous temple",
+    description: t.about || (t.town ? `Famous temple at ${t.town}` : "Famous temple"),
     openingHours: null,
     phone: null,
     website: null,
