@@ -144,7 +144,8 @@ class PlaceWebsiteCard extends StatelessWidget {
                 ? "Book tickets"
                 : "Tickets from ${links!.bookingBy}",
             text:
-                "Entry tickets for $place, from ${links?.bookingBy ?? "its own"} "
+                "Entry tickets for $place, from "
+                "${links?.bookingBy == null ? "its own" : "${links!.bookingBy}'s"} "
                 "booking page. You pay them directly - Batasari takes no money.",
             button: "Book tickets",
             url: booking,
