@@ -61,6 +61,7 @@ const {
   whatsappOf,
   overpass,
 } = require("./nearby.js");
+const { bookingFor } = require("./official-booking.js");
 
 const SPARQL_URL = "https://query.wikidata.org/sparql";
 
@@ -1230,7 +1231,17 @@ function registerFamousPlaces(app) {
       "unknown";
     const id = String(req.query.id || "").toUpperCase();
 
+    // Its official booking page (official-booking.js), when the app says
+    // which place this is - its name and where. Only that checked list
+    // can answer; nothing the app sends becomes a link.
+    const booking = bookingFor({ name: req.query.name, lat: req.query.lat, lng: req.query.lng }) || {};
+
     if (!PLACE_ID.test(id)) {
+      // A place that isn't on Wikidata - only its booking page to look for.
+      if (req.query.name !== undefined) {
+        return res.json({ success: true, id: null, website: null, ...booking });
+      }
+
       return res.status(400).json({ success: false, message: "id must be a Wikidata ID like Q1437." });
     }
 
@@ -1243,8 +1254,10 @@ function registerFamousPlaces(app) {
         () => false
       );
 
-      return res.json({ success: true, id, website: value.website || null });
+      return res.json({ success: true, id, website: value.website || null, ...booking });
     } catch {
+      if (booking.booking) return res.json({ success: true, id, website: null, ...booking });
+
       return res.status(503).json({ success: false, message: "Unavailable right now." });
     }
   });
@@ -1264,6 +1277,10 @@ function registerFamousPlaces(app) {
       return res.status(400).json({ success: false, message: "ref must be a map id like node/123." });
     }
 
+    // As /api/places/links: the official booking page, from the checked
+    // list only.
+    const booking = bookingFor({ name: req.query.name, lat: req.query.lat, lng: req.query.lng }) || {};
+
     try {
       const { value } = await kept(
         `reflinks1:${ref}`,
@@ -1273,8 +1290,16 @@ function registerFamousPlaces(app) {
         () => false
       );
 
-      return res.json({ success: true, ref, website: value.website || null, whatsapp: value.whatsapp || null });
+      return res.json({
+        success: true,
+        ref,
+        website: value.website || null,
+        whatsapp: value.whatsapp || null,
+        ...booking,
+      });
     } catch {
+      if (booking.booking) return res.json({ success: true, ref, website: null, whatsapp: null, ...booking });
+
       return res.status(503).json({ success: false, message: "Unavailable right now." });
     }
   });

@@ -30,7 +30,8 @@
 // the line so it cannot be forgotten.
 
 const { createClient } = require("@supabase/supabase-js");
-const { famousTemplesNear } = require("./famous-temples.js");
+const { addedPlacesNear } = require("./added-places.js");
+const { withBooking } = require("./official-booking.js");
 
 const OVERPASS_SERVERS = [
   "https://overpass-api.de/api/interpreter",
@@ -948,7 +949,7 @@ function mapOrPhoton(category, lat, lng, radius, { limit = 60 } = {}) {
 
 /// Every temple around, from the map (or Photon), with Wikidata's famous
 /// ones marked - or added where the map lacks them - and the famous
-/// temples no free map has yet (famous-temples.js). Famous first, then
+/// temples no free map has yet (added-places.js). Famous first, then
 /// nearest.
 function mergeTemples(fromMap, fromWikidata, famous) {
   const places = [...fromMap];
@@ -1229,21 +1230,28 @@ function registerNearby(app) {
       return body;
     };
 
-    // Famous temples no free source has yet (famous-temples.js) lead every
-    // Sights and Temples answer - stored ones too, so a temple added there
-    // shows at once, not when the stored list expires. Wikidata's order of
-    // the rest stays as it is.
-    const withFamous = (body) => {
-      if (category !== "sights" && category !== "temples") return body;
+    // Every answer on its way out - stored ones too, so a change to these
+    // lists shows at once, not when the stored list expires:
+    // - places no free source has yet (added-places.js) lead Sights, and
+    //   its temples lead Temples; Wikidata's order of the rest stays;
+    // - each place's official booking page (official-booking.js), for
+    //   "Book tickets" (Lokesh, 24 Oct 2026).
+    const finished = (body) => {
+      let places = body.places || [];
 
-      const named = new Set((body.places || []).map((p) => p.name.toLowerCase()));
-      const famous = famousTemplesNear(lat, lng, radius).filter((t) => !named.has(t.name.toLowerCase()));
+      if (category === "sights" || category === "temples") {
+        const named = new Set(places.map((p) => p.name.toLowerCase()));
+        const added = addedPlacesNear(lat, lng, radius, category === "temples" ? { kinds: ["Temple"] } : {})
+          .filter((p) => !named.has(p.name.toLowerCase()));
 
-      return famous.length ? { ...body, places: [...famous, ...(body.places || [])] } : body;
+        places = [...added, ...places];
+      }
+
+      return { ...body, places: withBooking(places) };
     };
 
     if (hit && Date.now() - hit.at < CACHE_TTL_MS) {
-      return res.json({ success: true, cached: true, ...withFamous(await withPhotos(hit.body, true)), ...where });
+      return res.json({ success: true, cached: true, ...finished(await withPhotos(hit.body, true)), ...where });
     }
 
     const stored = await readStore(db, key);
@@ -1254,7 +1262,7 @@ function registerNearby(app) {
 
     if (stored && Date.now() - stored.at < (shortLived ? PARTIAL_TTL_MS : STORE_TTL_MS)) {
       cache.set(key, stored);
-      return res.json({ success: true, cached: true, ...withFamous(await withPhotos(stored.body, true)), ...where });
+      return res.json({ success: true, cached: true, ...finished(await withPhotos(stored.body, true)), ...where });
     }
 
     hit = hit || stored;
@@ -1266,7 +1274,7 @@ function registerNearby(app) {
       const close = await nearestStored(db, listName, lat, lng, category === "fun" ? 20000 : 3000);
 
       if (close) {
-        return res.json({ success: true, cached: true, ...withFamous(await withPhotos(close, false)), ...where });
+        return res.json({ success: true, cached: true, ...finished(await withPhotos(close, false)), ...where });
       }
     }
 
@@ -1317,7 +1325,7 @@ function registerNearby(app) {
       }
 
       // Temples: every one the map has (or Photon, when the map is too
-      // busy), with Wikidata's famous ones and famous-temples.js on top.
+      // busy), with Wikidata's famous ones and added-places.js on top.
       if (category === "temples") {
         // Wikidata's Jain temples, gurudwaras and plain "temples" come
         // without a kind of their own: their names say which.
@@ -1441,7 +1449,7 @@ function registerNearby(app) {
       // "See all" without the map's small places is only half a list:
       // say so, and keep nothing, so the next look asks the map again.
       if (more && mapFailed) {
-        return res.json({ success: true, cached: false, partial: true, ...withFamous(body), ...where });
+        return res.json({ success: true, cached: false, partial: true, ...finished(body), ...where });
       }
 
       // Fun with only Wikidata's big places: shown, and kept six hours
@@ -1455,7 +1463,7 @@ function registerNearby(app) {
         cache.set(key, { at: Date.now(), body: partial });
         writeStore(db, key, partial);
 
-        return res.json({ success: true, cached: false, ...withFamous(partial), ...where });
+        return res.json({ success: true, cached: false, ...finished(partial), ...where });
       }
 
       if (cache.size >= CACHE_MAX) {
@@ -1465,20 +1473,20 @@ function registerNearby(app) {
       cache.set(key, { at: Date.now(), body });
       writeStore(db, key, body);
 
-      return res.json({ success: true, cached: false, ...withFamous(body), ...where });
+      return res.json({ success: true, cached: false, ...finished(body), ...where });
     } catch (error) {
       console.error("[nearby] lookup failed:", error.message);
 
       // A stale answer beats none for someone standing somewhere
       // unfamiliar looking for a hospital.
       if (hit) {
-        return res.json({ success: true, cached: true, stale: true, ...withFamous(hit.body), ...where });
+        return res.json({ success: true, cached: true, stale: true, ...finished(hit.body), ...where });
       }
 
       const near = await nearestStored(db, listName, lat, lng);
 
       if (near) {
-        return res.json({ success: true, cached: true, ...withFamous(near), ...where });
+        return res.json({ success: true, cached: true, ...finished(near), ...where });
       }
 
       return res.status(502).json({
@@ -1538,12 +1546,12 @@ function registerNearby(app) {
       }
     }
 
-    // Famous temples no free map has yet (famous-temples.js) are found by
-    // name too: "swarnagiri" found only Swarnagiri Colony in Ghatkesar.
+    // Places no free map has yet (added-places.js) are found by name too:
+    // "swarnagiri" found only Swarnagiri Colony in Ghatkesar.
     const typed = q.toLowerCase();
-    const famous = famousTemplesNear(lat, lng, 60000)
+    const famous = addedPlacesNear(lat, lng, 60000)
       .filter((t) => t.name.toLowerCase().includes(typed) && !places.some((p) => p.name === t.name))
-      .map((t) => ({ id: t.id, name: t.name, kind: "Temple", area: t.town || null, lat: t.lat, lng: t.lng, distanceM: t.distanceM }));
+      .map((t) => ({ id: t.id, name: t.name, kind: t.kind, area: t.town, lat: t.lat, lng: t.lng, distanceM: t.distanceM }));
 
     res.set("Cache-Control", "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800");
 

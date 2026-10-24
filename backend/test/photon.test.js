@@ -11,7 +11,7 @@ const http = require("node:http");
 const express = require("express");
 
 const nearby = require("../nearby.js");
-const { FAMOUS_TEMPLES } = require("../famous-temples.js");
+const { ADDED_PLACES } = require("../added-places.js");
 
 const PHOTON = "http://photon.test";
 
@@ -358,7 +358,7 @@ test("temples route: the map too busy, Photon's temples come back, the famous on
 });
 
 test("famous temples no free map has lead Temples and Sights, when within reach", async () => {
-  FAMOUS_TEMPLES.push({ name: "Test Hill Temple", town: "Test Town", lat: 17.37, lng: 78.48 });
+  ADDED_PLACES.push({ name: "Test Hill Temple", kind: "Temple", town: "Test Town", lat: 17.37, lng: 78.48 });
 
   try {
     await withRoutes(
@@ -381,7 +381,7 @@ test("famous temples no free map has lead Temples and Sights, when within reach"
       }
     );
   } finally {
-    FAMOUS_TEMPLES.pop();
+    ADDED_PLACES.pop();
   }
 });
 
@@ -442,7 +442,7 @@ test("search route: places in the city by name, no roads, kept at the edge", asy
 });
 
 test("search route: a famous temple no free map has is found by name, first", async () => {
-  FAMOUS_TEMPLES.push({ name: "Test Hill Temple", town: "Test Town", lat: 17.37, lng: 78.48 });
+  ADDED_PLACES.push({ name: "Test Hill Temple", kind: "Temple", town: "Test Town", lat: 17.37, lng: 78.48 });
 
   try {
     await withRoutes(
@@ -464,7 +464,7 @@ test("search route: a famous temple no free map has is found by name, first", as
       }
     );
   } finally {
-    FAMOUS_TEMPLES.pop();
+    ADDED_PLACES.pop();
   }
 });
 

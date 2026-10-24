@@ -12,6 +12,12 @@ const express = require("express");
 const famous = require("../famous-places.js");
 const nearby = require("../nearby.js");
 
+// These lists are checked exactly: without the places added by hand
+// (added-places.js), which test/photon.test.js covers.
+const { ADDED_PLACES } = require("../added-places.js");
+const addedByHand = ADDED_PLACES.splice(0);
+test.after(() => ADDED_PLACES.push(...addedByHand));
+
 const W = "http://www.wikidata.org/entity/";
 const commons = (f) => `http://commons.wikimedia.org/wiki/Special:FilePath/${f}`;
 
