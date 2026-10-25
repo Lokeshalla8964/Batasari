@@ -200,6 +200,24 @@ FOOT = """</main>
 """
 
 
+# Travelpayouts' site script (Lokesh, 25 Oct 2026): it checks the site
+# is ours for the flight-price partnership the app uses. Home page only -
+# a third-party script runs with the page's full rights, so it stays off
+# the pages with forms (contact, delete account).
+TRAVELPAYOUTS = """  <script nowprocket data-noptimize="1" data-cfasync="false" data-wpfc-render="false" seraph-accel-crit="1" data-no-defer="1" data-cmp-ab="2">
+    (function () {
+        var script = document.createElement("script");
+        script.async = 1;
+        script.setAttribute("data-cmp-ab","2");
+        script.src = 'https://emrldtp.com/NTkwODEw.js?t=590810';
+        document.head.appendChild(script);
+    })();
+  </script>
+"""
+
+TRAVELPAYOUTS_PAGES = {"index.html"}
+
+
 def render(name, raw):
     m = re.match(r"\s*<!--META\s*(\{.*?\})\s*-->\s*", raw, re.S)
     if not m:
@@ -242,6 +260,9 @@ def render(name, raw):
             + "</script>\n"
             for b in blocks
         )
+
+    if name in TRAVELPAYOUTS_PAGES:
+        jsonld += TRAVELPAYOUTS
 
     mobile = "\n    ".join(
         f'<a href="{href}">{label}</a>' for _, label, href in NAV
