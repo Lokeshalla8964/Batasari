@@ -19,12 +19,26 @@ const { hubFor, hubHeader, point } = require("./providers/transportHubs");
 const railradar = require("./providers/railradar");
 const flightProvider = require("./providers/flight");
 const zuelpay = require("./providers/bus/zuelpay");
-const { memoryLimiter, clientIp } = require("./rate-limit");
+const { memoryLimiter, clientIp, overSharedLimit } = require("./rate-limit");
 
 // A fresh train or flight lookup spends a free provider's small monthly
 // allowance. One address may start 40 in 10 minutes; saved answers never
 // count (as Near you, security review 24 Oct 2026).
 const fareLookupLimited = memoryLimiter(10 * 60 * 1000, 40);
+
+// RailRadar's own allowance, shared by every server copy and every
+// traveller: asked before each call. Its Developer plan allows 30 a
+// minute and 30,000 a month - kept under both. Over it, trains still
+// list; their fares wait ("tap for the fare") rather than fail.
+const RAILRADAR_PER_MINUTE = Number(process.env.RAILRADAR_PER_MINUTE) || 25;
+const RAILRADAR_PER_DAY = Number(process.env.RAILRADAR_PER_DAY) || 900;
+
+async function railradarBudget() {
+  return (
+    !(await overSharedLimit(supabaseAdmin, "railradar:minute", RAILRADAR_PER_MINUTE, 60)) &&
+    !(await overSharedLimit(supabaseAdmin, "railradar:day", RAILRADAR_PER_DAY, 24 * 60 * 60))
+  );
+}
 // ============================================================
 // RAZORPAY
 // ============================================================
@@ -1340,10 +1354,21 @@ app.get("/api/transport", async (req, res) => {
       // empty train answer means "couldn't find", never "there are none".
       const emptyStatus = type === "train" ? "unavailable" : "none";
 
+      // Trains come with every one listed, some not yet priced. The
+      // compare screen (all=1) shows those with "tap for the fare";
+      // older apps can't, so they get the priced ones - and "couldn't
+      // check" rather than "no trains" when none is priced.
+      const send = (list, status) => {
+        const shown =
+          type === "train" && req.query.all !== "1" ? list.filter((o) => o.price > 0) : list;
+
+        res.set("X-Fare-Status", shown.length ? status : list.length ? "unavailable" : emptyStatus);
+        return res.json(shown);
+      };
+
       const fresh = await readFareCache(cacheKey, FARE_CACHE_FRESH_MS);
       if (fresh) {
-        res.set("X-Fare-Status", fresh.length ? "cached" : emptyStatus);
-        return res.json(fresh);
+        return send(fresh, "cached");
       }
 
       // Too many fresh lookups from one address: a day-old answer if
@@ -1351,8 +1376,10 @@ app.get("/api/transport", async (req, res) => {
       if (fareLookupLimited(clientIp(req))) {
         const stale = await readFareCache(cacheKey, FARE_CACHE_STALE_MS);
 
-        res.set("X-Fare-Status", stale && stale.length ? "cached" : "unavailable");
-        return res.json(stale && stale.length ? stale : []);
+        if (stale && stale.length) return send(stale, "cached");
+
+        res.set("X-Fare-Status", "unavailable");
+        return res.json([]);
       }
 
       try {
@@ -1361,7 +1388,13 @@ app.get("/api/transport", async (req, res) => {
 
         const liveOptions = await withTimeout(
           (signal) =>
-            searchFn({ originCode, destCode, date: departureDate, signal }),
+            searchFn({
+              originCode,
+              destCode,
+              date: departureDate,
+              signal,
+              canCall: railradarBudget,
+            }),
           // SkyFare (flights) measured at ~5.2s for a real request on
           // its own - a meta-search aggregator querying multiple
           // upstream providers is inherently slower than RailRadar's
@@ -1371,18 +1404,24 @@ app.get("/api/transport", async (req, res) => {
           12000
         );
 
-        await writeFareCache(cacheKey, liveOptions);
+        // A train list whose first trains went unpriced (RailRadar's
+        // minute was full) isn't kept: the next look prices them.
+        const unpriced =
+          type === "train" &&
+          liveOptions
+            .slice(0, 12)
+            .some((t) => (t.classes || []).length && !t.classes.some((c) => c.fare != null));
 
-        res.set("X-Fare-Status", liveOptions.length ? "live" : emptyStatus);
-        return res.json(liveOptions);
+        if (!unpriced) await writeFareCache(cacheKey, liveOptions);
+
+        return send(liveOptions, "live");
       } catch (err) {
         console.warn(`[${type}] live lookup failed:`, err.message);
 
         // Better a few hours old than nothing.
         const stale = await readFareCache(cacheKey, FARE_CACHE_STALE_MS);
         if (stale && stale.length) {
-          res.set("X-Fare-Status", "cached");
-          return res.json(stale);
+          return send(stale, "cached");
         }
       }
     }
@@ -1416,6 +1455,76 @@ app.get("/api/transport", async (req, res) => {
   }
 
   return res.json(getDemoOptions(from, to, type));
+});
+
+// GET /api/transport/train-fares?train=12735&from=SC&to=YPR&date=2026-11-06&classes=3A,CC
+//
+// One train's classes priced, when someone taps "tap for the fare" on
+// the compare screen: [{ code, fare, live }] for each class it has,
+// { code, missing: true } for each it doesn't, { code, fare: null }
+// when RailRadar can't be asked right now. Each answer is kept six
+// hours, so the next traveller costs nothing.
+app.get("/api/transport/train-fares", async (req, res) => {
+  const train = String(req.query.train || "");
+  const from = String(req.query.from || "").toUpperCase();
+  const to = String(req.query.to || "").toUpperCase();
+  const date = String(req.query.date || "");
+  const classes = [...new Set(String(req.query.classes || "").toUpperCase().split(","))]
+    .filter((c) => railradar.CLASS_CODES.has(c))
+    .slice(0, 6);
+
+  if (!/^\d{5}$/.test(train) || !/^[A-Z]{1,5}$/.test(from) || !/^[A-Z]{1,5}$/.test(to) ||
+      !isValidDate(date) || !classes.length) {
+    return res.status(400).json({ success: false, message: "train, from, to, date and classes are required." });
+  }
+
+  if (!railradar.isEnabled) {
+    return res.json(classes.map((code) => ({ code, fare: null })));
+  }
+
+  const key = (code) => `tfare:${train}:${from}:${to}:${date}:${code}`;
+  const kept = new Map();
+
+  for (const code of classes) {
+    const hit = await readFareCache(key(code), FARE_CACHE_FRESH_MS);
+
+    if (hit && hit.length) kept.set(code, hit[0]);
+  }
+
+  const ask = classes.filter((code) => !kept.has(code));
+
+  if (ask.length && fareLookupLimited(clientIp(req))) {
+    return res.json(classes.map((code) => kept.get(code) || { code, fare: null }));
+  }
+
+  try {
+    const fresh = ask.length
+      ? await withTimeout(
+          (signal) =>
+            railradar.trainFares({
+              trainNumber: train,
+              originCode: from,
+              destCode: to,
+              date,
+              classes: ask,
+              signal,
+              canCall: railradarBudget,
+            }),
+          12000
+        )
+      : [];
+
+    for (const answer of fresh) {
+      if (answer.fare != null || answer.missing) {
+        kept.set(answer.code, answer);
+        await writeFareCache(key(answer.code), [answer]);
+      }
+    }
+  } catch (err) {
+    console.warn("[train] class fares failed:", err.message);
+  }
+
+  return res.json(classes.map((code) => kept.get(code) || { code, fare: null }));
 });
 
 // GET /api/transport/days?fromCity=Hyderabad&destination=Bengaluru&month=2026-11

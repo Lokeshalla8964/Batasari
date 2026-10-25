@@ -22,18 +22,44 @@ if (!isEnabled) {
   );
 }
 
-// Fare lookup needs a classCode, but "trains between stations"
-// doesn't say which classes a given train carries - fall through
-// these in order until one prices successfully. SL/3A cover
-// conventional trains; CC (chair car) is needed for Vande Bharat and
-// similar chair-car-only services, which otherwise price as
-// "unavailable" on every conventional class and get silently dropped
-// - confirmed against a real Vande Bharat train during testing.
-const FARE_CLASS_FALLBACKS = ["SL", "3A", "CC"];
+// Every train between the two stations is listed (Lokesh, 25 Oct 2026:
+// "if four trains are there, show the price of four of them"), up to
+// this many - a busy pair of cities has a couple of dozen.
+const MAX_TRAINS = 25;
 
-// Each result here costs up to len(FARE_CLASS_FALLBACKS) more /fare
-// calls - deliberately small (was 3, is 2) for the same reason.
-const MAX_TRAINS = 2;
+// A fare lookup prices one class of one train. The list prices each
+// train's main class, for this many trains; the other classes are
+// asked for when someone taps them (trainFares), so a search stays
+// within RailRadar's per-minute allowance.
+const MAX_PRICED = 12;
+
+// The classes each kind of train usually has, its main one first. The
+// timetable doesn't say which classes a train really carries: a class
+// it lacks answers "not found" when asked, and is dropped. Jan Shatabdi
+// before Shatabdi; Vande Bharat chair cars as Shatabdi (confirmed
+// against a real Vande Bharat during testing - it prices only as CC).
+const CLASSES_BY_KIND = [
+  [/jan ?shatabdi/i, ["2S", "CC"]],
+  [/rajdhani/i, ["3A", "2A", "1A"]],
+  [/duronto/i, ["3A", "SL", "2A", "1A"]],
+  [/vande|shatabdi|tejas|double ?decker/i, ["CC", "EC"]],
+  [/garib/i, ["3A", "CC"]],
+  [/humsafar/i, ["3A", "3E"]],
+  [/passenger|local|memu|demu|\bemu\b/i, ["2S"]],
+];
+
+const DEFAULT_CLASSES = ["SL", "3A", "2A", "1A"];
+
+const CLASS_CODES = new Set(["1A", "2A", "3A", "3E", "CC", "EC", "EA", "FC", "SL", "2S"]);
+
+function classesFor(train) {
+  const kind = `${train?.type || ""} ${train?.name || ""}`;
+
+  return (CLASSES_BY_KIND.find(([pattern]) => pattern.test(kind)) || [null, DEFAULT_CLASSES])[1];
+}
+
+/// "Not found": the train has no such class (or doesn't run that day).
+class NotFoundError extends Error {}
 
 // Thrown specifically for HTTP 429, so callers can tell "RailRadar is
 // rate-limiting us right now" (infra failure - the whole search
@@ -50,6 +76,10 @@ async function railradarFetch(path, signal) {
 
   if (response.status === 429) {
     throw new RateLimitError(`RailRadar rate limit hit: ${path}`);
+  }
+
+  if (response.status === 404) {
+    throw new NotFoundError(`RailRadar: not found: ${path}`);
   }
 
   const body = await response.json().catch(() => null);
@@ -87,41 +117,52 @@ function formatTime(hhmm) {
   return `${hour12}:${minStr} ${period}`;
 }
 
-async function fetchFare({ trainNumber, originCode, destCode, date, signal }) {
-  for (const classCode of FARE_CLASS_FALLBACKS) {
-    try {
-      const fare = await railradarFetch(
-        `/trains/${trainNumber}/fare?journeyDate=${date}&source=${originCode}` +
-          `&destination=${destCode}&classCode=${classCode}&quotaCode=GN`,
-        signal
-      );
+/// One class's fare on one train: { totalFare, breakdown }, or null
+/// when the train has no such class. Throws when RailRadar can't be
+/// asked (its limit, our budget, or it's down).
+async function fetchClassFare({ trainNumber, originCode, destCode, date, classCode, signal, canCall }) {
+  if (!(await canCall())) throw new RateLimitError("RailRadar budget spent for now");
 
-      // totalFare lives inside breakdown, not at the top level -
-      // confirmed against the live API (every real fare response was
-      // being silently discarded here before this was fixed, so every
-      // train appeared unpriceable even when RailRadar had real data).
-      const breakdown = fare.breakdown || {};
+  try {
+    const fare = await railradarFetch(
+      `/trains/${trainNumber}/fare?journeyDate=${date}&source=${originCode}` +
+        `&destination=${destCode}&classCode=${classCode}&quotaCode=GN`,
+      signal
+    );
 
-      if (!Number.isFinite(breakdown.totalFare)) continue;
+    // totalFare lives inside breakdown, not at the top level -
+    // confirmed against the live API (every real fare response was
+    // being silently discarded here before this was fixed, so every
+    // train appeared unpriceable even when RailRadar had real data).
+    const breakdown = fare.breakdown || {};
 
-      return { classCode, totalFare: breakdown.totalFare, breakdown };
-    } catch (err) {
-      if (err instanceof RateLimitError) {
-        // Retrying more classes would just hit the same limit again -
-        // abort this train's lookup entirely and let it propagate, so
-        // the whole search falls back to demo rather than silently
-        // returning fewer/zero live results.
-        throw err;
-      }
+    return Number.isFinite(breakdown.totalFare) && breakdown.totalFare > 0
+      ? { totalFare: breakdown.totalFare, breakdown }
+      : null;
+  } catch (err) {
+    if (err instanceof NotFoundError) return null;
+    throw err;
+  }
+}
 
-      // This class isn't offered on this train (or the fare lookup
-      // otherwise failed for a non-rate-limit reason) - try the next
-      // class down the fallback list.
-    }
+/// A train's main class priced: the first of [classes] it has (two
+/// tries at most). { classCode, totalFare, breakdown, missing: [...] }
+/// or null.
+async function fetchMainFare({ trainNumber, classes, ...rest }) {
+  const missing = [];
+
+  for (const classCode of classes.slice(0, 2)) {
+    const fare = await fetchClassFare({ trainNumber, classCode, ...rest });
+
+    if (fare) return { classCode, ...fare, missing };
+
+    missing.push(classCode);
   }
 
-  return null;
+  return { classCode: null, missing };
 }
+
+const always = async () => true;
 
 // Excludes totalFare - it's already the headline price shown
 // separately, repeating it in the line-item breakdown is redundant.
@@ -154,67 +195,160 @@ function formatBreakdown(breakdown) {
   return parts.join(" + ");
 }
 
-async function searchTrains({ originCode, destCode, date, signal }) {
+function minutesOf(hhmm) {
+  const match = /^(\d{1,2}):(\d{2})/.exec(hhmm || "");
+
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+/// Every train between the stations on [date], each with its classes:
+/// the main one priced live for the first MAX_PRICED trains, the rest
+/// with fare null ("tap for the fare" in the app). A train whose fare
+/// has none priced still comes back - [price] 0 - and server.js leaves
+/// it out for older apps, which can't show one.
+///
+/// [canCall] is the shared budget, asked before every RailRadar call.
+/// Its limit, or ours, part-way through just leaves the remaining
+/// trains unpriced; only the timetable itself failing fails the search.
+async function searchTrains({ originCode, destCode, date, signal, canCall = always }) {
+  if (!(await canCall())) throw new RateLimitError("RailRadar budget spent for now");
+
   const between = await railradarFetch(
     `/trains/between/${originCode}/${destCode}?date=${date}`,
     signal
   );
 
-  const candidates = (between.trains || []).slice(0, MAX_TRAINS);
+  const entries = (between.trains || []).slice(0, MAX_TRAINS);
+  let limited = false;
 
-  const results = await Promise.all(
-    candidates.map(async (entry) => {
-      const fare = await fetchFare({
+  const priceOf = async (entry, classes) => {
+    if (limited) return null;
+
+    try {
+      return await fetchMainFare({
         trainNumber: entry.train.number,
+        classes,
         originCode,
         destCode,
         date,
         signal,
+        canCall,
       });
+    } catch (err) {
+      // RailRadar's limit or our budget: the rest stay unpriced.
+      if (err instanceof RateLimitError) limited = true;
+      return null;
+    }
+  };
 
-      // No fare class on this train could be priced - don't show a
-      // train with a fabricated or missing price.
-      if (!fare) return null;
+  // A few at a time, so a search never bursts through the per-minute
+  // allowance on its own.
+  const fares = new Array(entries.length).fill(null);
 
-      const breakdownText = formatBreakdown(fare.breakdown);
+  for (let i = 0; i < Math.min(entries.length, MAX_PRICED); i += 4) {
+    const batch = entries.slice(i, Math.min(i + 4, MAX_PRICED));
+    const answers = await Promise.all(batch.map((entry) => priceOf(entry, classesFor(entry.train))));
 
-      return {
-        id: `railradar_${entry.train.number}_${date}`,
-        provider: "Indian Railways",
-        operatorName: `${entry.train.name} (${entry.train.number})`,
-        transportType: "Train",
-        vehicleType: fare.classCode,
-        departure: formatTime(entry.from?.departure),
-        arrival: formatTime(entry.to?.arrival),
-        duration: formatDuration(entry.duration),
-        price: fare.totalFare,
-        isGovernment: true,
-        isLive: true,
-        boardingPoints: between.from?.name
-          ? [
-              {
-                id: `${originCode}_dep`,
-                name: between.from.name,
-                time: formatTime(entry.from?.departure),
-              },
-            ]
-          : [],
-        droppingPoints: between.to?.name
-          ? [
-              {
-                id: `${destCode}_arr`,
-                name: between.to.name,
-                time: formatTime(entry.to?.arrival),
-              },
-            ]
-          : [],
-        providerBookingUrl: null,
-        routeNote: breakdownText ? `Fare: ${breakdownText}.` : null,
-      };
-    })
-  );
+    answers.forEach((answer, k) => {
+      fares[i + k] = answer;
+    });
+  }
 
-  return results.filter(Boolean);
+  return entries.map((entry, i) => {
+    const fare = fares[i];
+    const missing = new Set(fare?.missing || []);
+    const classes = classesFor(entry.train)
+      .filter((code) => !missing.has(code))
+      .map((code) => ({
+        code,
+        fare: fare?.classCode === code ? fare.totalFare : null,
+        live: fare?.classCode === code,
+      }));
+    const priced = classes.find((c) => c.fare != null);
+    const breakdownText = fare?.breakdown ? formatBreakdown(fare.breakdown) : "";
+
+    return {
+      id: `railradar_${entry.train.number}_${date}`,
+      provider: "Indian Railways",
+      operatorName: `${entry.train.name} (${entry.train.number})`,
+      transportType: "Train",
+      vehicleType: priced?.code || classes[0]?.code || "",
+      departure: formatTime(entry.from?.departure),
+      arrival: formatTime(entry.to?.arrival),
+      duration: formatDuration(entry.duration),
+      price: priced?.fare || 0,
+      isGovernment: true,
+      isLive: Boolean(priced),
+      boardingPoints: between.from?.name
+        ? [
+            {
+              id: `${originCode}_dep`,
+              name: between.from.name,
+              time: formatTime(entry.from?.departure),
+            },
+          ]
+        : [],
+      droppingPoints: between.to?.name
+        ? [
+            {
+              id: `${destCode}_arr`,
+              name: between.to.name,
+              time: formatTime(entry.to?.arrival),
+            },
+          ]
+        : [],
+      providerBookingUrl: null,
+      routeNote: breakdownText ? `Fare: ${breakdownText}.` : null,
+
+      // For the compare screen (25 Oct 2026). Older apps ignore these.
+      trainNumber: String(entry.train.number),
+      trainType: entry.train.type || null,
+      runDays: Array.isArray(entry.train.runDays) ? entry.train.runDays : [],
+      distanceKm: Number.isFinite(entry.distance) ? entry.distance : null,
+      durationMinutes: Number.isFinite(entry.duration) ? entry.duration : null,
+      departureMinutes: minutesOf(entry.from?.departure),
+      arrivalNextDay: Number.isFinite(entry.to?.day) && Number.isFinite(entry.from?.day) && entry.to.day > entry.from.day,
+      fromCode: originCode,
+      toCode: destCode,
+      classes,
+    };
+  });
 }
 
-module.exports = { isEnabled, searchTrains };
+/// One train's [classes] priced, for the classes someone tapped:
+/// [{ code, fare, live: true }] for each it has, { code, missing: true }
+/// for each it doesn't, { code, fare: null } when RailRadar can't be
+/// asked right now.
+async function trainFares({ trainNumber, originCode, destCode, date, classes, signal, canCall = always }) {
+  const out = [];
+  let limited = false;
+
+  for (const code of classes) {
+    if (!CLASS_CODES.has(code)) continue;
+
+    if (limited) {
+      out.push({ code, fare: null });
+      continue;
+    }
+
+    try {
+      const fare = await fetchClassFare({ trainNumber, originCode, destCode, date, classCode: code, signal, canCall });
+
+      out.push(fare ? { code, fare: fare.totalFare, live: true } : { code, missing: true });
+    } catch (err) {
+      if (err instanceof RateLimitError) limited = true;
+      out.push({ code, fare: null });
+    }
+  }
+
+  return out;
+}
+
+module.exports = {
+  isEnabled,
+  searchTrains,
+  trainFares,
+  CLASS_CODES,
+  RateLimitError,
+  _classesFor: classesFor,
+};
