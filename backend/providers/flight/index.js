@@ -22,15 +22,20 @@ const travelpayouts = require("./travelpayouts");
 
 const selected = adapters[process.env.FLIGHT_PROVIDER || "skyfare"] || adapters.skyfare;
 
-/// One list from several sources' answers: each flight once (by its
-/// number and departure time) at its cheapest fare, with every site
-/// that sells it, cheapest flight first.
+// What one source knows and another may not: kept from whichever has it
+// when the same flight comes from both.
+const FILL_IN = ["flightNumber", "airlineCode", "stopCities", "durationMinutes", "arrivalMinutes"];
+
+/// One list from several sources' answers: each flight once at its
+/// cheapest fare, with every site that sells it, cheapest flight first.
+/// The same flight is the same airline leaving at the same minute - one
+/// source (Kiwi's, through SkyFare) often has no flight number.
 function mergeFlights(lists) {
   const byFlight = new Map();
 
   for (const flight of lists.flat()) {
-    const number = String(flight.flightNumber || "").replace(/\s+/g, "").toUpperCase();
-    const key = `${number || flight.operatorName}|${flight.departureMinutes ?? flight.departure}`;
+    const airline = String(flight.airline || flight.provider || flight.operatorName || "").toLowerCase();
+    const key = `${airline}|${flight.departureMinutes ?? flight.departure}`;
     const found = byFlight.get(key);
 
     if (!found) {
@@ -45,8 +50,18 @@ function mergeFlights(lists) {
       else if (seller.price < same.price) Object.assign(same, seller);
     }
 
+    const known = Object.fromEntries(FILL_IN.map((f) => [f, found[f] ?? flight[f] ?? null]));
+
     if (flight.price < found.price) {
       Object.assign(found, { ...flight, sellers: found.sellers });
+    }
+
+    for (const f of FILL_IN) {
+      if (found[f] == null) found[f] = known[f];
+    }
+
+    if (found.flightNumber && !found.operatorName.includes(found.flightNumber)) {
+      found.operatorName = `${found.airline || found.provider} ${found.flightNumber}`;
     }
   }
 

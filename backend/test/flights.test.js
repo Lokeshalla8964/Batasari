@@ -121,6 +121,26 @@ test("Travelpayouts: each day's cheapest fare in the month", () => {
   ]);
 });
 
+test("Two sources: a flight without its number is still the same flight (seen live, 25 Oct)", () => {
+  // SkyFare's Kiwi results carry no flight number; Travelpayouts' do.
+  const kiwi = skyfare._shapeFlights(
+    [{ source: "kiwi", flight_numbers: "", airline_names: "Air India Express", airline_codes: "IX",
+       departure_at: "2026-11-10T06:15:00", arrival_at: "2026-11-10T07:45:00", duration_minutes: 90,
+       price: 10359, stops: 0, deep_link: "/en/booking/x" }],
+    "2026-11-10"
+  );
+  const fromTp = travelpayouts._shapeTickets([tp("IX", "1246", "2026-11-10T06:15:00+05:30", 5101, { duration_to: 90 })], "2026-11-10");
+  const alliance = travelpayouts._shapeTickets([tp("9I", "818", "2026-11-10T15:45:00+05:30", 4842)], "2026-11-10");
+
+  const merged = flights._mergeFlights([kiwi, fromTp, alliance]);
+
+  assert.equal(merged.length, 2);
+  assert.equal(merged[0].operatorName, "Alliance Air 9I 818");
+  assert.equal(merged[1].operatorName, "Air India Express IX 1246");
+  assert.equal(merged[1].price, 5101);
+  assert.deepEqual(merged[1].sellers.map((s) => [s.name, s.price]), [["Aviasales", 5101], ["Kiwi.com", 10359]]);
+});
+
 test("Two sources: one flight once, every seller kept, cheapest fare shown", () => {
   const fromSkyfare = skyfare._shapeFlights(
     [sky("trip", "6E 6127", "2026-11-06 06:00:00", "2026-11-06 07:15:00", 3340)],

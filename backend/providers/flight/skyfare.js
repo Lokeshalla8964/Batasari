@@ -39,6 +39,12 @@ const AIRLINE_NAMES = {
   S5: "Star Air",
   I5: "AirAsia India",
   G8: "Go First",
+  // Seen from Travelpayouts on HYD -> BLR, 25 Oct 2026; and the other
+  // small Indian carriers.
+  "9I": "Alliance Air",
+  IC: "Fly91",
+  S9: "Flybig",
+  I7: "IndiaOne Air",
 };
 
 const isEnabled = Boolean(API_KEY);
