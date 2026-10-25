@@ -27,11 +27,28 @@ const { memoryLimiter, clientIp, overSharedLimit } = require("./rate-limit");
 const fareLookupLimited = memoryLimiter(10 * 60 * 1000, 40);
 
 // RailRadar's own allowance, shared by every server copy and every
-// traveller: asked before each call. Its Developer plan allows 30 a
-// minute and 30,000 a month - kept under both. Over it, trains still
-// list; their fares wait ("tap for the fare") rather than fail.
-const RAILRADAR_PER_MINUTE = Number(process.env.RAILRADAR_PER_MINUTE) || 25;
-const RAILRADAR_PER_DAY = Number(process.env.RAILRADAR_PER_DAY) || 900;
+// traveller: asked before each call. Batasari is on its free plan
+// (Lokesh, 25 Oct 2026): 10 a minute, 100 a month - so 8 and 3 a day.
+// The paid plan would be 25 and 900. Over it, trains still list when
+// their timetable is kept; fares wait, and the app offers the train
+// sites (ixigo, ConfirmTkt, RailYatri, erail) instead.
+const RAILRADAR_PER_MINUTE = Number(process.env.RAILRADAR_PER_MINUTE) || 8;
+const RAILRADAR_PER_DAY = Number(process.env.RAILRADAR_PER_DAY) || 3;
+
+// A route's train timetable changes rarely: kept a week. A train's fare
+// for a class: three days.
+const TRAIN_LIST_KEEP_MS = 7 * 24 * 60 * 60 * 1000;
+const TRAIN_FARE_KEEP_MS = 3 * 24 * 60 * 60 * 1000;
+
+const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
+
+/// The trains that run on [date] ("2026-11-06"): those whose days
+/// include its weekday, and any whose days aren't known.
+function runningOn(trains, date) {
+  const day = WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()];
+
+  return trains.filter((t) => !Array.isArray(t.runDays) || !t.runDays.length || t.runDays.includes(day));
+}
 
 async function railradarBudget() {
   return (
@@ -1343,7 +1360,14 @@ app.get("/api/transport", async (req, res) => {
     }
 
     if (originCode && destCode && provider.isEnabled) {
-      const cacheKey = `${type}:${originCode}:${destCode}:${departureDate}`;
+      // A train list is kept per route, a week, and each day's trains picked
+      // from it - unless fares come with it (the paid plan), which are a day's.
+      const routeList = type === "train" && !railradar.LIST_FARES;
+      const cacheKey = routeList
+        ? `train:${originCode}:${destCode}`
+        : `${type}:${originCode}:${destCode}:${departureDate}`;
+      const keep = routeList ? TRAIN_LIST_KEEP_MS : FARE_CACHE_FRESH_MS;
+      const keepStale = routeList ? 2 * TRAIN_LIST_KEEP_MS : FARE_CACHE_STALE_MS;
 
       // A recent answer for the same route and day is reused: the
       // providers' free allowances are tiny (RailRadar refuses after a
@@ -1359,14 +1383,23 @@ app.get("/api/transport", async (req, res) => {
       // older apps can't, so they get the priced ones - and "couldn't
       // check" rather than "no trains" when none is priced.
       const send = (list, status) => {
-        const shown =
-          type === "train" && req.query.all !== "1" ? list.filter((o) => o.price > 0) : list;
+        if (type !== "train") {
+          res.set("X-Fare-Status", list.length ? status : emptyStatus);
+          return res.json(list);
+        }
 
-        res.set("X-Fare-Status", shown.length ? status : list.length ? "unavailable" : emptyStatus);
+        // The day's trains; and for older apps, the priced ones only.
+        const running = runningOn(list, departureDate);
+        const shown = req.query.all === "1" ? running : running.filter((o) => o.price > 0);
+
+        res.set(
+          "X-Fare-Status",
+          shown.length ? status : list.length && !running.length ? "none" : "unavailable"
+        );
         return res.json(shown);
       };
 
-      const fresh = await readFareCache(cacheKey, FARE_CACHE_FRESH_MS);
+      const fresh = await readFareCache(cacheKey, keep);
       if (fresh) {
         return send(fresh, "cached");
       }
@@ -1374,7 +1407,7 @@ app.get("/api/transport", async (req, res) => {
       // Too many fresh lookups from one address: a day-old answer if
       // there is one, otherwise "couldn't check" like any failed lookup.
       if (fareLookupLimited(clientIp(req))) {
-        const stale = await readFareCache(cacheKey, FARE_CACHE_STALE_MS);
+        const stale = await readFareCache(cacheKey, keepStale);
 
         if (stale && stale.length) return send(stale, "cached");
 
@@ -1408,8 +1441,9 @@ app.get("/api/transport", async (req, res) => {
         // minute was full) isn't kept: the next look prices them.
         const unpriced =
           type === "train" &&
+          railradar.LIST_FARES > 0 &&
           liveOptions
-            .slice(0, 12)
+            .slice(0, railradar.LIST_FARES)
             .some((t) => (t.classes || []).length && !t.classes.some((c) => c.fare != null));
 
         if (!unpriced) await writeFareCache(cacheKey, liveOptions);
@@ -1419,7 +1453,7 @@ app.get("/api/transport", async (req, res) => {
         console.warn(`[${type}] live lookup failed:`, err.message);
 
         // Better a few hours old than nothing.
-        const stale = await readFareCache(cacheKey, FARE_CACHE_STALE_MS);
+        const stale = await readFareCache(cacheKey, keepStale);
         if (stale && stale.length) {
           return send(stale, "cached");
         }
@@ -1486,7 +1520,7 @@ app.get("/api/transport/train-fares", async (req, res) => {
   const kept = new Map();
 
   for (const code of classes) {
-    const hit = await readFareCache(key(code), FARE_CACHE_FRESH_MS);
+    const hit = await readFareCache(key(code), TRAIN_FARE_KEEP_MS);
 
     if (hit && hit.length) kept.set(code, hit[0]);
   }

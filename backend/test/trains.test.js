@@ -8,8 +8,16 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 
 process.env.RAILRADAR_API_KEY = process.env.RAILRADAR_API_KEY || "test-key";
+
+// As on the paid plan: the list prices each train's main class.
+process.env.RAILRADAR_LIST_FARES = "12";
 delete require.cache[require.resolve("../providers/railradar.js")];
 const railradar = require("../providers/railradar.js");
+
+// As on the free plan (the default): no fares with the list.
+delete process.env.RAILRADAR_LIST_FARES;
+delete require.cache[require.resolve("../providers/railradar.js")];
+const freePlan = require("../providers/railradar.js");
 
 const json = (body, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -145,6 +153,19 @@ test("a tap: the train's other classes, missing ones marked, nothing invented", 
     { code: "2A", fare: 2610, live: true },
     { code: "1A", missing: true },
   ]);
+});
+
+test("the free plan: every train listed for any day, no fare asked, one call", async () => {
+  const asked = [];
+  const trains = await withFetch(
+    fakeRailRadar({ "22692:3A": 1925 }, asked),
+    () => freePlan.searchTrains({ originCode: "SC", destCode: "SBC", date: "2026-11-06" })
+  );
+
+  assert.equal(freePlan.LIST_FARES, 0);
+  assert.equal(trains.length, 3);
+  assert.ok(trains.every((t) => t.price === 0 && t.classes.every((c) => c.fare == null)));
+  assert.deepEqual(asked, ["/v1/trains/between/SC/SBC"], "the timetable only, not one date's");
 });
 
 test("each kind of train's usual classes, main one first", () => {

@@ -28,10 +28,12 @@ if (!isEnabled) {
 const MAX_TRAINS = 25;
 
 // A fare lookup prices one class of one train. The list prices each
-// train's main class, for this many trains; the other classes are
-// asked for when someone taps them (trainFares), so a search stays
-// within RailRadar's per-minute allowance.
-const MAX_PRICED = 12;
+// train's main class for this many trains (RAILRADAR_LIST_FARES); the
+// other classes are asked for when someone taps them (trainFares).
+// None on RailRadar's free plan (Lokesh, 25 Oct 2026: no budget for the
+// paid one) - its 100 lookups a month go on timetables and taps; 12 if
+// the paid plan is ever taken.
+const MAX_PRICED = Math.max(0, Math.min(25, Number(process.env.RAILRADAR_LIST_FARES) || 0));
 
 // The classes each kind of train usually has, its main one first. The
 // timetable doesn't say which classes a train really carries: a class
@@ -201,9 +203,10 @@ function minutesOf(hhmm) {
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 }
 
-/// Every train between the stations on [date], each with its classes:
-/// the main one priced live for the first MAX_PRICED trains, the rest
-/// with fare null ("tap for the fare" in the app). A train whose fare
+/// Every train between the stations, on any day (each with the days it
+/// runs), each with its classes: the main one priced live for [date] for
+/// the first MAX_PRICED trains, the rest with fare null ("tap for the
+/// fare" in the app). A train whose fare
 /// has none priced still comes back - [price] 0 - and server.js leaves
 /// it out for older apps, which can't show one.
 ///
@@ -213,10 +216,9 @@ function minutesOf(hhmm) {
 async function searchTrains({ originCode, destCode, date, signal, canCall = always }) {
   if (!(await canCall())) throw new RateLimitError("RailRadar budget spent for now");
 
-  const between = await railradarFetch(
-    `/trains/between/${originCode}/${destCode}?date=${date}`,
-    signal
-  );
+  // Every day's trains, not one date's: a route's timetable is kept a
+  // week (server.js), and each day's trains picked by the days they run.
+  const between = await railradarFetch(`/trains/between/${originCode}/${destCode}`, signal);
 
   const entries = (between.trains || []).slice(0, MAX_TRAINS);
   let limited = false;
@@ -349,6 +351,7 @@ module.exports = {
   searchTrains,
   trainFares,
   CLASS_CODES,
+  LIST_FARES: MAX_PRICED,
   RateLimitError,
   _classesFor: classesFor,
 };
