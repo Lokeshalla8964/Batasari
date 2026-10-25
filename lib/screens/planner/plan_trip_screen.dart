@@ -12,7 +12,6 @@ import '../../models/trip_estimate.dart';
 import '../../services/affiliate_service.dart';
 import '../../services/auth_service.dart';
 import '../../services/companion_trip_service.dart';
-import '../../services/launch_service.dart';
 import '../../services/saved_plans.dart';
 import '../../services/transport_service.dart';
 import '../../services/user_location.dart';
@@ -1484,8 +1483,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                 : _trains.isNotEmpty
                 ? "Cheapest of ${_trains.length} · ${_cheapestDuration(_trains)}"
                 : _trainChecked
-                ? "No direct trains on this date · tap to search IRCTC"
-                : "No live train fares found for this date · tap to check on IRCTC",
+                ? "No direct trains on this date · tap for the train sites"
+                : "Every train and its fare · tap to compare",
             live: true,
             available: money(TravelWay.train) != null,
             selected: _way == TravelWay.train,
@@ -1501,11 +1500,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                 ? null
                 : money(TravelWay.train) != null
                 ? () => _pickWay(TravelWay.train)
-                : () => LaunchService.openBooking(
-                    "https://www.irctc.co.in/nget/train-search",
-                  ),
-            detailsLabel: _trains.isEmpty ? null : "See trains",
-            onDetails: _trains.isEmpty ? null : () => _openCompare(TravelMode.train),
+                : () => _openCompare(TravelMode.train),
+            // Every train, priced or not, and the train sites.
+            detailsLabel: !_trainDone ? null : "See trains",
+            onDetails: !_trainDone ? null : () => _openCompare(TravelMode.train),
           ),
           WayOptionCard(
             way: TravelWay.bus,
@@ -1542,8 +1540,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                 : _flights.isNotEmpty
                 ? "Cheapest of ${_flights.length} · ${_cheapestDuration(_flights)}"
                 : _flightChecked
-                ? "No flights on this route · tap to search Google Flights"
-                : "Couldn't check live flight fares right now · tap to search Google Flights",
+                ? "No flights on this route · tap to see why"
+                : "Couldn't check live flight fares right now · tap to compare",
             live: true,
             available: money(TravelWay.flight) != null,
             selected: _way == TravelWay.flight,
@@ -1559,12 +1557,9 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                 ? null
                 : money(TravelWay.flight) != null
                 ? () => _pickWay(TravelWay.flight)
-                : () => LaunchService.openBooking(
-                    "https://www.google.com/travel/flights?q="
-                    "${Uri.encodeComponent("Flights from $_routeFrom to $_routeTo")}",
-                  ),
-            detailsLabel: _flights.isEmpty ? null : "See flights",
-            onDetails: _flights.isEmpty ? null : () => _openCompare(TravelMode.flight),
+                : () => _openCompare(TravelMode.flight),
+            detailsLabel: !_flightDone ? null : "See flights",
+            onDetails: !_flightDone ? null : () => _openCompare(TravelMode.flight),
           ),
         ],
       ),

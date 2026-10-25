@@ -57,12 +57,12 @@ const _daily = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 
 final _trains = [
   _train("Rajdhani Express", "22692", "Rajdhani", "Secunderabad", "5:25 PM", "Bengaluru City", "5:20 AM", 715, [
-    ("3A", 1925, "live"),
+    ("3A", 1925, "tap"),
     ("2A", 2610, "tap"),
     ("1A", 3240, "tap"),
   ], _daily),
   _train("Kacheguda Yelahanka Express", "17603", "Express", "Kacheguda", "9:05 PM", "Yelahanka", "9:30 AM", 745, [
-    ("SL", 380, "live"),
+    ("SL", 380, "tap"),
     ("3A", 1010, "tap"),
     ("2A", 1440, "tap"),
     ("1A", 2415, "tap"),
@@ -72,10 +72,10 @@ final _trains = [
     ("CC", 610, "tap"),
   ], ["tue", "thu", "sat"]),
   _train("Mysuru Express", "17289", "Express", "Secunderabad", "10:05 PM", "Bengaluru City", "12:20 PM", 855, [
-    ("SL", 405, "live"),
-    ("3A", 1080, "live"),
-    ("2A", 1540, "live"),
-    ("1A", 2580, "live"),
+    ("SL", 405, "tap"),
+    ("3A", 1080, "tap"),
+    ("2A", 1540, "tap"),
+    ("1A", 2580, "tap"),
   ], _daily),
 ];
 
@@ -164,13 +164,14 @@ void main() {
     }
 
     final train = request.url.queryParameters["transportType"] == "Train";
+    final noTrains = q["trains"] == "0";
 
     return http.Response(
-      jsonEncode(train ? _trains : _flights),
+      jsonEncode(train ? (noTrains ? [] : _trains) : _flights),
       200,
       headers: {
         "content-type": "application/json; charset=utf-8",
-        "x-fare-status": "live",
+        "x-fare-status": train && noTrains ? "unavailable" : "live",
         "x-fare-from": train ? "code=SC&name=Secunderabad" : "code=HYD&name=Hyderabad",
         "x-fare-to": train ? "code=SBC&name=Bengaluru City" : "code=BLR&name=Bengaluru",
       },

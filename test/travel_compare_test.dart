@@ -248,16 +248,22 @@ void main() {
     ), isTrue, reason: "the compare screen asks for every train");
     expect(find.text("tap for fare"), findsNWidgets(2));
 
+    // One tap, one class: RailRadar's free plan is 100 lookups a month.
     await tester.tap(find.text("tap for fare").first);
     await tester.pumpAndSettle();
 
     final tap = asked.lastWhere((u) => u.path.endsWith("/api/transport/train-fares"));
     expect(tap.queryParameters["train"], "22692");
     expect(tap.queryParameters["from"], "SC");
-    expect(tap.queryParameters["classes"], "2A,1A");
+    expect(tap.queryParameters["classes"], "2A");
     expect(find.text("₹2,610"), findsOneWidget);
+    expect(find.text("tap for fare"), findsOneWidget, reason: "1A not asked yet");
+
+    await tester.tap(find.text("tap for fare"));
+    await tester.pumpAndSettle();
+
     expect(find.text("1A"), findsNothing, reason: "it hasn't got one");
-    expect(find.text("tap for fare"), findsNothing);
+    expect(find.text("Rajdhani Express has no 1A."), findsOneWidget);
   });
 
   testWidgets("no trains listed: IRCTC instead, never an empty screen", (tester) async {
@@ -265,9 +271,19 @@ void main() {
 
     await _open(tester);
 
-    expect(find.text("Trains on IRCTC"), findsOneWidget);
-    expect(find.text("Search trains on IRCTC"), findsOneWidget);
-    expect(find.text("On IRCTC"), findsOneWidget);
+    expect(find.text("Every train, on these sites"), findsOneWidget);
+    expect(find.text("Train sites"), findsOneWidget, reason: "the Train tab's line");
+    expect(find.text("ixigo"), findsOneWidget);
+    expect(find.text("ConfirmTkt"), findsOneWidget);
+    expect(find.text("RailYatri"), findsOneWidget);
+    expect(find.text("erail"), findsOneWidget);
+
+    await tester.scrollUntilVisible(
+      find.text("IRCTC"),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text("IRCTC"), findsOneWidget);
   });
 
   testWidgets("flights: every flight once, its sites, best value and fastest", (tester) async {

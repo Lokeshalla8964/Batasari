@@ -200,7 +200,7 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
   // ============================================================
 
   /// Fares asked for on a tap, by train and class; classes a train
-  /// turned out not to have; trains being asked about now.
+  /// turned out not to have; "train|class" being asked about now.
   final Map<String, Map<String, double>> _tapped = {};
   final Map<String, Set<String>> _notOnTrain = {};
   final Set<String> _asking = {};
@@ -226,21 +226,22 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
     return fares.isEmpty ? null : fares.reduce(math.min);
   }
 
-  Future<void> _askFares(TransportModel t) async {
+  /// The one class tapped, priced - RailRadar's free plan allows about
+  /// 100 lookups a month (Lokesh, 25 Oct 2026), so never a whole train's.
+  /// When today's are used up, ixigo shows every fare.
+  Future<void> _askFare(TransportModel t, String code) async {
     final number = t.trainNameAndNumber.number;
     final from = t.fromCode ?? _trains?.fromHub?.code;
     final to = t.toCode ?? _trains?.toHub?.code;
-    final unpriced = [
-      for (final c in _classesOf(t))
-        if (c.fare == null) c.code,
-    ];
 
-    if (number == null || from == null || to == null || unpriced.isEmpty) {
+    if (number == null || from == null || to == null) {
       _openIrctc();
       return;
     }
 
-    setState(() => _asking.add(t.id));
+    final key = "${t.id}|$code";
+
+    setState(() => _asking.add(key));
 
     try {
       final answer = await _service.getTrainFares(
@@ -248,7 +249,7 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
         fromCode: from,
         toCode: to,
         date: _date,
-        classes: unpriced,
+        classes: [code],
       );
 
       if (!mounted) return;
@@ -261,14 +262,104 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
         _notOnTrain.putIfAbsent(t.id, () => {}).addAll(answer.missing);
       });
 
-      if (answer.fares.isEmpty && answer.missing.length < unpriced.length && mounted) {
-        _say("Indian Railways is busy right now - try again in a minute.");
+      if (answer.missing.contains(code)) {
+        _say("${t.trainNameAndNumber.name} has no $code.");
+      } else if (answer.fares.isEmpty) {
+        _sayFaresElsewhere();
       }
     } catch (_) {
-      if (mounted) _say("Couldn't get those fares right now - try again in a minute.");
+      if (mounted) _sayFaresElsewhere();
     } finally {
-      if (mounted) setState(() => _asking.remove(t.id));
+      if (mounted) setState(() => _asking.remove(key));
     }
+  }
+
+  void _sayFaresElsewhere() {
+    final ixigo = _trainSites.where((s) => s.slug == "ixigo").firstOrNull;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: const Text("Today's free fare checks are used up. ixigo shows every fare."),
+        behavior: SnackBarBehavior.floating,
+        action: ixigo == null
+            ? null
+            : SnackBarAction(label: "Open ixigo", onPressed: () => _open(ixigo.url, "ixigo")),
+      ),
+    );
+  }
+
+  /// Train sites that open on the trip's stations - and its date, where
+  /// they take one - each link checked by hand on 25 Oct 2026, on a
+  /// phone and a computer. IRCTC books, but takes no route in its link.
+  List<({String slug, String name, String line, String url})> get _trainSites {
+    final codes = RegExp(r"^[A-Z]{1,6}$");
+    final from = _trains?.fromHub?.code;
+    final to = _trains?.toHub?.code;
+    String two(int n) => n.toString().padLeft(2, "0");
+    final dmy = "${two(_date.day)}-${two(_date.month)}-${_date.year}";
+    final compact = "${two(_date.day)}${two(_date.month)}${_date.year}";
+    final route = from != null && to != null && codes.hasMatch(from) && codes.hasMatch(to);
+
+    return [
+      if (route) ...[
+        (
+          slug: "ixigo",
+          name: "ixigo",
+          line: "Every train with seats and fares · opens your stations and date",
+          url: "https://www.ixigo.com/search/result/train/$from/$to/$compact//1/0/0/0/ALL",
+        ),
+        (
+          slug: "confirmtkt",
+          name: "ConfirmTkt",
+          line: "Seats, and the chance a waitlist confirms · opens your stations and date",
+          url: "https://www.confirmtkt.com/rbooking-d/trains/from/$from/to/$to/$dmy",
+        ),
+        (
+          slug: "railyatri",
+          name: "RailYatri",
+          line: "Trains, fares and live running status · opens your stations and date",
+          url: "https://www.railyatri.in/booking/trains-between-stations?from_code=$from&to_code=$to&journey_date=$dmy",
+        ),
+        (
+          slug: "erail",
+          name: "erail",
+          line: "Every train's timetable · opens your stations",
+          url: "https://erail.in/trains-between-stations/$from/$to",
+        ),
+      ],
+      (
+        slug: "irctc",
+        name: "IRCTC",
+        line: "Indian Railways' own booking site · enter the route there",
+        url: _irctc,
+      ),
+    ];
+  }
+
+  static const _trainColours = {
+    "ixigo": Color(0xFFEC5B24),
+    "confirmtkt": Color(0xFF1E6FD9),
+    "railyatri": Color(0xFFE5452B),
+    "erail": Color(0xFF2E7D32),
+    "irctc": Color(0xFF213D77),
+  };
+
+  List<Widget> _trainSiteTiles() {
+    final l = context.look;
+
+    return [
+      for (final site in _trainSites)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _SiteTile(
+            initials: site.slug == "irctc" ? "IR" : _initials(site.name),
+            colour: _trainColours[site.slug] ?? l.navy,
+            name: site.name,
+            line: site.line,
+            onTap: () => _open(site.url, site.name),
+          ),
+        ),
+    ];
   }
 
   void _say(String text) {
@@ -578,7 +669,9 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
             ? "Checking…"
             : train != null
             ? "from ${formatRupees(train)}"
-            : "On IRCTC",
+            : _trainList.isNotEmpty
+            ? "${_trainList.length} train${_trainList.length == 1 ? "" : "s"}"
+            : "Train sites",
       TravelMode.flight =>
         _flightsLoading
             ? "Checking…"
@@ -637,16 +730,28 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
     final list = _sorted(_trainList, _trainSort, fare: _trainFare);
 
     if (list.isEmpty) {
+      final l = context.look;
+
       return [
-        _Message(
-          icon: Icons.train_outlined,
-          title: "Trains on IRCTC",
-          text: _trains?.status == "none"
-              ? "No direct trains between these stations on ${_dayName(_date)}. IRCTC can show other dates and connecting trains."
-              : "We couldn't list the trains for this route right now. IRCTC shows every train, its seats and fares.",
-          button: "Search trains on IRCTC",
-          onPressed: _openIrctc,
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: l.card(radius: 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text("Every train, on these sites", style: LookText.heading(20, color: l.ink)),
+              const SizedBox(height: 6),
+              Text(
+                _trains?.status == "none"
+                    ? "No direct train between these stations on ${_dayName(_date)}. These sites show other days and connecting trains."
+                    : "They show every train between your stations, its seats and fares. Book on IRCTC or any of them.",
+                style: TextStyle(fontSize: 13.5, height: 1.45, color: l.soft),
+              ),
+            ],
+          ),
         ),
+        const _GroupLabel("TRAIN SITES"),
+        ..._trainSiteTiles(),
       ];
     }
 
@@ -676,21 +781,27 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
             badge: badges[t],
             fromStation: t.boardingPoints.isNotEmpty ? t.boardingPoints.first.name : from,
             toStation: t.droppingPoints.isNotEmpty ? t.droppingPoints.first.name : to,
-            asking: _asking.contains(t.id),
-            onTapFare: () => _askFares(t),
+            asking: {
+              for (final c in _classesOf(t))
+                if (_asking.contains("${t.id}|${c.code}")) c.code,
+            },
+            onTapFare: (code) => _askFare(t, code),
             onBook: _openIrctc,
           ),
         ),
       _Note(
         icon: Icons.info_outline,
         text: [
-          anyChart
-              ? "⚡ Live fares were checked just now with Indian Railways; the others come from its official fare chart, and trains whose price rises with demand show \"from\"."
-              : "⚡ Live fares were checked with Indian Railways for ${_dayName(_date)}.",
+          if (anyChart)
+            "⚡ Live fares come from Indian Railways; the others from its official fare chart, and trains whose price rises with demand show \"from\"."
+          else if (list.any((t) => _classesOf(t).any((c) => c.fare != null)))
+            "⚡ Live fares come from Indian Railways for ${_dayName(_date)}.",
           if (anyToTap) "Tap a class to see its fare.",
-          "Seats and booking are on IRCTC.",
+          "Seats and booking: IRCTC or the sites below.",
         ].join(" "),
       ),
+      const _GroupLabel("EVERY TRAIN AND FARE ON"),
+      ..._trainSiteTiles(),
     ];
   }
 
@@ -1293,9 +1404,9 @@ class _TrainCard extends StatelessWidget {
   final String? fromStation;
   final String? toStation;
 
-  /// A tap's fares are being asked for.
-  final bool asking;
-  final VoidCallback onTapFare;
+  /// Classes whose fares are being asked for.
+  final Set<String> asking;
+  final ValueChanged<String> onTapFare;
   final VoidCallback onBook;
 
   static const _days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -1369,8 +1480,10 @@ class _TrainCard extends StatelessWidget {
                         child: _ClassChip(
                           fare: c,
                           highlight: badge == "CHEAPEST" && c.fare != null && c.fare == cheapest,
-                          asking: asking && c.fare == null,
-                          onTap: c.fare == null && !asking ? onTapFare : null,
+                          asking: asking.contains(c.code),
+                          onTap: c.fare == null && !asking.contains(c.code)
+                              ? () => onTapFare(c.code)
+                              : null,
                         ),
                       ),
                   ],
