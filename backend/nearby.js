@@ -36,6 +36,7 @@ const net = require("net");
 const { createClient } = require("@supabase/supabase-js");
 const { addedPlacesNear } = require("./added-places.js");
 const { withBooking } = require("./official-booking.js");
+const { memoryLimiter, clientIp } = require("./rate-limit.js");
 
 const OVERPASS_SERVERS = [
   "https://overpass-api.de/api/interpreter",
@@ -1329,46 +1330,11 @@ async function photonSearch(q, lat, lng) {
   return shapePhotonSearch((await photonGet(`/api/?${params}`)).features, lat, lng);
 }
 
-/// The caller's network address. Vercel sets x-forwarded-for itself and
-/// drops any the caller sent, so it can't be faked.
-function clientIp(req) {
-  return (
-    String(req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
-    req.socket?.remoteAddress ||
-    "unknown"
-  );
-}
-
-/// A per-address limit: the function answers true once an address has
-/// gone over [perWindow] calls in the last [windowMs]. Kept by each
-/// server copy.
-function limiter(windowMs, perWindow) {
-  const hits = new Map();
-
-  return (ip) => {
-    const now = Date.now();
-    const recent = (hits.get(ip) || []).filter((t) => now - t < windowMs);
-
-    recent.push(now);
-    // Enough to know it's over; no more, however fast someone asks.
-    if (recent.length > perWindow + 1) recent.splice(0, recent.length - perWindow - 1);
-    hits.set(ip, recent);
-
-    if (hits.size > 5000) {
-      for (const [key, times] of hits) {
-        if (!times.some((t) => now - t < windowMs)) hits.delete(key);
-      }
-    }
-
-    return recent.length > perWindow;
-  };
-}
-
 // Typing sends a request per pause: 60 fresh searches a minute per
 // address, as for /api/places/suggest.
 const SEARCH_WINDOW_MS = 60 * 1000;
 const SEARCHES_PER_WINDOW = 60;
-const searchLimited = limiter(SEARCH_WINDOW_MS, SEARCHES_PER_WINDOW);
+const searchLimited = memoryLimiter(SEARCH_WINDOW_MS, SEARCHES_PER_WINDOW);
 
 // A fresh Near you list asks the public map servers - another one every
 // two seconds while none answers - and Photon and Wikidata too. One
@@ -1378,7 +1344,7 @@ const searchLimited = limiter(SEARCH_WINDOW_MS, SEARCHES_PER_WINDOW);
 // (security review, 24 Oct 2026).
 const FRESH_WINDOW_MS = 10 * 60 * 1000;
 const FRESH_PER_WINDOW = 60;
-const freshLimited = limiter(FRESH_WINDOW_MS, FRESH_PER_WINDOW);
+const freshLimited = memoryLimiter(FRESH_WINDOW_MS, FRESH_PER_WINDOW);
 
 const SEARCH_TTL_MS = 24 * 60 * 60 * 1000;
 const searchCache = new Map();

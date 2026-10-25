@@ -19,6 +19,12 @@ const { hubFor, hubHeader, point } = require("./providers/transportHubs");
 const railradar = require("./providers/railradar");
 const flightProvider = require("./providers/flight");
 const zuelpay = require("./providers/bus/zuelpay");
+const { memoryLimiter, clientIp } = require("./rate-limit");
+
+// A fresh train or flight lookup spends a free provider's small monthly
+// allowance. One address may start 40 in 10 minutes; saved answers never
+// count (as Near you, security review 24 Oct 2026).
+const fareLookupLimited = memoryLimiter(10 * 60 * 1000, 40);
 // ============================================================
 // RAZORPAY
 // ============================================================
@@ -1340,6 +1346,15 @@ app.get("/api/transport", async (req, res) => {
         return res.json(fresh);
       }
 
+      // Too many fresh lookups from one address: a day-old answer if
+      // there is one, otherwise "couldn't check" like any failed lookup.
+      if (fareLookupLimited(clientIp(req))) {
+        const stale = await readFareCache(cacheKey, FARE_CACHE_STALE_MS);
+
+        res.set("X-Fare-Status", stale && stale.length ? "cached" : "unavailable");
+        return res.json(stale && stale.length ? stale : []);
+      }
+
       try {
         const searchFn =
           type === "train" ? provider.searchTrains : provider.searchFlights;
@@ -1401,6 +1416,66 @@ app.get("/api/transport", async (req, res) => {
   }
 
   return res.json(getDemoOptions(from, to, type));
+});
+
+// GET /api/transport/days?fromCity=Hyderabad&destination=Bengaluru&month=2026-11
+//
+// Each day's cheapest flight in a month, for the strip of days above the
+// flights (Lokesh, 25 Oct 2026, from a flight-search app's screen):
+// [{ "date": "2026-11-06", "price": 3120 }]. Travelpayouts only - an
+// empty list, with X-Fare-Status "unavailable", until its token is set.
+app.get("/api/transport/days", async (req, res) => {
+  const { fromCity, destination, month } = req.query;
+
+  if (!fromCity || !destination || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month || ""))) {
+    return res.status(400).json({ success: false, message: "fromCity, destination and month (YYYY-MM) are required." });
+  }
+
+  if (!flightProvider.pricesByDay) {
+    res.set("X-Fare-Status", "unavailable");
+    return res.json([]);
+  }
+
+  const originHub = hubFor("flight", resolveLocation(normalize(fromCity)), point(req.query.fromLat, req.query.fromLng));
+  const destHub = hubFor("flight", resolveLocation(normalize(destination)), point(req.query.toLat, req.query.toLng));
+
+  if (!originHub?.code || !destHub?.code || originHub.code === destHub.code) {
+    res.set("X-Fare-Status", "none");
+    return res.json([]);
+  }
+
+  const cacheKey = `days:${originHub.code}:${destHub.code}:${month}`;
+  const fresh = await readFareCache(cacheKey, FARE_CACHE_FRESH_MS);
+
+  if (fresh) {
+    res.set("X-Fare-Status", "cached");
+    return res.json(fresh);
+  }
+
+  if (fareLookupLimited(clientIp(req))) {
+    const stale = await readFareCache(cacheKey, FARE_CACHE_STALE_MS);
+
+    res.set("X-Fare-Status", stale ? "cached" : "unavailable");
+    return res.json(stale || []);
+  }
+
+  try {
+    const days = await withTimeout(
+      (signal) => flightProvider.pricesByDay({ originCode: originHub.code, destCode: destHub.code, month, signal }),
+      12000
+    );
+
+    await writeFareCache(cacheKey, days);
+    res.set("X-Fare-Status", "live");
+    return res.json(days);
+  } catch (err) {
+    console.warn("[flight] days lookup failed:", err.message);
+
+    const stale = await readFareCache(cacheKey, FARE_CACHE_STALE_MS);
+
+    res.set("X-Fare-Status", stale ? "cached" : "unavailable");
+    return res.json(stale || []);
+  }
 });
 
 // ==============================================================

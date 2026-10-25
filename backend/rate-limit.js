@@ -55,6 +55,32 @@ async function overSharedLimit(db, bucket, limit, windowSeconds) {
   }
 }
 
+/// A per-address limit kept by this server copy only: the function
+/// answers true once an address has gone over [perWindow] calls in the
+/// last [windowMs]. For lookups that cost a free outside service's
+/// allowance (Near you, fares) rather than money.
+function memoryLimiter(windowMs, perWindow) {
+  const hits = new Map();
+
+  return (ip) => {
+    const now = Date.now();
+    const recent = (hits.get(ip) || []).filter((t) => now - t < windowMs);
+
+    recent.push(now);
+    // Enough to know it's over; no more, however fast someone asks.
+    if (recent.length > perWindow + 1) recent.splice(0, recent.length - perWindow - 1);
+    hits.set(ip, recent);
+
+    if (hits.size > 5000) {
+      for (const [key, times] of hits) {
+        if (!times.some((t) => now - t < windowMs)) hits.delete(key);
+      }
+    }
+
+    return recent.length > perWindow;
+  };
+}
+
 /// The caller's address as Vercel reports it. Vercel sets
 /// x-forwarded-for itself, so a client cannot choose it.
 function clientIp(req) {
@@ -65,4 +91,4 @@ function clientIp(req) {
   );
 }
 
-module.exports = { overSharedLimit, clientIp };
+module.exports = { overSharedLimit, memoryLimiter, clientIp };

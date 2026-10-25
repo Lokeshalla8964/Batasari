@@ -49,11 +49,19 @@ if (!isEnabled) {
   );
 }
 
-// Results arrive pre-sorted cheapest-first and a single route can
-// return a couple dozen (several from each upstream source, some with
-// very large deep-link tokens) - cap what's returned so the response
-// stays small and the UI list stays scannable.
-const MAX_RESULTS = 5;
+// Results arrive pre-sorted cheapest-first, a couple of dozen for a
+// busy route - the same flight often several times, once per site that
+// sells it. Each flight is shown once with its sites listed (Lokesh, 25
+// Oct 2026: "show every flight" - it used to be the cheapest 5). The cap
+// only keeps a freak answer from making the response huge.
+const MAX_RESULTS = 40;
+
+// The sites the aggregator found each fare on, as people know them.
+const SELLER_NAMES = {
+  trip: "Trip.com",
+  kiwi: "Kiwi.com",
+  jetcost: "Jetcost",
+};
 
 // Which upstream sources this aggregator returns varies non-
 // deterministically between identical calls (confirmed by testing -
@@ -107,6 +115,104 @@ function resolveBookingUrl(deepLink) {
   return deepLink.startsWith("http") ? deepLink : `https://www.kiwi.com${deepLink}`;
 }
 
+/// Minutes after midnight of a "YYYY-MM-DD HH:MM:SS" or ISO timestamp,
+/// read as written (see formatTime) - for sorting by time.
+function minutesOfDay(timestamp) {
+  const match = /(\d{2}):(\d{2}):\d{2}$/.exec(timestamp || "");
+
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+function dayOf(timestamp) {
+  return /^(\d{4}-\d{2}-\d{2})/.exec(timestamp || "")?.[1] || null;
+}
+
+function sellerName(source) {
+  const key = String(source || "").toLowerCase();
+
+  return SELLER_NAMES[key] || (key ? key[0].toUpperCase() + key.slice(1) : "A booking site");
+}
+
+/// The aggregator's answer as the app's flights: plausible prices only,
+/// each flight once - its cheapest fare, with every site that sells it
+/// (cheapest first) - cheapest flight first.
+function shapeFlights(flights, date) {
+  const byFlight = new Map();
+
+  for (const f of flights || []) {
+    if (!Number.isFinite(f.price) || f.price < MIN_PLAUSIBLE_PRICE) continue;
+
+    const rawName = f.airline_names || f.airline_codes || "Airline";
+    const airline = AIRLINE_NAMES[rawName] || AIRLINE_NAMES[f.airline_codes] || rawName;
+    const number = String(f.flight_numbers || "").replace(/\s+/g, " ").trim();
+    const key = `${number ? number.replace(/\s+/g, "").toUpperCase() : airline}|${minutesOfDay(f.departure_at)}`;
+    const seller = { name: sellerName(f.source), price: f.price, url: resolveBookingUrl(f.deep_link) };
+    const found = byFlight.get(key);
+
+    if (!found) {
+      byFlight.set(key, { f, airline, number, sellers: [seller] });
+      continue;
+    }
+
+    if (f.price < found.f.price) {
+      found.f = f;
+    }
+
+    const same = found.sellers.find((s) => s.name === seller.name);
+
+    if (!same) {
+      found.sellers.push(seller);
+    } else if (seller.price < same.price) {
+      Object.assign(same, seller);
+    }
+  }
+
+  return [...byFlight.values()]
+    .sort((a, b) => a.f.price - b.f.price)
+    .slice(0, MAX_RESULTS)
+    .map(({ f, airline, number, sellers }) => {
+      const stops = f.stops || 0;
+      const code = /^[A-Z0-9]{2}/.exec(number.toUpperCase())?.[0] || f.airline_codes || null;
+      const ranked = sellers.sort((a, b) => a.price - b.price);
+      const departureDay = dayOf(f.departure_at);
+      const arrivalDay = dayOf(f.arrival_at);
+
+      return {
+        id: `skyfare_${number || airline}_${f.departure_at}_${date}`.replace(/\s+/g, ""),
+        provider: airline,
+        operatorName: number ? `${airline} ${number}` : airline,
+        transportType: "Flight",
+        vehicleType: f.cabin_class || "Economy",
+        departure: formatTime(f.departure_at),
+        arrival: formatTime(f.arrival_at),
+        duration: formatDuration(f.duration_minutes),
+        price: f.price,
+        isGovernment: false,
+        isLive: true,
+        boardingPoints: [],
+        droppingPoints: [],
+        providerBookingUrl: ranked[0].url,
+        routeNote:
+          stops > 0
+            ? `${stops} stop${stops > 1 ? "s" : ""}${f.stop_cities ? ` via ${f.stop_cities}` : ""}.`
+            : "Nonstop.",
+
+        // For the compare screen (25 Oct 2026). Older apps ignore these.
+        airline,
+        airlineCode: code,
+        flightNumber: number || null,
+        stops,
+        stopCities: f.stop_cities || null,
+        departureMinutes: minutesOfDay(f.departure_at),
+        arrivalMinutes: minutesOfDay(f.arrival_at),
+        durationMinutes: Number.isFinite(f.duration_minutes) ? f.duration_minutes : null,
+        arrivalNextDay: Boolean(departureDay && arrivalDay && arrivalDay > departureDay),
+        seller: ranked[0].name,
+        sellers: ranked,
+      };
+    });
+}
+
 async function searchFlights({ originCode, destCode, date, signal }) {
   const url =
     `https://${HOST}/search_flights?origin=${originCode}&destination=${destCode}` +
@@ -126,37 +232,7 @@ async function searchFlights({ originCode, destCode, date, signal }) {
     throw new Error(`SkyFare request failed (${response.status})`);
   }
 
-  const flights = body.data?.flights || [];
-
-  return flights
-    .filter((f) => Number.isFinite(f.price) && f.price >= MIN_PLAUSIBLE_PRICE)
-    .slice(0, MAX_RESULTS)
-    .map((f) => {
-      const stops = f.stops || 0;
-      const rawName = f.airline_names || f.airline_codes || "Airline";
-      const airlineName = AIRLINE_NAMES[rawName] || AIRLINE_NAMES[f.airline_codes] || rawName;
-
-      return {
-        id: `skyfare_${f.source}_${f.flight_numbers || f.departure_at}_${date}`,
-        provider: airlineName,
-        operatorName: f.flight_numbers ? `${airlineName} ${f.flight_numbers}` : airlineName,
-        transportType: "Flight",
-        vehicleType: f.cabin_class || "Economy",
-        departure: formatTime(f.departure_at),
-        arrival: formatTime(f.arrival_at),
-        duration: formatDuration(f.duration_minutes),
-        price: f.price,
-        isGovernment: false,
-        isLive: true,
-        boardingPoints: [],
-        droppingPoints: [],
-        providerBookingUrl: resolveBookingUrl(f.deep_link),
-        routeNote:
-          stops > 0
-            ? `${stops} stop${stops > 1 ? "s" : ""}${f.stop_cities ? ` via ${f.stop_cities}` : ""}.`
-            : "Nonstop.",
-      };
-    });
+  return shapeFlights(body.data?.flights, date);
 }
 
-module.exports = { isEnabled, searchFlights };
+module.exports = { isEnabled, searchFlights, _shapeFlights: shapeFlights, AIRLINE_NAMES };
