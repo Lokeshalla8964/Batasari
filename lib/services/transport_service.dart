@@ -64,7 +64,14 @@ class TransportService {
   static const Duration fareCacheLife = Duration(minutes: 30);
 
   @visibleForTesting
-  static void clearFareCache() => _fareCache.clear();
+  static void clearFareCache() {
+    _fareCache.clear();
+    _daysAsked.clear();
+  }
+
+  /// How requests are made - tests put a fake here.
+  @visibleForTesting
+  static http.Client httpClient = http.Client();
 
   // ============================================================
   // BACKEND URL
@@ -180,7 +187,7 @@ class TransportService {
       // budget (SkyFare, the flight provider, measured at ~5.2s on
       // its own for a real request - a meta-search aggregator is
       // inherently slower than a direct lookup).
-      final response = await http
+      final response = await httpClient
           .get(uri, headers: {'Accept': 'application/json'})
           .timeout(const Duration(seconds: 20));
 
@@ -220,6 +227,77 @@ class TransportService {
       debugPrint('Transport API error: $e');
 
       rethrow;
+    }
+  }
+
+  // ============================================================
+  // EACH DAY'S CHEAPEST FLIGHT
+  // ============================================================
+
+  /// Each day's cheapest flight in [month]'s month, for the strip of days
+  /// on the compare screen. Empty when the server has none to give
+  /// (the flight-price service isn't set up, or there are no flights) or
+  /// can't be reached - the strip then just isn't shown.
+  static final Map<String, Future<Map<DateTime, double>>> _daysAsked = {};
+
+  Future<Map<DateTime, double>> getFlightDays({
+    required String fromCity,
+    required String destination,
+    required DateTime month,
+  }) {
+    final key =
+        "${fromCity.trim().toLowerCase()}|${destination.trim().toLowerCase()}|"
+        "${month.year}-${month.month}";
+
+    return _daysAsked[key] ??= _fetchDays(fromCity, destination, month).then(
+      (days) {
+        if (days.isEmpty) _daysAsked.remove(key);
+        return days;
+      },
+    );
+  }
+
+  Future<Map<DateTime, double>> _fetchDays(
+    String fromCity,
+    String destination,
+    DateTime month,
+  ) async {
+    try {
+      final from = positionOf(fromCity);
+      final to = positionOf(destination);
+      final uri = Uri.parse('$baseUrl/api/transport/days').replace(
+        queryParameters: {
+          'fromCity': fromCity,
+          'destination': destination,
+          'month': "${month.year}-${month.month.toString().padLeft(2, "0")}",
+          if (from != null) 'fromLat': from.$1.toString(),
+          if (from != null) 'fromLng': from.$2.toString(),
+          if (to != null) 'toLat': to.$1.toString(),
+          if (to != null) 'toLng': to.$2.toString(),
+        },
+      );
+
+      final response = await httpClient
+          .get(uri, headers: {'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 20));
+
+      if (response.statusCode != 200) return {};
+
+      final data = jsonDecode(response.body);
+
+      if (data is! List) return {};
+
+      return {
+        for (final d in data)
+          if (d is Map &&
+              DateTime.tryParse(d['date']?.toString() ?? "") != null &&
+              d['price'] is num)
+            DateTime.parse(d['date'].toString()): (d['price'] as num)
+                .toDouble(),
+      };
+    } catch (e) {
+      debugPrint('Flight days error: $e');
+      return {};
     }
   }
 
@@ -298,6 +376,47 @@ class TransportService {
       boardingPoints: boardingPoints,
 
       droppingPoints: droppingPoints,
+
+      airline: _text(json['airline']),
+      airlineCode: _text(json['airlineCode']),
+      flightNumber: _text(json['flightNumber']),
+      stops: (json['stops'] as num?)?.toInt(),
+      stopCities: _text(json['stopCities']),
+      departureMinutes: (json['departureMinutes'] as num?)?.toInt(),
+      durationMinutes: (json['durationMinutes'] as num?)?.toInt(),
+      arrivalNextDay: json['arrivalNextDay'] == true,
+      seller: _text(json['seller']),
+      sellers: [
+        for (final s in json['sellers'] is List ? json['sellers'] as List : [])
+          if (s is Map && _text(s['name']) != null && s['price'] is num)
+            FareSeller(
+              name: _text(s['name'])!,
+              price: (s['price'] as num).toDouble(),
+              url: _text(s['url']),
+            ),
+      ],
+      foundRecently: json['foundRecently'] == true,
+      classes: [
+        for (final c in json['classes'] is List ? json['classes'] as List : [])
+          if (c is Map && _text(c['code']) != null && c['fare'] is num)
+            ClassFare(
+              code: _text(c['code'])!,
+              fare: (c['fare'] as num).toDouble(),
+              live: c['live'] == true,
+              from: c['from'] == true,
+            ),
+      ],
+      trainType: _text(json['trainType']),
+      runDays: [
+        for (final d in json['runDays'] is List ? json['runDays'] as List : [])
+          if (d is String) d.toLowerCase(),
+      ],
     );
+  }
+
+  static String? _text(Object? value) {
+    final text = value?.toString().trim() ?? "";
+
+    return text.isEmpty ? null : text;
   }
 }

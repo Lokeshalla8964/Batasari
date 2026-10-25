@@ -16,14 +16,13 @@ import '../../services/launch_service.dart';
 import '../../services/saved_plans.dart';
 import '../../services/transport_service.dart';
 import '../../services/user_location.dart';
-import '../../widgets/book_bus_sheet.dart';
 import '../../widgets/companion_trip_card.dart';
 import '../../widgets/network_photo.dart';
 import '../../widgets/place_search_field.dart';
 import '../explore/companion_trip_detail_screen.dart';
 import '../explore/create_companion_trip_screen.dart';
 import '../groups/create_group_screen.dart';
-import '../transport/transport_selection_screen.dart';
+import '../transport/travel_compare_screen.dart';
 import 'plan_share_sheet.dart';
 import 'plan_widgets.dart';
 import '../../services/verified_gate.dart';
@@ -1382,17 +1381,17 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     ];
   }
 
-  void _openLive(String type) {
+  /// Every train, flight and bus site for the trip, side by side.
+  void _openCompare(TravelMode mode) {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => TransportSelectionScreen(
+        builder: (_) => TravelCompareScreen(
           fromCity: _routeFrom,
           destination: _routeTo,
           departureDate: _dates.start,
-          returnDate: _dates.end,
-          transportType: type,
-          passengerCount: _travellers,
+          travellers: _travellers,
+          initialMode: mode,
         ),
       ),
     );
@@ -1403,14 +1402,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     return cheapest.duration.isEmpty ? "one way" : cheapest.duration;
   }
 
-  void _openBuses() {
-    BookBusSheet.show(
-      context,
-      fromCity: _routeFrom,
-      destination: _routeTo,
-      departureDate: _dates.start,
-    );
-  }
+  void _openBuses() => _openCompare(TravelMode.bus);
 
   Widget _gettingThere(TripEstimate est) {
     final km = _roadKm;
@@ -1513,7 +1505,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                     "https://www.irctc.co.in/nget/train-search",
                   ),
             detailsLabel: _trains.isEmpty ? null : "See trains",
-            onDetails: _trains.isEmpty ? null : () => _openLive("Train"),
+            onDetails: _trains.isEmpty ? null : () => _openCompare(TravelMode.train),
           ),
           WayOptionCard(
             way: TravelWay.bus,
@@ -1572,7 +1564,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                     "${Uri.encodeComponent("Flights from $_routeFrom to $_routeTo")}",
                   ),
             detailsLabel: _flights.isEmpty ? null : "See flights",
-            onDetails: _flights.isEmpty ? null : () => _openLive("Flight"),
+            onDetails: _flights.isEmpty ? null : () => _openCompare(TravelMode.flight),
           ),
         ],
       ),
