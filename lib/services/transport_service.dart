@@ -108,16 +108,20 @@ class TransportService {
   ///
   /// The places' positions go along, so one the server has no station
   /// or airport for can use the nearest.
+  ///
+  /// [all]: trains not priced yet as well (the compare screen prices
+  /// their classes on a tap); without it only priced ones, as before.
   Future<FareLookup> getFares({
     required String fromCity,
     required String destination,
     required DateTime departureDate,
     required String transportType,
+    bool all = false,
   }) {
     final day = departureDate.toIso8601String().split('T').first;
     final key =
         "$transportType|${fromCity.trim().toLowerCase()}|"
-        "${destination.trim().toLowerCase()}|$day";
+        "${destination.trim().toLowerCase()}|$day|$all";
 
     final hit = _fareCache[key];
     if (hit != null && DateTime.now().difference(hit.at) < fareCacheLife) {
@@ -129,6 +133,7 @@ class TransportService {
       destination: destination,
       departureDate: departureDate,
       transportType: transportType,
+      all: all,
     );
     _fareCache[key] = (at: DateTime.now(), lookup: lookup);
 
@@ -152,6 +157,7 @@ class TransportService {
     required String destination,
     required DateTime departureDate,
     required String transportType,
+    bool all = false,
   }) async {
     try {
       // --------------------------------------------------------
@@ -167,6 +173,7 @@ class TransportService {
           'destination': destination,
           'departureDate': departureDate.toIso8601String().split('T').first,
           'transportType': transportType,
+          if (all) 'all': '1',
           if (from != null) 'fromLat': from.$1.toString(),
           if (from != null) 'fromLng': from.$2.toString(),
           if (to != null) 'toLat': to.$1.toString(),
@@ -302,6 +309,65 @@ class TransportService {
   }
 
   // ============================================================
+  // ONE TRAIN'S OTHER CLASSES
+  // ============================================================
+
+  /// [classes] of one train priced, when someone taps "Tap for fare":
+  /// each class it has with its live fare; [missing] the classes it
+  /// hasn't got. A class the server couldn't ask about right now is in
+  /// neither, so it stays tappable.
+  Future<({List<ClassFare> fares, Set<String> missing})> getTrainFares({
+    required String trainNumber,
+    required String fromCode,
+    required String toCode,
+    required DateTime date,
+    required List<String> classes,
+  }) async {
+    final uri = Uri.parse('$baseUrl/api/transport/train-fares').replace(
+      queryParameters: {
+        'train': trainNumber,
+        'from': fromCode,
+        'to': toCode,
+        'date': date.toIso8601String().split('T').first,
+        'classes': classes.join(','),
+      },
+    );
+
+    final response = await httpClient
+        .get(uri, headers: {'Accept': 'application/json'})
+        .timeout(const Duration(seconds: 20));
+
+    if (response.statusCode != 200) {
+      throw Exception('Train fares failed with status ${response.statusCode}');
+    }
+
+    final data = jsonDecode(response.body);
+
+    if (data is! List) throw Exception('Invalid train fares response.');
+
+    final fares = <ClassFare>[];
+    final missing = <String>{};
+
+    for (final c in data) {
+      if (c is! Map) continue;
+
+      final code = _text(c['code']);
+
+      if (code == null) continue;
+
+      if (c['missing'] == true) {
+        missing.add(code);
+      } else if (c['fare'] is num && (c['fare'] as num) > 0) {
+        fares.add(
+          ClassFare(code: code, fare: (c['fare'] as num).toDouble(), live: true),
+        );
+      }
+    }
+
+    return (fares: fares, missing: missing);
+  }
+
+  // ============================================================
   // JSON → TRANSPORT MODEL
   // ============================================================
 
@@ -398,14 +464,19 @@ class TransportService {
       foundRecently: json['foundRecently'] == true,
       classes: [
         for (final c in json['classes'] is List ? json['classes'] as List : [])
-          if (c is Map && _text(c['code']) != null && c['fare'] is num)
+          if (c is Map && _text(c['code']) != null && c['missing'] != true)
             ClassFare(
               code: _text(c['code'])!,
-              fare: (c['fare'] as num).toDouble(),
+              fare: c['fare'] is num && (c['fare'] as num) > 0
+                  ? (c['fare'] as num).toDouble()
+                  : null,
               live: c['live'] == true,
               from: c['from'] == true,
             ),
       ],
+      trainNumber: _text(json['trainNumber']),
+      fromCode: _text(json['fromCode']),
+      toCode: _text(json['toCode']),
       trainType: _text(json['trainType']),
       runDays: [
         for (final d in json['runDays'] is List ? json['runDays'] as List : [])

@@ -63,6 +63,12 @@ class TransportModel {
   final String? trainType;
   final List<String> runDays;
 
+  /// The train's number ("12735") and the station codes its fares were
+  /// asked between ("SC", "YPR"), for pricing its other classes on a tap.
+  final String? trainNumber;
+  final String? fromCode;
+  final String? toCode;
+
   TransportModel({
     required this.id,
     required this.provider,
@@ -93,6 +99,9 @@ class TransportModel {
     this.classes = const [],
     this.trainType,
     this.runDays = const [],
+    this.trainNumber,
+    this.fromCode,
+    this.toCode,
   });
 
   /// "Rajdhani Express" and "22692" from "Rajdhani Express (22692)".
@@ -100,8 +109,18 @@ class TransportModel {
     final match = RegExp(r"^(.*?)\s*\((\d{4,5})\)\s*$").firstMatch(operatorName);
 
     return match == null
-        ? (name: operatorName, number: null)
+        ? (name: operatorName, number: trainNumber)
         : (name: match.group(1)!, number: match.group(2));
+  }
+
+  /// The lowest fare known for it: its cheapest priced class, or [price].
+  /// Null when nothing is priced yet.
+  double? get lowestFare {
+    final fares = classFares.map((c) => c.fare).whereType<double>().where((f) => f > 0);
+
+    if (fares.isNotEmpty) return fares.reduce((a, b) => a < b ? a : b);
+
+    return price > 0 ? price : null;
   }
 
   /// The classes to show: the server's list, or the one class an older
@@ -181,9 +200,9 @@ class FareSeller {
   final String? url;
 }
 
-/// One class on a train and its fare. [live]: asked just now. [from]: the
-/// fare chart's starting price for a train whose fare rises with demand
-/// (Rajdhani, Vande Bharat). Neither: Indian Railways' fare chart.
+/// One class on a train and its fare. [live]: asked just now. [from]: a
+/// starting price for a train whose fare rises with demand (Rajdhani,
+/// Vande Bharat). [fare] null: not asked yet - a tap asks.
 class ClassFare {
   const ClassFare({
     required this.code,
@@ -193,7 +212,7 @@ class ClassFare {
   });
 
   final String code;
-  final double fare;
+  final double? fare;
   final bool live;
   final bool from;
 }

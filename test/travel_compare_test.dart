@@ -112,6 +112,17 @@ MockClient _server({
     asked?.add(request.url);
     final q = request.url.queryParameters;
 
+    if (request.url.path.endsWith("/api/transport/train-fares")) {
+      return http.Response(
+        jsonEncode([
+          for (final code in (q["classes"] ?? "").split(","))
+            if (code == "2A") {"code": "2A", "fare": 2610, "live": true}
+            else if (code == "1A") {"code": "1A", "missing": true},
+        ]),
+        200,
+      );
+    }
+
     if (request.url.path.endsWith("/api/transport/days")) {
       return http.Response(
         jsonEncode([
@@ -214,6 +225,39 @@ void main() {
       tester.getTopLeft(find.text("Rajdhani Express  22692")).dy,
       lessThan(tester.getTopLeft(find.text("Kacheguda Express  17603")).dy),
     );
+  });
+
+  testWidgets("a class not priced yet: a tap asks, and one the train hasn't got goes", (tester) async {
+    final asked = <Uri>[];
+    final rajdhani = _train("Rajdhani Express", "22692", "5:25 PM", "5:20 AM", 715, [("3A", 1925, true)])
+      ..["classes"] = [
+        {"code": "3A", "fare": 1925, "live": true},
+        {"code": "2A", "fare": null},
+        {"code": "1A", "fare": null},
+      ]
+      ..["trainNumber"] = "22692"
+      ..["fromCode"] = "SC"
+      ..["toCode"] = "SBC";
+
+    TransportService.httpClient = _server(trains: [rajdhani], flights: _flights, asked: asked);
+
+    await _open(tester);
+
+    expect(asked.where((u) => u.path.endsWith("/api/transport")).every(
+      (u) => u.queryParameters["transportType"] != "Train" || u.queryParameters["all"] == "1",
+    ), isTrue, reason: "the compare screen asks for every train");
+    expect(find.text("tap for fare"), findsNWidgets(2));
+
+    await tester.tap(find.text("tap for fare").first);
+    await tester.pumpAndSettle();
+
+    final tap = asked.lastWhere((u) => u.path.endsWith("/api/transport/train-fares"));
+    expect(tap.queryParameters["train"], "22692");
+    expect(tap.queryParameters["from"], "SC");
+    expect(tap.queryParameters["classes"], "2A,1A");
+    expect(find.text("₹2,610"), findsOneWidget);
+    expect(find.text("1A"), findsNothing, reason: "it hasn't got one");
+    expect(find.text("tap for fare"), findsNothing);
   });
 
   testWidgets("no trains listed: IRCTC instead, never an empty screen", (tester) async {

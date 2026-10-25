@@ -108,6 +108,8 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
           destination: widget.destination,
           departureDate: day,
           transportType: type,
+          // Every train, priced or not: a tap prices the rest.
+          all: type == "Train",
         );
       } catch (_) {
         return null;
@@ -185,26 +187,111 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
   void _pickDay(DateTime day) {
     if (day == _date) return;
 
-    setState(() => _date = day);
+    setState(() {
+      _date = day;
+      _tapped.clear();
+      _notOnTrain.clear();
+    });
     _loadFares();
+  }
+
+  // ============================================================
+  // A TRAIN'S OTHER CLASSES, ON A TAP
+  // ============================================================
+
+  /// Fares asked for on a tap, by train and class; classes a train
+  /// turned out not to have; trains being asked about now.
+  final Map<String, Map<String, double>> _tapped = {};
+  final Map<String, Set<String>> _notOnTrain = {};
+  final Set<String> _asking = {};
+
+  /// The train's classes as they stand: its own, with any fare a tap
+  /// found, less the ones it hasn't got.
+  List<ClassFare> _classesOf(TransportModel t) {
+    final found = _tapped[t.id] ?? const {};
+    final missing = _notOnTrain[t.id] ?? const {};
+
+    return [
+      for (final c in t.classFares)
+        if (!missing.contains(c.code))
+          found[c.code] == null
+              ? c
+              : ClassFare(code: c.code, fare: found[c.code], live: true),
+    ];
+  }
+
+  double? _lowestOf(TransportModel t) {
+    final fares = _classesOf(t).map((c) => c.fare).whereType<double>();
+
+    return fares.isEmpty ? null : fares.reduce(math.min);
+  }
+
+  Future<void> _askFares(TransportModel t) async {
+    final number = t.trainNameAndNumber.number;
+    final from = t.fromCode ?? _trains?.fromHub?.code;
+    final to = t.toCode ?? _trains?.toHub?.code;
+    final unpriced = [
+      for (final c in _classesOf(t))
+        if (c.fare == null) c.code,
+    ];
+
+    if (number == null || from == null || to == null || unpriced.isEmpty) {
+      _openIrctc();
+      return;
+    }
+
+    setState(() => _asking.add(t.id));
+
+    try {
+      final answer = await _service.getTrainFares(
+        trainNumber: number,
+        fromCode: from,
+        toCode: to,
+        date: _date,
+        classes: unpriced,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        _tapped.putIfAbsent(t.id, () => {}).addAll({
+          for (final f in answer.fares)
+            if (f.fare != null) f.code: f.fare!,
+        });
+        _notOnTrain.putIfAbsent(t.id, () => {}).addAll(answer.missing);
+      });
+
+      if (answer.fares.isEmpty && answer.missing.length < unpriced.length && mounted) {
+        _say("Indian Railways is busy right now - try again in a minute.");
+      }
+    } catch (_) {
+      if (mounted) _say("Couldn't get those fares right now - try again in a minute.");
+    } finally {
+      if (mounted) setState(() => _asking.remove(t.id));
+    }
+  }
+
+  void _say(String text) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(text), behavior: SnackBarBehavior.floating),
+    );
   }
 
   // ============================================================
   // FARES, SORTED
   // ============================================================
 
-  static double _lowestFare(TransportModel t) {
-    final fares = t.classFares.map((c) => c.fare).where((f) => f > 0);
-
-    return fares.isEmpty ? t.price : fares.reduce(math.min);
-  }
+  /// A train's lowest known fare for sorting; one not priced yet last.
+  double _trainFare(TransportModel t) => _lowestOf(t) ?? double.infinity;
 
   List<TransportModel> get _trainList => _trains?.options ?? const [];
   List<TransportModel> get _flightList => _flights?.options ?? const [];
 
-  double? get _lowestTrain => _trainList.isEmpty
-      ? null
-      : _trainList.map(_lowestFare).reduce(math.min);
+  double? get _lowestTrain {
+    final fares = _trainList.map(_lowestOf).whereType<double>();
+
+    return fares.isEmpty ? null : fares.reduce(math.min);
+  }
 
   double? get _lowestFlight => _flightList.isEmpty
       ? null
@@ -266,8 +353,11 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
   }) {
     if (list.length < 2) return const {};
 
-    final fare = flights ? (TransportModel t) => t.price : _lowestFare;
+    final fare = flights ? (TransportModel t) => t.price : _trainFare;
     final cheapest = list.map(fare).reduce(math.min);
+
+    // Nothing priced yet: no "cheapest" to mark.
+    if (cheapest == double.infinity) return const {};
     final timed = list.where((t) => t.minutes != null).toList();
     final quickest = timed.isEmpty
         ? null
@@ -544,7 +634,7 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
   List<Widget> _trainTab() {
     if (_trainsLoading) return [_Loading(text: "Checking trains for ${_dayName(_date)}…")];
 
-    final list = _sorted(_trainList, _trainSort, fare: _lowestFare);
+    final list = _sorted(_trainList, _trainSort, fare: _trainFare);
 
     if (list.isEmpty) {
       return [
@@ -561,7 +651,8 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
     }
 
     final badges = _badges(list, flights: false);
-    final anyChart = list.any((t) => t.classFares.any((c) => !c.live));
+    final anyChart = list.any((t) => _classesOf(t).any((c) => c.fare != null && !c.live));
+    final anyToTap = list.any((t) => _classesOf(t).any((c) => c.fare == null));
     final from = _trains?.fromHub?.name;
     final to = _trains?.toHub?.name;
 
@@ -581,17 +672,24 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
           padding: const EdgeInsets.only(bottom: 10),
           child: _TrainCard(
             train: t,
+            classes: _classesOf(t),
             badge: badges[t],
             fromStation: t.boardingPoints.isNotEmpty ? t.boardingPoints.first.name : from,
             toStation: t.droppingPoints.isNotEmpty ? t.droppingPoints.first.name : to,
+            asking: _asking.contains(t.id),
+            onTapFare: () => _askFares(t),
             onBook: _openIrctc,
           ),
         ),
       _Note(
         icon: Icons.info_outline,
-        text: anyChart
-            ? "⚡ Live fares were checked just now with Indian Railways. The rest come from Indian Railways' official fare chart; trains whose price rises with demand show \"from\". Seats and booking are on IRCTC."
-            : "⚡ Live fares were checked with Indian Railways for ${_dayName(_date)}. Seats and booking are on IRCTC.",
+        text: [
+          anyChart
+              ? "⚡ Live fares were checked just now with Indian Railways; the others come from its official fare chart, and trains whose price rises with demand show \"from\"."
+              : "⚡ Live fares were checked with Indian Railways for ${_dayName(_date)}.",
+          if (anyToTap) "Tap a class to see its fare.",
+          "Seats and booking are on IRCTC.",
+        ].join(" "),
       ),
     ];
   }
@@ -1178,16 +1276,26 @@ class _BookButton extends StatelessWidget {
 class _TrainCard extends StatelessWidget {
   const _TrainCard({
     required this.train,
+    required this.classes,
     required this.badge,
     required this.fromStation,
     required this.toStation,
+    required this.asking,
+    required this.onTapFare,
     required this.onBook,
   });
 
   final TransportModel train;
+
+  /// Its classes as they stand - with fares a tap found.
+  final List<ClassFare> classes;
   final String? badge;
   final String? fromStation;
   final String? toStation;
+
+  /// A tap's fares are being asked for.
+  final bool asking;
+  final VoidCallback onTapFare;
   final VoidCallback onBook;
 
   static const _days = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
@@ -1208,8 +1316,8 @@ class _TrainCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = context.look;
     final who = train.trainNameAndNumber;
-    final classes = train.classFares;
-    final cheapest = classes.isEmpty ? null : classes.map((c) => c.fare).reduce(math.min);
+    final fares = classes.map((c) => c.fare).whereType<double>();
+    final cheapest = fares.isEmpty ? null : fares.reduce(math.min);
     final runs = _runs;
 
     return Container(
@@ -1260,7 +1368,9 @@ class _TrainCard extends StatelessWidget {
                         width: width,
                         child: _ClassChip(
                           fare: c,
-                          highlight: badge == "CHEAPEST" && c.fare == cheapest,
+                          highlight: badge == "CHEAPEST" && c.fare != null && c.fare == cheapest,
+                          asking: asking && c.fare == null,
+                          onTap: c.fare == null && !asking ? onTapFare : null,
                         ),
                       ),
                   ],
@@ -1287,47 +1397,77 @@ class _TrainCard extends StatelessWidget {
 }
 
 class _ClassChip extends StatelessWidget {
-  const _ClassChip({required this.fare, required this.highlight});
+  const _ClassChip({
+    required this.fare,
+    required this.highlight,
+    this.asking = false,
+    this.onTap,
+  });
 
   final ClassFare fare;
   final bool highlight;
 
+  /// Its fare is being asked for.
+  final bool asking;
+
+  /// Asks for the fare; only for a class not priced yet.
+  final VoidCallback? onTap;
+
   @override
   Widget build(BuildContext context) {
     final l = context.look;
-    final note = fare.live
+    final price = fare.fare;
+    final note = price == null
+        ? (asking ? "asking…" : "tap for fare")
+        : fare.live
         ? "⚡ Live"
         : fare.from
         ? "from"
         : "fare chart";
 
     return Semantics(
-      label: "${fare.code}, ${formatRupees(fare.fare)}, $note",
+      button: onTap != null,
+      label: price == null
+          ? "${fare.code}, fare not asked yet, tap to see it"
+          : "${fare.code}, ${formatRupees(price)}, $note",
       excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(4, 7, 4, 6),
-        decoration: BoxDecoration(
-          color: highlight ? l.success.withValues(alpha: l.isDark ? 0.18 : 0.07) : l.raised,
+      child: Material(
+        color: highlight ? l.success.withValues(alpha: l.isDark ? 0.18 : 0.07) : l.raised,
+        shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          border: highlight ? Border.all(color: l.success, width: 1.5) : null,
+          side: highlight ? BorderSide(color: l.success, width: 1.5) : BorderSide.none,
         ),
-        // Each line scales down rather than overflow a narrow chip.
-        child: Column(
-          children: [
-            for (final (text, style) in [
-              (fare.code, TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: l.soft)),
-              (formatRupees(fare.fare), TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: l.ink)),
-              (
-                note,
-                TextStyle(
-                  fontSize: 10,
-                  color: fare.live ? l.success : l.faint,
-                  fontWeight: fare.live ? FontWeight.w700 : FontWeight.w400,
-                ),
-              ),
-            ])
-              FittedBox(fit: BoxFit.scaleDown, child: Text(text, style: style)),
-          ],
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(12),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(4, 7, 4, 6),
+            // Each line scales down rather than overflow a narrow chip.
+            child: Column(
+              children: [
+                for (final (text, style) in [
+                  (fare.code, TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: l.soft)),
+                  (
+                    price == null ? "₹ ?" : formatRupees(price),
+                    TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: price == null ? l.navy : l.ink,
+                    ),
+                  ),
+                  (
+                    note,
+                    TextStyle(
+                      fontSize: 10,
+                      color: price == null ? l.navy : fare.live ? l.success : l.faint,
+                      fontWeight: fare.live || price == null ? FontWeight.w700 : FontWeight.w400,
+                    ),
+                  ),
+                ])
+                  FittedBox(fit: BoxFit.scaleDown, child: Text(text, style: style)),
+              ],
+            ),
+          ),
         ),
       ),
     );

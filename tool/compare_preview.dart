@@ -43,8 +43,12 @@ Map<String, Object?> _train(
     {"id": "b", "name": to, "time": arr},
   ],
   "classes": [
-    for (final c in classes) {"code": c.$1, "fare": c.$2, "live": c.$3 == "live", "from": c.$3 == "from"},
+    for (final c in classes)
+      {"code": c.$1, "fare": c.$3 == "tap" ? null : c.$2, "live": c.$3 == "live", "from": c.$3 == "from"},
   ],
+  "trainNumber": number,
+  "fromCode": "SC",
+  "toCode": "SBC",
   "runDays": runs,
   "trainType": type,
 };
@@ -54,23 +58,24 @@ const _daily = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"];
 final _trains = [
   _train("Rajdhani Express", "22692", "Rajdhani", "Secunderabad", "5:25 PM", "Bengaluru City", "5:20 AM", 715, [
     ("3A", 1925, "live"),
-    ("2A", 2610, "from"),
-    ("1A", 3240, "from"),
+    ("2A", 2610, "tap"),
+    ("1A", 3240, "tap"),
   ], _daily),
   _train("Kacheguda Yelahanka Express", "17603", "Express", "Kacheguda", "9:05 PM", "Yelahanka", "9:30 AM", 745, [
     ("SL", 380, "live"),
-    ("3A", 1010, "chart"),
-    ("2A", 1440, "chart"),
-    ("1A", 2415, "chart"),
+    ("3A", 1010, "tap"),
+    ("2A", 1440, "tap"),
+    ("1A", 2415, "tap"),
   ], _daily),
   _train("Garib Rath Express", "12735", "Superfast", "Secunderabad", "7:05 PM", "Yesvantpur", "7:05 AM", 720, [
-    ("3E", 845, "chart"),
+    ("3A", 845, "tap"),
+    ("CC", 610, "tap"),
   ], ["tue", "thu", "sat"]),
   _train("Mysuru Express", "17289", "Express", "Secunderabad", "10:05 PM", "Bengaluru City", "12:20 PM", 855, [
     ("SL", 405, "live"),
-    ("3A", 1080, "chart"),
-    ("2A", 1540, "chart"),
-    ("1A", 2580, "chart"),
+    ("3A", 1080, "live"),
+    ("2A", 1540, "live"),
+    ("1A", 2580, "live"),
   ], _daily),
 ];
 
@@ -135,6 +140,18 @@ void main() {
   // ignore: invalid_use_of_visible_for_testing_member
   TransportService.httpClient = MockClient((request) async {
     final path = request.url.path;
+
+    if (path.endsWith("/api/transport/train-fares")) {
+      const sample = {"3A": 1010, "2A": 1440, "1A": 2415, "CC": 610};
+      return http.Response(
+        jsonEncode([
+          for (final code in (request.url.queryParameters["classes"] ?? "").split(","))
+            if (sample[code] != null) {"code": code, "fare": sample[code], "live": true}
+            else {"code": code, "missing": true},
+        ]),
+        200,
+      );
+    }
 
     if (path.endsWith("/api/transport/days")) {
       return http.Response(
