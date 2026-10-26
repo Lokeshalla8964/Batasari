@@ -306,6 +306,17 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text("Sites selling 6E 6127"), findsOneWidget);
     expect(find.text("Trip.com"), findsOneWidget);
+    Navigator.of(tester.element(find.text("Trip.com"))).pop();
+    await tester.pumpAndSettle();
+
+    // Below the list: every airline, on Google Flights and ixigo.
+    await tester.scrollUntilVisible(
+      find.text("ixigo"),
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text("ixigo"), findsOneWidget);
+    expect(find.text("Google Flights"), findsOneWidget);
   });
 
   testWidgets("each day's cheapest flight: a strip of days; a tap asks for that day", (tester) async {

@@ -336,6 +336,54 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
     ];
   }
 
+  /// Flight sites that open on the trip's airports and date, checked by
+  /// hand on 25 Oct 2026 on a phone and a computer. The free flight data
+  /// misses airlines on Indian routes, so every list ends with them.
+  List<({String slug, String name, String line, String url})> get _flightSites {
+    final codes = RegExp(r"^[A-Z]{3}$");
+    final from = _flights?.fromHub?.code;
+    final to = _flights?.toHub?.code;
+    String two(int n) => n.toString().padLeft(2, "0");
+    final iso = "${_date.year}-${two(_date.month)}-${two(_date.day)}";
+    final compact = "${two(_date.day)}${two(_date.month)}${_date.year}";
+    final airports = from != null && to != null && codes.hasMatch(from) && codes.hasMatch(to);
+    final where = airports ? "$from to $to" : "$_from to $_to";
+
+    return [
+      (
+        slug: "google",
+        name: "Google Flights",
+        line: "Every airline's flights and fares · opens your route and date",
+        url: "https://www.google.com/travel/flights?q=${Uri.encodeComponent("Flights from $where on $iso one way")}",
+      ),
+      if (airports)
+        (
+          slug: "ixigo",
+          name: "ixigo",
+          line: "Flights from every airline, with Indian booking sites · opens your route and date",
+          url: "https://www.ixigo.com/search/result/flight?from=$from&to=$to&date=$compact&adults=1&children=0&infants=0&class=e&source=Search%20Form",
+        ),
+    ];
+  }
+
+  List<Widget> _flightSiteTiles() {
+    const colours = {"google": Color(0xFF1A73E8), "ixigo": Color(0xFFEC5B24)};
+
+    return [
+      for (final site in _flightSites)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: _SiteTile(
+            initials: site.slug == "google" ? "G" : _initials(site.name),
+            colour: colours[site.slug] ?? context.look.navy,
+            name: site.name,
+            line: site.line,
+            onTap: () => _open(site.url, site.name),
+          ),
+        ),
+    ];
+  }
+
   static const _trainColours = {
     "ixigo": Color(0xFFEC5B24),
     "confirmtkt": Color(0xFF1E6FD9),
@@ -852,17 +900,13 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
         ...top,
         _Message(
           icon: Icons.flight_outlined,
-          title: _flights?.status == "none" ? "No flights on this route" : "Flights on Google",
+          title: _flights?.status == "none" ? "No flights on this route" : "Every flight, on these sites",
           text: _flights?.status == "none"
-              ? "No airport near enough at one end, or no flights found for ${_dayName(_date)}."
-              : "We couldn't check flights right now. Google Flights shows them all.",
-          button: "Search Google Flights",
-          onPressed: () => _open(
-            "https://www.google.com/travel/flights?q="
-            "${Uri.encodeComponent("Flights from $_from to $_to on ${_dayName(_date)}")}",
-            "Google Flights",
-          ),
+              ? "No airport near enough at one end, or no flights found for ${_dayName(_date)}. These sites can show other days."
+              : "We couldn't check flights right now. These sites show every airline's flights and fares.",
         ),
+        const _GroupLabel("FLIGHT SITES"),
+        ..._flightSiteTiles(),
       ];
     }
 
@@ -900,6 +944,8 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
             ? "Prices people found in the last 2 days. The final price is on the seller's site - you book and pay them directly."
             : "Prices checked for ${_dayName(_date)}. The final price is on the seller's site - you book and pay them directly.",
       ),
+      const _GroupLabel("EVERY FLIGHT ON"),
+      ..._flightSiteTiles(),
     ];
   }
 
@@ -1359,10 +1405,9 @@ class _TimesRow extends StatelessWidget {
 }
 
 class _BookButton extends StatelessWidget {
-  const _BookButton({required this.onPressed, this.label = "Book"});
+  const _BookButton({required this.onPressed});
 
   final VoidCallback onPressed;
-  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -1379,7 +1424,7 @@ class _BookButton extends StatelessWidget {
       ),
       iconAlignment: IconAlignment.end,
       icon: const Icon(Icons.open_in_new, size: 16),
-      label: Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      label: const Text("Book", style: TextStyle(fontWeight: FontWeight.w600)),
     );
   }
 }
@@ -1867,19 +1912,11 @@ class _Loading extends StatelessWidget {
 }
 
 class _Message extends StatelessWidget {
-  const _Message({
-    required this.icon,
-    required this.title,
-    required this.text,
-    this.button,
-    this.onPressed,
-  });
+  const _Message({required this.icon, required this.title, required this.text});
 
   final IconData icon;
   final String title;
   final String text;
-  final String? button;
-  final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
@@ -1896,10 +1933,6 @@ class _Message extends StatelessWidget {
           Text(title, style: LookText.heading(20, color: l.ink)),
           const SizedBox(height: 6),
           Text(text, style: TextStyle(fontSize: 13.5, height: 1.45, color: l.soft)),
-          if (button != null && onPressed != null) ...[
-            const SizedBox(height: 14),
-            SizedBox(width: double.infinity, child: _BookButton(onPressed: onPressed!, label: button!)),
-          ],
         ],
       ),
     );
