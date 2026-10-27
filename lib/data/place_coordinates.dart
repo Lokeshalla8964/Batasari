@@ -33,7 +33,7 @@ const Map<String, (double, double)> placeCoordinates = {
   "bhongir": (17.51, 78.89),
   "ramappa temple": (18.26, 79.94),
   "nagarjuna sagar": (16.57, 79.31),
-  "kuntala waterfall": (19.39, 78.47),
+  "kuntala waterfall": (19.29, 78.50),
   "pakhal lake": (17.95, 80.00),
   "pochampally": (17.35, 78.82),
 

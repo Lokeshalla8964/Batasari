@@ -406,7 +406,8 @@ final List<Destination> destinations = [
         description:
             "A masonry dam across the Krishna gorge. Gates open only "
             "in a strong monsoon, which is the sight worth timing.",
-        distance: "8 km",
+        // By road round the gorge; 3 km as the crow flies (read 8).
+        distance: "14 km",
         icon: Icons.water_drop,
         isPaid: false,
         address: "Srisailam Dam, Andhra Pradesh",
@@ -762,7 +763,8 @@ final List<Destination> destinations = [
         "Worth the drive only in and just after the monsoon - it "
         "thins to a trickle by summer.",
     duration: "2 Days",
-    distance: "250 km",
+    // Road distance from Hyderabad, by NH44 and Nirmal (read 250).
+    distance: "280 km",
     budget: "₹2000+",
     rating: 4.2,
 
@@ -777,20 +779,26 @@ final List<Destination> destinations = [
         icon: Icons.water,
         isPaid: true,
         price: 30,
-        address: "Kuntala Waterfall, Nirmal District, Telangana",
+        address:
+            "Kuntala Waterfall, Neradigonda, Adilabad District, "
+            "Telangana",
       ),
 
+      // Road distances from the falls (Lokesh, 27 Oct 2026: "those km
+      // are wrong"): Pochera 40, Basar 135, Kawal at Jannaram 80 - they
+      // read 25, 50 and 60. Both falls are in Adilabad district, not
+      // Nirmal.
       NearbyPlace(
         name: "Pochera Waterfall",
         type: "Waterfall",
         description:
             "Wider and shorter than Kuntala, falling into a deep "
             "pool. The pool is dangerous - swimming is not advised.",
-        distance: "25 km",
+        distance: "40 km",
         icon: Icons.water,
         isPaid: true,
         price: 30,
-        address: "Pochera Waterfall, Nirmal District, Telangana",
+        address: "Pochera Waterfall, Boath, Adilabad District, Telangana",
       ),
 
       NearbyPlace(
@@ -799,7 +807,7 @@ final List<Destination> destinations = [
         description:
             "One of the few Saraswati temples in India, on the "
             "Godavari. Children are brought here for Akshara Abhyasam.",
-        distance: "50 km",
+        distance: "135 km",
         icon: Icons.temple_hindu,
         isPaid: false,
         address:
@@ -813,7 +821,7 @@ final List<Destination> destinations = [
         description:
             "Teak and bamboo forest on the Godavari catchment. Safari "
             "permits are limited and must be arranged ahead.",
-        distance: "60 km",
+        distance: "80 km",
         icon: Icons.forest,
         isPaid: true,
         price: 300,

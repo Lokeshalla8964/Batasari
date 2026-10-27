@@ -17,7 +17,9 @@ const Map<String, ({double lat, double lng})> destinationCoordinates = {
   "Gandikota": (lat: 14.8156, lng: 78.2859),
   "Bhadrachalam": (lat: 17.6688, lng: 80.8936),
   "Bhongir": (lat: 17.5105, lng: 78.8889),
-  "Kuntala": (lat: 19.3707, lng: 78.4228),
+  // The falls (Wikipedia), by Kuntala village; it read a point 10 km
+  // north-west, at Kumari.
+  "Kuntala": (lat: 19.285, lng: 78.503),
   "Gulbarga": (lat: 17.3297, lng: 76.8343),
   "Hyderabad Old City": (lat: 17.3616, lng: 78.4747),
 };
