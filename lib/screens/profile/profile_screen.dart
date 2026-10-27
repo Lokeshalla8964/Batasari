@@ -18,6 +18,7 @@ import '../../services/premium_gate.dart';
 import '../../widgets/premium_renew_banner.dart' show premiumDate;
 import '../../services/photo_picker_service.dart';
 import '../../services/trip_store.dart';
+import '../../services/trip_arrivals.dart';
 import '../../widgets/user_avatar.dart';
 import 'get_verified_screen.dart';
 import '../../widgets/sign_in_required.dart';
@@ -75,7 +76,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return (t.returnDate ?? t.tripDate).isBefore(today);
   }
 
-  int get tripsCompleted => _trips.where(_isPast).length;
+  /// Trips Batasari saw the traveller reach (TripArrivals) whose last day
+  /// is over. Counting every past trip let someone raise it by posting a
+  /// trip every day (Lokesh, 27 Oct 2026); it starts again from zero.
+  int tripsCompleted = 0;
 
   int get upcomingTrips => _trips.where((t) => !_isPast(t)).length;
 
@@ -125,6 +129,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       MembershipService.myStatus(),
       CompanionTripService.mine(),
       CompanionTripService.joined(),
+      TripArrivals.completedCount(),
     ]);
 
     final row = results[0] as Map<String, dynamic>?;
@@ -159,6 +164,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       VerifiedGate.noteProfile(row);
       premium = status;
       _trips = trips;
+      tripsCompleted = results[4] as int;
       isLoading = false;
     });
 
@@ -434,6 +440,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ],
               ),
             ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            "A trip counts once Batasari sees you at its destination on "
+            "the trip's days. Day outs in your own city don't count.",
+            style: LookText.hint(color: l.soft, size: 14),
           ),
 
           // -------------------------------------------------

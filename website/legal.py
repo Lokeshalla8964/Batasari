@@ -169,7 +169,11 @@ PRIVACY = [
      "moment. On the day of a day plan, your phone checks whether you have "
      "reached each stop - with Batasari closed too, while a notification "
      "shows, until you stop it; only that you reached it, and when, is "
-     "saved and shown to the people on that plan - never your position."),
+     "saved and shown to the people on that plan - never your position. On "
+     "the days of a trip you're on, while Batasari is open, your phone "
+     "checks whether you have reached its destination; only that you "
+     "reached it, and when, is saved, to count the trip in your Trips "
+     "completed - never your position."),
 
     ("How we use it",
      "To run Batasari: to show your profile and trips to other travellers, "

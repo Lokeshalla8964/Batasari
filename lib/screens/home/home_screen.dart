@@ -16,6 +16,7 @@ import '../../widgets/web_layout.dart';
 import '../../theme/look.dart';
 import '../../widgets/look_widgets.dart';
 import '../../services/update_notifier.dart';
+import '../../services/trip_arrivals.dart';
 import '../auth/user_details_screen.dart';
 import '../../services/premium_link.dart';
 import '../../widgets/app_tour.dart';
@@ -150,6 +151,8 @@ class _HomeScreenState extends State<HomeScreen> with WidgetsBindingObserver {
     // messages. Android only; see UpdateNotifier.
     if (AuthService.isSignedIn) {
       UpdateNotifier.start();
+      // On a trip's days: reached its destination? (Trips completed.)
+      TripArrivals.start();
       // A tap on a notification that opened the app: open what it's about.
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => UpdateNotifier.openLaunchTap(),
