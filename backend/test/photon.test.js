@@ -254,6 +254,16 @@ async function withRoutes(fakeFetch, fn) {
 
   Object.assign(fresh._photon, { url: PHOTON, afterMs: 300 });
 
+  // Lookups carried on in the background go through the fakes too, and
+  // finish before the fakes are taken away: [settle] waits for them.
+  const pending = [];
+  fresh._background.run = (promise) => {
+    pending.push(promise);
+    return promise;
+  };
+  Object.assign(fresh._timing, { backgroundByMs: 3000 });
+  const settle = () => Promise.all(pending);
+
   // Website checks through the fake network too (nearby.js opens sites
   // itself; test/link-safety.test.js covers that).
   fresh._linkCheck.open = async (url) => {
@@ -276,8 +286,9 @@ async function withRoutes(fakeFetch, fn) {
         : fakeFetch(String(url), opts);
 
   try {
-    await fn(base, realFetch);
+    await fn(base, realFetch, settle, fresh);
   } finally {
+    await settle();
     global.fetch = realFetch;
     server.close();
     if (env.url) process.env.SUPABASE_URL = env.url;
@@ -361,6 +372,128 @@ test("temples route: the map too busy, Photon's temples come back, the famous on
       assert.ok(body.places.some((p) => p.name === "Bhagyalaxmi Temple"));
       assert.ok(!body.places.some((p) => /Masjid|Church|Dargah/.test(p.name)));
       assert.match(body.attribution, /Wikidata and © OpenStreetMap/);
+    }
+  );
+});
+
+// ------------------------------------------------------------
+// No waiting on a busy map (Lokesh, 27 Oct 2026: tabs "stuck" for 16
+// seconds, showing only after a refresh)
+// ------------------------------------------------------------
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const cafe = (name) => ({
+  elements: [{ type: "node", id: 9, lat: 17.362, lon: 78.475, tags: { name, amenity: "cafe" } }],
+});
+
+test("nearby route: an old list answers at once, and the background lookup replaces it", async () => {
+  let mapAsked = 0;
+
+  await withRoutes(
+    async (url) => {
+      if (/interpreter/.test(url)) {
+        mapAsked++;
+        await wait(800);
+        return json(cafe("Nimrah Cafe"));
+      }
+
+      return json({ features: [] });
+    },
+    async (base, get, settle, fresh) => {
+      // A list for here, eight days old.
+      fresh._cache.set(fresh.cacheKey("food", HERE.lat, HERE.lng, 2000), {
+        at: Date.now() - 8 * 24 * 60 * 60 * 1000,
+        body: {
+          category: "food",
+          radius: 2000,
+          places: [{ id: "node/1", name: "Old Tiffins", kind: "Restaurant", lat: 17.3617, lng: 78.4748, distanceM: 15 }],
+          attribution: "© OpenStreetMap contributors",
+        },
+      });
+
+      const t = Date.now();
+      const old = await (await get(`${base}/api/nearby?lat=${HERE.lat}&lng=${HERE.lng}&category=food`)).json();
+
+      assert.ok(Date.now() - t < 500, "did not wait for the map");
+      assert.equal(old.stale, true);
+      assert.deepEqual(old.places.map((p) => p.name), ["Old Tiffins"]);
+
+      await settle();
+      const now = await (await get(`${base}/api/nearby?lat=${HERE.lat}&lng=${HERE.lng}&category=food`)).json();
+
+      assert.equal(now.cached, true);
+      assert.equal(now.stale, undefined);
+      assert.equal(now.partial, undefined);
+      assert.deepEqual(now.places.map((p) => p.name), ["Nimrah Cafe"]);
+      assert.ok(mapAsked >= 1);
+    }
+  );
+});
+
+test("nearby route: a busy map doesn't hold up a new area; the full list follows in the background", async () => {
+  await withRoutes(
+    async (url) => {
+      if (/interpreter/.test(url)) {
+        await wait(1500);
+        return json(cafe("Paradise Biryani"));
+      }
+
+      // Photon finds nothing here.
+      return json({ features: [] });
+    },
+    async (base, get, settle, fresh) => {
+      fresh._timing.firstAnswerMs = 600;
+
+      const t = Date.now();
+      const first = await (await get(`${base}/api/nearby?lat=${HERE.lat}&lng=${HERE.lng}&category=food`)).json();
+      const took = Date.now() - t;
+
+      // The map gets a second at least, not the 1.5 it needs.
+      assert.ok(took >= 900 && took < 1400, `took ${took} ms`);
+      assert.equal(first.success, true);
+      assert.equal(first.partial, true);
+      assert.deepEqual(first.places, []);
+
+      await settle();
+      const then = await (await get(`${base}/api/nearby?lat=${HERE.lat}&lng=${HERE.lng}&category=food`)).json();
+
+      assert.equal(then.cached, true);
+      assert.equal(then.partial, undefined);
+      assert.deepEqual(then.places.map((p) => p.name), ["Paradise Biryani"]);
+    }
+  );
+});
+
+test("nearby route: a full list is not swapped for one cut short", async () => {
+  await withRoutes(
+    async (url) => {
+      if (/interpreter/.test(url)) return new Response("busy", { status: 504 });
+
+      return json(FOOD);
+    },
+    async (base, get, settle, fresh) => {
+      const key = fresh.cacheKey("food", HERE.lat, HERE.lng, 2000);
+
+      fresh._cache.set(key, {
+        at: Date.now() - 8 * 24 * 60 * 60 * 1000,
+        body: {
+          category: "food",
+          radius: 2000,
+          places: [{ id: "node/1", name: "Old Tiffins", kind: "Restaurant", lat: 17.3617, lng: 78.4748, distanceM: 15 }],
+          attribution: "© OpenStreetMap contributors",
+        },
+      });
+
+      await get(`${base}/api/nearby?lat=${HERE.lat}&lng=${HERE.lng}&category=food`);
+      await settle();
+
+      // Photon's list came back (the map too busy): the old full one
+      // stays, now counted as fresh.
+      const kept = fresh._cache.get(key);
+
+      assert.deepEqual(kept.body.places.map((p) => p.name), ["Old Tiffins"]);
+      assert.ok(Date.now() - kept.at < 5000);
     }
   );
 });

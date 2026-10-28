@@ -618,9 +618,20 @@ async function withNearby(fakeFetch, fn, { wikipedia = noWikipediaPhotos } = {})
 
   delete require.cache[require.resolve("../nearby.js")];
   delete require.cache[require.resolve("../famous-places.js")];
-  const { registerNearby } = require("../nearby.js");
+  const fresh = require("../nearby.js");
+  const { registerNearby } = fresh;
   const { registerFamousPlaces } = require("../famous-places.js");
-  checkLinksWithFetch(require("../nearby.js"));
+  checkLinksWithFetch(fresh);
+
+  // Lookups carried on in the background go through the fakes too, and
+  // finish before the fakes are taken away: [settle] waits for them.
+  const pending = [];
+  fresh._background.run = (promise) => {
+    pending.push(promise);
+    return promise;
+  };
+  Object.assign(fresh._timing, { backgroundByMs: 3000 });
+  const settle = () => Promise.all(pending);
 
   const app = express();
   registerNearby(app);
@@ -636,8 +647,9 @@ async function withNearby(fakeFetch, fn, { wikipedia = noWikipediaPhotos } = {})
         : fakeFetch(String(url), opts);
 
   try {
-    await fn(base, realFetch);
+    await fn(base, realFetch, settle);
   } finally {
+    await settle();
     global.fetch = realFetch;
     server.close();
     if (env.url) process.env.SUPABASE_URL = env.url;
@@ -1127,7 +1139,7 @@ test("nearby route: a busy map still gives Wikidata's parks and zoos, kept a whi
 
       return new Response("ok", { status: 200 });
     },
-    async (base, get) => {
+    async (base, get, settle) => {
       const body = await (await get(`${base}/api/nearby?lat=17.385&lng=78.4867&category=fun`)).json();
 
       assert.equal(body.success, true);
@@ -1136,7 +1148,9 @@ test("nearby route: a busy map still gives Wikidata's parks and zoos, kept a whi
       assert.equal(body.places[0].kind, "Amusement park");
       assert.equal(body.attribution, "Places: Wikidata");
 
-      // The next person nearby gets it at once, without the map again.
+      // The map is tried once more in the background (still busy). Then
+      // the next person nearby gets the list at once, without the map.
+      await settle();
       const asked = mapAsked;
       const again = await (await get(`${base}/api/nearby?lat=17.39&lng=78.49&category=fun`)).json();
       assert.equal(again.cached, true);

@@ -197,6 +197,9 @@ function writeStore(db, key, body) {
 const CACHE_MAX = 500;
 const cache = new Map();
 
+// Lists being looked up again in the background, so one is not asked twice.
+const refreshing = new Set();
+
 // Names that describe what a place is rather than which place it is.
 // OSM is full of nodes named just "Masjid" or "Temple"; a list of eight
 // of them tells a traveller nothing and buries the ones with names.
@@ -698,6 +701,47 @@ const FUN_BUDGET_MS = 10000;
 // nobody waits on it in between.
 const PARTIAL_TTL_MS = 6 * 60 * 60 * 1000;
 
+// The first person to open a list for an area waits at most about
+// firstAnswerMs: then Photon's or Wikidata's places are shown, the map
+// servers being too busy, and the full lookup carries on in the
+// background for the next person - done by backgroundByMs after the
+// request came in, inside Vercel's 30-second limit. Lokesh, 27 Oct 2026:
+// tabs "stuck" for 16 seconds, showing only after a refresh. In one
+// object so the tests can make them short.
+const timing = {
+  firstAnswerMs: 6000,
+  backgroundByMs: 27000,
+};
+
+/// Work that carries on after the answer has gone. Vercel's waitUntil -
+/// read the way @vercel/functions reads it, without that package's two
+/// dozen dependencies - keeps the function alive until the work ends or
+/// the time limit comes. Elsewhere (a local server, the tests) the
+/// promise simply runs. [run] is replaced in the tests.
+const background = {
+  run(promise) {
+    globalThis[Symbol.for("@vercel/request-context")]?.get?.()?.waitUntil?.(promise);
+
+    return promise;
+  },
+};
+
+// Wikidata not answering in the time left.
+const LATE = Symbol("late");
+
+/// [promise]'s answer, or [fallback] if it hasn't come in [ms]. The
+/// request isn't cancelled, only no longer waited for.
+function within(promise, ms, fallback) {
+  let timer;
+
+  return Promise.race([
+    promise,
+    new Promise((resolve) => {
+      timer = setTimeout(() => resolve(fallback), ms);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 async function askServer(server, query, signal) {
   const response = await fetch(server, {
     method: "POST",
@@ -1116,7 +1160,7 @@ async function photonFun(lat, lng, radius) {
 /// The map servers' list, or Photon's if it answers first: Photon is
 /// asked once the map servers have been quiet for photon.afterMs, or at
 /// once when they've all failed. { places, from: "map" | "photon" }.
-function mapOrPhoton(category, lat, lng, radius, { limit = 60 } = {}) {
+function mapOrPhoton(category, lat, lng, radius, { limit = 60, budgetMs = LOOKUP_BUDGET_MS } = {}) {
   return new Promise((resolve, reject) => {
     const stop = new AbortController();
     let settled = false;
@@ -1159,7 +1203,7 @@ function mapOrPhoton(category, lat, lng, radius, { limit = 60 } = {}) {
 
     const timer = setTimeout(askPhoton, photon.afterMs);
 
-    overpass(queryFor(category, lat, lng, radius), LOOKUP_BUDGET_MS, stop.signal).then(
+    overpass(queryFor(category, lat, lng, radius), budgetMs, stop.signal).then(
       (elements) => done(null, { places: shape(elements, lat, lng, limit), from: "map" }),
       (error) => {
         if (settled) return;
@@ -1387,6 +1431,7 @@ function registerNearby(app) {
   const db = makeStore();
 
   app.get("/api/nearby", async (req, res) => {
+    const arrived = Date.now();
     let lat = Number(req.query.lat);
     let lng = Number(req.query.lng);
     const category = String(req.query.category || "sights");
@@ -1515,8 +1560,16 @@ function registerNearby(app) {
       });
     }
 
-    try {
+    // The lookup itself: Wikidata and the map servers (or Geoapify, or
+    // Photon), as each list needs, within [budgetMs]. Returns the list,
+    // whether it was cut short ("degraded": the map too busy, or Wikidata
+    // too slow) and whether to keep it.
+    const lookUp = async (budgetMs) => {
       const started = Date.now();
+      const deadline = started + budgetMs;
+      // What's left of the budget for the next wait - never under a second.
+      const left = () => Math.max(1000, deadline - Date.now());
+
       let places = [];
       let usedMap = false;
       let usedGeoapify = false;
@@ -1541,7 +1594,12 @@ function registerNearby(app) {
         let fromMap = [];
 
         try {
-          fromMap = shape(await overpass(queryFor("fun", lat, lng, radius), FUN_BUDGET_MS), lat, lng, 100);
+          fromMap = shape(
+            await overpass(queryFor("fun", lat, lng, radius), Math.min(FUN_BUDGET_MS, left())),
+            lat,
+            lng,
+            100
+          );
           usedMap = true;
         } catch (error) {
           mapFailed = true;
@@ -1557,17 +1615,26 @@ function registerNearby(app) {
           usedPhoton = usedMap;
         }
 
-        places = mergeFun(fromMap, await big);
+        const fromWikidata = await within(big, left(), LATE);
+
+        wikidataFailed = fromWikidata === LATE;
+        places = mergeFun(fromMap, wikidataFailed ? [] : fromWikidata);
 
         if (!places.length && mapFailed) throw new Error("No fun places answered");
       }
 
       if (category === "sights") {
-        places = await wikidataSights(lat, lng, radius / 1000).catch((error) => {
-          console.error("[nearby] wikidata sights failed:", error.message);
-          return [];
-        });
+        const found = await within(
+          wikidataSights(lat, lng, radius / 1000).catch((error) => {
+            console.error("[nearby] wikidata sights failed:", error.message);
+            return [];
+          }),
+          left(),
+          LATE
+        );
 
+        wikidataFailed = found === LATE;
+        places = wikidataFailed ? [] : found;
       }
 
       // Temples: every one the map has (or Photon, when the map is too
@@ -1589,7 +1656,7 @@ function registerNearby(app) {
         let fromMap = [];
 
         try {
-          const answer = await mapOrPhoton("temples", lat, lng, radius, { limit: 150 });
+          const answer = await mapOrPhoton("temples", lat, lng, radius, { limit: 150, budgetMs: left() });
 
           fromMap = answer.places;
           usedPhoton = answer.from === "photon";
@@ -1599,7 +1666,7 @@ function registerNearby(app) {
           console.error("[nearby] temples map lookup failed:", error.message);
         }
 
-        const fromWikidata = await famous;
+        const fromWikidata = await within(famous, left(), null);
 
         places = mergeTemples(fromMap, fromWikidata || [], []);
         wikidataFailed = fromWikidata === null;
@@ -1639,9 +1706,9 @@ function registerNearby(app) {
           if (usedGeoapify) {
             fromMap = quick;
           } else if (more) {
-            fromMap = shape(await overpass(queryFor(category, lat, lng, radius, { more })), lat, lng, limit);
+            fromMap = shape(await overpass(queryFor(category, lat, lng, radius, { more }), left()), lat, lng, limit);
           } else {
-            const answer = await mapOrPhoton(category, lat, lng, radius, { limit });
+            const answer = await mapOrPhoton(category, lat, lng, radius, { limit, budgetMs: left() });
 
             fromMap = answer.places;
             usedPhoton = answer.from === "photon";
@@ -1653,7 +1720,7 @@ function registerNearby(app) {
           // Photon finding nothing (the map having failed) gave no places.
           usedMap = fromMap.length > 0 || !usedPhoton;
         } catch (error) {
-          if (emergencyFirst) places = await emergencyFirst;
+          if (emergencyFirst) places = await within(emergencyFirst, left(), []);
 
           // A few Wikipedia places beat an error.
           if (!places.length) throw error;
@@ -1665,12 +1732,17 @@ function registerNearby(app) {
       if (emergencyFirst && (usedMap || usedPhoton)) {
         // Both answered: the map's list (or Photon's), plus any Wikidata
         // hospital or police station it lacks, nearest first.
-        const fromWikidata = await emergencyFirst;
-        const named = new Set(places.map((p) => p.name.toLowerCase()));
+        const fromWikidata = await within(emergencyFirst, left(), LATE);
 
-        places = [...places, ...fromWikidata.filter((p) => !named.has(p.name.toLowerCase()))]
-          .sort((a, b) => a.distanceM - b.distanceM)
-          .slice(0, 60);
+        if (fromWikidata === LATE) {
+          wikidataFailed = true;
+        } else {
+          const named = new Set(places.map((p) => p.name.toLowerCase()));
+
+          places = [...places, ...fromWikidata.filter((p) => !named.has(p.name.toLowerCase()))]
+            .sort((a, b) => a.distanceM - b.distanceM)
+            .slice(0, 60);
+        }
       }
 
       // Fun: each place's own website, only if it opens.
@@ -1692,42 +1764,76 @@ function registerNearby(app) {
               : "© OpenStreetMap contributors") + (usedGeoapify ? " · Powered by Geoapify" : ""),
       };
 
+      const degraded = usedPhoton || mapFailed || wikidataFailed;
+
       // "See all" without the map's small places is only half a list:
       // say so, and keep nothing, so the next look asks the map again.
-      if (more && mapFailed) {
-        return res.json({ success: true, cached: false, partial: true, ...finished(body), ...where });
-      }
+      if (more && mapFailed) return { body: { ...body, partial: true }, keep: false, degraded };
 
-      // Fun with only Wikidata's big places: shown, and kept six hours
-      // (PARTIAL_TTL_MS), so the next person isn't kept waiting on a busy
-      // map server; then the map is asked again.
-      // Temples without the map's list or without Wikidata's famous ones
-      // likewise: the next look, after six hours, asks again.
-      if ((category === "fun" || category === "temples") && (mapFailed || wikidataFailed)) {
-        const partial = { ...body, partial: true };
+      // Cut short - Photon's list (no phones or websites), Wikidata's
+      // places alone (the map too busy), or the map's without Wikidata's
+      // (too slow) - a list is partial: kept six hours (PARTIAL_TTL_MS)
+      // rather than a week, and not kept on the phone, while a fuller
+      // one is looked up in the background.
+      return { body: degraded ? { ...body, partial: true } : body, keep: true, degraded };
+    };
 
-        cache.set(key, { at: Date.now(), body: partial });
-        writeStore(db, key, partial);
-
-        return res.json({ success: true, cached: false, ...finished(partial), ...where });
-      }
-
+    // In memory and in the store, for the next person.
+    const keep = (body) => {
       if (cache.size >= CACHE_MAX) {
         cache.delete(cache.keys().next().value);
       }
 
       cache.set(key, { at: Date.now(), body });
       writeStore(db, key, body);
+    };
 
-      return res.json({ success: true, cached: false, ...finished(body), ...where });
+    // A fresh lookup in the background, replacing [old] unless it is
+    // worse: a full list is never swapped for one cut short - the full
+    // one is kept another week instead, so a busy map server isn't asked
+    // on every look.
+    const refresh = (old) => {
+      if (refreshing.has(key)) return Promise.resolve();
+
+      refreshing.add(key);
+
+      return lookUp(Math.max(5000, timing.backgroundByMs - (Date.now() - arrived)))
+        .then((fresh) => {
+          const oldWasFull = Boolean(old) && !old.body.partial && !old.body.lite;
+
+          if (fresh.degraded && oldWasFull) keep(old.body);
+          else if (fresh.keep) keep(fresh.body);
+        })
+        .catch((error) => console.error(`[nearby] ${category} background lookup failed:`, error.message))
+        .finally(() => refreshing.delete(key));
+    };
+
+    // An old list for here answers at once, and a fresh one is looked up
+    // in the background for the next person. Every guide's lists had
+    // expired, so each tab waited on the busy public map servers.
+    // Places barely change in a week.
+    if (hit) {
+      background.run(refresh(hit));
+
+      return res.json({ success: true, cached: true, stale: true, ...finished(await withPhotos(hit.body, false)), ...where });
+    }
+
+    // An area no one has asked about: the first answer within
+    // timing.firstAnswerMs, and if that was cut short, the full lookup
+    // in the background.
+    try {
+      const first = await lookUp(timing.firstAnswerMs);
+
+      if (first.keep) keep(first.body);
+      if (first.degraded) background.run(refresh(first.keep ? { body: first.body } : null));
+
+      return res.json({ success: true, cached: false, ...finished(first.body), ...where });
     } catch (error) {
       console.error("[nearby] lookup failed:", error.message);
 
-      // A stale answer beats none for someone standing somewhere
-      // unfamiliar looking for a hospital.
-      if (hit) {
-        return res.json({ success: true, cached: true, stale: true, ...finished(hit.body), ...where });
-      }
+      // Nothing in time: the full lookup carries on in the background,
+      // so a moment later there is a list.
+      background.run(refresh(null));
 
       const near = await nearestStored(db, listName, lat, lng);
 
@@ -1837,6 +1943,9 @@ module.exports = {
   _shapePhotonSearch: shapePhotonSearch,
   _worshipKind: worshipKind,
   _mapOrPhoton: mapOrPhoton,
+  _timing: timing,
+  _background: background,
+  _cache: cache,
   _mergeTemples: mergeTemples,
   _photonFun: photonFun,
 };
