@@ -309,14 +309,24 @@ void main() {
     Navigator.of(tester.element(find.text("Trip.com"))).pop();
     await tester.pumpAndSettle();
 
-    // Below the list: every airline, on Google Flights and ixigo.
+    // Below the list: every airline, on Google Flights, ixigo and
+    // Skyscanner.
     await tester.scrollUntilVisible(
-      find.text("ixigo"),
+      find.text("Skyscanner"),
       300,
       scrollable: find.byType(Scrollable).first,
     );
+    expect(find.text("Skyscanner"), findsOneWidget);
     expect(find.text("ixigo"), findsOneWidget);
     expect(find.text("Google Flights"), findsOneWidget);
+  });
+
+  test("Skyscanner's link: lower-case airports, the date as yymmdd", () {
+    expect(
+      skyscannerSearchUrl("HYD", "BLR", DateTime(2026, 11, 5)),
+      "https://www.skyscanner.co.in/transport/flights/hyd/blr/261105/"
+      "?adultsv2=1&cabinclass=economy&rtn=0",
+    );
   });
 
   testWidgets("each day's cheapest flight: a strip of days; a tap asks for that day", (tester) async {

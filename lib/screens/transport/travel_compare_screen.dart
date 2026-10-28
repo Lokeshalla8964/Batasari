@@ -16,6 +16,19 @@ enum TravelMode { train, flight, bus }
 
 enum _Sort { cheapest, fastest, best, leavesFirst }
 
+/// Skyscanner's search for one adult, one way, economy, on [date], in
+/// its own link format: lower-case airport codes, the date as yymmdd.
+/// Its robot check stops automated browsers, so the link is checked by
+/// hand.
+String skyscannerSearchUrl(String from, String to, DateTime date) {
+  String two(int n) => n.toString().padLeft(2, "0");
+
+  return "https://www.skyscanner.co.in/transport/flights/"
+      "${from.toLowerCase()}/${to.toLowerCase()}/"
+      "${two(date.year % 100)}${two(date.month)}${two(date.day)}/"
+      "?adultsv2=1&cabinclass=economy&rtn=0";
+}
+
 /// Every way to make one journey, side by side (Lokesh, 25 Oct 2026, from
 /// a flight-search app's screen: "if four trains are there, show the
 /// price of four of them; ten buses, the ten buses; flights like that").
@@ -339,6 +352,8 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
   /// Flight sites that open on the trip's airports and date, checked by
   /// hand on 25 Oct 2026 on a phone and a computer. The free flight data
   /// misses airlines on Indian routes, so every list ends with them.
+  /// Skyscanner (Lokesh, 28 Oct 2026: "add the sky scanner also for
+  /// bookings") sends you on to the airline or booking site you pick.
   List<({String slug, String name, String line, String url})> get _flightSites {
     final codes = RegExp(r"^[A-Z]{3}$");
     final from = _flights?.fromHub?.code;
@@ -363,11 +378,22 @@ class _TravelCompareScreenState extends State<TravelCompareScreen> {
           line: "Flights from every airline, with Indian booking sites · opens your route and date",
           url: "https://www.ixigo.com/search/result/flight?from=$from&to=$to&date=$compact&adults=1&children=0&infants=0&class=e&source=Search%20Form",
         ),
+      if (airports)
+        (
+          slug: "skyscanner",
+          name: "Skyscanner",
+          line: "Airlines and booking sites side by side · opens your route and date",
+          url: skyscannerSearchUrl(from, to, _date),
+        ),
     ];
   }
 
   List<Widget> _flightSiteTiles() {
-    const colours = {"google": Color(0xFF1A73E8), "ixigo": Color(0xFFEC5B24)};
+    const colours = {
+      "google": Color(0xFF1A73E8),
+      "ixigo": Color(0xFFEC5B24),
+      "skyscanner": Color(0xFF0062E3),
+    };
 
     return [
       for (final site in _flightSites)
