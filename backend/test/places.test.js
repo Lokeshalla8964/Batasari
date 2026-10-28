@@ -12,6 +12,12 @@ const express = require("express");
 const famous = require("../famous-places.js");
 const nearby = require("../nearby.js");
 
+// Each test starts with Photon and the map servers counted as working.
+test.beforeEach(() => {
+  nearby._breakers.photon.reset();
+  nearby._breakers.map.reset();
+});
+
 // These lists are checked exactly: without the places added by hand
 // (added-places.js), which test/photon.test.js covers.
 const { ADDED_PLACES } = require("../added-places.js");

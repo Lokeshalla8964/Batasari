@@ -13,6 +13,12 @@ const express = require("express");
 const nearby = require("../nearby.js");
 const { ADDED_PLACES } = require("../added-places.js");
 
+// Each test starts with Photon and the map servers counted as working.
+test.beforeEach(() => {
+  nearby._breakers.photon.reset();
+  nearby._breakers.map.reset();
+});
+
 const PHOTON = "http://photon.test";
 
 function feature(name, key, value, lng, lat, id, extra = {}) {
@@ -179,6 +185,53 @@ test("photon: finding nothing waits for the map, which may know better", async (
     assert.equal(answer.from, "map");
     assert.equal(asked.photon, 1);
   });
+});
+
+test("photon: failing three times in a row, it and the map rest - not asked, no waiting", async () => {
+  const fail = (req, res) => {
+    res.statusCode = 504;
+    res.end();
+  };
+
+  await withSources([fail], () => new Response("too many", { status: 429 }), async (asked) => {
+    for (let i = 0; i < 3; i++) {
+      await assert.rejects(nearby._mapOrPhoton("food", HERE.lat, HERE.lng, 2000));
+    }
+
+    assert.equal(asked.photon, 3);
+    assert.equal(nearby._breakers.photon.resting, true);
+    assert.equal(nearby._breakers.map.resting, true);
+
+    const t = Date.now();
+    await assert.rejects(nearby._mapOrPhoton("food", HERE.lat, HERE.lng, 2000), /not asked/);
+    assert.ok(Date.now() - t < 100, "answered at once");
+    assert.equal(asked.photon, 3, "Photon not asked again");
+  });
+});
+
+test("photon: a query it can't handle doesn't count against it; an answer clears the count", async () => {
+  const fail = (req, res) => {
+    res.statusCode = 504;
+    res.end();
+  };
+  let answers = [400, 400, 400, 503, 503, 200, 503, 503];
+
+  await withSources(
+    [fail],
+    () => {
+      const status = answers.shift();
+      return status === 200 ? json(FOOD) : new Response("no", { status });
+    },
+    async () => {
+      for (let i = 0; i < 8; i++) {
+        await nearby._mapOrPhoton("food", HERE.lat, HERE.lng, 2000).catch(() => {});
+        // The map's failures are not what's tested here.
+        nearby._breakers.map.reset();
+      }
+
+      assert.equal(nearby._breakers.photon.resting, false);
+    }
+  );
 });
 
 test("photon: both failing is an error, not a hang", async () => {

@@ -742,6 +742,41 @@ function within(promise, ms, fallback) {
   ]).finally(() => clearTimeout(timer));
 }
 
+/// A free service that keeps failing gets a rest: after [after] failures
+/// in a row it isn't asked for [restMs], and lists answer without it at
+/// once instead of waiting on it. 28 Oct 2026: a burst of lookups got
+/// this server ignored by Photon, and every list then waited six seconds
+/// on it for nothing. Each function instance keeps its own count.
+function breaker(name, after, restMs) {
+  let failures = 0;
+  let until = 0;
+
+  return {
+    get resting() {
+      return Date.now() < until;
+    },
+    ok() {
+      failures = 0;
+    },
+    failed() {
+      failures++;
+
+      if (failures >= after && Date.now() >= until) {
+        until = Date.now() + restMs;
+        failures = 0;
+        console.error(`[nearby] ${name} failed ${after} times in a row: not asked for ${Math.round(restMs / 60000)} minutes`);
+      }
+    },
+    reset() {
+      failures = 0;
+      until = 0;
+    },
+  };
+}
+
+const photonBreaker = breaker("Photon", 3, 10 * 60 * 1000);
+const mapBreaker = breaker("The map servers", 3, 3 * 60 * 1000);
+
 async function askServer(server, query, signal) {
   const response = await fetch(server, {
     method: "POST",
@@ -775,11 +810,20 @@ async function askServer(server, query, signal) {
 /// result and time is logged, so the logs show which ones work from
 /// Vercel. [stop] ends the lookup early - Photon answered first.
 function overpass(query, budgetMs = LOOKUP_BUDGET_MS, stop = null) {
+  if (mapBreaker.resting) {
+    return Promise.reject(new Error("The map servers not asked: they failed several times in a row"));
+  }
+
   const controller = new AbortController();
   const errors = [];
 
   return new Promise((resolve, reject) => {
-    stop?.addEventListener("abort", () => finish(new Error("Stopped: another source answered")));
+    let stopped = false;
+
+    stop?.addEventListener("abort", () => {
+      stopped = true;
+      finish(new Error("Stopped: another source answered"));
+    });
 
     let started = 0;
     let running = 0;
@@ -792,6 +836,11 @@ function overpass(query, budgetMs = LOOKUP_BUDGET_MS, stop = null) {
       clearTimeout(budget);
       clearInterval(hedge);
       controller.abort();
+
+      // Another source answering first is no fault of the map's.
+      if (!error) mapBreaker.ok();
+      else if (!stopped) mapBreaker.failed();
+
       error ? reject(error) : resolve(elements);
     };
 
@@ -979,6 +1028,8 @@ const PHOTON_TAGS = {
 const OSM_TYPES = { N: "node", W: "way", R: "relation" };
 
 async function photonGet(path) {
+  if (photonBreaker.resting) throw new Error("Photon not asked: it failed several times in a row");
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), photon.timeoutMs);
 
@@ -988,9 +1039,19 @@ async function photonGet(path) {
       signal: controller.signal,
     });
 
-    if (!response.ok) throw new Error(`Photon ${response.status}`);
+    if (!response.ok) {
+      if (response.status === 429 || response.status >= 500) photonBreaker.failed();
+      throw new Error(`Photon ${response.status}`);
+    }
 
-    return await response.json();
+    const json = await response.json();
+
+    photonBreaker.ok();
+    return json;
+  } catch (error) {
+    // No answer in time, or no connection.
+    if (error.name === "AbortError" || error instanceof TypeError) photonBreaker.failed();
+    throw error;
   } finally {
     clearTimeout(timer);
   }
@@ -1160,7 +1221,16 @@ async function photonFun(lat, lng, radius) {
 /// The map servers' list, or Photon's if it answers first: Photon is
 /// asked once the map servers have been quiet for photon.afterMs, or at
 /// once when they've all failed. { places, from: "map" | "photon" }.
-function mapOrPhoton(category, lat, lng, radius, { limit = 60, budgetMs = LOOKUP_BUDGET_MS } = {}) {
+function mapOrPhoton(
+  category,
+  lat,
+  lng,
+  radius,
+  { limit = 60, budgetMs = LOOKUP_BUDGET_MS, photon: withPhoton = true } = {}
+) {
+  // Photon has lists of this kind, and isn't left out.
+  const usePhoton = withPhoton && Boolean(PHOTON_TAGS[category]);
+
   return new Promise((resolve, reject) => {
     const stop = new AbortController();
     let settled = false;
@@ -1179,11 +1249,11 @@ function mapOrPhoton(category, lat, lng, radius, { limit = 60, budgetMs = LOOKUP
 
     // Both have failed, or Photon has no list of this kind.
     const bothFailed = () => {
-      if (mapError && (photonError || !PHOTON_TAGS[category])) done(mapError);
+      if (mapError && (photonError || !usePhoton)) done(mapError);
     };
 
     const askPhoton = () => {
-      if (settled || photonAsked || !PHOTON_TAGS[category]) return;
+      if (settled || photonAsked || !usePhoton) return;
       photonAsked = true;
 
       photonNearby(category, lat, lng, radius).then(
@@ -1564,7 +1634,7 @@ function registerNearby(app) {
     // Photon), as each list needs, within [budgetMs]. Returns the list,
     // whether it was cut short ("degraded": the map too busy, or Wikidata
     // too slow) and whether to keep it.
-    const lookUp = async (budgetMs) => {
+    const lookUp = async (budgetMs, { withPhoton = true } = {}) => {
       const started = Date.now();
       const deadline = started + budgetMs;
       // What's left of the budget for the next wait - never under a second.
@@ -1607,10 +1677,12 @@ function registerNearby(app) {
 
           // Photon's places then, without their websites - so still a
           // partial list, asked again in six hours.
-          fromMap = await photonFun(lat, lng, radius).catch((photonError) => {
-            console.error("[nearby] photon fun failed:", photonError.message);
-            return [];
-          });
+          fromMap = !withPhoton
+            ? []
+            : await photonFun(lat, lng, radius).catch((photonError) => {
+                console.error("[nearby] photon fun failed:", photonError.message);
+                return [];
+              });
           usedMap = fromMap.length > 0;
           usedPhoton = usedMap;
         }
@@ -1656,7 +1728,11 @@ function registerNearby(app) {
         let fromMap = [];
 
         try {
-          const answer = await mapOrPhoton("temples", lat, lng, radius, { limit: 150, budgetMs: left() });
+          const answer = await mapOrPhoton("temples", lat, lng, radius, {
+            limit: 150,
+            budgetMs: left(),
+            photon: withPhoton,
+          });
 
           fromMap = answer.places;
           usedPhoton = answer.from === "photon";
@@ -1708,7 +1784,11 @@ function registerNearby(app) {
           } else if (more) {
             fromMap = shape(await overpass(queryFor(category, lat, lng, radius, { more }), left()), lat, lng, limit);
           } else {
-            const answer = await mapOrPhoton(category, lat, lng, radius, { limit, budgetMs: left() });
+            const answer = await mapOrPhoton(category, lat, lng, radius, {
+              limit,
+              budgetMs: left(),
+              photon: withPhoton,
+            });
 
             fromMap = answer.places;
             usedPhoton = answer.from === "photon";
@@ -1791,20 +1871,27 @@ function registerNearby(app) {
     // A fresh lookup in the background, replacing [old] unless it is
     // worse: a full list is never swapped for one cut short - the full
     // one is kept another week instead, so a busy map server isn't asked
-    // on every look.
+    // on every look. With a list already there, only the map is asked:
+    // Photon's quick list would add nothing, and Photon limits heavy use.
     const refresh = (old) => {
       if (refreshing.has(key)) return Promise.resolve();
 
       refreshing.add(key);
 
-      return lookUp(Math.max(5000, timing.backgroundByMs - (Date.now() - arrived)))
+      return lookUp(Math.max(5000, timing.backgroundByMs - (Date.now() - arrived)), { withPhoton: !old })
         .then((fresh) => {
           const oldWasFull = Boolean(old) && !old.body.partial && !old.body.lite;
 
-          if (fresh.degraded && oldWasFull) keep(old.body);
-          else if (fresh.keep) keep(fresh.body);
+          if (fresh.keep && !(fresh.degraded && oldWasFull)) keep(fresh.body);
+          else if (old) keep(old.body);
         })
-        .catch((error) => console.error(`[nearby] ${category} background lookup failed:`, error.message))
+        .catch((error) => {
+          console.error(`[nearby] ${category} background lookup failed:`, error.message);
+
+          // The old list is kept as it is for another while, rather than
+          // looked up again on every look while the map servers are down.
+          if (old) keep(old.body);
+        })
         .finally(() => refreshing.delete(key));
     };
 
@@ -1946,6 +2033,7 @@ module.exports = {
   _timing: timing,
   _background: background,
   _cache: cache,
+  _breakers: { photon: photonBreaker, map: mapBreaker },
   _mergeTemples: mergeTemples,
   _photonFun: photonFun,
 };
