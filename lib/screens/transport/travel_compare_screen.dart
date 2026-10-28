@@ -18,8 +18,9 @@ enum _Sort { cheapest, fastest, best, leavesFirst }
 
 /// Skyscanner's search for one adult, one way, economy, on [date], in
 /// its own link format: lower-case airport codes, the date as yymmdd.
-/// Its robot check stops automated browsers, so the link is checked by
-/// hand.
+/// Its robot check stops automated browsers, so the link was checked by
+/// hand: on Lokesh's phone on 28 Oct 2026, HYD to BLR opened on 5 Nov,
+/// one adult, economy, 97 flights.
 String skyscannerSearchUrl(String from, String to, DateTime date) {
   String two(int n) => n.toString().padLeft(2, "0");
 
