@@ -15,6 +15,7 @@ class PackageBookedScreen extends StatelessWidget {
     super.key,
     required this.package,
     required this.travellers,
+    required this.paid,
     required this.start,
     this.contact,
     this.reference,
@@ -22,6 +23,10 @@ class PackageBookedScreen extends StatelessWidget {
 
   final TripPackage package;
   final int travellers;
+
+  /// What was charged, after any Premium saving.
+  final double paid;
+
   final DateTime start;
 
   /// Null if the server hasn't filed the booking yet; the bookings list
@@ -51,7 +56,7 @@ class PackageBookedScreen extends StatelessWidget {
           Text(
             "${package.title} · starts ${packageDayLabel(start)} · "
             "$travellers ${travellers == 1 ? "traveller" : "travellers"} · "
-            "${formatRupees(package.totalFor(travellers))} paid",
+            "${formatRupees(paid)} paid",
             style: TextStyle(fontSize: 14.5, height: 1.5, color: l.soft),
           ),
           if (reference != null) ...[

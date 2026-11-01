@@ -4,6 +4,8 @@ import '../../models/trip_estimate.dart';
 import '../../services/auth_service.dart';
 import '../../services/package_service.dart';
 import '../../services/payment_service.dart';
+import '../../services/premium_gate.dart';
+import '../premium/premium_upsell_dialog.dart';
 import '../../theme/look.dart';
 import '../../widgets/count_picker.dart';
 import '../../widgets/look_page.dart';
@@ -19,12 +21,21 @@ import 'package_booked_screen.dart';
 /// The operator's phone and email are not here (the server never sends
 /// them before payment); the page says when they come.
 class PackageDetailScreen extends StatefulWidget {
-  const PackageDetailScreen({super.key, required this.package, this.today});
+  const PackageDetailScreen({
+    super.key,
+    required this.package,
+    this.today,
+    this.member,
+  });
 
   final TripPackage package;
 
   /// What "today" is - for tests. The real date otherwise.
   final DateTime? today;
+
+  /// Whether the traveller is a Premium member - for tests. Read from
+  /// PremiumGate otherwise (the server decides what is charged).
+  final bool? member;
 
   @override
   State<PackageDetailScreen> createState() => _PackageDetailScreenState();
@@ -41,6 +52,10 @@ class _PackageDetailScreenState extends State<PackageDetailScreen> {
 
   TripPackage get p => widget.package;
   DateTime get _now => widget.today ?? DateTime.now();
+  bool get _member => widget.member ?? PremiumGate.isPremium;
+
+  /// What a member saves on this booking; 0 for everyone else.
+  int get _saving => _member ? p.memberSaving(travellers) : 0;
 
   @override
   void dispose() {
@@ -141,6 +156,7 @@ class _PackageDetailScreenState extends State<PackageDetailScreen> {
         builder: (_) => PackageBookedScreen(
           package: p,
           travellers: travellers,
+          paid: p.totalFor(travellers) - _saving,
           start: day,
           contact: contact,
           reference: reference,
@@ -297,6 +313,7 @@ class _PackageDetailScreenState extends State<PackageDetailScreen> {
                           ),
                         ),
                       ),
+                      _premiumLine(),
                     ],
                   ),
                 ),
@@ -356,9 +373,50 @@ class _PackageDetailScreenState extends State<PackageDetailScreen> {
     );
   }
 
+  /// Under the booking card: what Premium takes off, for a member, or
+  /// that members pay less, for everyone else (the dialog explains
+  /// Premium; the app itself doesn't sell it - see PremiumLink).
+  Widget _premiumLine() {
+    final l = context.look;
+    final percent = p.memberDiscountPercent;
+
+    if (percent <= 0) return const SizedBox.shrink();
+
+    final shown = percent == percent.roundToDouble()
+        ? percent.toStringAsFixed(0)
+        : percent.toStringAsFixed(1);
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(14),
+      onTap: _member ? null : () => PremiumUpsellDialog.show(context),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 10),
+        child: Row(
+          children: [
+            Icon(Icons.workspace_premium, size: 20, color: l.gold),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                _member
+                    ? "Premium: you save ${formatRupees(_saving)} ($shown% off)"
+                    : "Premium members pay $shown% less on this package",
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: _member ? l.success : l.ink,
+                ),
+              ),
+            ),
+            if (!_member) Icon(Icons.chevron_right, size: 20, color: l.soft),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _payBar() {
     final l = context.look;
-    final total = p.totalFor(travellers);
+    final total = p.totalFor(travellers) - _saving;
 
     return DecoratedBox(
       decoration: BoxDecoration(

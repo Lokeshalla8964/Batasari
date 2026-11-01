@@ -153,6 +153,13 @@ class _MyPackageBookingsScreenState extends State<MyPackageBookingsScreen> {
             ].join(" · "),
             style: TextStyle(fontSize: 13.5, color: l.soft),
           ),
+          if (b.discountAmount > 0) ...[
+            const SizedBox(height: 4),
+            Text(
+              "Premium saved you ${formatRupees(b.discountAmount)}",
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: l.success),
+            ),
+          ],
           const SizedBox(height: 12),
           Text(
             b.operatorName,

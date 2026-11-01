@@ -60,7 +60,9 @@ TERMS = [
      "before you pay - cancellations and refunds follow it, and refunds go "
      "back to the way you paid. If an operator doesn't respond or doesn't run "
      "a trip you paid for, tell us from Help & Support and our team will take "
-     "it up with them."),
+     "it up with them. Premium members pay 2% less on private packages - it "
+     "comes out of Batasari's commission, never the operator's share - and "
+     "see a new package a day before everyone else."),
 
     ("Payments between travellers",
      "Batasari doesn't hold or move money between travellers. Split costs and "

@@ -40,6 +40,24 @@ class PackageCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // A new package Premium members see a day early.
+                if (p.isMembersFirst(DateTime.now())) ...[
+                  Row(
+                    children: [
+                      Icon(Icons.workspace_premium, size: 15, color: l.gold),
+                      const SizedBox(width: 4),
+                      Text(
+                        "Members first",
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: l.gold,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                ],
                 Text(
                   p.title,
                   maxLines: 2,

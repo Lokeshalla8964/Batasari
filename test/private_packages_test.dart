@@ -27,6 +27,8 @@ const _row = <String, dynamic>{
   "max_travellers": 6,
   "operator_name": "Araku Tours",
   "operator_city": "Visakhapatnam",
+  "member_discount_percent": "2",
+  "members_first_until": null,
 };
 
 Map<String, dynamic> _booking({
@@ -101,6 +103,73 @@ void main() {
 
   test("a day reads the same everywhere", () {
     expect(packageDayLabel(DateTime(2026, 11, 20)), "Fri 20 Nov 2026");
+  });
+
+  test("Premium: 2% off, and a new package members see first", () {
+    final p = TripPackage.fromJson(_row);
+
+    expect(p.memberDiscountPercent, 2);
+    expect(p.memberSaving(2), 260);
+    expect(p.isMembersFirst(DateTime(2026, 11, 1)), isFalse);
+
+    final fresh = TripPackage.fromJson({
+      ..._row,
+      "members_first_until": "2026-11-02T10:00:00Z",
+    });
+
+    expect(fresh.isMembersFirst(DateTime.utc(2026, 11, 1, 12)), isTrue);
+    expect(fresh.isMembersFirst(DateTime.utc(2026, 11, 2, 11)), isFalse);
+    expect(
+      PackageBooking.fromJson({..._booking(), "discount_amount": "260.00"}).discountAmount,
+      260,
+    );
+  });
+
+  testWidgets("a member sees the saving and pays less", (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: PackageDetailScreen(
+          package: TripPackage.fromJson(_row),
+          today: DateTime(2026, 11, 1),
+          member: true,
+        ),
+      ),
+    );
+    await t.pump();
+
+    expect(find.text("Premium: you save ₹130 (2% off)"), findsOneWidget);
+    expect(find.text("₹6,370"), findsOneWidget);
+  });
+
+  testWidgets("everyone else is told members pay less", (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: PackageDetailScreen(
+          package: TripPackage.fromJson(_row),
+          today: DateTime(2026, 11, 1),
+          member: false,
+        ),
+      ),
+    );
+    await t.pump();
+
+    expect(find.text("Premium members pay 2% less on this package"), findsOneWidget);
+    expect(find.text("₹6,500"), findsOneWidget);
+  });
+
+  testWidgets("a booking shows what Premium saved", (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: MyPackageBookingsScreen(
+          load: () async => [
+            PackageBooking.fromJson({..._booking(), "discount_amount": "260.00"}),
+          ],
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    expect(find.text("Premium saved you ₹260"), findsOneWidget);
   });
 
   testWidgets("a card: the trip, who runs it, the price per person - no phone", (t) async {

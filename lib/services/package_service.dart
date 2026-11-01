@@ -31,6 +31,13 @@ class TripPackage {
   final String operatorName;
   final String? operatorCity;
 
+  /// What Premium members pay less, in percent: 2, or Batasari's whole
+  /// commission on this package if that is less. The server applies it.
+  final double memberDiscountPercent;
+
+  /// Set while a new package is still members-only (its first day).
+  final DateTime? membersFirstUntil;
+
   const TripPackage({
     required this.id,
     required this.title,
@@ -49,6 +56,8 @@ class TripPackage {
     this.maxTravellers,
     required this.operatorName,
     this.operatorCity,
+    this.memberDiscountPercent = 0,
+    this.membersFirstUntil,
   });
 
   factory TripPackage.fromJson(Map<String, dynamic> json) {
@@ -74,8 +83,21 @@ class TripPackage {
       maxTravellers: (json["max_travellers"] as num?)?.toInt(),
       operatorName: _text(json["operator_name"]) ?? "Tour operator",
       operatorCity: _text(json["operator_city"]),
+      memberDiscountPercent:
+          double.tryParse("${json["member_discount_percent"]}") ?? 0,
+      membersFirstUntil:
+          DateTime.tryParse("${json["members_first_until"]}")?.toLocal(),
     );
   }
+
+  /// Whether this is a new package only Premium members can see yet.
+  bool isMembersFirst(DateTime now) =>
+      membersFirstUntil != null && membersFirstUntil!.isAfter(now);
+
+  /// What a Premium member saves on [travellers] people, in rupees -
+  /// the same rounding as the server.
+  int memberSaving(int travellers) =>
+      (totalFor(travellers) * memberDiscountPercent / 100).round();
 
   /// "3 days · 2 nights".
   String get lengthLabel {
@@ -126,6 +148,10 @@ class PackageBooking {
   final int? nights;
   final int travellers;
   final double totalAmount;
+
+  /// What Premium saved on this booking (already off [totalAmount]).
+  final double discountAmount;
+
   final DateTime? travelDate;
   final String status;
   final DateTime? bookedAt;
@@ -144,6 +170,7 @@ class PackageBooking {
     this.nights,
     required this.travellers,
     required this.totalAmount,
+    this.discountAmount = 0,
     this.travelDate,
     required this.status,
     this.bookedAt,
@@ -162,6 +189,7 @@ class PackageBooking {
       nights: (json["nights"] as num?)?.toInt(),
       travellers: (json["travellers"] as num?)?.toInt() ?? 1,
       totalAmount: double.tryParse("${json["total_amount"]}") ?? 0,
+      discountAmount: double.tryParse("${json["discount_amount"]}") ?? 0,
       travelDate: _date(json["travel_date"]),
       status: (json["status"] as String?) ?? "paid",
       bookedAt: DateTime.tryParse("${json["booked_at"]}")?.toLocal(),
