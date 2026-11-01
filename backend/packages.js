@@ -44,16 +44,31 @@ function admin() {
 /// rupee and the operator takes the remainder, so the two always sum
 /// to the total exactly - the database has a constraint saying so, and
 /// a rounding drift of one rupee would trip it on a real booking.
-function splitFor({ price, commissionPercent, travellers }) {
-  const total = Math.round(Number(price) * Number(travellers));
-  const commission = Math.round((total * Number(commissionPercent)) / 100);
+///
+/// A Premium member pays [memberDiscountPercent] less. It comes out of
+/// Batasari's commission - never the operator's share - so it is
+/// capped at the commission: the operator gets the same either way.
+/// `total` is what the traveller is charged; `gross` is the price
+/// before the member discount.
+function splitFor({ price, commissionPercent, travellers, memberDiscountPercent = 0 }) {
+  const gross = Math.round(Number(price) * Number(travellers));
+  const fullCommission = Math.round((gross * Number(commissionPercent)) / 100);
+  const discount = Math.min(
+    Math.round((gross * Number(memberDiscountPercent)) / 100),
+    fullCommission
+  );
 
   return {
-    total,
-    commission,
-    operator: total - commission,
+    gross,
+    discount,
+    total: gross - discount,
+    commission: fullCommission - discount,
+    operator: gross - fullCommission,
   };
 }
+
+/// What Premium members get off a private package (Lokesh, 1 Nov 2026).
+const MEMBER_DISCOUNT_PERCENT = 2;
 
 /// Today's date in India, as YYYY-MM-DD.
 function indiaToday(now = new Date()) {
@@ -163,7 +178,7 @@ function registerPackages(app, { razorpay }) {
       .from("packages")
       .select(
         "id, title, destination, price, commission_percent, status, max_travellers, " +
-          "available_from, available_to, " +
+          "available_from, available_to, public_at, " +
           "partner_id, partners!inner(status, category, razorpay_account_id)"
       )
       .eq("id", packageId)
@@ -213,10 +228,32 @@ function registerPackages(app, { razorpay }) {
       });
     }
 
+    // Premium, from the subscriptions table - the same rule as everywhere
+    // else (user_tier, with its 2 days to renew). A failed lookup is
+    // treated as free: the traveller pays the listed price.
+    let member = false;
+
+    try {
+      const { data: tier } = await db.rpc("user_tier", { uid: userId });
+      member = tier === "premium";
+    } catch {
+      member = false;
+    }
+
+    // A new package's first day is members-only (browse_packages hides it
+    // from everyone else; this stops a direct order).
+    if (pkg.public_at && new Date(pkg.public_at) > new Date() && !member) {
+      return res.status(409).json({
+        success: false,
+        message: "Premium members get this package first. It opens to everyone soon.",
+      });
+    }
+
     const split = splitFor({
       price: pkg.price,
       commissionPercent: pkg.commission_percent,
       travellers: count,
+      memberDiscountPercent: member ? MEMBER_DISCOUNT_PERCENT : 0,
     });
 
     try {
@@ -252,6 +289,7 @@ function registerPackages(app, { razorpay }) {
           total: String(split.total),
           commission: String(split.commission),
           operator: String(split.operator),
+          discount: String(split.discount),
           packageTitle: String(pkg.title ?? "").slice(0, 60),
           priceAtBooking: String(pkg.price),
           travelDate,
@@ -270,6 +308,8 @@ function registerPackages(app, { razorpay }) {
         // here - they pay one price, and the division is between
         // Batasari and the operator.
         total: split.total,
+        // What Premium took off (0 for everyone else).
+        discount: split.discount,
         travellers: count,
         travelDate,
         packageTitle: pkg.title,
@@ -324,6 +364,7 @@ async function recordPackageBooking({ db, order, paymentId, bookingRowId }) {
       total_amount: Number(notes.total),
       commission_amount: Number(notes.commission),
       operator_amount: Number(notes.operator),
+      discount_amount: Number(notes.discount || 0),
 
       // Paid, so the operator's contact details unlock immediately -
       // that is what the traveller just bought.
@@ -347,4 +388,5 @@ module.exports = {
   splitFor,
   travelDateProblem,
   indiaToday,
+  MEMBER_DISCOUNT_PERCENT,
 };

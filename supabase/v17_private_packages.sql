@@ -17,6 +17,9 @@
 --     so the operator's share lands in the operator's own Razorpay
 --     account and Batasari never holds it (holding and paying out
 --     someone else's money is RBI-licensed aggregator work).
+--   * Premium members pay 2% less - out of Batasari's commission, never
+--     the operator's share, and never more than that commission - and
+--     see a new package 24 hours before everyone else.
 --   * "We should not expose the phone numbers or any details" before
 --     payment. After payment the traveller gets the operator's name,
 --     phone and email, and the operator gets the traveller's - each
@@ -135,6 +138,12 @@ create table if not exists public.packages (
   updated_at timestamptz not null default now()
 );
 
+-- When everyone can see the package: 24 hours after it first goes live.
+-- Until then only Premium members can (browse_packages, and the server
+-- refuses anyone else's order).
+alter table public.packages
+  add column if not exists public_at timestamptz;
+
 -- What happens if the traveller cancels. Shown before they pay, and
 -- required before a package can go live.
 alter table public.packages
@@ -186,10 +195,17 @@ begin
     if tg_op = 'INSERT' then
       new.commission_percent := 10;
       new.status := 'draft';
+      new.public_at := null;
     else
       new.commission_percent := old.commission_percent;
       new.partner_id := old.partner_id;
+      new.public_at := old.public_at;
     end if;
+  end if;
+
+  -- The first time it goes live, members get a day's head start.
+  if new.status = 'live' and new.public_at is null then
+    new.public_at := now() + interval '24 hours';
   end if;
 
   new.updated_at := now();
@@ -286,6 +302,12 @@ create table if not exists public.package_bookings (
   updated_at timestamptz not null default now()
 );
 
+-- What a Premium member saved (already taken off total_amount and out
+-- of commission_amount; operator_amount is untouched).
+alter table public.package_bookings
+  add column if not exists discount_amount numeric(10, 2) not null default 0
+    check (discount_amount >= 0);
+
 -- The day the traveller wants to start.
 alter table public.package_bookings
   add column if not exists travel_date date;
@@ -346,6 +368,18 @@ as $$
     and public.is_approved_partner();
 $$;
 
+-- Whether the signed-in caller is a Premium member right now.
+create or replace function public.package_member()
+returns boolean
+language sql
+stable
+security definer
+set search_path to ''
+as $$
+  select (select auth.uid()) is not null
+     and public.user_tier((select auth.uid())) = 'premium';
+$$;
+
 -- Lines typed one per line in a form, tidied: blanks dropped, each
 -- trimmed and cut to 120 characters, at most 30.
 create or replace function public.package_lines(p_lines text[])
@@ -393,7 +427,12 @@ returns table (
   available_to        date,
   max_travellers      integer,
   operator_name       text,
-  operator_city       text
+  operator_city       text,
+  -- What Premium members get off: 2%, or Batasari's whole commission
+  -- on this package if that is less.
+  member_discount_percent numeric,
+  -- Set while the package is still members-only.
+  members_first_until timestamptz
 )
 language sql
 stable
@@ -406,13 +445,17 @@ as $$
     pk.inclusions, pk.exclusions, pk.cancellation_policy,
     pk.available_from, pk.available_to, pk.max_travellers,
     coalesce(nullif(trim(p.display_name), ''), p.legal_name),
-    p.city
+    p.city,
+    least(2, pk.commission_percent),
+    case when pk.public_at > now() then pk.public_at end
   from public.packages pk
   join public.partners p on p.id = pk.partner_id
   where pk.status = 'live'
     and p.status = 'approved'
     and p.category = 'package'
     and p.razorpay_account_id is not null
+    -- New packages: members first, everyone 24 hours later.
+    and (pk.public_at is null or pk.public_at <= now() or public.package_member())
     -- A package whose dates have all passed can't be booked.
     and (pk.available_to is null
          or pk.available_to >= (now() at time zone 'Asia/Kolkata')::date)
@@ -457,6 +500,8 @@ $$;
 
 -- The traveller's own bookings, newest first, with the operator's
 -- contact on the paid ones. No commission.
+drop function if exists public.my_package_bookings();
+
 create or replace function public.my_package_bookings()
 returns table (
   id            uuid,
@@ -467,6 +512,7 @@ returns table (
   nights        integer,
   travellers    integer,
   total_amount  numeric,
+  discount_amount numeric,
   travel_date   date,
   status        text,
   booked_at     timestamptz,
@@ -481,7 +527,7 @@ set search_path to ''
 as $$
   select
     b.id, b.package_id, b.package_title, pk.destination, pk.days, pk.nights,
-    b.travellers, b.total_amount, b.travel_date, b.status, b.created_at,
+    b.travellers, b.total_amount, b.discount_amount, b.travel_date, b.status, b.created_at,
     coalesce(nullif(trim(p.display_name), ''), p.legal_name),
     case when b.status in ('paid', 'completed') then p.contact_phone end,
     case when b.status in ('paid', 'completed') then p.contact_email end
@@ -888,6 +934,7 @@ $$;
 -- ============================================================
 
 revoke all on function public.my_package_partner_id() from public, anon, authenticated;
+revoke all on function public.package_member() from public, anon, authenticated;
 revoke all on function public.packages_guard() from public, anon, authenticated;
 revoke all on function public.packages_require_payout_account() from public, anon, authenticated;
 revoke all on function public.browse_packages(text, integer) from public;

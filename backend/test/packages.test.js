@@ -18,18 +18,32 @@ const {
 
 test("the commission comes out of the price and the two always add up", () => {
   assert.deepEqual(splitFor({ price: 7000, commissionPercent: 10, travellers: 2 }), {
+    gross: 14000,
+    discount: 0,
     total: 14000,
     commission: 1400,
     operator: 12600,
   });
 
   // An odd rate: rounded to the rupee, and the operator takes the rest.
-  for (const [price, percent, people] of [[6499, 12.5, 3], [1999.5, 7.25, 1], [100, 0, 4], [250, 30, 7]]) {
-    const split = splitFor({ price, commissionPercent: percent, travellers: people });
+  for (const [price, percent, people, member] of [[6499, 12.5, 3, 0], [1999.5, 7.25, 1, 2], [100, 0, 4, 2], [250, 30, 7, 2], [5000, 1, 2, 2]]) {
+    const split = splitFor({ price, commissionPercent: percent, travellers: people, memberDiscountPercent: member });
 
     assert.equal(split.commission + split.operator, split.total);
     assert.ok(Number.isInteger(split.total) && Number.isInteger(split.commission));
   }
+});
+
+test("Premium: 2% off, out of Batasari's commission - the operator gets the same", () => {
+  const free = splitFor({ price: 7000, commissionPercent: 12.5, travellers: 2 });
+  const member = splitFor({ price: 7000, commissionPercent: 12.5, travellers: 2, memberDiscountPercent: 2 });
+
+  assert.deepEqual(member, { gross: 14000, discount: 280, total: 13720, commission: 1470, operator: 12250 });
+  assert.equal(member.operator, free.operator);
+
+  // A 1% commission: the discount stops at it, the operator still gets the same.
+  const thin = splitFor({ price: 5000, commissionPercent: 1, travellers: 2, memberDiscountPercent: 2 });
+  assert.deepEqual(thin, { gross: 10000, discount: 100, total: 9900, commission: 0, operator: 9900 });
 });
 
 test("India's date, not the server's: 7 pm UTC is already tomorrow in India", () => {
@@ -107,7 +121,7 @@ const live = (over = {}) => ({
   ...over,
 });
 
-async function withRoute(pkg, fn) {
+async function withRoute(pkg, fn, tier = "free") {
   const packagesPath = require.resolve("../packages.js");
   const supabasePath = require.resolve("@supabase/supabase-js");
   const realSupabase = require.cache[supabasePath];
@@ -119,6 +133,7 @@ async function withRoute(pkg, fn) {
     exports: {
       createClient: () => ({
         auth: { getUser: async (token) => (token === "good" ? { data: { user: { id: "u1" } } } : { error: new Error("bad") }) },
+        rpc: async (fn, args) => (fn === "user_tier" && args.uid === "u1" ? { data: tier } : { data: null }),
         from: () => ({
           select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: pkg, error: null }) }) }),
         }),
@@ -192,6 +207,36 @@ test("a good order: priced from the table, split to the operator's account", asy
     assert.equal(orders[0].notes.commission, "1400");
     assert.equal(orders[0].notes.userId, "u1");
   });
+});
+
+test("a Premium member's order: 2% less, the operator's transfer the same", async () => {
+  await withRoute(live(), async (post, orders) => {
+    const r = await post({ accessToken: "good", packageId: live().id, travellers: 2, travelDate: day(7) });
+
+    assert.equal(r.status, 201);
+    assert.equal(r.body.total, 13720);
+    assert.equal(r.body.discount, 280);
+    assert.equal(orders[0].amount, 1372000);
+    assert.equal(orders[0].transfers[0].amount, 1260000);
+    assert.equal(orders[0].notes.discount, "280");
+    assert.equal(orders[0].notes.commission, "1120");
+  }, "premium");
+});
+
+test("a new package's first day: members only", async () => {
+  const fresh = live({ public_at: new Date(Date.now() + 20 * 60 * 60 * 1000).toISOString() });
+
+  await withRoute(fresh, async (post, orders) => {
+    const r = await post({ accessToken: "good", packageId: live().id, travellers: 1, travelDate: day(7) });
+    assert.equal(r.status, 409);
+    assert.match(r.body.message, /Premium members get this package first/);
+    assert.equal(orders.length, 0);
+  });
+
+  await withRoute(fresh, async (post) => {
+    const r = await post({ accessToken: "good", packageId: live().id, travellers: 1, travelDate: day(7) });
+    assert.equal(r.status, 201);
+  }, "premium");
 });
 
 test("refused before Razorpay: signed out, bad dates, too many people, not for sale", async () => {
