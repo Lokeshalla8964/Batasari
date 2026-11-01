@@ -345,6 +345,32 @@ void main() {
       expect(fake.calls.last, contains("p_online_only=true"));
     });
 
+    testWidgets("Language and Age are Premium filters, not sent until chosen", (t) async {
+      await open(t);
+
+      // The chips scroll sideways; the Premium ones come after Online now.
+      await t.drag(find.text("Online now"), const Offset(-400, 0));
+      await t.pumpAndSettle();
+
+      expect(find.text("Language"), findsOneWidget);
+      expect(find.text("Age"), findsOneWidget);
+      expect(find.byIcon(Icons.workspace_premium), findsNWidgets(2));
+      expect(fake.calls.where((c) => c.startsWith("connect_people")).last, isNot(contains("p_language")));
+      expect(fake.calls.where((c) => c.startsWith("connect_people")).last, isNot(contains("p_min_age")));
+    });
+
+    test("a member's filters reach the database", () async {
+      await ConnectService.people(language: "Telugu", minAge: 25, maxAge: 34);
+
+      expect(fake.calls.last, contains("p_language=Telugu"));
+      expect(fake.calls.last, contains("p_min_age=25"));
+      expect(fake.calls.last, contains("p_max_age=34"));
+
+      await ConnectService.people(minAge: 45);
+      expect(fake.calls.last, contains("p_min_age=45"));
+      expect(fake.calls.last, isNot(contains("p_max_age")));
+    });
+
     testWidgets("one box finds a Batasari ID", (t) async {
       await open(t);
       await search(t, "7009FEBD");

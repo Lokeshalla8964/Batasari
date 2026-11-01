@@ -20,7 +20,9 @@ class PremiumUpsellDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      child: Padding(
+      // Scrolls on a small phone: the list of what Premium includes grew
+      // with private packages, Connect filters and trip boost.
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(26),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -69,6 +71,8 @@ class PremiumUpsellDialog extends StatelessWidget {
             const _Benefit(text: "Premium badge in your squads"),
             const _Benefit(text: "2% off private packages from tour operators"),
             const _Benefit(text: "New private packages a day before everyone"),
+            const _Benefit(text: "Find travellers by language and age in Connect"),
+            const _Benefit(text: "Boost your trip to the top for a day, once a week"),
 
             const SizedBox(height: 22),
 

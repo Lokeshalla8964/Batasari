@@ -56,6 +56,10 @@ class CompanionTrip {
   /// supabase/v13). Older plans are public.
   final String visibility;
 
+  /// Until when a Premium member's boost keeps this trip at the top
+  /// of the trip lists (v19). Null when it isn't boosted.
+  final DateTime? boostedUntil;
+
   /// Who a private plan is with: "family", "friends", "colleagues" or
   /// "other".
   final String? withWho;
@@ -90,6 +94,7 @@ class CompanionTrip {
     required this.status,
     required this.createdAt,
     this.visibility = "public",
+    this.boostedUntil,
     this.withWho,
     this.stops = const [],
     this.creatorName,
@@ -98,6 +103,9 @@ class CompanionTrip {
   });
 
   bool get isPrivate => visibility == "private";
+
+  /// Boosted right now.
+  bool isBoosted(DateTime now) => boostedUntil != null && boostedUntil!.isAfter(now);
 
   /// A day out with its stops in order (supabase/v13).
   bool get hasStops => stops.isNotEmpty;
@@ -281,6 +289,7 @@ class CompanionTrip {
       status: json["status"]?.toString() ?? "open",
       createdAt: asDate(json["created_at"]) ?? DateTime.now(),
       visibility: json["visibility"]?.toString() ?? "public",
+      boostedUntil: asDate(json["boosted_until"])?.toLocal(),
       withWho: json["with_who"]?.toString(),
       stops: [
         for (final s in (json["stops"] as List? ?? const []))
@@ -334,6 +343,7 @@ class CompanionTrip {
       status: status,
       createdAt: createdAt,
       visibility: visibility,
+      boostedUntil: boostedUntil,
       withWho: withWho,
       stops: stops ?? this.stops,
       creatorName: profile ? name : creatorName,

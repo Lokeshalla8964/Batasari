@@ -180,16 +180,26 @@ class ConnectService {
   /// Travellers going somewhere - to [place], when given - online first.
   /// [gender] is "woman" or "man" (verified gender), "unspecified" (they
   /// preferred not to say), or null for all.
+  ///
+  /// Premium (v19): [language] they speak, and an age range. The
+  /// database ignores them for anyone else; they are only sent when
+  /// set.
   static Future<List<ConnectPerson>> people({
     String? place,
     String? gender,
     bool onlineOnly = false,
+    String? language,
+    int? minAge,
+    int? maxAge,
   }) async {
     return _people(
       await _rpc("connect_people", {
         "p_place": (place?.trim().isEmpty ?? true) ? null : place!.trim(),
         "p_gender": gender,
         "p_online_only": onlineOnly,
+        if (language != null && language.trim().isNotEmpty) "p_language": language.trim(),
+        "p_min_age": ?minAge,
+        "p_max_age": ?maxAge,
       }),
     );
   }

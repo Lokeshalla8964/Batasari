@@ -27,6 +27,7 @@ import '../../widgets/look_page.dart';
 import '../../widgets/look_widgets.dart';
 import '../../widgets/place_image.dart';
 import '../../services/day_plan_service.dart';
+import '../../services/premium_gate.dart';
 import '../../widgets/day_stops.dart';
 import '../plan/day_plan_builder_screen.dart';
 import '../plan/plan_invite_sheet.dart';
@@ -381,6 +382,30 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
     await _load();
   }
 
+  /// Premium: this trip at the top of the trip lists for 24 hours.
+  Future<void> _boost(CompanionTrip trip) async {
+    final ok = await PremiumGate.require(
+      context,
+      feature: "boost your trip",
+      benefit: "Your trip at the top of the trip lists for 24 hours, once a week.",
+    );
+
+    if (!ok || !mounted) return;
+
+    final messenger = ScaffoldMessenger.of(context);
+
+    try {
+      await CompanionTripService.boost(trip.id);
+      messenger.showSnackBar(
+        const SnackBar(content: Text("Boosted: at the top of the trip lists for 24 hours.")),
+      );
+      await _load();
+    } catch (e) {
+      final reason = e.toString().replaceFirst("Exception: ", "");
+      messenger.showSnackBar(SnackBar(content: Text("Couldn't boost: $reason")));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (!AuthService.isSignedIn) {
@@ -424,6 +449,8 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
               onSelected: (value) {
                 if (value == "edit") {
                   _edit(t);
+                } else if (value == "boost") {
+                  _boost(t);
                 } else if (value == "delete") {
                   _confirmDelete(t);
                 }
@@ -438,6 +465,18 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
                     title: Text("Edit trip"),
                   ),
                 ),
+                // Premium (v19): to the top of the lists for a day.
+                if (!t.isPrivate)
+                  PopupMenuItem(
+                    value: "boost",
+                    child: ListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      leading: Icon(Icons.bolt, size: 20, color: l.gold),
+                      title: const Text("Boost to the top"),
+                      subtitle: const Text("Premium · 24 hours, once a week"),
+                    ),
+                  ),
                 PopupMenuItem(
                   value: "delete",
                   child: ListTile(

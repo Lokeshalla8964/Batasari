@@ -379,6 +379,25 @@ class CompanionTripService {
     }
   }
 
+  /// Boosted trips first, each group in its own order (soonest first).
+  static List<CompanionTrip> boostedFirst(List<CompanionTrip> trips, DateTime now) => [
+    ...trips.where((t) => t.isBoosted(now)),
+    ...trips.where((t) => !t.isBoosted(now)),
+  ];
+
+  /// Boosts one of my own open, public trips to the top for 24 hours
+  /// (Premium, once a week - the database decides). Returns until
+  /// when; throws with the database's reason otherwise.
+  static Future<DateTime> boost(String tripId) async {
+    try {
+      final until = await _client.rpc("boost_my_trip", params: {"p_trip_id": tripId});
+
+      return DateTime.parse(until.toString()).toLocal();
+    } on PostgrestException catch (e) {
+      throw Exception(e.message);
+    }
+  }
+
   static Future<List<CompanionTrip>> browse({
     String? category,
     String? city,
@@ -467,7 +486,11 @@ class CompanionTripService {
         _withStops(trips),
       ).wait;
 
-      return [for (final trip in withStops) _withCreator(trip, profiles)];
+      final shown = [for (final trip in withStops) _withCreator(trip, profiles)];
+
+      // A boosted trip first (v19) - in the lists people browse, not on
+      // one traveller's own trips.
+      return creatorId == null ? boostedFirst(shown, DateTime.now()) : shown;
     } catch (_) {
       return const [];
     }

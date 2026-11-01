@@ -185,6 +185,24 @@ class _CompanionTripCardState extends State<CompanionTripCard> {
                     // ------------------------------------------------
                     // TRIP
                     // ------------------------------------------------
+                    // A member's boost (v19), said plainly.
+                    if (trip.isBoosted(DateTime.now())) ...[
+                      Row(
+                        children: [
+                          Icon(Icons.bolt, size: 15, color: l.gold),
+                          const SizedBox(width: 3),
+                          Text(
+                            "Boosted",
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: l.gold,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                    ],
                     Text(
                       _placeLine,
                       maxLines: 2,

@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 import '../../services/connect_service.dart';
 import '../../services/traveller_search_service.dart';
 import '../../services/verified_gate.dart';
+import '../../services/premium_gate.dart';
 import '../../widgets/connect_person_tile.dart';
 import '../../widgets/heading_sheet.dart';
 import '../../widgets/look_widgets.dart';
@@ -56,6 +57,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
   /// Your saved choice: only your own group (true), or All.
   ConnectMode _mode = const ConnectMode(own: false);
   bool _onlineOnly = false;
+
+  /// Premium filters (v19): a language they speak, and an age range.
+  String? _language;
+  ({int min, int? max, String label})? _age;
 
   /// Null while loading.
   List<ConnectPerson>? _people;
@@ -189,6 +194,9 @@ class _ConnectScreenState extends State<ConnectScreen> {
       final people = await ConnectService.people(
         place: query.isEmpty ? null : query,
         onlineOnly: _onlineOnly,
+        language: _language,
+        minAge: _age?.min,
+        maxAge: _age?.max,
       );
 
       if (mounted && query == _query) setState(() => _people = people);
@@ -496,6 +504,99 @@ class _ConnectScreenState extends State<ConnectScreen> {
     );
   }
 
+  static const _languages = [
+    "Telugu", "Hindi", "English", "Tamil", "Kannada", "Malayalam",
+    "Marathi", "Bengali", "Gujarati", "Odia", "Punjabi", "Urdu",
+  ];
+
+  static const _ages = [
+    (min: 18, max: 24, label: "18-24"),
+    (min: 25, max: 34, label: "25-34"),
+    (min: 35, max: 44, label: "35-44"),
+    (min: 45, max: null, label: "45+"),
+  ];
+
+  /// A Premium filter: the crown says so; for anyone else a tap shows
+  /// what Premium includes instead of the choices.
+  Widget _premiumChip(String label, bool selected, Future<void> Function() onTap) {
+    final l = context.look;
+
+    return FilterChip(
+      avatar: Icon(Icons.workspace_premium, size: 16, color: l.gold),
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      selectedColor: l.gold.withValues(alpha: 0.16),
+      labelStyle: TextStyle(color: l.ink, fontWeight: FontWeight.w600),
+      side: BorderSide(color: selected ? l.gold : l.rule),
+      onSelected: (_) => onTap(),
+    );
+  }
+
+  Future<bool> _premiumFilters() => PremiumGate.require(
+    context,
+    feature: "filter travellers by language and age",
+    benefit: "Find people who speak your language, in the age group you want.",
+  );
+
+  Future<void> _pickLanguage() async {
+    if (!await _premiumFilters() || !mounted) return;
+
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const ListTile(title: Text("People who speak")),
+            ListTile(title: const Text("Any language"), onTap: () => Navigator.pop(sheet, "")),
+            for (final language in _languages)
+              ListTile(
+                title: Text(language),
+                trailing: _language == language ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(sheet, language),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (picked == null || !mounted) return;
+
+    setState(() => _language = picked.isEmpty ? null : picked);
+    _loadPeople();
+  }
+
+  Future<void> _pickAge() async {
+    if (!await _premiumFilters() || !mounted) return;
+
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const ListTile(title: Text("Age")),
+            ListTile(title: const Text("Any age"), onTap: () => Navigator.pop(sheet, "")),
+            for (final age in _ages)
+              ListTile(
+                title: Text(age.label),
+                trailing: _age?.label == age.label ? const Icon(Icons.check) : null,
+                onTap: () => Navigator.pop(sheet, age.label),
+              ),
+          ],
+        ),
+      ),
+    );
+
+    if (picked == null || !mounted) return;
+
+    setState(() {
+      _age = picked.isEmpty ? null : _ages.firstWhere((a) => a.label == picked);
+    });
+    _loadPeople();
+  }
+
   /// All, or your own group - and Online now. A line under them says
   /// who can see you.
   Widget _filters() {
@@ -575,6 +676,10 @@ class _ConnectScreenState extends State<ConnectScreen> {
                   _loadPeople();
                 },
               ),
+              const SizedBox(width: 8),
+              _premiumChip(_language ?? "Language", _language != null, _pickLanguage),
+              const SizedBox(width: 8),
+              _premiumChip(_age?.label ?? "Age", _age != null, _pickAge),
             ],
           ),
         ),
