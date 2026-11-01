@@ -29,6 +29,8 @@
 
 const { createClient } = require("@supabase/supabase-js");
 
+const { memoryLimiter, clientIp } = require("./rate-limit");
+
 function admin() {
   return createClient(
     process.env.SUPABASE_URL,
@@ -53,13 +55,66 @@ function splitFor({ price, commissionPercent, travellers }) {
   };
 }
 
-function registerPackages(app, { razorpay, priceOrder }) {
+/// Today's date in India, as YYYY-MM-DD.
+function indiaToday(now = new Date()) {
+  return new Date(now.getTime() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/// The date [days] after a YYYY-MM-DD date.
+function addDays(isoDate, days) {
+  const d = new Date(`${isoDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/// Why a start date can't be booked, or null when it can. From
+/// tomorrow (an operator needs at least a day to arrange a trip) to a
+/// year ahead, and inside the package's own dates when it has them.
+function travelDateProblem(travelDate, pkg, now = new Date()) {
+  if (typeof travelDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(travelDate)) {
+    return "Choose the day you want to start.";
+  }
+
+  const parsed = new Date(`${travelDate}T00:00:00Z`);
+
+  if (Number.isNaN(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== travelDate) {
+    return "Choose the day you want to start.";
+  }
+
+  const today = indiaToday(now);
+
+  if (travelDate <= today) return "Choose a day from tomorrow onwards.";
+  if (travelDate > addDays(today, 365)) return "Choose a day within the next year.";
+
+  if (pkg.available_from && travelDate < pkg.available_from) {
+    return `This package runs from ${pkg.available_from}.`;
+  }
+
+  if (pkg.available_to && travelDate > pkg.available_to) {
+    return `This package runs until ${pkg.available_to}.`;
+  }
+
+  return null;
+}
+
+function registerPackages(app, { razorpay }) {
+  // Each order is a Razorpay call; 20 in ten minutes is more than anyone
+  // booking a trip needs.
+  const ordersLimited = memoryLimiter(10 * 60 * 1000, 20);
+
   // ----------------------------------------------------------
   // CREATE ORDER
   // ----------------------------------------------------------
 
   app.post("/api/packages/create-order", async (req, res) => {
-    const { accessToken, packageId, travellers } = req.body ?? {};
+    if (ordersLimited(clientIp(req))) {
+      return res.status(429).json({
+        success: false,
+        message: "Too many tries. Please wait a few minutes.",
+      });
+    }
+
+    const { accessToken, packageId, travellers, travelDate } = req.body ?? {};
 
     const count = Number(travellers);
 
@@ -70,6 +125,10 @@ function registerPackages(app, { razorpay, priceOrder }) {
         success: false,
         message: "accessToken, packageId and travellers are required.",
       });
+    }
+
+    if (typeof packageId !== "string" || !/^[0-9a-f-]{36}$/i.test(packageId)) {
+      return res.status(400).json({ success: false, message: "Package not found." });
     }
 
     if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
@@ -103,8 +162,9 @@ function registerPackages(app, { razorpay, priceOrder }) {
     const { data: pkg, error: pkgErr } = await db
       .from("packages")
       .select(
-        "id, title, price, commission_percent, status, max_travellers, " +
-          "partner_id, partners!inner(status, razorpay_account_id)"
+        "id, title, destination, price, commission_percent, status, max_travellers, " +
+          "available_from, available_to, " +
+          "partner_id, partners!inner(status, category, razorpay_account_id)"
       )
       .eq("id", packageId)
       .maybeSingle();
@@ -113,11 +173,21 @@ function registerPackages(app, { razorpay, priceOrder }) {
       return res.status(404).json({ success: false, message: "Package not found." });
     }
 
-    if (pkg.status !== "live" || pkg.partners?.status !== "approved") {
+    if (
+      pkg.status !== "live" ||
+      pkg.partners?.status !== "approved" ||
+      pkg.partners?.category !== "package"
+    ) {
       return res.status(409).json({
         success: false,
         message: "This package is not available for booking.",
       });
+    }
+
+    const dateProblem = travelDateProblem(travelDate, pkg);
+
+    if (dateProblem) {
+      return res.status(400).json({ success: false, message: dateProblem });
     }
 
     if (pkg.max_travellers && count > pkg.max_travellers) {
@@ -184,6 +254,10 @@ function registerPackages(app, { razorpay, priceOrder }) {
           operator: String(split.operator),
           packageTitle: String(pkg.title ?? "").slice(0, 60),
           priceAtBooking: String(pkg.price),
+          travelDate,
+          // What fulfillPayment files on the bookings row.
+          tripDate: travelDate,
+          destination: String(pkg.destination ?? "").slice(0, 80),
         },
       });
 
@@ -197,6 +271,7 @@ function registerPackages(app, { razorpay, priceOrder }) {
         // Batasari and the operator.
         total: split.total,
         travellers: count,
+        travelDate,
         packageTitle: pkg.title,
       });
     } catch (error) {
@@ -244,6 +319,7 @@ async function recordPackageBooking({ db, order, paymentId, bookingRowId }) {
 
       package_title: notes.packageTitle || "Package",
       price_at_booking: Number(notes.priceAtBooking),
+      travel_date: /^\d{4}-\d{2}-\d{2}$/.test(notes.travelDate || "") ? notes.travelDate : null,
 
       total_amount: Number(notes.total),
       commission_amount: Number(notes.commission),
@@ -265,4 +341,10 @@ async function recordPackageBooking({ db, order, paymentId, bookingRowId }) {
   return inserted.id;
 }
 
-module.exports = { registerPackages, recordPackageBooking, splitFor };
+module.exports = {
+  registerPackages,
+  recordPackageBooking,
+  splitFor,
+  travelDateProblem,
+  indiaToday,
+};

@@ -1556,6 +1556,20 @@ async function loadPartners(){
       actions.push(`<button class="small danger" data-act="suspended" data-id="${p.id}">Suspend</button>`);
     }
 
+    // A package operator sells through Batasari (v17): where its money
+    // goes, and its packages with Batasari's commission on each.
+    const sellsPackages = p.category === "package" && p.status === "approved";
+
+    if (sellsPackages) {
+      actions.push(`<button class="small" data-pay="${p.id}">Set payout account</button>`);
+      actions.push(`<button class="small" data-pkgs="${p.id}">Packages</button>`);
+    }
+
+    const payout = !sellsPackages ? "" : p.razorpay_account_id
+      ? `<div class="meta">Payout account (Razorpay): <b>${esc(p.razorpay_account_id)}</b></div>`
+      : `<div class="meta" style="color:#92400E">No payout account yet - its packages can't go live.
+           Link it once Razorpay has checked them (Razorpay dashboard, Route, Accounts).</div>`;
+
     return `<div class="card mb-8">
       <div class="rowline">
         <div class="grow-1">
@@ -1566,17 +1580,108 @@ async function loadPartners(){
           ${detailLines(p.details)}
           ${p.status_note
             ? `<div class="meta">Note: ${esc(p.status_note)}</div>` : ""}
+          ${payout}
         </div>
         <div class="right">
           <span class="pill" style="color:${fg};background:${bg}">${label}</span>
         </div>
       </div>
       <div class="pills" style="margin-top:10px">${actions.join("")}</div>
+      <div id="pk-${p.id}"></div>
     </div>`;
   }).join("");
 
   [...$("list").querySelectorAll("button[data-act]")].forEach(b => {
     b.onclick = () => setPartnerStatus(b.dataset.id, b.dataset.act);
+  });
+
+  [...$("list").querySelectorAll("button[data-pay]")].forEach(b => {
+    b.onclick = () => setPayoutAccount(rows.find(r => r.id === b.dataset.pay));
+  });
+
+  [...$("list").querySelectorAll("button[data-pkgs]")].forEach(b => {
+    b.onclick = () => showPartnerPackages(b.dataset.pkgs);
+  });
+}
+
+async function setPayoutAccount(p){
+  const account = prompt(
+    "Razorpay linked account id for " + (p.display_name || p.legal_name)
+    + " (acc_...). Only after Razorpay has finished their KYC. Leave empty to unlink"
+    + " - their packages stop selling.",
+    p.razorpay_account_id ?? "");
+
+  if (account === null) return;
+
+  const { error } = await db.rpc("staff_partner_set_payout_account", {
+    p_partner_id: p.id,
+    p_account: account,
+  });
+
+  if (error) {
+    alert("Could not save: " + error.message);
+    return;
+  }
+
+  loadPartners();
+}
+
+async function showPartnerPackages(partnerId){
+  const box = $("pk-" + partnerId);
+
+  box.innerHTML = '<div class="meta" style="margin-top:10px">Loading packages…</div>';
+
+  const { data: rows, error } = await db.rpc("staff_partner_packages", { p_partner_id: partnerId });
+
+  if (error) {
+    box.innerHTML = `<div class="meta">Could not load packages: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  if (!rows || !rows.length) {
+    box.innerHTML = '<div class="meta" style="margin-top:10px">No packages yet.</div>';
+    return;
+  }
+
+  box.innerHTML = rows.map(k => `<div class="rowline" style="margin-top:10px;border-top:1px solid #E5E7EB;padding-top:10px">
+      <div class="grow-1">
+        <div class="subject" style="font-size:14px">${esc(k.title)}</div>
+        <div class="meta">${esc(k.destination)} · ${k.days} days · ₹${Number(k.price).toLocaleString("en-IN")} per person
+          · commission <b>${Number(k.commission_percent)}%</b> · ${esc(k.status)} · ${k.paid_bookings} paid</div>
+      </div>
+      <div class="pills">
+        <button class="small" data-commission="${k.id}" data-now="${Number(k.commission_percent)}">Commission</button>
+        ${k.status === "live"
+          ? `<button class="small danger" data-pkstatus="paused" data-pk="${k.id}">Pause</button>`
+          : `<button class="small" data-pkstatus="live" data-pk="${k.id}">Put live</button>`}
+      </div>
+    </div>`).join("");
+
+  [...box.querySelectorAll("button[data-commission]")].forEach(b => {
+    b.onclick = async () => {
+      const percent = prompt("Batasari's commission on this package, as agreed with the operator (0 to 30%):", b.dataset.now);
+      if (percent === null) return;
+
+      const { error } = await db.rpc("staff_package_set_commission", {
+        p_package_id: b.dataset.commission,
+        p_percent: Number(percent),
+      });
+
+      if (error) alert("Could not save: " + error.message);
+      showPartnerPackages(partnerId);
+    };
+  });
+
+  [...box.querySelectorAll("button[data-pkstatus]")].forEach(b => {
+    b.onclick = async () => {
+      const { error } = await db.rpc("staff_package_set_status", {
+        p_package_id: b.dataset.pk,
+        p_status: b.dataset.pkstatus,
+      });
+
+      if (error) alert("Could not change it: " + error.message);
+      showPartnerPackages(partnerId);
+    };
   });
 }
 
