@@ -23,7 +23,7 @@ class TermsConditionsScreen extends StatelessWidget {
           children: [
             const LookPageTitle(
               "Terms & Conditions",
-              hint: "Last updated October 2026",
+              hint: "Last updated November 2026",
               padding: EdgeInsets.zero,
             ),
 
@@ -41,12 +41,17 @@ class TermsConditionsScreen extends StatelessWidget {
 
             buildSection(
               "What Batasari is - and isn't",
-              "Batasari helps travellers find each other, plan trips, chat in squads, split costs and stay safe. We don't organise trips, sell tickets or stays, or act as a travel agent. Who you meet or travel with is your own decision. We can't check everyone: the Verified tick means a person on our team checked two live photos from the app's face check, and that a face in the person's profile photo is theirs - not that a person is safe or honest.",
+              "Batasari helps travellers find each other, plan trips, chat in squads, split costs and stay safe. We don't organise trips or act as a travel agent: the private packages in the app are run by independent tour operators (see Private packages). Who you meet or travel with is your own decision. We can't check everyone: the Verified tick means a person on our team checked two live photos from the app's face check, and that a face in the person's profile photo is theirs - not that a person is safe or honest.",
             ),
 
             buildSection(
               "Bookings on other sites",
               "Book buttons open other websites and apps, such as IRCTC and bus, flight and hotel sites. Your booking, payment, cancellation and refund are with them, under their terms. Batasari may earn a commission from some partners, at no extra cost to you. Fares shown in Batasari can change - the booking site shows the final price.",
+            ),
+
+            buildSection(
+              "Private packages",
+              "Private packages are whole trips - travel, stay and sightseeing - sold by independent tour operators our team has checked and approved. The operator runs the trip and is responsible for it; Batasari is where you find and pay for it. You pay the full price shown, in the app, through Razorpay: the operator receives it and Batasari keeps a commission from it, so nothing is added to the price you see. The operator's phone number and email appear once your payment is confirmed, and the operator receives your name, phone number and email for that booking, to plan the trip with you. Read the package's cancellation policy before you pay - cancellations and refunds follow it, and refunds go back to the way you paid. If an operator doesn't respond or doesn't run a trip you paid for, tell us from Help & Support and our team will take it up with them.",
             ),
 
             buildSection(
@@ -61,7 +66,7 @@ class TermsConditionsScreen extends StatelessWidget {
 
             buildSection(
               "Refunds",
-              "If you buy Premium and haven't used any Premium benefit, you can ask for a full refund within 24 hours of paying. After that, or once a benefit has been used, that period's fee isn't refundable. Full policy: batasariapp.com/refund.html",
+              "If you buy Premium and haven't used any Premium benefit, you can ask for a full refund within 24 hours of paying. After that, or once a benefit has been used, that period's fee isn't refundable. For a private package, the operator's cancellation policy, shown before you pay, decides what is refunded. Full policy: batasariapp.com/refund.html",
             ),
 
             buildSection(

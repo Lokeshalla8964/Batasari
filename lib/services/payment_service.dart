@@ -163,26 +163,15 @@ class PaymentService {
         (data["total"] as num?) ?? baseAmount,
       );
 
-      // --------------------------------------------------
-      // RAZORPAY CHECKOUT
-      // --------------------------------------------------
-
-      final options = {
-        "key": keyId,
-        "amount": orderAmount,
-        "currency": "INR",
-        "order_id": orderId,
-        "name": "Batasari",
-        "description": description,
-        "prefill": {"name": name, "email": email, "contact": phone},
-        "theme": {"color": "#000000"},
-      };
-
-      if (kIsWeb) {
-        await _openOnWeb(options);
-      } else {
-        _razorpay.open(options);
-      }
+      await _openCheckout(
+        keyId: keyId,
+        orderId: orderId,
+        amount: orderAmount,
+        description: description,
+        name: name,
+        email: email,
+        phone: phone,
+      );
     } catch (e) {
       final reason = e.toString().replaceFirst("Exception: ", "");
 
@@ -190,6 +179,104 @@ class PaymentService {
 
       // Without this the Pay button stayed on its spinner for good.
       _onFailed?.call(reason);
+    }
+  }
+
+  /// A private package from a tour operator (v17). The server prices it
+  /// from the packages table and splits the payment to the operator
+  /// through Razorpay Route (backend/packages.js); the app says only
+  /// which package, how many people and the day they start. Verified
+  /// exactly like any other payment, and the booking is filed by the
+  /// server when it is.
+  Future<void> startPackagePayment({
+    required BuildContext context,
+    required String packageId,
+    required int travellers,
+    required String travelDate,
+    required String title,
+    required String name,
+    required String email,
+    required String phone,
+    void Function(String paymentId, String? bookingReference)? onVerified,
+    void Function(String reason)? onFailed,
+  }) async {
+    _context = context;
+    _onVerified = onVerified;
+    _onFailed = onFailed;
+
+    try {
+      final response = await http
+          .post(
+            Uri.parse("${ApiConfig.baseUrl}/api/packages/create-order"),
+            headers: {"Content-Type": "application/json"},
+            body: jsonEncode({
+              "accessToken": _accessToken,
+              "packageId": packageId,
+              "travellers": travellers,
+              "travelDate": travelDate,
+            }),
+          )
+          .timeout(const Duration(seconds: 20));
+
+      Map<String, dynamic>? data;
+
+      try {
+        data = jsonDecode(response.body) as Map<String, dynamic>;
+      } catch (_) {
+        data = null;
+      }
+
+      if (response.statusCode != 201 || data == null || data["success"] != true) {
+        throw Exception(
+          data?["message"] ?? "We couldn't reach Batasari. Please try again.",
+        );
+      }
+
+      await _openCheckout(
+        keyId: data["keyId"] as String,
+        orderId: data["orderId"] as String,
+        amount: (data["amount"] as num).toInt(),
+        description: title,
+        name: name,
+        email: email,
+        phone: phone,
+      );
+    } catch (e) {
+      final reason = e.toString().replaceFirst("Exception: ", "");
+
+      _showMessage("Couldn't start the payment: $reason");
+      _onFailed?.call(reason);
+    }
+  }
+
+  // --------------------------------------------------
+  // RAZORPAY CHECKOUT
+  // --------------------------------------------------
+
+  Future<void> _openCheckout({
+    required String keyId,
+    required String orderId,
+    required int amount,
+    required String description,
+    required String name,
+    required String email,
+    required String phone,
+  }) async {
+    final options = {
+      "key": keyId,
+      "amount": amount,
+      "currency": "INR",
+      "order_id": orderId,
+      "name": "Batasari",
+      "description": description,
+      "prefill": {"name": name, "email": email, "contact": phone},
+      "theme": {"color": "#000000"},
+    };
+
+    if (kIsWeb) {
+      await _openOnWeb(options);
+    } else {
+      _razorpay.open(options);
     }
   }
 

@@ -17,7 +17,7 @@ import re
 ROOT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(ROOT)
 
-UPDATED = "October 2026"
+UPDATED = "November 2026"
 
 TERMS = [
     ("About these terms",
@@ -32,8 +32,9 @@ TERMS = [
 
     ("What Batasari is - and isn't",
      "Batasari helps travellers find each other, plan trips, chat in squads, "
-     "split costs and stay safe. We don't organise trips, sell tickets or "
-     "stays, or act as a travel agent. Who you meet or travel with is your "
+     "split costs and stay safe. We don't organise trips or act as a travel "
+     "agent: the private packages in the app are run by independent tour "
+     "operators (see Private packages). Who you meet or travel with is your "
      "own decision. We can't check everyone: the Verified tick means a person "
      "on our team checked two live photos from the app's face check, and that "
      "a face in the person's profile photo is theirs - not that a person is "
@@ -45,6 +46,21 @@ TERMS = [
      "are with them, under their terms. Batasari may earn a commission from "
      "some partners, at no extra cost to you. Fares shown in Batasari can "
      "change - the booking site shows the final price."),
+
+    ("Private packages",
+     "Private packages are whole trips - travel, stay and sightseeing - sold "
+     "by independent tour operators our team has checked and approved. The "
+     "operator runs the trip and is responsible for it; Batasari is where you "
+     "find and pay for it. You pay the full price shown, in the app, through "
+     "Razorpay: the operator receives it and Batasari keeps a commission from "
+     "it, so nothing is added to the price you see. The operator's phone "
+     "number and email appear once your payment is confirmed, and the "
+     "operator receives your name, phone number and email for that booking, "
+     "to plan the trip with you. Read the package's cancellation policy "
+     "before you pay - cancellations and refunds follow it, and refunds go "
+     "back to the way you paid. If an operator doesn't respond or doesn't run "
+     "a trip you paid for, tell us from Help & Support and our team will take "
+     "it up with them."),
 
     ("Payments between travellers",
      "Batasari doesn't hold or move money between travellers. Split costs and "
@@ -67,8 +83,9 @@ TERMS = [
     ("Refunds",
      "If you buy Premium and haven't used any Premium benefit, you can ask "
      "for a full refund within 24 hours of paying. After that, or once a "
-     "benefit has been used, that period's fee isn't refundable. Full "
-     "policy: batasariapp.com/refund.html"),
+     "benefit has been used, that period's fee isn't refundable. For a "
+     "private package, the operator's cancellation policy, shown before you "
+     "pay, decides what is refunded. Full policy: batasariapp.com/refund.html"),
 
     ("Your posts and messages",
      "You own what you post - trips, photos, posts, comments and messages. You let "
@@ -215,7 +232,10 @@ PRIVACY = [
     ("Who we share it with",
      "Batasari does not sell your personal information. It is shared only "
      "with services that run the app for us (such as hosting, email and "
-     "payments), when the law requires it, or when you choose to share it."),
+     "payments), when the law requires it, or when you choose to share it. "
+     "When you book a private package, the tour operator receives your name, "
+     "phone number and email, how many are travelling and your start date, to "
+     "run the trip; you receive the operator's phone number and email."),
 
     ("Keeping it safe",
      "We use industry-standard security to protect your information. No "

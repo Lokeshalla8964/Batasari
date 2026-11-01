@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'safe_mode_screen.dart';
 import 'edit_profile_screen.dart';
+import '../packages/my_package_bookings_screen.dart';
 import '../../emergency_contacts_screen.dart';
 import 'privacy_security_screen.dart';
 import 'my_trip_screen.dart';
@@ -493,6 +494,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               menuTile(Icons.people_outline, "Emergency Contacts"),
               menuTile(Icons.card_travel, "My Trips"),
+              menuTile(
+                Icons.luggage_outlined,
+                "Package Bookings",
+                subtitle: "Private packages you've booked",
+              ),
             ],
           ),
 
@@ -726,6 +732,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const FeedbackScreen()),
+        );
+
+        break;
+
+      case "Package Bookings":
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const MyPackageBookingsScreen()),
         );
 
         break;

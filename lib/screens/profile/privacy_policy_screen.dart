@@ -23,7 +23,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
           children: [
             const LookPageTitle(
               "Privacy Policy",
-              hint: "Last updated October 2026",
+              hint: "Last updated November 2026",
               padding: EdgeInsets.zero,
             ),
 
@@ -51,7 +51,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
 
             buildSection(
               "Who we share it with",
-              "Batasari does not sell your personal information. It is shared only with services that run the app for us (such as hosting, email and payments), when the law requires it, or when you choose to share it.",
+              "Batasari does not sell your personal information. It is shared only with services that run the app for us (such as hosting, email and payments), when the law requires it, or when you choose to share it. When you book a private package, the tour operator receives your name, phone number and email, how many are travelling and your start date, to run the trip; you receive the operator's phone number and email.",
             ),
 
             buildSection(

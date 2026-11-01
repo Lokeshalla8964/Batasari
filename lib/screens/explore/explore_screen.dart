@@ -5,7 +5,12 @@ import '../../models/companion_trip_model.dart';
 import '../../models/destination_model.dart';
 import '../../models/trip_estimate.dart';
 import '../../services/companion_trip_service.dart';
+import '../../services/auth_service.dart';
 import '../../services/package_operator_service.dart';
+import '../../services/package_service.dart';
+import '../../widgets/package_card.dart';
+import '../packages/my_package_bookings_screen.dart';
+import '../packages/package_detail_screen.dart';
 import '../../widgets/verified_badge_chip.dart';
 import '../../widgets/destination_card.dart';
 import '../../widgets/network_photo.dart';
@@ -97,6 +102,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// which is the expected state until a package partner is approved.
   List<PackageOperator>? operators;
 
+  /// Live private packages, cheapest first (v17). Null while loading.
+  List<TripPackage>? packages;
+
   String query = "";
 
   /// Bumped when the search box is submitted: famous places are looked
@@ -114,6 +122,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   void initState() {
     super.initState();
     _loadOperators();
+    _loadPackages();
     _loadTrips();
 
     // Distances and the "Go today" filters count from the traveller
@@ -163,6 +172,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
 
     if (mounted) _loadTrips();
+  }
+
+  Future<void> _loadPackages() async {
+    final found = await PackageService.browse();
+
+    if (!mounted) return;
+
+    setState(() => packages = found);
+  }
+
+  void _openPackage(TripPackage package) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => PackageDetailScreen(package: package)),
+    );
   }
 
   Future<void> _loadOperators() async {
@@ -472,11 +496,47 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// matching destinations is hidden entirely (see _browse), so a
   /// "Private Packages" tile would simply never appear.
   ///
-  /// Shows operators, not packages, and says so. There is no package
-  /// inventory yet - an operator can tell us which destinations they
-  /// cover when they apply, and nothing more - so presenting this as a
-  /// catalogue of buyable trips would be inventing a product.
+  /// Packages on sale when there are any (v17: an approved operator
+  /// lists them in the partner portal, and they are booked and paid in
+  /// the app). Until one is live it shows the operators, and says so -
+  /// presenting names as a catalogue of buyable trips would be
+  /// inventing a product.
   Widget _privatePackages() {
+    // Packages on sale come first: once an operator has one live, the
+    // section is a shelf of trips to book rather than a list of names.
+    final onSale = packages;
+
+    if (onSale != null && onSale.isNotEmpty) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LookSection(
+            title: "Private packages",
+            hint: "Whole trips from verified tour operators - travel, stay "
+                "and sightseeing, booked and paid in the app.",
+            action: AuthService.isSignedIn ? "Your bookings" : null,
+            onAction: AuthService.isSignedIn
+                ? () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const MyPackageBookingsScreen()),
+                  )
+                : null,
+          ),
+          const SizedBox(height: 14),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: Column(
+              children: [
+                ...onSale.map(
+                  (p) => PackageCard(package: p, onTap: () => _openPackage(p)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
     final found = operators;
 
     // Nothing at all while the first load runs. A heading with a

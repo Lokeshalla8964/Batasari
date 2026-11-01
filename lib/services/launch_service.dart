@@ -138,6 +138,21 @@ class LaunchService {
     return _open("sms:${numbers.join(",")}$body");
   }
 
+  /// Opens the mail app to write to [address].
+  static Future<bool> email(String? address, {String? subject}) {
+    final to = address?.trim() ?? "";
+
+    if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(to)) {
+      return Future.value(false);
+    }
+
+    final query = subject == null || subject.isEmpty
+        ? ""
+        : "?subject=${Uri.encodeComponent(subject)}";
+
+    return _open("mailto:$to$query");
+  }
+
   /// Strips spaces, dashes and brackets, which tel: and sms: URIs do
   /// not accept. Keeps a leading +.
   static String? _cleanNumber(String? phone) {

@@ -23,7 +23,7 @@ class CommunityGuidelinesScreen extends StatelessWidget {
           children: [
             const LookPageTitle(
               "Community Guidelines",
-              hint: "Last updated October 2026",
+              hint: "Last updated November 2026",
               padding: EdgeInsets.zero,
             ),
 
