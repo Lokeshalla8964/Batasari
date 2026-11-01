@@ -215,8 +215,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   icon: Icons.celebration_outlined,
                   title: "Fun reminders",
                   subtitle:
-                      "A light note, at most once a week, about trips "
-                      "leaving near you. Never at night.",
+                      "A light note, at most once a week, when it fits - "
+                      "weekend plans, salary day. Never at night.",
                   trailing: Switch(value: funReminders, onChanged: _setFun),
                   onTap: () => _setFun(!funReminders),
                 ),

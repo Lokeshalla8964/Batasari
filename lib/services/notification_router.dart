@@ -4,12 +4,14 @@ import 'package:flutter/material.dart';
 
 import '../routing/app_navigator.dart';
 import '../screens/chat/connections_screen.dart';
+import '../screens/create/create_hub_screen.dart';
 import '../screens/explore/companion_trip_detail_screen.dart';
 import '../screens/explore/open_trips_screen.dart';
 import '../screens/explore/place_trips_screen.dart';
 import '../screens/groups/squad_chat_screen.dart';
 import '../screens/memes/meme_feed_screen.dart';
 import '../screens/memes/post_screen.dart';
+import '../screens/planner/plan_trip_screen.dart';
 import '../screens/profile/get_verified_screen.dart';
 import '../screens/support/my_tickets_screen.dart';
 import '../widgets/request_popup.dart';
@@ -36,6 +38,8 @@ class NotificationRouter {
     "connection_id",
     "place",
     "post_id",
+    // What a fun note opens (v18): trips, create or planner.
+    "opens",
   ];
 
   /// What a tap needs from an update, as the notification's payload.
@@ -135,14 +139,17 @@ class NotificationRouter {
               : const MemeFeedScreen(),
         );
 
-      // A fun nudge: the place it names, or trips leaving soon.
+      // A fun nudge: what its line was written for (v18) - Create (a
+      // squad, a day out), the trip planner (what a trip costs) - or the
+      // place it names, or trips leaving soon.
       case "nudge":
         final place = data["place"];
-        await push(
-          place != null && place.isNotEmpty
-              ? PlaceTripsScreen(place: place)
-              : const OpenTripsScreen(),
-        );
+        await push(switch (data["opens"]) {
+          "create" => const CreateHubScreen(),
+          "planner" => const PlanTripScreen(),
+          _ when place != null && place.isNotEmpty => PlaceTripsScreen(place: place),
+          _ => const OpenTripsScreen(),
+        });
     }
   }
 }

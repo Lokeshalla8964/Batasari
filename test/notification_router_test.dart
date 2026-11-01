@@ -41,6 +41,19 @@ void main() {
       });
     });
 
+    test("a fun note at a moment keeps what it opens", () {
+      final payload = NotificationRouter.payloadFor({
+        "id": "nudge-231",
+        "kind": "nudge",
+        "title": "Salary credited. Trip pending?",
+        "opens": "planner",
+      });
+      expect(NotificationRouter.parse(payload), {
+        "kind": "nudge",
+        "opens": "planner",
+      });
+    });
+
     test("anything else isn't ours", () {
       expect(NotificationRouter.parse(null), isNull);
       expect(NotificationRouter.parse(""), isNull);

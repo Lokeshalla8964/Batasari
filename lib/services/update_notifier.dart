@@ -84,7 +84,7 @@ class UpdateNotifier {
         "fun_reminders",
         "Fun reminders",
         channelDescription:
-            "A light note, at most once a week, about trips leaving near you",
+            "A light note, at most once a week, when it fits - weekend plans, salary day",
         importance: Importance.defaultImportance,
         priority: Priority.defaultPriority,
       );
