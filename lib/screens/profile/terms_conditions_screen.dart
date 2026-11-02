@@ -65,6 +65,11 @@ class TermsConditionsScreen extends StatelessWidget {
             ),
 
             buildSection(
+              "Free Premium codes",
+              "Sometimes Batasari gives Premium free: a code we send by Instagram message to someone new who tags @batasariapp, or a friend's Batasari ID used as a code. Codes work only on an account made in the last 30 days, each person gets each gift once, and a code we send works once, within 14 days. The friend who shared their ID gets 5 days for each new friend whose face check is approved, up to 15 days. Free days are added to any Premium you already have. Codes have no cash value and can't be sold. We can refuse or take back free Premium given to fake accounts or got by tricks, and we can end the offer at any time - codes already sent still work until their date. The offer isn't run or sponsored by Instagram. Full rules: batasariapp.com/free-premium.html",
+            ),
+
+            buildSection(
               "Refunds",
               "If you buy Premium and haven't used any Premium benefit, you can ask for a full refund within 24 hours of paying. After that, or once a benefit has been used, that period's fee isn't refundable. For a private package, the operator's cancellation policy, shown before you pay, decides what is refunded. Full policy: batasariapp.com/refund.html",
             ),

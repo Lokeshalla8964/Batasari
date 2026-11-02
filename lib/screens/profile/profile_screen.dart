@@ -10,9 +10,10 @@ import 'saved_travellers_screen.dart';
 import '../splash/splash_screen.dart';
 import 'help_support_screen.dart';
 import 'feedback_screen.dart';
+import 'have_a_code_dialog.dart';
+import 'invite_friends_screen.dart';
 import '../../models/companion_trip_model.dart';
 import '../../services/auth_service.dart';
-import '../../services/share_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../../services/membership_service.dart';
 import '../../services/premium_gate.dart';
@@ -225,13 +226,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   /// Share Batasari with friends - WhatsApp or anything else on the
   /// phone. Replaced "Invite & Earn", which only said it would open
   /// "once real accounts are in".
-  Future<void> _inviteFriends() async {
-    await ShareService.shareText(
-      "I'm using Batasari to find people to travel with, plan trips "
-      "together and split the cost by UPI. Come along: "
-      "https://batasariapp.com\n\n"
-      "My Batasari ID is $userId - search it in Connect to find me.",
-    );
+  /// A free-month code or a friend's code; Premium shows at once.
+  Future<void> _haveACode() async {
+    final on = await HaveACodeDialog.show(context);
+
+    if (on && mounted) _load();
   }
 
   /// Not verified yet: how to get the tick. Verified: what it means.
@@ -521,6 +520,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ? "Active until ${premiumDate(premium!.expiresAt!)}"
                     : "Unlimited requests, bigger squads and more",
               ),
+              menuTile(
+                Icons.redeem_outlined,
+                "Have a code?",
+                color: l.gold,
+                subtitle: "Free Premium for new travellers",
+              ),
               // "Saved Travellers" is hidden (Lokesh's list, item 7):
               // it's for booking transport, which the app doesn't do
               // yet. Its screen and the "Saved Travellers" case below
@@ -547,7 +552,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 "Send feedback",
                 subtitle: "Tell us what to improve or add",
               ),
-              menuTile(Icons.person_add_alt_1_outlined, "Invite friends"),
+              menuTile(
+                Icons.person_add_alt_1_outlined,
+                "Invite friends",
+                subtitle: "Share your code with friends",
+              ),
             ],
           ),
 
@@ -724,7 +733,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
       // needs a real account, and accounts are Stage 2. On Home it
       // would be a dead button.
       case "Invite friends":
-        _inviteFriends();
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const InviteFriendsScreen()),
+        );
+
+        break;
+
+      case "Have a code?":
+        _haveACode();
 
         break;
 

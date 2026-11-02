@@ -82,6 +82,20 @@ TERMS = [
      "until the same date one or three months later, plus 2 days to renew "
      "before the account returns to the free plan."),
 
+    ("Free Premium codes",
+     "Sometimes Batasari gives Premium free: a code we send by Instagram "
+     "message to someone new who tags @batasariapp, or a friend's Batasari "
+     "ID used as a code. Codes work only on an account made in the last 30 "
+     "days, each person gets each gift once, and a code we send works once, "
+     "within 14 days. The friend who shared their ID gets 5 days for each "
+     "new friend whose face check is approved, up to 15 days. Free days are "
+     "added to any Premium you already have. Codes have no cash value and "
+     "can't be sold. We can refuse or take back free Premium given to fake "
+     "accounts or got by tricks, and we can end the offer at any time - "
+     "codes already sent still work until their date. The offer isn't run "
+     "or sponsored by Instagram. Full rules: "
+     "batasariapp.com/free-premium.html"),
+
     ("Refunds",
      "If you buy Premium and haven't used any Premium benefit, you can ask "
      "for a full refund within 24 hours of paying. After that, or once a "
@@ -166,8 +180,11 @@ PRIVACY = [
      "your UPI ID if you add one for Split costs; two photos from the app's face "
      "check (the front of your face and one side), if you ask to be verified; "
      "your Premium payments (handled by Razorpay - we never "
-     "see your card or UPI PIN); and any feedback or support messages you "
-     "send."),
+     "see your card or UPI PIN); the free Premium codes you use, and whose "
+     "Batasari ID you used as one (they see only how many friends joined, "
+     "never who); your Instagram username, if you tag us there for a code - "
+     "kept while the offer runs and for 3 months after; and any feedback or "
+     "support messages you send."),
 
     ("Location",
      "With your permission, Batasari uses your location to show places near "
@@ -309,6 +326,7 @@ GUIDELINES = [
 
 LINKS = [
     ("batasariapp.com/refund.html", '<a href="/refund.html">batasariapp.com/refund.html</a>'),
+    ("batasariapp.com/free-premium.html", '<a href="/free-premium.html">batasariapp.com/free-premium.html</a>'),
     ("batasariapp.com/delete-account.html", '<a href="/delete-account.html">batasariapp.com/delete-account.html</a>'),
     ("support@batasariapp.com", '<a href="mailto:support@batasariapp.com">support@batasariapp.com</a>'),
     ("cybercrime.gov.in", '<a href="https://cybercrime.gov.in" rel="noopener">cybercrime.gov.in</a>'),
