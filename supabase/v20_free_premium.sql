@@ -17,9 +17,9 @@
 --     within 14 days: 30 days of Premium.
 --   * Friend codes: a traveller's Batasari ID - the first 8 letters of
 --     their account id, already shared by "Invite friends". A new
---     account that uses it gets 15 days of Premium. The friend who
---     shared it gets 5 days once that new account's face check is
---     approved, up to 15 days in all.
+--     account that uses it gets 5 days of Premium. The person who shared
+--     it gets 15 days when such a friend's face check is approved - once
+--     ("the friend get 5 days the person who refferd will get 15 days").
 --
 -- "New" means an account made in the last 30 days. Each account gets
 -- each gift once.
@@ -153,8 +153,8 @@ begin
 end;
 $$;
 
--- The friend who shared a code gets 5 days when the new account's face
--- check is approved - once per friend, up to 15 days in all.
+-- The person who shared a code gets 15 days when a new account that used
+-- it has its face check approved - once: after the first, finished.
 create or replace function public.give_friend_bonus(p_friend uuid)
 returns void
 language plpgsql
@@ -186,7 +186,7 @@ begin
   from public.premium_gifts g
   where g.user_id = v_inviter and g.kind = 'friend_bonus';
 
-  v_days := least(5, 15 - v_total);
+  v_days := least(15, 15 - v_total);
   if v_days <= 0 then
     return;
   end if;
@@ -356,16 +356,16 @@ begin
       return json_build_object('ok', false, 'reason', 'swap');
     end if;
 
-    v_until := public.add_premium_days(me, 15);
+    v_until := public.add_premium_days(me, 5);
     insert into public.premium_gifts (user_id, kind, days, code, from_user, premium_until)
-    values (me, 'friend', 15, v_hex, v_inviter, v_until);
+    values (me, 'friend', 5, v_hex, v_inviter, v_until);
 
     -- Verified before using the code: the sharer's days come now.
     if exists (select 1 from public.profiles p where p.id = me and coalesce(p.is_verified, false)) then
       perform public.give_friend_bonus(me);
     end if;
 
-    return json_build_object('ok', true, 'kind', 'friend', 'days', 15, 'premium_until', v_until);
+    return json_build_object('ok', true, 'kind', 'friend', 'days', 5, 'premium_until', v_until);
   end if;
 
   insert into public.code_tries (user_id, tried) values (me, left(v_raw, 20));
@@ -395,6 +395,8 @@ as $$
     'bonus_days', (select coalesce(sum(g.days), 0) from public.premium_gifts g
                    where g.user_id = me.id and g.kind = 'friend_bonus'),
     'bonus_max', 15,
+    'friend_days', 5,
+    'bonus_each', 15,
     'new_until', me.created_at + interval '30 days',
     'had_tag', exists (select 1 from public.premium_gifts g where g.user_id = me.id and g.kind = 'tag'),
     'had_friend', exists (select 1 from public.premium_gifts g where g.user_id = me.id and g.kind = 'friend')

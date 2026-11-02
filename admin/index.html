@@ -2414,7 +2414,7 @@ async function loadFreePremium(){
   const head = `<div class="card mb-12">
       <div class="subject">Free Premium for new travellers</div>
       <div class="meta">Free month (codes for Instagram tags): ${onOff(offer.tag_on)}
-        · Friend codes (15 days, the sharer up to 15): ${onOff(offer.friends_on)}</div>
+        · Friend codes (5 days; 15 once for the one who shared): ${onOff(offer.friends_on)}</div>
       ${admin ? `<div class="pills" style="margin-top:10px">
         <button class="small" data-offer="tag">${offer.tag_on ? "End the free month" : "Turn the free month on"}</button>
         <button class="small" data-offer="friends">${offer.friends_on ? "End friend codes" : "Turn friend codes on"}</button>
@@ -2454,8 +2454,8 @@ async function loadFreePremium(){
   const sharers = data.sharers ?? [];
   const sharerList = `<div class="card mb-12">
       <div class="subject">Friend codes: who shares</div>
-      <div class="meta" style="margin-bottom:6px">A Batasari ID that new accounts used. The sharer gets 5 days
-        for each friend whose face check is approved, up to 15. Many friends and none verified is worth a look.</div>
+      <div class="meta" style="margin-bottom:6px">A Batasari ID that new accounts used. The one who shared it gets
+        15 days, once, when one of those friends' face check is approved. Many friends and none verified is worth a look.</div>
       ${sharers.length ? sharers.map(x => {
         const odd = x.friends >= 3 && x.verified === 0;
         return `<div class="rowline" style="padding:6px 0;border-top:1px solid #EEF2F7">
@@ -2502,7 +2502,7 @@ async function loadFreePremium(){
       `2. Go to Profile → Have a code? and type it before ${short(made.use_by)}.\n` +
       `You get 1 month of Premium, free.\n\n` +
       `Your friends can type your Batasari ID (Profile → Invite friends) in Have a code? ` +
-      `and get 15 days free. You get 5 days for each friend who gets verified, up to 15.\n\n` +
+      `and get 5 days free. When one of them gets verified, you get 15 days more.\n\n` +
       `We never ask for money, OTP or passwords.`;
 
     $("fp-made").innerHTML = `<div class="card mt-10" style="background:#F8FAFC">
