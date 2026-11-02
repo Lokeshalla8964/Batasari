@@ -11,10 +11,12 @@
 -- finished - nobody gets the same gift twice; keep an eye on people who
 -- try again and again; the offer runs until he ends it, not on a date.
 --
---   * The free month: someone new tags @batasariapp on Instagram and
---     DMs "PREMIUM". Staff make a code for their Instagram name (one
---     per name) and send it. Used in the app (Profile > Have a code?)
---     within 14 days: 30 days of Premium.
+--   * The free month: someone new follows @batasariapp on Instagram and
+--     DMs "PREMIUM" with their Batasari ID (sharing the reel or tagging
+--     us is welcome, not needed). Staff make a code for that account and
+--     Instagram name - one per name, one per account - and send it. It
+--     works only on that account (Profile > Have a code?), within 14
+--     days: 30 days of Premium.
 --   * Friend codes: a traveller's Batasari ID - the first 8 letters of
 --     their account id, already shared by "Invite friends". A new
 --     account that uses it gets 5 days of Premium. The person who shared
@@ -59,8 +61,13 @@ create table if not exists public.premium_codes (
   use_by        timestamptz not null default now() + interval '14 days',
   used_by       uuid references auth.users (id) on delete set null,
   used_at       timestamptz,
-  cancelled_at  timestamptz
+  cancelled_at  timestamptz,
+  -- The Batasari account from the DM; the code works only there.
+  for_user      uuid references auth.users (id) on delete set null
 );
+
+alter table public.premium_codes
+  add column if not exists for_user uuid references auth.users (id) on delete set null;
 
 -- One code per Instagram name. Cancelling a code (a typo, or one that
 -- ran out unused) frees the name.
@@ -299,6 +306,10 @@ begin
     if v_code.used_by = me then
       return json_build_object('ok', false, 'reason', 'already_tag');
     end if;
+    if v_code.for_user is not null and v_code.for_user <> me then
+      insert into public.code_tries (user_id, tried) values (me, v_code.code);
+      return json_build_object('ok', false, 'reason', 'not_yours');
+    end if;
     if v_code.used_at is not null then
       insert into public.code_tries (user_id, tried) values (me, v_code.code);
       return json_build_object('ok', false, 'reason', 'used');
@@ -418,9 +429,19 @@ grant execute on function public.my_invites() to authenticated;
 -- 'customers', which needs the second factor). Ending the offer is for
 -- admins.
 
--- Makes a free-month code for an Instagram name. Takes "@name", "name"
--- or a link to the profile. Refuses a name that already has a code.
-create or replace function public.staff_make_premium_code(p_instagram text, p_note text default null)
+-- Makes a free-month code for the Batasari account in the DM (its
+-- Batasari ID) and the Instagram name it came from ("@name", "name" or a
+-- link). Refuses, with the reason, an ID that isn't an account, an
+-- account older than 30 days or that already had its month, and a name
+-- or account that already has a code - so staff never send a code that
+-- can't work.
+drop function if exists public.staff_make_premium_code(text, text);
+
+create or replace function public.staff_make_premium_code(
+  p_instagram   text,
+  p_batasari_id text,
+  p_note        text default null
+)
 returns json
 language plpgsql
 volatile
@@ -428,17 +449,48 @@ security definer
 set search_path to ''
 as $$
 declare
-  me     uuid := (select auth.uid());
-  v_name text;
-  v_old  public.premium_codes;
-  v_row  public.premium_codes;
-  i      integer;
+  me       uuid := (select auth.uid());
+  v_name   text;
+  v_hex    text;
+  v_user   uuid;
+  v_who    text;
+  v_joined timestamptz;
+  v_old    public.premium_codes;
+  v_row    public.premium_codes;
+  i        integer;
 begin
   if not public.staff_can('customers') then
     raise exception 'staff only';
   end if;
   if not (select o.tag_on from public.premium_offer o) then
     raise exception 'The free month has been turned off.';
+  end if;
+
+  -- The Batasari ID from the DM: 8 letters, 0-9 and A-F (O, I, L read as 0, 1, 1).
+  v_hex := translate(upper(regexp_replace(coalesce(p_batasari_id, ''), '[^A-Za-z0-9]', '', 'g')), 'OIL', '011');
+  if v_hex !~ '^[0-9A-F]{8}$' then
+    raise exception 'A Batasari ID has 8 letters and numbers (0-9 and A-F) - ask them to copy it from Profile.';
+  end if;
+  if (select count(*) from public.profiles p where left(p.id::text, 8) = lower(v_hex)) <> 1 then
+    raise exception 'No Batasari account has the ID % - ask them to copy it again from Profile.', v_hex;
+  end if;
+  select p.id, coalesce(nullif(btrim(p.full_name), ''), 'No name set') || ' (' || v_hex || ')', u.created_at
+    into v_user, v_who, v_joined
+  from public.profiles p join auth.users u on u.id = p.id
+  where left(p.id::text, 8) = lower(v_hex);
+
+  if v_joined <= now() - interval '30 days' then
+    raise exception '% was made on % - the free month is only for accounts made in the last 30 days.',
+      v_who, to_char(v_joined at time zone 'Asia/Kolkata', 'DD Mon YYYY');
+  end if;
+  if exists (select 1 from public.premium_gifts g where g.user_id = v_user and g.kind = 'tag') then
+    raise exception '% already had its free month - it''s once for each person.', v_who;
+  end if;
+  select * into v_old from public.premium_codes c
+  where c.for_user = v_user and c.cancelled_at is null and c.used_at is null and c.use_by > now();
+  if found then
+    raise exception '% already has a code: % (made %, for @%, not used yet).', v_who, v_old.code,
+      to_char(v_old.made_at at time zone 'Asia/Kolkata', 'DD Mon'), v_old.instagram;
   end if;
 
   v_name := lower(btrim(coalesce(p_instagram, '')));
@@ -460,9 +512,9 @@ begin
 
   for i in 1..5 loop
     begin
-      insert into public.premium_codes (code, instagram, note, made_by)
+      insert into public.premium_codes (code, instagram, note, made_by, for_user)
       values (public.new_premium_code(), v_name,
-              nullif(left(btrim(coalesce(p_note, '')), 300), ''), me)
+              nullif(left(btrim(coalesce(p_note, '')), 300), ''), me, v_user)
       returning * into v_row;
       exit;
     exception when unique_violation then
@@ -478,10 +530,11 @@ begin
     raise exception 'Could not make a code - try again.';
   end if;
 
-  perform public.log_staff(me, 'free premium code', null, v_row.code, '@' || v_name);
+  perform public.log_staff(me, 'free premium code', v_user, v_row.code, '@' || v_name);
 
   return json_build_object('code', v_row.code, 'instagram', v_row.instagram,
-                           'days', v_row.days, 'use_by', v_row.use_by);
+                           'days', v_row.days, 'use_by', v_row.use_by,
+                           'for', v_who, 'batasari_id', v_hex);
 end;
 $$;
 
@@ -541,9 +594,12 @@ begin
       from (
         select c.code, c.instagram, c.note, c.days, c.made_at, c.use_by, c.used_at, c.cancelled_at,
                nullif(btrim(p.full_name), '') as used_by_name,
-               case when c.used_by is not null then upper(left(c.used_by::text, 8)) end as used_by_id
+               case when c.used_by is not null then upper(left(c.used_by::text, 8)) end as used_by_id,
+               nullif(btrim(f.full_name), '') as for_name,
+               case when c.for_user is not null then upper(left(c.for_user::text, 8)) end as for_id
         from public.premium_codes c
         left join public.profiles p on p.id = c.used_by
+        left join public.profiles f on f.id = c.for_user
         order by c.made_at desc
         limit 300
       ) x), '[]'::json),
@@ -618,8 +674,8 @@ begin
 end;
 $$;
 
-revoke all on function public.staff_make_premium_code(text, text) from public, anon;
-grant execute on function public.staff_make_premium_code(text, text) to authenticated;
+revoke all on function public.staff_make_premium_code(text, text, text) from public, anon;
+grant execute on function public.staff_make_premium_code(text, text, text) to authenticated;
 revoke all on function public.staff_cancel_premium_code(text) from public, anon;
 grant execute on function public.staff_cancel_premium_code(text) to authenticated;
 revoke all on function public.staff_free_premium() from public, anon;
