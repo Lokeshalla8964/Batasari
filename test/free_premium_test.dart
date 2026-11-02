@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// Free Premium for new travellers (Lokesh, 2 Nov 2026): a free month
-/// for tagging @batasariapp, friend codes (15 days, and up to 15 for the
-/// sharer), new accounts only, each gift once. The database decides; the
+/// for tagging @batasariapp, friend codes (5 days for the new friend, 15
+/// once for the one who shared), new accounts only, each gift once. The database decides; the
 /// app says what happened in plain words.
 
 void main() {
@@ -24,16 +24,16 @@ void main() {
       expect(r.message, "Premium is on until 2 Dec. Enjoy your trips!");
     });
 
-    test("a friend's code: 15 days", () {
+    test("a friend's code: 5 days", () {
       final r = CodeResult.fromJson({
         "ok": true,
         "kind": "friend",
-        "days": 15,
-        "premium_until": "2026-11-17T10:00:00Z",
+        "days": 5,
+        "premium_until": "2026-11-07T10:00:00Z",
       });
 
-      expect(r.title, "15 days of Premium are yours");
-      expect(r.message, contains("17 Nov"));
+      expect(r.title, "5 days of Premium are yours");
+      expect(r.message, contains("7 Nov"));
     });
 
     test("every refusal says why, in plain words", () {
@@ -53,19 +53,23 @@ void main() {
   });
 
   group("invite friends", () {
-    test("counts, and the cap", () {
-      final some = Invites.fromJson({
+    test("counts, and the sharer's 15 days once", () {
+      final waiting = Invites.fromJson({
         "code": "E0000000",
         "friends_on": true,
         "friends_joined": 2,
-        "friends_verified": 1,
-        "bonus_days": 5,
+        "friends_verified": 0,
+        "bonus_days": 0,
         "bonus_max": 15,
+        "friend_days": 5,
+        "bonus_each": 15,
       });
+      final got = Invites.fromJson({"code": "E0000000", "friends_joined": 2, "friends_verified": 1, "bonus_days": 15});
 
-      expect(some.earnedLine, "2 friends joined · 1 verified · you've earned 5 of 15 days");
-      expect(some.bonusDone, isFalse);
-      expect(Invites.fromJson({"code": "E0000000", "bonus_days": 15}).bonusDone, isTrue);
+      expect(waiting.earnedLine, "2 friends joined · 0 verified");
+      expect(waiting.bonusDone, isFalse);
+      expect(got.bonusDone, isTrue);
+      expect(got.earnedLine, "2 friends joined · 1 verified · you got your 15 days");
       expect(const Invites(code: "E0000000").earnedLine, "No friends have joined with your code yet.");
     });
 
@@ -73,7 +77,7 @@ void main() {
       const on = Invites(code: "E0000000");
       const off = Invites(code: "E0000000", friendsOn: false);
 
-      expect(on.shareText, contains("type my code E0000000 - you get 15 days of Premium free"));
+      expect(on.shareText, contains("type my code E0000000 - you get 5 days of Premium free"));
       expect(off.shareText, isNot(contains("Premium")));
       expect(off.shareText, contains("My Batasari ID is E0000000"));
     });
@@ -149,6 +153,8 @@ void main() {
             "friends_verified": 3,
             "bonus_days": 15,
             "bonus_max": 15,
+            "friend_days": 5,
+            "bonus_each": 15,
           }),
           share: (text) async {
             shared = text;
@@ -161,9 +167,9 @@ void main() {
 
     expect(find.text("YOUR CODE"), findsOneWidget);
     expect(find.text("E0000000"), findsOneWidget);
-    expect(find.textContaining("gets 15 days of Premium free"), findsOneWidget);
-    expect(find.textContaining("You've earned all 15 days"), findsOneWidget);
-    expect(find.text("3 friends joined · 3 verified · you've earned 15 of 15 days"), findsOneWidget);
+    expect(find.textContaining("gets 5 days of Premium free"), findsOneWidget);
+    expect(find.textContaining("You've had your 15 days"), findsOneWidget);
+    expect(find.text("3 friends joined · 3 verified · you got your 15 days"), findsOneWidget);
 
     await t.tap(find.text("Share with friends"));
     await t.pump();

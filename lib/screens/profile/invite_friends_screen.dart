@@ -10,8 +10,8 @@ import '../../widgets/look_widgets.dart';
 import '../../widgets/sign_in_required.dart';
 
 /// Profile > Invite friends: your Batasari ID works as a friend code. A
-/// friend new to Batasari who uses it gets 15 days of Premium; you get
-/// 5 for each of them whose face check is approved, up to 15 (v20).
+/// friend new to Batasari who uses it gets 5 days of Premium; you get 15
+/// when one of them has their face check approved - once (v20).
 class InviteFriendsScreen extends StatefulWidget {
   const InviteFriendsScreen({super.key, this.load, this.share});
 
@@ -104,18 +104,18 @@ class _InviteFriendsScreenState extends State<InviteFriendsScreen> {
                   if (inv.friendsOn) ...[
                     const SizedBox(height: 16),
                     _point(
-                      Icons.card_giftcard_outlined,
-                      "A friend who is new to Batasari types it in Profile → "
-                      "Have a code? and gets 15 days of Premium free.",
+                      Icons.workspace_premium_outlined,
+                      inv.bonusDone
+                          ? "You've had your ${inv.bonusEach} days - thank you! "
+                                "Friends still get their ${inv.friendDays} days."
+                          : "When a friend joins with it and gets verified, you "
+                                "get ${inv.bonusEach} days of Premium. Once for each person.",
                     ),
                     const SizedBox(height: 10),
                     _point(
-                      Icons.workspace_premium_outlined,
-                      inv.bonusDone
-                          ? "You've earned all ${inv.bonusMax} days - thank you! "
-                                "Friends still get their 15 days."
-                          : "You get 5 days of Premium for each of those friends "
-                                "whose face check is approved, up to ${inv.bonusMax} days.",
+                      Icons.card_giftcard_outlined,
+                      "A friend who is new to Batasari types it in Profile → "
+                      "Have a code? and gets ${inv.friendDays} days of Premium free.",
                     ),
                   ],
                 ],

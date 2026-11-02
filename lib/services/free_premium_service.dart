@@ -9,8 +9,12 @@ import '../widgets/premium_renew_banner.dart' show premiumDate;
 ///  - the free month: a code staff send by Instagram DM to someone new
 ///    who tagged @batasariapp - 30 days;
 ///  - friend codes: a traveller's Batasari ID, used by a new account -
-///    15 days, and 5 for the friend who shared it once that account's
-///    face check is approved, up to 15.
+///    5 days, and 15 for the one who shared it when such a friend's face
+///    check is approved - once ("the friend get 5 days the person who
+///    refferd will get 15 days").
+///
+/// The amounts come from the database (my_invites); the numbers here are
+/// only what to show before it answers.
 ///
 /// New accounts only (made in the last 30 days), each gift once.
 
@@ -47,9 +51,11 @@ class CodeResult {
     );
   }
 
-  String get title => ok
-      ? (kind == "friend" ? "15 days of Premium are yours" : "1 month of Premium is yours")
-      : "That code didn't work";
+  String get title {
+    if (!ok) return "That code didn't work";
+    if (kind != "friend") return "1 month of Premium is yours";
+    return days == 1 ? "1 day of Premium is yours" : "$days days of Premium are yours";
+  }
 
   /// What to tell the traveller.
   String get message {
@@ -104,6 +110,11 @@ class Invites {
   final int bonusDays;
   final int bonusMax;
 
+  /// What a friend's code gives the new friend, and what the one who
+  /// shared it gets (once).
+  final int friendDays;
+  final int bonusEach;
+
   /// Until when this account counts as new (for using a code itself).
   final DateTime? newUntil;
   final bool hadTag;
@@ -117,6 +128,8 @@ class Invites {
     this.friendsVerified = 0,
     this.bonusDays = 0,
     this.bonusMax = 15,
+    this.friendDays = 5,
+    this.bonusEach = 15,
     this.newUntil,
     this.hadTag = false,
     this.hadFriend = false,
@@ -134,13 +147,15 @@ class Invites {
       friendsVerified: n("friends_verified"),
       bonusDays: n("bonus_days"),
       bonusMax: json["bonus_max"] == null ? 15 : n("bonus_max"),
+      friendDays: json["friend_days"] == null ? 5 : n("friend_days"),
+      bonusEach: json["bonus_each"] == null ? 15 : n("bonus_each"),
       newUntil: until == null ? null : DateTime.tryParse(until.toString())?.toLocal(),
       hadTag: json["had_tag"] == true,
       hadFriend: json["had_friend"] == true,
     );
   }
 
-  /// All 15 days earned: sharing still helps friends, but earns no more.
+  /// The sharer's days came: sharing still helps friends, but earns no more.
   bool get bonusDone => bonusDays >= bonusMax;
 
   String get earnedLine {
@@ -149,7 +164,9 @@ class Invites {
     final joined = friendsJoined == 1 ? "1 friend joined" : "$friendsJoined friends joined";
     final verified = friendsVerified == 1 ? "1 verified" : "$friendsVerified verified";
 
-    return "$joined · $verified · you've earned $bonusDays of $bonusMax days";
+    return bonusDone
+        ? "$joined · $verified · you got your $bonusDays days"
+        : "$joined · $verified";
   }
 
   /// What goes out from the share button.
@@ -162,7 +179,7 @@ class Invites {
     }
 
     return "$base\n\nNew to Batasari? Sign up, go to Profile → Have a code? and "
-        "type my code $code - you get 15 days of Premium free.";
+        "type my code $code - you get $friendDays days of Premium free.";
   }
 }
 
