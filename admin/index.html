@@ -2374,6 +2374,19 @@ async function openUser(userId){
 /// code for their Instagram name here, and paste the message into the
 /// DM. Also: who shares friend codes (and whether those friends got
 /// verified), and who keeps trying wrong codes - "check those".
+/// The Android app on Google Play, and the first reply for someone
+/// who still needs to send their Batasari ID (Lokesh, 2 Nov: send both
+/// links, Android and the website for iPhone and everyone else).
+const PLAY_LINK = "https://play.google.com/store/apps/details?id=com.batasari.app";
+const FIRST_REPLY =
+  "Hi! Thanks for your message 🎉 To get 1 month of Batasari Premium free:\n\n" +
+  "1. Get Batasari and sign up:\n" +
+  "Android: " + PLAY_LINK + "\n" +
+  "iPhone or computer: https://app.batasariapp.com\n" +
+  "2. Follow @batasariapp.\n" +
+  "3. Send us your Batasari ID - it's on your Profile in the app.\n\n" +
+  "We'll send your own code. It's for new accounts. We never ask for money, OTP or passwords.";
+
 async function loadFreePremium(){
   show("view-list");
   $("list").innerHTML = '<div class="empty">Loading…</div>';
@@ -2435,6 +2448,14 @@ async function loadFreePremium(){
         <button class="primary" id="fp-make" ${offer.tag_on ? "" : "disabled"}>Make code</button>
       </div>
       <div id="fp-made"></div>
+    </div>
+
+    <div class="card mb-12">
+      <div class="subject">First reply - no Batasari ID yet</div>
+      <div class="meta" style="margin:6px 0 8px">For someone who sent PREMIUM, shared or tagged us but hasn't
+        sent a Batasari ID (or isn't on Batasari yet). Copy, paste in their DM, send.</div>
+      <textarea id="fp-first" rows="9" style="width:100%">${esc(FIRST_REPLY)}</textarea>
+      <div class="pills" style="margin-top:8px"><button class="small" id="fp-first-copy">Copy message</button></div>
     </div>`;
 
   const codes = data.codes ?? [];
@@ -2480,6 +2501,16 @@ async function loadFreePremium(){
 
   $("list").innerHTML = head + codeList + sharerList + tryList;
 
+  $("fp-first-copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($("fp-first").value);
+    } catch (e) {
+      $("fp-first").select();
+      document.execCommand("copy");
+    }
+    $("fp-first-copy").textContent = "Copied";
+  };
+
   $("fp-make").onclick = async () => {
     const name = $("fp-name").value.trim();
     const id = $("fp-id").value.trim();
@@ -2506,6 +2537,8 @@ async function loadFreePremium(){
       `You get 1 month of Premium, free.\n\n` +
       `Your friends can type your Batasari ID (Profile → Invite friends) in Have a code? ` +
       `and get 5 days free. When one of them gets verified, you get 15 days more.\n\n` +
+      `Batasari on Android: ${PLAY_LINK}\n` +
+      `On iPhone or a computer: https://app.batasariapp.com\n\n` +
       `We never ask for money, OTP or passwords.`;
 
     $("fp-made").innerHTML = `<div class="card mt-10" style="background:#F8FAFC">
