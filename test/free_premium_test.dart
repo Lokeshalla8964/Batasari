@@ -43,6 +43,7 @@ void main() {
       expect(why("already_tag"), contains("once for each person"));
       expect(why("already_friend"), contains("once for each person"));
       expect(why("used"), contains("already been used"));
+      expect(why("not_yours"), contains("another Batasari account"));
       expect(why("expired"), contains("14 days"));
       expect(why("own_code"), contains("your own code"));
       expect(why("swap"), contains("each other's codes"));
@@ -78,6 +79,10 @@ void main() {
       const off = Invites(code: "E0000000", friendsOn: false);
 
       expect(on.shareText, contains("type my code E0000000 - you get 5 days of Premium free"));
+      for (final text in [on.shareText, off.shareText]) {
+        expect(text, contains("Android: https://play.google.com/store/apps/details?id=com.batasari.app"));
+        expect(text, contains("iPhone or computer: https://app.batasariapp.com"));
+      }
       expect(off.shareText, isNot(contains("Premium")));
       expect(off.shareText, contains("My Batasari ID is E0000000"));
     });
@@ -97,6 +102,12 @@ void main() {
                   closedWith = await showDialog<bool>(
                     context: context,
                     builder: (_) => HaveACodeDialog(
+                      invites: () async => Invites.fromJson({
+                        "code": "A5A00000",
+                        "tag_on": true,
+                        "had_tag": false,
+                        "new_until": DateTime.now().add(const Duration(days: 20)).toIso8601String(),
+                      }),
                       redeem: (code) async {
                         tried.add(code);
                         return code == "BT-K7Q2-M9XP"
@@ -122,6 +133,10 @@ void main() {
     await t.tap(find.text("open"));
     await t.pumpAndSettle();
     expect(find.text("Have a code?"), findsOneWidget);
+    // A new account without its month yet: how to get a code, with its ID.
+    expect(find.text("No code yet?"), findsOneWidget);
+    expect(find.text("A5A00000"), findsOneWidget);
+    expect(find.textContaining("Follow @batasariapp"), findsOneWidget);
 
     await t.enterText(find.byType(TextField), "A1B2C3D4");
     await t.tap(find.text("Use code"));
@@ -138,6 +153,28 @@ void main() {
     await t.tap(find.text("Done"));
     await t.pumpAndSettle();
     expect(closedWith, isTrue);
+  });
+
+  testWidgets("Have a code?: no how-to once the month was had", (t) async {
+    await t.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: HaveACodeDialog(
+            invites: () async => Invites.fromJson({
+              "code": "A5A00000",
+              "tag_on": true,
+              "had_tag": true,
+              "new_until": DateTime.now().add(const Duration(days: 20)).toIso8601String(),
+            }),
+            redeem: (_) async => CodeResult.failed,
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+
+    expect(find.text("Have a code?"), findsOneWidget);
+    expect(find.text("No code yet?"), findsNothing);
   });
 
   testWidgets("Invite friends: the code, what friends get, the counts, and Share", (t) async {

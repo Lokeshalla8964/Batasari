@@ -6,8 +6,9 @@ import '../widgets/premium_renew_banner.dart' show premiumDate;
 /// Free Premium for new travellers (Lokesh, 2 Nov 2026; v20 in the
 /// database, which decides everything):
 ///
-///  - the free month: a code staff send by Instagram DM to someone new
-///    who tagged @batasariapp - 30 days;
+///  - the free month: someone new follows @batasariapp and DMs PREMIUM
+///    with their Batasari ID; staff send a code made for that account
+///    only - 30 days;
 ///  - friend codes: a traveller's Batasari ID, used by a new account -
 ///    5 days, and 15 for the one who shared it when such a friend's face
 ///    check is approved - once ("the friend get 5 days the person who
@@ -72,6 +73,9 @@ class CodeResult {
             "code starts with BT-, and a friend's code has 8 letters and numbers.";
       case "used":
         return "This code has already been used. Each code works once.";
+      case "not_yours":
+        return "This code was made for another Batasari account. Use it on the "
+            "account whose Batasari ID you sent us.";
       case "expired":
         return "This code has run out - codes work for 14 days after we send them.";
       case "cancelled":
@@ -169,10 +173,16 @@ class Invites {
         : "$joined · $verified";
   }
 
-  /// What goes out from the share button.
+  /// The Android app on Google Play (public since 1.0.12).
+  static const playLink = "https://play.google.com/store/apps/details?id=com.batasari.app";
+
+  /// What goes out from the share button: both links, Android and the
+  /// website for iPhone and everyone else (Lokesh, 2 Nov).
   String get shareText {
-    final base = "I'm using Batasari to find people to travel with, plan trips "
-        "together and split the cost. Come along: https://batasariapp.com";
+    const base = "I'm using Batasari to find people to travel with, plan trips "
+        "together and split the cost. Come along:\n"
+        "Android: $playLink\n"
+        "iPhone or computer: https://app.batasariapp.com";
 
     if (!friendsOn) {
       return "$base\n\nMy Batasari ID is $code - search it in Connect to find me.";
