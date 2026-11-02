@@ -84,8 +84,8 @@ TERMS = [
 
     ("Free Premium codes",
      "Sometimes Batasari gives Premium free: a code we send by Instagram "
-     "message to someone new who tags @batasariapp, or a friend's Batasari "
-     "ID used as a code. Codes work only on an account made in the last 30 "
+     "message to someone new who shares our reel to their story, tags "
+     "@batasariapp or messages us, or a friend's Batasari ID used as a code. Codes work only on an account made in the last 30 "
      "days, each person gets each gift once, and a code we send works once, "
      "within 14 days. A friend's ID gives 5 days, and the friend who shared "
      "it gets 15 days, once, when a new friend's face check is approved. Free days are "
