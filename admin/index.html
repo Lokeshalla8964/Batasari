@@ -897,6 +897,7 @@ function tabOptions(){
     ...(can("website") ? [["website", "Website messages"]] : []),
     ...(can("feedback") ? [["feedback", "Feedback"]] : []),
     ...(can("partners") ? [["partners", "Partners"]] : []),
+    ...(can("customers") ? [["premium", "Free Premium"]] : []),
     ["team", "Team"],
     ["activity", "Activity"],
     ...(myRole === "admin" ? [["problems", "Problems"]] : []),
@@ -2368,6 +2369,196 @@ async function openUser(userId){
 /// Nobody is promised a reply, so there is no queue or deadline - just
 /// a read, an optional email back, and "Handled" so the team knows
 /// it has been seen.
+/// Free Premium (v20, Lokesh 2 Nov 2026). Someone new tags @batasariapp
+/// on Instagram and DMs "PREMIUM"; staff check the tag, make a one-time
+/// code for their Instagram name here, and paste the message into the
+/// DM. Also: who shares friend codes (and whether those friends got
+/// verified), and who keeps trying wrong codes - "check those".
+async function loadFreePremium(){
+  show("view-list");
+  $("list").innerHTML = '<div class="empty">Loading…</div>';
+
+  const { data, error } = await db.rpc("staff_free_premium");
+
+  if (error) {
+    $("list").innerHTML =
+      `<div class="empty">Could not load Free Premium: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  const offer = data.offer ?? {};
+  const short = (iso) => iso
+    ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
+    : "";
+  const onOff = (on) => on
+    ? '<span class="pill" style="color:#166534;background:#ECFDF5">ON</span>'
+    : '<span class="pill" style="color:#B91C1C;background:#FEE2E2">OFF</span>';
+
+  const status = (c) => {
+    if (c.cancelled_at) {
+      return '<span class="pill" style="color:#64748B;background:#F1F5F9">Cancelled</span>';
+    }
+    if (c.used_at) {
+      return `<span class="pill" style="color:#166534;background:#ECFDF5">Used ${esc(short(c.used_at))}</span>` +
+        ` <span class="small">by ${esc(c.used_by_name || "no name set")} · ${esc(c.used_by_id || "account deleted")}</span>`;
+    }
+    if (new Date(c.use_by) < new Date()) {
+      return '<span class="pill" style="color:#B45309;background:#FEF3C7">Ran out, not used</span>';
+    }
+    return '<span class="pill" style="color:#1D4ED8;background:#EFF6FF">Not used yet</span>' +
+      ` <span class="small">use by ${esc(short(c.use_by))}</span>`;
+  };
+
+  const admin = myRole === "admin";
+
+  const head = `<div class="card mb-12">
+      <div class="subject">Free Premium for new travellers</div>
+      <div class="meta">Free month (codes for Instagram tags): ${onOff(offer.tag_on)}
+        · Friend codes (15 days, the sharer up to 15): ${onOff(offer.friends_on)}</div>
+      ${admin ? `<div class="pills" style="margin-top:10px">
+        <button class="small" data-offer="tag">${offer.tag_on ? "End the free month" : "Turn the free month on"}</button>
+        <button class="small" data-offer="friends">${offer.friends_on ? "End friend codes" : "Turn friend codes on"}</button>
+      </div>` : ""}
+    </div>
+
+    <div class="card mb-12">
+      <div class="subject">Make a code</div>
+      <div class="meta" style="margin:6px 0 10px">Before you make one, check: they sent "PREMIUM" in our DMs ·
+        their story or post tags @batasariapp (open it) · the account looks real.
+        One code per Instagram name - a second is refused here.
+        A code works only on a Batasari account made in the last 30 days.</div>
+      <div class="row">
+        <input id="fp-name" placeholder="Their Instagram name, e.g. @asha.trips" class="grow-1" maxlength="120">
+        <input id="fp-note" placeholder="Note, e.g. story 2 Nov (optional)" class="grow-1" maxlength="300">
+        <button class="primary" id="fp-make" ${offer.tag_on ? "" : "disabled"}>Make code</button>
+      </div>
+      <div id="fp-made"></div>
+    </div>`;
+
+  const codes = data.codes ?? [];
+  const codeList = `<div class="card mb-12">
+      <div class="subject">Codes (${codes.length})</div>
+      ${codes.length ? codes.map(c => `<div class="rowline" style="padding:8px 0;border-top:1px solid #EEF2F7">
+          <div class="grow-1">
+            <div><b style="font-family:monospace;letter-spacing:1px">${esc(c.code)}</b>
+              · <a href="https://www.instagram.com/${encodeURIComponent(c.instagram)}/" target="_blank" rel="noopener">@${esc(c.instagram)}</a>
+              ${c.note ? `<span class="small muted"> · ${esc(c.note)}</span>` : ""}</div>
+            <div class="meta">Made ${esc(short(c.made_at))} · ${status(c)}</div>
+          </div>
+          ${!c.used_at && !c.cancelled_at
+            ? `<div class="right"><button class="small danger" data-cancel="${esc(c.code)}">Cancel</button></div>`
+            : ""}
+        </div>`).join("") : '<div class="meta">No codes yet.</div>'}
+    </div>`;
+
+  const sharers = data.sharers ?? [];
+  const sharerList = `<div class="card mb-12">
+      <div class="subject">Friend codes: who shares</div>
+      <div class="meta" style="margin-bottom:6px">A Batasari ID that new accounts used. The sharer gets 5 days
+        for each friend whose face check is approved, up to 15. Many friends and none verified is worth a look.</div>
+      ${sharers.length ? sharers.map(x => {
+        const odd = x.friends >= 3 && x.verified === 0;
+        return `<div class="rowline" style="padding:6px 0;border-top:1px solid #EEF2F7">
+          <div class="grow-1"><b>${esc(x.name || "No name set")}</b> <span class="small">${esc(x.batasari_id)}</span>
+            ${odd ? ' <span class="pill" style="color:#B45309;background:#FEF3C7">Check</span>' : ""}</div>
+          <div class="right small">${x.friends} joined · ${x.verified} verified · ${x.bonus_days} of 15 days</div>
+        </div>`;
+      }).join("") : '<div class="meta">Nobody has used a friend code yet.</div>'}
+    </div>`;
+
+  const tries = data.tries ?? [];
+  const tryList = tries.length ? `<div class="card mb-12">
+      <div class="subject">Wrong codes (last 7 days, 3 or more)</div>
+      <div class="meta" style="margin-bottom:6px">After 10 wrong codes in a day the app stops them until the next day.</div>
+      ${tries.map(t => `<div class="rowline" style="padding:6px 0;border-top:1px solid #EEF2F7">
+          <div class="grow-1"><b>${esc(t.name || "No name set")}</b> <span class="small">${esc(t.batasari_id)}</span></div>
+          <div class="right small">${t.wrong} wrong · last ${esc(when(t.last_at))}</div>
+        </div>`).join("")}
+    </div>` : "";
+
+  $("list").innerHTML = head + codeList + sharerList + tryList;
+
+  $("fp-make").onclick = async () => {
+    const name = $("fp-name").value.trim();
+    if (!name) {
+      alert("Type their Instagram name first.");
+      return;
+    }
+
+    $("fp-make").disabled = true;
+    const { data: made, error } = await db.rpc("staff_make_premium_code",
+      { p_instagram: name, p_note: $("fp-note").value.trim() || null });
+    $("fp-make").disabled = false;
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    const message =
+      `Thank you for tagging @batasariapp! 🎉\n` +
+      `Your Premium code: ${made.code}\n\n` +
+      `1. Get Batasari (link in our bio) and sign up. The code works on a new account.\n` +
+      `2. Go to Profile → Have a code? and type it before ${short(made.use_by)}.\n` +
+      `You get 1 month of Premium, free.\n\n` +
+      `Your friends can type your Batasari ID (Profile → Invite friends) in Have a code? ` +
+      `and get 15 days free. You get 5 days for each friend who gets verified, up to 15.\n\n` +
+      `We never ask for money, OTP or passwords.`;
+
+    $("fp-made").innerHTML = `<div class="card mt-10" style="background:#F8FAFC">
+        <div class="meta">Code for @${esc(made.instagram)} - send this in their DM:</div>
+        <textarea id="fp-msg" rows="11" style="width:100%;margin-top:6px">${esc(message)}</textarea>
+        <div class="pills" style="margin-top:8px">
+          <button class="primary small" id="fp-copy">Copy message</button>
+          <button class="small" id="fp-done">Done - show it in the list</button>
+        </div>
+      </div>`;
+
+    $("fp-copy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($("fp-msg").value);
+      } catch (e) {
+        $("fp-msg").select();
+        document.execCommand("copy");
+      }
+      $("fp-copy").textContent = "Copied";
+    };
+    $("fp-done").onclick = () => loadFreePremium();
+  };
+
+  [...$("list").querySelectorAll("button[data-cancel]")].forEach(b => {
+    b.onclick = async () => {
+      if (!confirm(`Cancel ${b.dataset.cancel}? It stops working, and that Instagram name can get a new code.`)) return;
+      const { error } = await db.rpc("staff_cancel_premium_code", { p_code: b.dataset.cancel });
+      if (error) {
+        alert(error.message);
+        return;
+      }
+      loadFreePremium();
+    };
+  });
+
+  [...$("list").querySelectorAll("button[data-offer]")].forEach(b => {
+    b.onclick = async () => {
+      const tag = b.dataset.offer === "tag";
+      const turningOn = tag ? !offer.tag_on : !offer.friends_on;
+      const what = tag ? "the free month" : "friend codes";
+      if (!confirm(turningOn
+        ? `Turn ${what} back on?`
+        : `End ${what}? Codes already sent keep working until their date, ` +
+          "and friends who already joined still earn the sharer's days.")) return;
+      const { error } = await db.rpc("staff_set_premium_offer", tag
+        ? { p_tag_on: turningOn, p_friends_on: null }
+        : { p_tag_on: null, p_friends_on: turningOn });
+      if (error) {
+        alert(error.message);
+        return;
+      }
+      loadFreePremium();
+    };
+  });
+}
+
 async function loadFeedback(){
   show("view-list");
   $("list").innerHTML = '<div class="empty">Loading…</div>';
@@ -2691,6 +2882,10 @@ async function load(){
 
   if (filter === "feedback") {
     return loadFeedback();
+  }
+
+  if (filter === "premium") {
+    return loadFreePremium();
   }
 
   if (filter === "users") {

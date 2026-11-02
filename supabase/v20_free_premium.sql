@@ -411,6 +411,10 @@ grant execute on function public.my_invites() to authenticated;
 -- ============================================================
 -- STAFF
 -- ============================================================
+--
+-- Codes are customer work: support, safety and admins (staff_can
+-- 'customers', which needs the second factor). Ending the offer is for
+-- admins.
 
 -- Makes a free-month code for an Instagram name. Takes "@name", "name"
 -- or a link to the profile. Refuses a name that already has a code.
@@ -428,7 +432,7 @@ declare
   v_row  public.premium_codes;
   i      integer;
 begin
-  if not public.is_staff() then
+  if not public.staff_can('customers') then
     raise exception 'staff only';
   end if;
   if not (select o.tag_on from public.premium_offer o) then
@@ -491,7 +495,7 @@ declare
   me     uuid := (select auth.uid());
   v_code text;
 begin
-  if not public.is_staff() then
+  if not public.staff_can('customers') then
     raise exception 'staff only';
   end if;
 
@@ -522,7 +526,7 @@ security definer
 set search_path to ''
 as $$
 begin
-  if not public.is_staff() then
+  if not public.staff_can('customers') then
     raise exception 'staff only';
   end if;
 
