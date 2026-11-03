@@ -1,0 +1,74 @@
+flowchart TD
+    subgraph R1["Trips: find, join, create"]
+        direction LR
+        a1["Screens<br/>[explore/ · create/]"]:::screen --> a2["companion_trip_service<br/>squad_service"]:::svc --> a3[("Supabase")]:::db
+    end
+    subgraph R2["Squads: group chat, expenses"]
+        direction LR
+        b1["Screens<br/>[groups/]"]:::screen --> b2["squad_service<br/>live_location_service"]:::svc --> b3[("Supabase")]:::db
+    end
+    subgraph R3["Connect and chats"]
+        direction LR
+        c1["Screens<br/>[chat/]"]:::screen --> c2["connect_service<br/>traveller_search_service"]:::svc --> c3[("Supabase")]:::db
+        c2 --> c4["Server"]:::core
+    end
+    subgraph R4["Posts feed"]
+        direction LR
+        d1["Screens<br/>[memes/]"]:::screen --> d2["post_service<br/>public_profiles"]:::svc --> d3[("Supabase")]:::db
+    end
+    subgraph R5["Trip planner"]
+        direction LR
+        e1["Screens<br/>[planner/]"]:::screen --> e2["transport_service<br/>affiliate_service<br/>saved_plans"]:::svc --> e3["Server"]:::core
+    end
+    subgraph R6["Day plans"]
+        direction LR
+        f1["Screens<br/>[plan/]"]:::screen --> f2["day_plan_service<br/>day_plan_ticker"]:::svc --> f3[("Supabase")]:::db
+        f2 --> f4["Server"]:::core
+    end
+    subgraph R7["Near you, secret places"]
+        direction LR
+        g1["Screens<br/>[nearby/]"]:::screen --> g2["nearby_service<br/>famous_places_service<br/>secret_place_service"]:::svc --> g3["Server"]:::core
+        g2 --> g4[("Supabase")]:::db
+    end
+    subgraph R8["Bus, train, flight"]
+        direction LR
+        h1["Screens<br/>[transport/]"]:::screen --> h2["transport_service<br/>bus_booking_service"]:::svc --> h3["Server"]:::core
+    end
+    subgraph R9["Private packages"]
+        direction LR
+        i1["Screens<br/>[packages/]"]:::screen --> i2["package_service<br/>payment_service"]:::svc --> i3[("Supabase")]:::db
+        i2 --> i4["Server + Razorpay"]:::core
+    end
+    subgraph R10["Premium and Have a code?"]
+        direction LR
+        j1["Screens<br/>[premium/ · profile/]"]:::screen --> j2["membership_service<br/>free_premium_service<br/>premium_gate"]:::svc --> j3[("Supabase")]:::db
+        j2 --> j4["Server"]:::core
+    end
+    subgraph R11["Profile, get verified"]
+        direction LR
+        k1["Screens<br/>[profile/]"]:::screen --> k2["auth_service<br/>face_check/<br/>trust_service"]:::svc --> k3[("Supabase")]:::db
+    end
+    subgraph R12["Safety: SOS, Safe Mode, family link"]
+        direction LR
+        l1["Screens<br/>[safety/ · profile/]"]:::screen --> l2["live_location_service<br/>safe_mode_service<br/>launch_service"]:::svc --> l3[("Supabase")]:::db
+        l2 --> l4(["Phone: calls, SMS"]):::phone
+    end
+    subgraph R13["Help and Dari"]
+        direction LR
+        m1["Screens<br/>[support/]"]:::screen --> m2["support_service"]:::svc --> m3[("Supabase")]:::db
+        m2 --> m4["Server: Dari"]:::core
+    end
+    subgraph R14["Home and notifications"]
+        direction LR
+        n1["Screens<br/>[home/ · notifications/]"]:::screen --> n2["trip_store<br/>update_notifier<br/>notification_service"]:::svc --> n3[("Supabase")]:::db
+        n2 --> n4(["Phone: notifications"]):::phone
+    end
+
+    R1 ~~~ R2 ~~~ R3 ~~~ R4 ~~~ R5 ~~~ R6 ~~~ R7
+    R8 ~~~ R9 ~~~ R10 ~~~ R11 ~~~ R12 ~~~ R13 ~~~ R14
+
+    classDef screen fill:#ffffff,stroke:#0b1e4a,stroke-width:1.5px,color:#0b1e4a
+    classDef svc fill:#dbe8ff,stroke:#2f6fdb,color:#0b1e4a
+    classDef phone fill:#fff3c4,stroke:#d9a400,color:#5a4300
+    classDef db fill:#1f7a55,stroke:#1f7a55,color:#ffffff
+    classDef core fill:#0b1e4a,stroke:#0b1e4a,color:#ffffff

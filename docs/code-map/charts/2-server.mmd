@@ -1,0 +1,70 @@
+flowchart TD
+    C((App · staff console · website)):::person -->|requests| IDX
+    IDX["Vercel entry<br/>[api/index.js]"]:::core --> SRV["Express API<br/>[server.js]<br/>Premium payments, wires in every file below"]:::core
+
+    SRV -->|uses| RL["Rate limits<br/>[rate-limit.js]"]:::core
+    SRV -->|uses| PR["Premium prices, coupons<br/>[pricing.js]"]:::core
+    SRV -->|uses| AL["Owner alerts, staff checks<br/>[alerts.js]"]:::core
+
+    SRV -->|bus, train, flight| TRAVEL
+    SRV -->|places| PLACES
+    SRV -->|private packages| MONEY
+    SRV -->|support, safety, accounts| HELP
+
+    subgraph TRAVEL["Bus, train, flight - providers/"]
+        direction LR
+        LC["Location codes<br/>[locationCodes.js]"]:::travel
+        TH["Stations and airports<br/>[transportHubs.js]"]:::travel
+        RR["Trains<br/>[railradar.js]"]:::travel
+        BUS["Buses<br/>[bus/zuelpay.js]"]:::travel
+        FI["Flights<br/>[flight/index.js]"]:::travel
+        FI --> FA["FlightAPI<br/>[flight/flightapi.js]"]:::travel
+        FI --> TP["Travelpayouts<br/>[flight/travelpayouts.js]"]:::travel
+        FI --> SKY["Kiwi links<br/>[flight/skyfare.js]"]:::travel
+        TP --> SKY
+    end
+
+    subgraph PLACES["Places"]
+        direction LR
+        GP["Google photos<br/>[google-photos.js]"]:::place --> NB["Near you<br/>[nearby.js]"]:::place
+        NB --> AP["Places the maps miss<br/>[added-places.js]"]:::place
+        NB --> FP["Famous places<br/>[famous-places.js]"]:::place
+        NB --> OB["Official booking pages<br/>[official-booking.js]"]:::place
+        FP --> OB
+        AF["Booking partners<br/>[affiliate.js]"]:::place
+    end
+
+    subgraph MONEY["Private packages"]
+        direction LR
+        PK["Orders, operator share,<br/>2% Premium discount<br/>[packages.js]"]:::money
+    end
+
+    subgraph HELP["Support, safety, accounts"]
+        direction LR
+        BOT["Dari support bot<br/>[support-bot.js]"]:::help --> FAQ["Support FAQs<br/>[support-faqs.js]"]:::help
+        BOT --> DG["Dari guard<br/>[dari-guard.js]"]:::help --> DW["Words Dari won't answer<br/>[dari-words.js]"]:::help
+        SA["Auto-resolve tickets<br/>[support-auto.js]"]:::help
+        ST["Staff reply helper<br/>[staff-assist.js]"]:::help
+        MOD["Moderation<br/>[moderation.js]"]:::help
+        VER["Verifications<br/>[verifications.js]"]:::help
+        TR["Find travellers<br/>[travellers.js]"]:::help
+        DEL["Account deletion<br/>[account-deletion.js]"]:::help
+        CON["Contact form<br/>[contact.js]"]:::help
+    end
+
+    subgraph UNUSED["Not used by anything"]
+        direction LR
+        CP["[cancellation-policy.js]"]:::unused
+        DA["[destinationActivities.js]"]:::unused
+    end
+
+    NOTE["Most files also use rate-limit.js and alerts.js"]:::note
+
+    classDef person fill:#dbe8ff,stroke:#2f6fdb,color:#0b1e4a
+    classDef core fill:#dbe8ff,stroke:#2f6fdb,color:#0b1e4a
+    classDef travel fill:#fff3c4,stroke:#d9a400,color:#5a4300
+    classDef place fill:#dcf7e6,stroke:#1f9a55,color:#0d4a28
+    classDef money fill:#efe2ff,stroke:#8a4fd9,color:#3b1670
+    classDef help fill:#ffe1e6,stroke:#d9415b,color:#6b0f22
+    classDef unused fill:#f1f1f1,stroke:#9a9a9a,color:#6a6a6a,stroke-dasharray: 4 3
+    classDef note fill:#ffffff,stroke:#cfd3e0,color:#4a5068,stroke-dasharray: 3 3

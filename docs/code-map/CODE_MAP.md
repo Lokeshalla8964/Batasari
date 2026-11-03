@@ -6,6 +6,28 @@ A guide to where everything is in this project, with pictures.
 
 ---
 
+## Charts: which file talks to which
+
+These are drawn from the real code: every arrow is a file using another file or a service. The chart sources are in [`charts/`](charts/), as Mermaid `.mmd` files. If you change one, tell me and I'll redraw the picture.
+
+### The whole system
+
+![System chart](chart-1-system.png)
+
+### The server, file by file (`backend/`)
+
+![Server chart](chart-2-server.png)
+
+Two server files aren't used by anything: `cancellation-policy.js` and `destinationActivities.js`. They're kept for now and not deleted.
+
+### The app, feature by feature (`lib/`)
+
+Each box is one feature: its screens → the services that do the work → what they talk to. "Supabase" is the database and login; "Server" is `backend/`; "Phone" means it works on the phone itself (calls, SMS, notifications).
+
+![App chart](chart-3-app.png)
+
+---
+
 ## 1. The big picture
 
 ![How Batasari fits together](batasari-1-big-picture.png)

@@ -1,0 +1,60 @@
+flowchart TD
+    T((Traveller)):::person
+    O((Tour operator)):::person
+    S((Batasari staff)):::person
+    V((Visitor)):::person
+
+    subgraph OPEN["What people open - code in this project"]
+        APP["Batasari app<br/>[lib/ - Flutter]<br/>Android app + app.batasariapp.com"]:::app
+        PP["Partner portal<br/>[partner/index.html]"]:::app
+        SC["Staff console<br/>[admin/index.html]"]:::app
+        WEB["Website batasariapp.com<br/>[website/ → marketing-site/]"]:::app
+    end
+
+    subgraph BACK["Behind the scenes"]
+        SB[("Supabase<br/>database, login, photos<br/>[supabase/*.sql]")]:::db
+        API["Backend server<br/>[backend/server.js]<br/>Vercel, Mumbai"]:::core
+    end
+
+    subgraph OUT["Outside services"]
+        RZP["Razorpay<br/>payments"]:::ext
+        ANT["Anthropic<br/>Dari helper"]:::ext
+        RES["Resend<br/>emails to the team"]:::ext
+        MAPS["OpenStreetMap · Geoapify · Google<br/>places and maps"]:::ext
+        WIKI["Wikimedia<br/>place photos"]:::ext
+        RAIL["RailRadar<br/>trains"]:::ext
+        FLY["Travelpayouts · Kiwi · FlightAPI<br/>flights"]:::ext
+        BUS["ZuelPay<br/>buses"]:::ext
+        PLAY["Google Play<br/>app store"]:::ext
+    end
+
+    T -->|uses| APP
+    O -->|uses| PP
+    S -->|uses| SC
+    V -->|reads| WEB
+
+    APP -->|login, trips, chats, codes| SB
+    APP -->|payments, places, fares, help| API
+    APP -->|pays| RZP
+    APP -->|places near you| MAPS
+    PP -->|packages, bookings| SB
+    SC -->|tickets, verifications, codes| SB
+    SC -->|staff actions| API
+    WEB -->|contact form| API
+
+    API -->|reads and writes| SB
+    API -->|orders, checks| RZP
+    API -->|support answers| ANT
+    API -->|alerts| RES
+    API -->|places| MAPS
+    API -->|photos| WIKI
+    API -->|train fares| RAIL
+    API -->|flight fares| FLY
+    API -->|bus fares| BUS
+    PLAY -.->|installs| APP
+
+    classDef person fill:#dbe8ff,stroke:#2f6fdb,color:#0b1e4a
+    classDef app fill:#ffffff,stroke:#0b1e4a,stroke-width:2px,color:#0b1e4a
+    classDef core fill:#0b1e4a,stroke:#0b1e4a,color:#ffffff
+    classDef db fill:#1f7a55,stroke:#1f7a55,color:#ffffff
+    classDef ext fill:#fff3df,stroke:#d9912b,color:#5a3a06
