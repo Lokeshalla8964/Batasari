@@ -371,6 +371,11 @@ registerContact(app);
 const { alertOwner, registerProblemReports } = require("./alerts.js");
 registerProblemReports(app);
 
+// A signed staff agreement, emailed to the person who signed it, with
+// a PDF copy (see staff-agreement.js).
+const { registerStaffAgreement } = require("./staff-agreement.js");
+registerStaffAgreement(app);
+
 // Staff remove reported posts (moderation.js).
 const { registerModeration } = require("./moderation.js");
 registerModeration(app);

@@ -19,6 +19,12 @@
   .brand span { color:var(--muted); font-weight:600; }
   .grow { flex-grow:1; }
   .who { font-size:12.5px; color:var(--muted); }
+  .live { font-size:12px; color:var(--muted); white-space:nowrap; }
+  .notice { box-sizing:border-box; width:calc(100% - 32px); max-width:948px; margin:14px auto 0;
+            padding:10px 14px; border-radius:10px; font-size:13px; line-height:1.45;
+            background:#ECFDF5; color:#166534; border:1px solid #BBF7D0; }
+  .notice.warn { background:#FEF3C7; color:#92400E; border-color:#FDE68A; }
+  @media (max-width:640px) { .live { display:none; } }
   button { font-family:inherit; font-size:13px; font-weight:700; border-radius:12px;
     border:1px solid var(--line); background:#fff; color:var(--ink);
     padding:0 14px; height:40px; cursor:pointer; }
@@ -161,10 +167,14 @@
     <label class="check hide" id="avail-wrap" title="Auto-assignment skips you when off">
       <input type="checkbox" id="avail"> <span class="small">Available</span>
     </label>
+    <div class="live" id="live" title="This page updates by itself"></div>
     <div class="who" id="who"></div>
     <button id="signout" class="hide">Sign out</button>
   </div>
 </header>
+
+<!-- A short message for a moment, e.g. "a copy of your agreement is on its way". -->
+<div id="notice" class="notice hide" role="status"></div>
 
 <div class="wrap">
 
@@ -399,8 +409,20 @@ const views = ["boot","view-signin","view-denied","view-mfa","view-agreement","v
 function show(id){ views.forEach(v => $(v).classList.toggle("hide", v !== id)); }
 
 let email = "", filter = "dashboard", tickets = [], current = null;
-let pageSize = 50, watchTimer = null, lastSeenCount = null;
+let pageSize = 50, watchTimer = null;
 let me = null, staff = [], myRole = null;
+
+// The automatic refresh (see AUTOMATIC REFRESH): [quiet] while it's
+// reloading the page, so the loaders skip their "Loading…" line; every
+// load waits its turn on [loadChain].
+let quiet = false, loadChain = Promise.resolve();
+
+/// The "Loading…" line a list shows while it fetches. The automatic
+/// refresh skips it, so the new rows swap in without the list blinking
+/// or the page jumping back to the top.
+function showLoading(){
+  if (!quiet) $("list").innerHTML = '<div class="empty">Loading…</div>';
+}
 
 // What the caller's job lets them see (staff_counts, by role), for the
 // dashboard and the dots on the tabs.
@@ -694,11 +716,51 @@ function showAgreement(status){
       return;
     }
 
+    // Their own copy, by email, as a PDF. Signing already counted, so a
+    // failed email never holds them up - the Team tab can send it again.
+    emailMyAgreement().then((r) => notice(r.ok
+      ? "Signed. A copy of your staff agreement (PDF) is on its way to " + r.to + "."
+      : "Signed. We couldn't email your copy: " + r.message + " Send it again from the Team tab.", !r.ok));
+
     await start();
   };
 
   $("sign-out").onclick = signOut;
   show("view-agreement");
+}
+
+/// Emails the signer their copy of the agreement they signed - the
+/// rules, their typed name, the date and time - as a PDF
+/// (backend/staff-agreement.js). Only to their own sign-in email.
+async function emailMyAgreement(){
+  try {
+    const { data: { session } } = await db.auth.getSession();
+    if (!session) return { ok: false, message: "You're signed out." };
+
+    const r = await fetch(API_BASE + "/api/staff/agreement-copy", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessToken: session.access_token }),
+    });
+    const j = await r.json().catch(() => ({}));
+
+    return r.ok && j.success
+      ? { ok: true, to: j.sentTo }
+      : { ok: false, message: j.message ?? "It couldn't be sent." };
+  } catch (e) {
+    return { ok: false, message: "The server can't be reached." };
+  }
+}
+
+/// A short message under the header for a few seconds.
+let noticeTimer = null;
+function notice(text, warn = false){
+  const n = $("notice");
+  n.textContent = text;
+  n.classList.toggle("warn", warn);
+  n.classList.remove("hide");
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(() => n.classList.add("hide"), 12000);
 }
 
 // ============================================================
@@ -939,7 +1001,7 @@ function drawTabs(){
 /// from anywhere else.
 async function loadTeam(){
   show("view-list");
-  $("list").innerHTML = '<div class="empty">Loading…</div>';
+  showLoading();
 
   const { data: team, error } = await db.rpc("staff_team");
 
@@ -1058,6 +1120,9 @@ async function loadTeam(){
             <div class="small ${s.signed_at ? "muted" : "danger"}">${s.signed_at
               ? "Signed the staff agreement " + new Date(s.signed_at).toLocaleDateString("en-IN", { dateStyle: "medium" })
               : "Hasn't signed the staff agreement yet - sees nothing until they do"}</div>
+            ${mine && s.signed_at
+              ? '<button class="small mt-6" id="copy-mine">Email me my signed copy</button>'
+              : ""}
           </div>
           <div class="right">
             <div><b>${open}</b> <span class="small">live</span></div>
@@ -1080,6 +1145,19 @@ async function loadTeam(){
 
   if (!staff.length) {
     $("list").innerHTML += '<div class="empty">No staff found.</div>';
+  }
+
+  // A fresh copy of the agreement you signed, by email (PDF).
+  const copyMine = $("copy-mine");
+  if (copyMine) {
+    copyMine.onclick = async () => {
+      copyMine.disabled = true;
+      const r = await emailMyAgreement();
+      copyMine.disabled = false;
+      notice(r.ok
+        ? "A copy of your signed staff agreement (PDF) is on its way to " + r.to + "."
+        : "Couldn't email your copy: " + r.message, !r.ok);
+    };
   }
 
   if (!isAdmin) return;
@@ -1157,7 +1235,7 @@ async function loadTeam(){
 /// Admins also see how Batasari is doing.
 async function loadDashboard(){
   show("view-list");
-  $("list").innerHTML = '<div class="empty">Loading…</div>';
+  showLoading();
 
   const { data, error } = await db.rpc("staff_counts");
 
@@ -1249,7 +1327,7 @@ const NOTE_KIND = {
 /// in one place for the Safety team.
 async function loadSafety(){
   show("view-list");
-  $("list").innerHTML = '<div class="empty">Loading…</div>';
+  showLoading();
 
   const [reportsQ, notesQ, acksQ] = await Promise.all([
     db.from("support_tickets").select("*")
@@ -1348,7 +1426,7 @@ async function loadSafety(){
 /// Who did what, and when. Admins see everyone; staff their own.
 async function loadActivity(){
   show("view-list");
-  $("list").innerHTML = '<div class="empty">Loading…</div>';
+  showLoading();
 
   const { data, error } = await db.rpc("staff_activity_feed", { p_limit: 300 });
 
@@ -1503,7 +1581,7 @@ function detailLines(details){
 
 async function loadPartners(){
   show("view-list");
-  $("list").innerHTML = '<div class="empty">Loading…</div>';
+  showLoading();
 
   // Waiting first: a pending application is the only row on this
   // screen anyone is blocked on.
@@ -1673,10 +1751,11 @@ async function photoLinks(path, body){
 
 async function loadVerifications(){
   show("view-list");
-  $("list").innerHTML = '<div class="empty">Loading…</div>';
+  showLoading();
 
-  // Not awaited: the list does not depend on it.
-  verificationCleanup();
+  // Not awaited: the list does not depend on it. Only when the tab is
+  // opened - not again on every automatic refresh.
+  if (!quiet) verificationCleanup();
 
   const [queueQ, checksQ] = await Promise.all([
     db.rpc("staff_verification_queue"),
@@ -1930,7 +2009,7 @@ const TOPIC_LABEL = {
 /// for deletion requests.
 async function loadWebsiteMessages(){
   show("view-list");
-  $("list").innerHTML = '<div class="empty">Loading…</div>';
+  showLoading();
 
   const { data: rows, error } = await db.from("contact_messages")
     .select("*")
@@ -2073,7 +2152,7 @@ async function openUser(userId){
   filter = "users";
   drawTabs();
   show("view-list");
-  $("list").innerHTML = '<div class="empty">Loading…</div>';
+  showLoading();
 
   const { data: u, error } = await db.rpc("staff_user_detail", { p_user: userId });
 
@@ -2265,7 +2344,7 @@ async function openUser(userId){
 /// it has been seen.
 async function loadFeedback(){
   show("view-list");
-  $("list").innerHTML = '<div class="empty">Loading…</div>';
+  showLoading();
 
   const { data: rows, error } = await db.rpc("staff_feedback", { p_limit: 300 });
 
@@ -2360,7 +2439,7 @@ const PROBLEM_STATUS = [
 /// admins when it arrived. bug_reports is admin-only in the database.
 async function loadProblems(){
   show("view-list");
-  $("list").innerHTML = '<div class="empty">Loading…</div>';
+  showLoading();
 
   const { data: rows, error } = await db.from("bug_reports")
     .select("*").order("created_at", { ascending: false }).limit(200);
@@ -2551,7 +2630,17 @@ async function deleteAccount(target){
 
 const TICKET_TABS = ["mine", "unassigned", "open", "in_progress", "resolved", "all", "overdue"];
 
-async function load(){
+/// Loads the tab you're on. Loads run one at a time, in order: a tab
+/// you click while the automatic refresh is still fetching waits a
+/// moment for it, so an older answer can never land on top of the tab
+/// you're now looking at.
+function load(){
+  const run = loadChain.then(() => loadNow());
+  loadChain = run.catch(() => {});
+  return run;
+}
+
+async function loadNow(){
   const ticketTab = TICKET_TABS.includes(filter);
   $("ticket-search-row").classList.toggle("hide", !ticketTab);
   $("auto-resolve").classList.toggle("hide", !ticketTab || !can("tickets"));
@@ -2597,7 +2686,7 @@ async function load(){
   }
 
   show("view-list");
-  $("list").innerHTML = '<div class="empty">Loading…</div>';
+  showLoading();
 
   let q = db.from("support_tickets").select("*")
     .order("updated_at", { ascending:false }).limit(pageSize);
@@ -2697,10 +2786,11 @@ async function load(){
 // that work arrived. Without this the list was a one-shot fetch and
 // nothing ever told anyone a ticket had come in.
 //
-// Polling rather than a realtime subscription: a 30-second delay is
+// Polling rather than a realtime subscription: a few seconds' delay is
 // irrelevant against a 4-hour SLA, and this keeps working through
 // sleep/wake and flaky connections, where a dropped socket would
-// silently stop delivering forever.
+// silently stop delivering forever. Runs every REFRESH_SECONDS, from
+// autoRefresh().
 async function watchForNew(){
   // Everything this job can see, counted by the database (staff_counts).
   const { data, error } = await db.rpc("staff_counts");
@@ -2709,7 +2799,6 @@ async function watchForNew(){
     return;
   }
 
-  const before = counts;
   counts = data;
 
   const n = (k) => Number(counts[k] ?? 0);
@@ -2721,28 +2810,154 @@ async function watchForNew(){
     "Batasari · Staff";
 
   drawTabs();
+}
 
-  // Only refresh a list when new work actually arrived, and only lists
-  // with nothing typed or ticked on them - silently swapping rows out
-  // from under someone is worse than a slightly stale list.
-  const grew = ["tickets_open", "tickets_unassigned", "safety_reports", "safety_notes"]
-    .some((k) => Number(data[k] ?? 0) > Number(before[k] ?? 0));
-  const quiet = ["dashboard", "mine", "unassigned", "open", "in_progress", "all", "overdue"].includes(filter);
+// ============================================================
+// AUTOMATIC REFRESH
+// ============================================================
+//
+// Every REFRESH_SECONDS the page updates by itself: the counts and the
+// dots on the tabs, then whatever you're looking at - a list, the
+// dashboard, or the messages of the ticket you have open (your reply
+// box is never touched). It never takes anything from under you: it
+// waits while something on the page is typed, ticked or chosen and not
+// yet saved, while verification photos are open (every look is logged,
+// and the links don't last), while a dialog is up or text is selected.
+// In a background tab it only updates the counts, and catches up the
+// moment you come back to it.
+const REFRESH_SECONDS = 15;
+let lastRefresh = null;
 
-  if (lastSeenCount !== null && grew && quiet &&
-      $("view-ticket").classList.contains("hide") &&
-      !$("view-list").classList.contains("hide")) {
-    load();
+/// Why the list mustn't be reloaded right now, or null if it may.
+function listBusy(){
+  if (document.querySelector("dialog[open]")) return "a box is open";
+
+  const sel = window.getSelection ? window.getSelection() : null;
+  if (sel && !sel.isCollapsed && String(sel).trim()) return "text is selected";
+
+  const list = $("list");
+  const active = document.activeElement;
+
+  if (active && list.contains(active) && active.matches("input, textarea, select, [contenteditable]")) {
+    return "you're typing";
   }
 
-  lastSeenCount = urgent + waiting;
+  for (const el of list.querySelectorAll("input, textarea, select")) {
+    if (el.type === "checkbox" || el.type === "radio") {
+      if (el.checked !== el.defaultChecked) return "something is ticked";
+    } else if (el.tagName === "SELECT") {
+      // With no option marked selected, the first one is the default.
+      const start = Math.max(0, [...el.options].findIndex((o) => o.defaultSelected));
+      if (!el.multiple && el.selectedIndex !== start) return "something is chosen";
+    } else if (el.value !== el.defaultValue) {
+      return "something is typed";
+    }
+  }
+
+  if (list.querySelector("[data-decide]:not(.hide), [data-show]:disabled, [data-pshow]:disabled")) {
+    return "photos are open";
+  }
+
+  return null;
+}
+
+function setLive(note){
+  $("live").textContent = note ?? (lastRefresh
+    ? "Updated " + lastRefresh.toLocaleTimeString("en-IN", { hour: "numeric", minute: "2-digit", second: "2-digit" }) +
+      " · every " + REFRESH_SECONDS + " s"
+    : "");
+}
+
+/// Reloads the page you're on, in place: no "Loading…", same scroll
+/// position. It waits its turn behind any load you started, and checks
+/// again just before it runs - you may have started typing meanwhile.
+function quietLoad(){
+  const run = loadChain.then(async () => {
+    if ($("view-list").classList.contains("hide") || listBusy()) return false;
+
+    const list = $("list");
+    const y = window.scrollY;
+
+    // Not read out again to screen readers every 15 seconds.
+    list.setAttribute("aria-live", "off");
+    quiet = true;
+
+    try {
+      await loadNow();
+    } finally {
+      quiet = false;
+      window.scrollTo(0, y);
+      setTimeout(() => list.setAttribute("aria-live", "polite"), 200);
+    }
+
+    return true;
+  });
+
+  loadChain = run.catch(() => {});
+  return run;
+}
+
+/// New messages on the ticket that's open. Only the conversation is
+/// redrawn - the reply box, status and assignee stay as you left them.
+async function refreshThread(){
+  if (!current) return;
+  const id = current.id;
+
+  const { data, error } = await db.from("ticket_messages")
+    .select("*").eq("ticket_id", id).order("created_at", { ascending:true });
+
+  if (error || !current || current.id !== id || $("view-ticket").classList.contains("hide")) return;
+
+  const y = window.scrollY;
+  $("thread").innerHTML = threadHtml(current, data ?? []);
+  window.scrollTo(0, y);
+}
+
+async function autoRefresh(){
+  if (document.hidden) {
+    // Counts only, so the tab title still tells them work came in.
+    await watchForNew();
+    return;
+  }
+
+  await watchForNew();
+
+  const onTicket = !$("view-ticket").classList.contains("hide");
+  const onList = !$("view-list").classList.contains("hide");
+  if (!onTicket && !onList) return;
+
+  if (onTicket) {
+    const sel = window.getSelection ? window.getSelection() : null;
+    if (document.querySelector("dialog[open]") || (sel && !sel.isCollapsed && String(sel).trim())) {
+      setLive("Paused while you work");
+      return;
+    }
+    await refreshThread();
+  } else {
+    const why = listBusy();
+    if (why) {
+      setLive("Paused while " + why);
+      return;
+    }
+    if (!(await quietLoad())) return;
+  }
+
+  lastRefresh = new Date();
+  setLive();
 }
 
 function startWatching(){
   clearInterval(watchTimer);
   watchForNew();
-  watchTimer = setInterval(watchForNew, 30000);
+  lastRefresh = new Date();
+  setLive();
+  watchTimer = setInterval(autoRefresh, REFRESH_SECONDS * 1000);
 }
+
+// Back from another tab or window: catch up at once.
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden && watchTimer) autoRefresh();
+});
 
 // Search re-queries the server rather than filtering rows already on
 // screen, so a ticket outside the fetched window is still findable.
@@ -3029,11 +3244,17 @@ async function openTicket(id){
 
   if (error) { $("thread").innerHTML = `<div class="empty">${esc(error.message)}</div>`; return; }
 
-  const opening = `<div class="msg user">
-    <div class="from">Traveller · ${when(current.created_at)}</div>
-    <div class="body">${esc(current.body)}</div></div>`;
+  $("thread").innerHTML = threadHtml(current, data ?? []);
+}
 
-  const rest = (data ?? []).map(m => {
+/// The conversation on a ticket: the traveller's first message, then
+/// every reply and internal note. Also used by the automatic refresh.
+function threadHtml(ticket, messages){
+  const opening = `<div class="msg user">
+    <div class="from">Traveller · ${when(ticket.created_at)}</div>
+    <div class="body">${esc(ticket.body)}</div></div>`;
+
+  const rest = messages.map(m => {
     const cls = m.internal ? "note" : (m.from_staff ? "staff" : "user");
     const who = m.internal
       ? "🔒 Internal note · " + nameOf(m.author_id)
@@ -3049,7 +3270,7 @@ async function openTicket(id){
       <div class="body">${esc(m.body)}</div></div>`;
   }).join("");
 
-  $("thread").innerHTML = opening + rest;
+  return opening + rest;
 }
 
 $("back-to-list").onclick = () => load();
