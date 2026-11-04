@@ -2468,7 +2468,7 @@ const FIRST_REPLY =
 
 async function loadFreePremium(){
   show("view-list");
-  $("list").innerHTML = '<div class="empty">Loading…</div>';
+  showLoading();
 
   const { data, error } = await db.rpc("staff_free_premium");
 
@@ -3192,6 +3192,13 @@ function listBusy(){
 
   if (list.querySelector("[data-decide]:not(.hide), [data-show]:disabled, [data-pshow]:disabled")) {
     return "photos are open";
+  }
+
+  // A new Premium code's DM, not yet copied: the code can't be made twice.
+  if (list.querySelector("#fp-msg")) return "a new code is waiting to be sent";
+
+  if ([...list.querySelectorAll('[id^="pk-"]')].some((box) => box.childElementCount)) {
+    return "packages are open";
   }
 
   return null;
