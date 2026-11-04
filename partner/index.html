@@ -452,7 +452,7 @@
       </div>
     </div>
 
-    <div class="card">
+    <div class="card" id="d-inventory">
       <h2>Inventory and bookings</h2>
       <div class="small muted" style="line-height:1.55">
         Not built yet. Rooms, seats and slots need inventory tables and
@@ -461,6 +461,84 @@
         where the work stands. Nothing you enter anywhere else in
         Batasari is missing from here.
       </div>
+    </div>
+
+    <!-- Private packages: what a package operator sells, and who booked.
+         Everything goes through the v17 functions, which also decide
+         who may do what; this page only asks. -->
+    <div class="card hide" id="d-packages">
+      <div class="row">
+        <h2 class="grow" style="margin:0">Your packages</h2>
+        <button class="primary" id="p-add">Add a package</button>
+      </div>
+      <div class="small muted mt-14" style="line-height:1.55">
+        Travellers book and pay the full price in the Batasari app. Your
+        share goes to your bank through Razorpay automatically; Batasari
+        keeps the commission shown on each package. Travellers see your
+        phone number and email only after they pay, and you see theirs.
+        A new package is shown to Batasari Premium members for its first
+        day, then to everyone. Premium members pay 2% less - that comes
+        out of Batasari's commission, never your share.
+      </div>
+      <div class="small mt-14" id="p-payout" style="line-height:1.55"></div>
+      <div id="p-list" class="mt-14"></div>
+
+      <div id="p-form" class="hide mt-14">
+        <h2 id="p-form-title" style="margin:6px 0 10px">Add a package</h2>
+        <div class="field"><label for="p-title">Package name</label>
+          <input id="p-title" maxlength="120" placeholder="e.g. Araku Valley, 3 days from Vizag"></div>
+        <div class="row2">
+          <div class="field"><label for="p-dest">Where it goes</label>
+            <input id="p-dest" maxlength="80" placeholder="e.g. Araku Valley"></div>
+          <div class="field"><label for="p-from">Starts from (city)</label>
+            <input id="p-from" maxlength="80" placeholder="e.g. Visakhapatnam"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="p-days">Days</label>
+            <input id="p-days" type="number" min="1" max="60" placeholder="3"></div>
+          <div class="field"><label for="p-nights">Nights</label>
+            <input id="p-nights" type="number" min="0" max="60" placeholder="2"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="p-price">Price per person (₹)</label>
+            <input id="p-price" type="number" min="1" max="500000" step="1" placeholder="6500"></div>
+          <div class="field"><label for="p-max">Most travellers per booking (optional)</label>
+            <input id="p-max" type="number" min="1" max="100" placeholder="6"></div>
+        </div>
+        <div class="field"><label for="p-summary">One line about it</label>
+          <input id="p-summary" maxlength="200" placeholder="Valley views, Borra Caves and coffee estates"></div>
+        <div class="field"><label for="p-desc">The plan, day by day</label>
+          <textarea id="p-desc" rows="5" maxlength="4000" placeholder="Day 1: pick-up from Vizag at 6 am…"></textarea></div>
+        <div class="row2">
+          <div class="field"><label for="p-inc">What's included (one per line)</label>
+            <textarea id="p-inc" rows="4" placeholder="AC car&#10;2 nights' stay&#10;Breakfast"></textarea></div>
+          <div class="field"><label for="p-exc">Not included (one per line)</label>
+            <textarea id="p-exc" rows="4" placeholder="Lunch and dinner&#10;Entry tickets"></textarea></div>
+        </div>
+        <div class="field"><label for="p-policy">Cancellation policy (travellers read this before paying)</label>
+          <textarea id="p-policy" rows="3" maxlength="2000" placeholder="Full refund up to 7 days before the trip; 50% up to 2 days before; no refund after that."></textarea></div>
+        <div class="row2">
+          <div class="field"><label for="p-avail-from">Runs from (optional)</label>
+            <input id="p-avail-from" type="date"></div>
+          <div class="field"><label for="p-avail-to">Runs until (optional)</label>
+            <input id="p-avail-to" type="date"></div>
+        </div>
+        <div class="small muted">Leave the dates empty if you run it any time on request.</div>
+        <div class="row mt-14">
+          <button class="primary" id="p-save">Save</button>
+          <button id="p-cancel">Cancel</button>
+        </div>
+        <div id="p-msg" class="small"></div>
+      </div>
+    </div>
+
+    <div class="card hide" id="d-bookings">
+      <h2>Bookings</h2>
+      <div class="small muted">
+        Paid bookings of your packages. Call or email the traveller to
+        plan the trip.
+      </div>
+      <div id="b-list" class="mt-14"></div>
     </div>
 
   </div>
@@ -1444,7 +1522,217 @@ async function start(known){
   await drawTeam();
   await drawDocs();
 
+  // Package operators sell through Batasari; other kinds of business
+  // keep the "not built yet" card.
+  const sellsPackages = partner.category === "package";
+  $("d-inventory").classList.toggle("hide", sellsPackages);
+  $("d-packages").classList.toggle("hide", !sellsPackages);
+  $("d-bookings").classList.toggle("hide", !sellsPackages);
+
+  if (sellsPackages) {
+    await drawPackages();
+    await drawBookings();
+  }
+
   show("view-dash");
+}
+
+// ============================================================
+// PRIVATE PACKAGES
+// ============================================================
+
+const PACKAGE_STATUS = {
+  draft:  ["Draft",  "#475569", "#F1F5F9"],
+  live:   ["Live",   "#166534", "#ECFDF5"],
+  paused: ["Paused", "#92400E", "#FFFBEB"],
+};
+
+const rupees = (n) => "₹" + Number(n ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+
+let myPackages = [];
+let editingId = null;
+
+/// Owners and managers change packages; a "staff" member of the team
+/// can look. The database enforces the same rule.
+const canEditPackages = () => ["owner", "manager"].includes(partner?.my_role);
+
+async function drawPackages(){
+  const [{ data: ready }, { data: rows, error }] = await Promise.all([
+    db.rpc("partner_payout_ready"),
+    db.rpc("partner_packages"),
+  ]);
+
+  $("p-payout").innerHTML = ready
+    ? '<span style="color:var(--ok);font-weight:700">Payouts are set up.</span> '
+      + "You can put packages live."
+    : '<span style="color:#92400E;font-weight:700">Payouts are not set up yet.</span> '
+      + "Before anything goes on sale, our team links your bank account "
+      + "through Razorpay (they check your KYC). Until then you can save "
+      + "packages as drafts. Write to partners@batasari.com to start.";
+
+  $("p-add").classList.toggle("hide", !canEditPackages());
+
+  if (error) {
+    $("p-list").innerHTML = '<div class="err">Could not load your packages: ' + esc(error.message) + "</div>";
+    return;
+  }
+
+  myPackages = rows ?? [];
+
+  if (myPackages.length === 0) {
+    $("p-list").innerHTML = '<div class="small muted">No packages yet.</div>';
+    return;
+  }
+
+  const edit = canEditPackages();
+
+  $("p-list").innerHTML = myPackages.map((p) => {
+    const [label, fg, bg] = PACKAGE_STATUS[p.status] ?? ["?", "#475569", "#F1F5F9"];
+    const length = p.days + (p.days === 1 ? " day" : " days")
+      + (p.nights != null ? " · " + p.nights + (p.nights === 1 ? " night" : " nights") : "");
+    const actions = !edit ? "" :
+      '<button data-act="edit" data-id="' + p.id + '">Edit</button>'
+      + (p.status !== "live"
+          ? ' <button class="primary" data-act="live" data-id="' + p.id + '">Put live</button>'
+          : ' <button data-act="paused" data-id="' + p.id + '">Pause</button>');
+
+    return '<div class="req" style="align-items:flex-start">'
+      + '<div class="grow">'
+      +   '<div style="font-weight:800">' + esc(p.title) + "</div>"
+      +   '<div class="small muted">' + esc(p.destination) + " · " + esc(length) + " · "
+      +     rupees(p.price) + " per person · Batasari commission " + Number(p.commission_percent) + "%"
+      +     " · " + p.paid_bookings + " paid " + (Number(p.paid_bookings) === 1 ? "booking" : "bookings") + "</div>"
+      +   '<div class="row mt-14" style="gap:8px">' + actions + "</div>"
+      + "</div>"
+      + '<span class="pill" style="color:' + fg + ";background:" + bg + '">' + label + "</span>"
+      + "</div>";
+  }).join("");
+
+  $("p-list").querySelectorAll("button[data-act]").forEach((b) => {
+    b.onclick = () => b.dataset.act === "edit"
+      ? openPackageForm(myPackages.find((p) => p.id === b.dataset.id))
+      : setPackageStatus(b.dataset.id, b.dataset.act, b);
+  });
+}
+
+const lines = (text) => String(text ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+const numberOrNull = (v) => (String(v).trim() === "" ? null : Number(v));
+
+function openPackageForm(p){
+  editingId = p?.id ?? null;
+  $("p-form-title").textContent = p ? "Edit package" : "Add a package";
+  $("p-title").value = p?.title ?? "";
+  $("p-dest").value = p?.destination ?? "";
+  $("p-from").value = p?.from_city ?? "";
+  $("p-days").value = p?.days ?? "";
+  $("p-nights").value = p?.nights ?? "";
+  $("p-price").value = p?.price != null ? Number(p.price) : "";
+  $("p-max").value = p?.max_travellers ?? "";
+  $("p-summary").value = p?.summary ?? "";
+  $("p-desc").value = p?.description ?? "";
+  $("p-inc").value = (p?.inclusions ?? []).join("\n");
+  $("p-exc").value = (p?.exclusions ?? []).join("\n");
+  $("p-policy").value = p?.cancellation_policy ?? "";
+  $("p-avail-from").value = p?.available_from ?? "";
+  $("p-avail-to").value = p?.available_to ?? "";
+  $("p-msg").textContent = "";
+  $("p-msg").className = "small";
+  $("p-form").classList.remove("hide");
+  $("p-title").focus();
+}
+
+async function savePackage(){
+  const msg = $("p-msg");
+  const button = $("p-save");
+
+  button.disabled = true;
+  msg.className = "small";
+  msg.textContent = "Saving…";
+
+  const { error } = await db.rpc("partner_package_save", {
+    p_id: editingId,
+    p_title: $("p-title").value,
+    p_destination: $("p-dest").value,
+    p_from_city: $("p-from").value,
+    p_summary: $("p-summary").value,
+    p_description: $("p-desc").value,
+    p_days: numberOrNull($("p-days").value),
+    p_nights: numberOrNull($("p-nights").value),
+    p_price: numberOrNull($("p-price").value),
+    p_inclusions: lines($("p-inc").value),
+    p_exclusions: lines($("p-exc").value),
+    p_cancellation_policy: $("p-policy").value,
+    p_available_from: $("p-avail-from").value || null,
+    p_available_to: $("p-avail-to").value || null,
+    p_max_travellers: numberOrNull($("p-max").value),
+  });
+
+  button.disabled = false;
+
+  if (error) {
+    msg.className = "err";
+    msg.textContent = error.message;
+    return;
+  }
+
+  msg.className = "ok";
+  msg.textContent = editingId ? "Saved." : "Saved as a draft. Put it live when you're ready.";
+  editingId = null;
+  $("p-form").classList.add("hide");
+  await drawPackages();
+}
+
+async function setPackageStatus(id, status, button){
+  button.disabled = true;
+
+  const { error } = await db.rpc("partner_package_set_status", { p_id: id, p_status: status });
+
+  button.disabled = false;
+
+  // The reasons come from the database in plain words: no payout
+  // account yet, no cancellation policy.
+  if (error) {
+    alert(error.message);
+    return;
+  }
+
+  await drawPackages();
+}
+
+$("p-add").onclick = () => openPackageForm(null);
+$("p-save").onclick = savePackage;
+$("p-cancel").onclick = () => { editingId = null; $("p-form").classList.add("hide"); };
+
+async function drawBookings(){
+  const { data: rows, error } = await db.rpc("partner_package_bookings");
+
+  if (error) {
+    $("b-list").innerHTML = '<div class="err">Could not load bookings: ' + esc(error.message) + "</div>";
+    return;
+  }
+
+  if (!rows || rows.length === 0) {
+    $("b-list").innerHTML = '<div class="small muted">No bookings yet.</div>';
+    return;
+  }
+
+  const day = (d) => d ? new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "-";
+
+  $("b-list").innerHTML = '<table><tr><th>Trip</th><th>Traveller</th><th>Paid</th></tr>'
+    + rows.map((b) =>
+      "<tr>"
+      + '<td><div style="font-weight:700">' + esc(b.package_title) + "</div>"
+      +   '<div class="small muted">Starts ' + esc(day(b.travel_date)) + " · "
+      +   b.travellers + (b.travellers === 1 ? " traveller" : " travellers") + "</div>"
+      +   '<div class="small muted">Booked ' + esc(new Date(b.booked_at).toLocaleDateString("en-IN")) + " · " + esc(b.status) + "</div></td>"
+      + '<td><div style="font-weight:700">' + esc(b.traveller_name) + "</div>"
+      +   (b.traveller_phone ? '<div class="small"><a href="tel:' + esc(b.traveller_phone) + '">' + esc(b.traveller_phone) + "</a></div>" : "")
+      +   (b.traveller_email ? '<div class="small"><a href="mailto:' + esc(b.traveller_email) + '">' + esc(b.traveller_email) + "</a></div>" : "")
+      + "</td>"
+      + "<td>" + rupees(b.total_amount)
+      +   '<div class="small muted">Your share ' + rupees(b.operator_amount) + "</div></td>"
+      + "</tr>").join("")
+    + "</table>";
 }
 
 function drawStatus(){

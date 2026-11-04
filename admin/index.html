@@ -959,6 +959,7 @@ function tabOptions(){
     ...(can("website") ? [["website", "Website messages"]] : []),
     ...(can("feedback") ? [["feedback", "Feedback"]] : []),
     ...(can("partners") ? [["partners", "Partners"]] : []),
+    ...(can("customers") ? [["premium", "Free Premium"]] : []),
     ["team", "Team"],
     ["activity", "Activity"],
     ...(myRole === "admin" ? [["problems", "Problems"]] : []),
@@ -1634,6 +1635,20 @@ async function loadPartners(){
       actions.push(`<button class="small danger" data-act="suspended" data-id="${p.id}">Suspend</button>`);
     }
 
+    // A package operator sells through Batasari (v17): where its money
+    // goes, and its packages with Batasari's commission on each.
+    const sellsPackages = p.category === "package" && p.status === "approved";
+
+    if (sellsPackages) {
+      actions.push(`<button class="small" data-pay="${p.id}">Set payout account</button>`);
+      actions.push(`<button class="small" data-pkgs="${p.id}">Packages</button>`);
+    }
+
+    const payout = !sellsPackages ? "" : p.razorpay_account_id
+      ? `<div class="meta">Payout account (Razorpay): <b>${esc(p.razorpay_account_id)}</b></div>`
+      : `<div class="meta" style="color:#92400E">No payout account yet - its packages can't go live.
+           Link it once Razorpay has checked them (Razorpay dashboard, Route, Accounts).</div>`;
+
     return `<div class="card mb-8">
       <div class="rowline">
         <div class="grow-1">
@@ -1644,17 +1659,108 @@ async function loadPartners(){
           ${detailLines(p.details)}
           ${p.status_note
             ? `<div class="meta">Note: ${esc(p.status_note)}</div>` : ""}
+          ${payout}
         </div>
         <div class="right">
           <span class="pill" style="color:${fg};background:${bg}">${label}</span>
         </div>
       </div>
       <div class="pills" style="margin-top:10px">${actions.join("")}</div>
+      <div id="pk-${p.id}"></div>
     </div>`;
   }).join("");
 
   [...$("list").querySelectorAll("button[data-act]")].forEach(b => {
     b.onclick = () => setPartnerStatus(b.dataset.id, b.dataset.act);
+  });
+
+  [...$("list").querySelectorAll("button[data-pay]")].forEach(b => {
+    b.onclick = () => setPayoutAccount(rows.find(r => r.id === b.dataset.pay));
+  });
+
+  [...$("list").querySelectorAll("button[data-pkgs]")].forEach(b => {
+    b.onclick = () => showPartnerPackages(b.dataset.pkgs);
+  });
+}
+
+async function setPayoutAccount(p){
+  const account = prompt(
+    "Razorpay linked account id for " + (p.display_name || p.legal_name)
+    + " (acc_...). Only after Razorpay has finished their KYC. Leave empty to unlink"
+    + " - their packages stop selling.",
+    p.razorpay_account_id ?? "");
+
+  if (account === null) return;
+
+  const { error } = await db.rpc("staff_partner_set_payout_account", {
+    p_partner_id: p.id,
+    p_account: account,
+  });
+
+  if (error) {
+    alert("Could not save: " + error.message);
+    return;
+  }
+
+  loadPartners();
+}
+
+async function showPartnerPackages(partnerId){
+  const box = $("pk-" + partnerId);
+
+  box.innerHTML = '<div class="meta" style="margin-top:10px">Loading packages…</div>';
+
+  const { data: rows, error } = await db.rpc("staff_partner_packages", { p_partner_id: partnerId });
+
+  if (error) {
+    box.innerHTML = `<div class="meta">Could not load packages: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  if (!rows || !rows.length) {
+    box.innerHTML = '<div class="meta" style="margin-top:10px">No packages yet.</div>';
+    return;
+  }
+
+  box.innerHTML = rows.map(k => `<div class="rowline" style="margin-top:10px;border-top:1px solid #E5E7EB;padding-top:10px">
+      <div class="grow-1">
+        <div class="subject" style="font-size:14px">${esc(k.title)}</div>
+        <div class="meta">${esc(k.destination)} · ${k.days} days · ₹${Number(k.price).toLocaleString("en-IN")} per person
+          · commission <b>${Number(k.commission_percent)}%</b> · ${esc(k.status)} · ${k.paid_bookings} paid</div>
+      </div>
+      <div class="pills">
+        <button class="small" data-commission="${k.id}" data-now="${Number(k.commission_percent)}">Commission</button>
+        ${k.status === "live"
+          ? `<button class="small danger" data-pkstatus="paused" data-pk="${k.id}">Pause</button>`
+          : `<button class="small" data-pkstatus="live" data-pk="${k.id}">Put live</button>`}
+      </div>
+    </div>`).join("");
+
+  [...box.querySelectorAll("button[data-commission]")].forEach(b => {
+    b.onclick = async () => {
+      const percent = prompt("Batasari's commission on this package, as agreed with the operator (0 to 30%):", b.dataset.now);
+      if (percent === null) return;
+
+      const { error } = await db.rpc("staff_package_set_commission", {
+        p_package_id: b.dataset.commission,
+        p_percent: Number(percent),
+      });
+
+      if (error) alert("Could not save: " + error.message);
+      showPartnerPackages(partnerId);
+    };
+  });
+
+  [...box.querySelectorAll("button[data-pkstatus]")].forEach(b => {
+    b.onclick = async () => {
+      const { error } = await db.rpc("staff_package_set_status", {
+        p_package_id: b.dataset.pk,
+        p_status: b.dataset.pkstatus,
+      });
+
+      if (error) alert("Could not change it: " + error.message);
+      showPartnerPackages(partnerId);
+    };
   });
 }
 
@@ -2342,6 +2448,232 @@ async function openUser(userId){
 /// Nobody is promised a reply, so there is no queue or deadline - just
 /// a read, an optional email back, and "Handled" so the team knows
 /// it has been seen.
+/// Free Premium (v20, Lokesh 2 Nov 2026). Someone new tags @batasariapp
+/// on Instagram and DMs "PREMIUM"; staff check the tag, make a one-time
+/// code for their Instagram name here, and paste the message into the
+/// DM. Also: who shares friend codes (and whether those friends got
+/// verified), and who keeps trying wrong codes - "check those".
+/// The Android app on Google Play, and the first reply for someone
+/// who still needs to send their Batasari ID (Lokesh, 2 Nov: send both
+/// links, Android and the website for iPhone and everyone else).
+const PLAY_LINK = "https://play.google.com/store/apps/details?id=com.batasari.app";
+const FIRST_REPLY =
+  "Hi! Thanks for your message 🎉 To get 1 month of Batasari Premium free:\n\n" +
+  "1. Get Batasari and sign up:\n" +
+  "Android: " + PLAY_LINK + "\n" +
+  "iPhone or computer: https://app.batasariapp.com\n" +
+  "2. Follow @batasariapp.\n" +
+  "3. Send us your Batasari ID - it's on your Profile in the app.\n\n" +
+  "We'll send your own code. It's for new accounts. We never ask for money, OTP or passwords.";
+
+async function loadFreePremium(){
+  show("view-list");
+  $("list").innerHTML = '<div class="empty">Loading…</div>';
+
+  const { data, error } = await db.rpc("staff_free_premium");
+
+  if (error) {
+    $("list").innerHTML =
+      `<div class="empty">Could not load Free Premium: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  const offer = data.offer ?? {};
+  const short = (iso) => iso
+    ? new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short" })
+    : "";
+  const onOff = (on) => on
+    ? '<span class="pill" style="color:#166534;background:#ECFDF5">ON</span>'
+    : '<span class="pill" style="color:#B91C1C;background:#FEE2E2">OFF</span>';
+
+  const status = (c) => {
+    if (c.cancelled_at) {
+      return '<span class="pill" style="color:#64748B;background:#F1F5F9">Cancelled</span>';
+    }
+    if (c.used_at) {
+      return `<span class="pill" style="color:#166534;background:#ECFDF5">Used ${esc(short(c.used_at))}</span>` +
+        ` <span class="small">by ${esc(c.used_by_name || "no name set")} · ${esc(c.used_by_id || "account deleted")}</span>`;
+    }
+    if (new Date(c.use_by) < new Date()) {
+      return '<span class="pill" style="color:#B45309;background:#FEF3C7">Ran out, not used</span>';
+    }
+    return '<span class="pill" style="color:#1D4ED8;background:#EFF6FF">Not used yet</span>' +
+      ` <span class="small">use by ${esc(short(c.use_by))}</span>`;
+  };
+
+  const admin = myRole === "admin";
+
+  const head = `<div class="card mb-12">
+      <div class="subject">Free Premium for new travellers</div>
+      <div class="meta">Free month (codes for Instagram tags): ${onOff(offer.tag_on)}
+        · Friend codes (5 days; 15 once for the one who shared): ${onOff(offer.friends_on)}</div>
+      ${admin ? `<div class="pills" style="margin-top:10px">
+        <button class="small" data-offer="tag">${offer.tag_on ? "End the free month" : "Turn the free month on"}</button>
+        <button class="small" data-offer="friends">${offer.friends_on ? "End friend codes" : "Turn friend codes on"}</button>
+      </div>` : ""}
+    </div>
+
+    <div class="card mb-12">
+      <div class="subject">Make a code</div>
+      <div class="meta" style="margin:6px 0 10px">Check first: they follow @batasariapp (their profile says
+        "Follows you") · their DM says PREMIUM with their Batasari ID · the account looks real.
+        Sharing our reel or tagging us is welcome, not needed. The code works only on the account
+        with that Batasari ID - this page refuses an ID that isn't a new account (made in the last
+        30 days), an account that already had its month, and a second code for a name or an account.</div>
+      <div class="row">
+        <input id="fp-name" placeholder="Their Instagram name, e.g. @asha.trips" class="grow-1" maxlength="120">
+        <input id="fp-id" placeholder="Their Batasari ID from the DM, e.g. A1B2C3D4" class="grow-1" maxlength="20">
+        <input id="fp-note" placeholder="Note (optional)" class="grow-1" maxlength="300">
+        <button class="primary" id="fp-make" ${offer.tag_on ? "" : "disabled"}>Make code</button>
+      </div>
+      <div id="fp-made"></div>
+    </div>
+
+    <div class="card mb-12">
+      <div class="subject">First reply - no Batasari ID yet</div>
+      <div class="meta" style="margin:6px 0 8px">For someone who sent PREMIUM, shared or tagged us but hasn't
+        sent a Batasari ID (or isn't on Batasari yet). Copy, paste in their DM, send.</div>
+      <textarea id="fp-first" rows="9" style="width:100%">${esc(FIRST_REPLY)}</textarea>
+      <div class="pills" style="margin-top:8px"><button class="small" id="fp-first-copy">Copy message</button></div>
+    </div>`;
+
+  const codes = data.codes ?? [];
+  const codeList = `<div class="card mb-12">
+      <div class="subject">Codes (${codes.length})</div>
+      ${codes.length ? codes.map(c => `<div class="rowline" style="padding:8px 0;border-top:1px solid #EEF2F7">
+          <div class="grow-1">
+            <div><b style="font-family:monospace;letter-spacing:1px">${esc(c.code)}</b>
+              · <a href="https://www.instagram.com/${encodeURIComponent(c.instagram)}/" target="_blank" rel="noopener">@${esc(c.instagram)}</a>
+              ${c.note ? `<span class="small muted"> · ${esc(c.note)}</span>` : ""}</div>
+            <div class="meta">${c.for_id ? `For ${esc(c.for_name || "no name set")} · ${esc(c.for_id)} · ` : ""}Made ${esc(short(c.made_at))} · ${status(c)}</div>
+          </div>
+          ${!c.used_at && !c.cancelled_at
+            ? `<div class="right"><button class="small danger" data-cancel="${esc(c.code)}">Cancel</button></div>`
+            : ""}
+        </div>`).join("") : '<div class="meta">No codes yet.</div>'}
+    </div>`;
+
+  const sharers = data.sharers ?? [];
+  const sharerList = `<div class="card mb-12">
+      <div class="subject">Friend codes: who shares</div>
+      <div class="meta" style="margin-bottom:6px">A Batasari ID that new accounts used. The one who shared it gets
+        15 days, once, when one of those friends' face check is approved. Many friends and none verified is worth a look.</div>
+      ${sharers.length ? sharers.map(x => {
+        const odd = x.friends >= 3 && x.verified === 0;
+        return `<div class="rowline" style="padding:6px 0;border-top:1px solid #EEF2F7">
+          <div class="grow-1"><b>${esc(x.name || "No name set")}</b> <span class="small">${esc(x.batasari_id)}</span>
+            ${odd ? ' <span class="pill" style="color:#B45309;background:#FEF3C7">Check</span>' : ""}</div>
+          <div class="right small">${x.friends} joined · ${x.verified} verified · ${x.bonus_days} of 15 days</div>
+        </div>`;
+      }).join("") : '<div class="meta">Nobody has used a friend code yet.</div>'}
+    </div>`;
+
+  const tries = data.tries ?? [];
+  const tryList = tries.length ? `<div class="card mb-12">
+      <div class="subject">Wrong codes (last 7 days, 3 or more)</div>
+      <div class="meta" style="margin-bottom:6px">After 10 wrong codes in a day the app stops them until the next day.</div>
+      ${tries.map(t => `<div class="rowline" style="padding:6px 0;border-top:1px solid #EEF2F7">
+          <div class="grow-1"><b>${esc(t.name || "No name set")}</b> <span class="small">${esc(t.batasari_id)}</span></div>
+          <div class="right small">${t.wrong} wrong · last ${esc(when(t.last_at))}</div>
+        </div>`).join("")}
+    </div>` : "";
+
+  $("list").innerHTML = head + codeList + sharerList + tryList;
+
+  $("fp-first-copy").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText($("fp-first").value);
+    } catch (e) {
+      $("fp-first").select();
+      document.execCommand("copy");
+    }
+    $("fp-first-copy").textContent = "Copied";
+  };
+
+  $("fp-make").onclick = async () => {
+    const name = $("fp-name").value.trim();
+    const id = $("fp-id").value.trim();
+    if (!name || !id) {
+      alert("Type their Instagram name and the Batasari ID from their DM.");
+      return;
+    }
+
+    $("fp-make").disabled = true;
+    const { data: made, error } = await db.rpc("staff_make_premium_code",
+      { p_instagram: name, p_batasari_id: id, p_note: $("fp-note").value.trim() || null });
+    $("fp-make").disabled = false;
+
+    if (error) {
+      alert(error.message);
+      return;
+    }
+
+    const message =
+      `Thank you for following Batasari! 🎉\n` +
+      `Your Premium code: ${made.code}\n\n` +
+      `It works on your Batasari account (ID ${made.batasari_id}). In the app, go to ` +
+      `Profile → Have a code? and type it before ${short(made.use_by)}.\n` +
+      `You get 1 month of Premium, free.\n\n` +
+      `Your friends can type your Batasari ID (Profile → Invite friends) in Have a code? ` +
+      `and get 5 days free. When one of them gets verified, you get 15 days more.\n\n` +
+      `Batasari on Android: ${PLAY_LINK}\n` +
+      `On iPhone or a computer: https://app.batasariapp.com\n\n` +
+      `We never ask for money, OTP or passwords.`;
+
+    $("fp-made").innerHTML = `<div class="card mt-10" style="background:#F8FAFC">
+        <div class="meta">Code for @${esc(made.instagram)} - ${esc(made.for)} - send this in their DM:</div>
+        <textarea id="fp-msg" rows="11" style="width:100%;margin-top:6px">${esc(message)}</textarea>
+        <div class="pills" style="margin-top:8px">
+          <button class="primary small" id="fp-copy">Copy message</button>
+          <button class="small" id="fp-done">Done - show it in the list</button>
+        </div>
+      </div>`;
+
+    $("fp-copy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($("fp-msg").value);
+      } catch (e) {
+        $("fp-msg").select();
+        document.execCommand("copy");
+      }
+      $("fp-copy").textContent = "Copied";
+    };
+    $("fp-done").onclick = () => loadFreePremium();
+  };
+
+  [...$("list").querySelectorAll("button[data-cancel]")].forEach(b => {
+    b.onclick = async () => {
+      if (!confirm(`Cancel ${b.dataset.cancel}? It stops working, and that Instagram name can get a new code.`)) return;
+      const { error } = await db.rpc("staff_cancel_premium_code", { p_code: b.dataset.cancel });
+      if (error) {
+        alert(error.message);
+        return;
+      }
+      loadFreePremium();
+    };
+  });
+
+  [...$("list").querySelectorAll("button[data-offer]")].forEach(b => {
+    b.onclick = async () => {
+      const tag = b.dataset.offer === "tag";
+      const turningOn = tag ? !offer.tag_on : !offer.friends_on;
+      const what = tag ? "the free month" : "friend codes";
+      if (!confirm(turningOn
+        ? `Turn ${what} back on?`
+        : `End ${what}? Codes already sent keep working until their date, ` +
+          "and friends who already joined still earn the sharer's days.")) return;
+      const { error } = await db.rpc("staff_set_premium_offer", tag
+        ? { p_tag_on: turningOn, p_friends_on: null }
+        : { p_tag_on: null, p_friends_on: turningOn });
+      if (error) {
+        alert(error.message);
+        return;
+      }
+      loadFreePremium();
+    };
+  });
+}
+
 async function loadFeedback(){
   show("view-list");
   showLoading();
@@ -2675,6 +3007,10 @@ async function loadNow(){
 
   if (filter === "feedback") {
     return loadFeedback();
+  }
+
+  if (filter === "premium") {
+    return loadFreePremium();
   }
 
   if (filter === "users") {

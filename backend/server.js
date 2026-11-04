@@ -339,10 +339,12 @@ registerStaffAssist(app);
 const { registerSupportAuto } = require("./support-auto.js");
 registerSupportAuto(app);
 
-// Operator packages are not on sale: their tables were never created,
-// so the order route stays off (security review 17 Oct 2026, L10).
-// recordPackageBooking stays for fulfilPayment's old-order branch.
-const { recordPackageBooking } = require("./packages.js");
+// Private packages from approved tour operators (v17, 1 Nov 2026): the
+// order route prices from the packages table and splits the payment to
+// the operator through Razorpay Route; fulfillPayment files the booking.
+// It was off until v17 created the tables (security review 17 Oct, L10).
+const { registerPackages, recordPackageBooking } = require("./packages.js");
+registerPackages(app, { razorpay });
 
 // Outbound booking links for what Batasari does not sell itself -
 // hotels, trains, routes with no operator. /go/:slug, see affiliate.js.

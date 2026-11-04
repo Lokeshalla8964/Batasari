@@ -17,7 +17,7 @@ import re
 ROOT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(ROOT)
 
-UPDATED = "October 2026"
+UPDATED = "November 2026"
 
 TERMS = [
     ("About these terms",
@@ -32,8 +32,9 @@ TERMS = [
 
     ("What Batasari is - and isn't",
      "Batasari helps travellers find each other, plan trips, chat in squads, "
-     "split costs and stay safe. We don't organise trips, sell tickets or "
-     "stays, or act as a travel agent. Who you meet or travel with is your "
+     "split costs and stay safe. We don't organise trips or act as a travel "
+     "agent: the private packages in the app are run by independent tour "
+     "operators (see Private packages). Who you meet or travel with is your "
      "own decision. We can't check everyone: the Verified tick means a person "
      "on our team checked two live photos from the app's face check, and that "
      "a face in the person's profile photo is theirs - not that a person is "
@@ -45,6 +46,23 @@ TERMS = [
      "are with them, under their terms. Batasari may earn a commission from "
      "some partners, at no extra cost to you. Fares shown in Batasari can "
      "change - the booking site shows the final price."),
+
+    ("Private packages",
+     "Private packages are whole trips - travel, stay and sightseeing - sold "
+     "by independent tour operators our team has checked and approved. The "
+     "operator runs the trip and is responsible for it; Batasari is where you "
+     "find and pay for it. You pay the full price shown, in the app, through "
+     "Razorpay: the operator receives it and Batasari keeps a commission from "
+     "it, so nothing is added to the price you see. The operator's phone "
+     "number and email appear once your payment is confirmed, and the "
+     "operator receives your name, phone number and email for that booking, "
+     "to plan the trip with you. Read the package's cancellation policy "
+     "before you pay - cancellations and refunds follow it, and refunds go "
+     "back to the way you paid. If an operator doesn't respond or doesn't run "
+     "a trip you paid for, tell us from Help & Support and our team will take "
+     "it up with them. Premium members pay 2% less on private packages - it "
+     "comes out of Batasari's commission, never the operator's share - and "
+     "see a new package a day before everyone else."),
 
     ("Payments between travellers",
      "Batasari doesn't hold or move money between travellers. Split costs and "
@@ -64,11 +82,27 @@ TERMS = [
      "until the same date one or three months later, plus 2 days to renew "
      "before the account returns to the free plan."),
 
+    ("Free Premium codes",
+     "Sometimes Batasari gives Premium free: a code we send by Instagram "
+     "message to someone new who follows @batasariapp and sends us their "
+     "Batasari ID - it works only on that account - or a friend's Batasari "
+     "ID used as a code. Codes work only on an account made in the last 30 "
+     "days, each person gets each gift once, and a code we send works once, "
+     "within 14 days. A friend's ID gives 5 days, and the friend who shared "
+     "it gets 15 days, once, when a new friend's face check is approved. Free days are "
+     "added to any Premium you already have. Codes have no cash value and "
+     "can't be sold. We can refuse or take back free Premium given to fake "
+     "accounts or got by tricks, and we can end the offer at any time - "
+     "codes already sent still work until their date. The offer isn't run "
+     "or sponsored by Instagram. Full rules: "
+     "batasariapp.com/free-premium.html"),
+
     ("Refunds",
      "If you buy Premium and haven't used any Premium benefit, you can ask "
      "for a full refund within 24 hours of paying. After that, or once a "
-     "benefit has been used, that period's fee isn't refundable. Full "
-     "policy: batasariapp.com/refund.html"),
+     "benefit has been used, that period's fee isn't refundable. For a "
+     "private package, the operator's cancellation policy, shown before you "
+     "pay, decides what is refunded. Full policy: batasariapp.com/refund.html"),
 
     ("Your posts and messages",
      "You own what you post - trips, photos, posts, comments and messages. You let "
@@ -147,8 +181,11 @@ PRIVACY = [
      "your UPI ID if you add one for Split costs; two photos from the app's face "
      "check (the front of your face and one side), if you ask to be verified; "
      "your Premium payments (handled by Razorpay - we never "
-     "see your card or UPI PIN); and any feedback or support messages you "
-     "send."),
+     "see your card or UPI PIN); the free Premium codes you use, and whose "
+     "Batasari ID you used as one (they see only how many friends joined, "
+     "never who); your Instagram username, if you message us there for a "
+     "code - kept with it while the offer runs and for 3 months after; and any feedback or "
+     "support messages you send."),
 
     ("Location",
      "With your permission, Batasari uses your location to show places near "
@@ -169,13 +206,18 @@ PRIVACY = [
      "moment. On the day of a day plan, your phone checks whether you have "
      "reached each stop - with Batasari closed too, while a notification "
      "shows, until you stop it; only that you reached it, and when, is "
-     "saved and shown to the people on that plan - never your position."),
+     "saved and shown to the people on that plan - never your position. On "
+     "the days of a trip you're on, while Batasari is open, your phone "
+     "checks whether you have reached its destination; only that you "
+     "reached it, and when, is saved, to count the trip in your Trips "
+     "completed - never your position."),
 
     ("How we use it",
      "To run Batasari: to show your profile and trips to other travellers, "
      "connect you with people going your way, keep the community safe, "
      "answer support requests, and improve the app. Only your age is shown "
-     "to others, never your date of birth. Signed-in travellers can find "
+     "to others, never your date of birth; Premium members can look for "
+     "travellers by an age range and a language they speak. Signed-in travellers can find "
      "you by name or by the Batasari ID on your profile, and see only your "
      "name, photo, home city and whether you are verified. Once you are "
      "verified, Connect also shows you to travellers going your way: your "
@@ -211,7 +253,10 @@ PRIVACY = [
     ("Who we share it with",
      "Batasari does not sell your personal information. It is shared only "
      "with services that run the app for us (such as hosting, email and "
-     "payments), when the law requires it, or when you choose to share it."),
+     "payments), when the law requires it, or when you choose to share it. "
+     "When you book a private package, the tour operator receives your name, "
+     "phone number and email, how many are travelling and your start date, to "
+     "run the trip; you receive the operator's phone number and email."),
 
     ("Keeping it safe",
      "We use industry-standard security to protect your information. No "
@@ -282,6 +327,7 @@ GUIDELINES = [
 
 LINKS = [
     ("batasariapp.com/refund.html", '<a href="/refund.html">batasariapp.com/refund.html</a>'),
+    ("batasariapp.com/free-premium.html", '<a href="/free-premium.html">batasariapp.com/free-premium.html</a>'),
     ("batasariapp.com/delete-account.html", '<a href="/delete-account.html">batasariapp.com/delete-account.html</a>'),
     ("support@batasariapp.com", '<a href="mailto:support@batasariapp.com">support@batasariapp.com</a>'),
     ("cybercrime.gov.in", '<a href="https://cybercrime.gov.in" rel="noopener">cybercrime.gov.in</a>'),

@@ -155,7 +155,7 @@ FOOT = """</main>
         <p class="footer-about">Find people to travel with anywhere in India, plan the trip together and split the cost.</p>
         <div class="store-badges">
           <a class="store-badge" href="{app}">{globe}<span><small>Use it now</small>In your browser</span></a>
-          <span class="store-badge soon" aria-disabled="true">{android}<span><small>Coming soon</small>Android on Google Play</span></span>
+          <a class="store-badge" href="https://play.google.com/store/apps/details?id=com.batasari.app" rel="noopener">{android}<span><small>Android app</small>Get it on Google Play</span></a>
         </div>
       </div>
       <div>
