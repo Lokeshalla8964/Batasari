@@ -39,6 +39,7 @@ import '../../widgets/verify_banner.dart';
 import '../../widgets/look_widgets.dart';
 import '../../widgets/place_image.dart';
 import '../../widgets/today_plans.dart';
+import '../../widgets/tirumala_live_card.dart';
 import '../memes/post_screen.dart';
 
 /// What Home lists, fetched together.
@@ -623,6 +624,9 @@ class _HomePageState extends State<HomePage> {
       const PremiumRenewBanner(),
       // On the day of a plan: its stops as tick boxes (supabase/v13).
       const TodayPlans(),
+      // Tirumala's SSD tokens, today's queue and yesterday's totals,
+      // from TTD's own website - Lokesh, 9 Nov 2026.
+      const TirumalaLiveCard(),
       _yourSquads(),
       _tripRow(
         title: "This weekend",
