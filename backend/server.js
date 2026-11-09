@@ -360,6 +360,11 @@ registerNearby(app);
 const { registerFamousPlaces } = require("./famous-places.js");
 registerFamousPlaces(app);
 
+// Tirumala's live status from TTD's own pages - SSD tokens, today's
+// queue, yesterday's totals. /api/tirumala/live, see tirumala-live.js.
+const { registerTirumalaLive } = require("./tirumala-live.js");
+registerTirumalaLive(app);
+
 // A photo from Google Maps for a place Wikimedia has none of - only once
 // GOOGLE_PLACES_API_KEY is set. /api/places/photo, see google-photos.js.
 const { registerGooglePhotos } = require("./google-photos.js");
