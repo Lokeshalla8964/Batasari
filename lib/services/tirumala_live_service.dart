@@ -16,6 +16,7 @@ class TirumalaLive {
     this.ssd,
     this.queue,
     this.yesterday,
+    this.schedule,
     this.ssdSource,
     this.bulletinSource,
   });
@@ -24,11 +25,15 @@ class TirumalaLive {
   final TirumalaQueue? queue;
   final TirumalaYesterday? yesterday;
 
+  /// Today's darshan and seva timings, from TTD's day schedule.
+  final TirumalaSchedule? schedule;
+
   /// Where each part came from, for "TTD site".
   final String? ssdSource;
   final String? bulletinSource;
 
-  bool get isEmpty => ssd == null && queue == null && yesterday == null;
+  bool get isEmpty =>
+      ssd == null && queue == null && yesterday == null && schedule == null;
 
   factory TirumalaLive.fromJson(Map<String, dynamic> json) {
     final sources = _map(json["sources"]);
@@ -37,6 +42,7 @@ class TirumalaLive {
       ssd: TirumalaSsd.fromJson(_map(json["ssd"])),
       queue: TirumalaQueue.fromJson(_map(json["queue"])),
       yesterday: TirumalaYesterday.fromJson(_map(json["yesterday"])),
+      schedule: TirumalaSchedule.fromJson(_map(json["schedule"])),
       ssdSource: _string(sources?["ssd"]),
       bulletinSource: _string(sources?["bulletin"]),
     );
@@ -145,6 +151,80 @@ class TirumalaYesterday {
   }
 }
 
+/// TTD's "Day Schedules" for one day (Lokesh, 10 Nov 2026): the sevas
+/// and darshan hours in the temple's order - Suprabhatam before dawn
+/// first, Ekanta Seva after midnight last. Times are India time, "HH:mm".
+class TirumalaSchedule {
+  const TirumalaSchedule({
+    required this.items,
+    this.date,
+    this.weekday,
+    this.readAt,
+  });
+
+  final DateTime? date;
+  final String? weekday;
+  final List<TirumalaSlot> items;
+
+  /// When the backend read it from tirumala.org.
+  final DateTime? readAt;
+
+  static TirumalaSchedule? fromJson(Map<String, dynamic>? json) {
+    if (json == null) return null;
+
+    final items = <TirumalaSlot>[];
+    for (final entry in (json["items"] as List? ?? const [])) {
+      final slot = TirumalaSlot.fromJson(_map(entry));
+      if (slot != null) items.add(slot);
+    }
+    if (items.isEmpty) return null;
+
+    return TirumalaSchedule(
+      items: items,
+      date: _day(json["date"]),
+      weekday: _string(json["weekday"]),
+      readAt: _time(json["readAt"]),
+    );
+  }
+}
+
+/// One line of the day: "07:00"-"19:00" Darshanam.
+class TirumalaSlot {
+  const TirumalaSlot({
+    required this.from,
+    required this.name,
+    this.to,
+    this.closed = false,
+  });
+
+  /// "HH:mm", India time.
+  final String from;
+  final String? to;
+  final String name;
+
+  /// Pilgrims don't attend it: TTD's "(Ekantam)", and Ekanta Seva.
+  final bool closed;
+
+  bool get isDarshan => name.toLowerCase().startsWith("darshan");
+
+  static final _hhmm = RegExp(r"^\d{2}:\d{2}$");
+
+  static TirumalaSlot? fromJson(Map<String, dynamic>? json) {
+    final from = _string(json?["from"]);
+    final name = _string(json?["name"]);
+    if (from == null || name == null || !_hhmm.hasMatch(from)) return null;
+
+    final to = _string(json?["to"]);
+
+    return TirumalaSlot(
+      from: from,
+      to: to != null && _hhmm.hasMatch(to) ? to : null,
+      name: name,
+      closed: json?["closed"] == true,
+    );
+  }
+}
+
 class TirumalaLiveService {
   const TirumalaLiveService._();
 
@@ -194,4 +274,5 @@ DateTime? _day(Object? v) {
 }
 
 /// An ISO time in UTC -> local time.
-DateTime? _time(Object? v) => v is String ? DateTime.tryParse(v)?.toLocal() : null;
+DateTime? _time(Object? v) =>
+    v is String ? DateTime.tryParse(v)?.toLocal() : null;

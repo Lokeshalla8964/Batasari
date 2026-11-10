@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/launch_service.dart';
+import '../services/temple_music.dart';
 import '../services/tirumala_live_service.dart';
 import '../theme/look.dart';
 import 'look_widgets.dart';
@@ -45,6 +46,9 @@ class _TirumalaLiveCardState extends State<TirumalaLiveCard>
 
   bool _loading = false;
   Timer? _timer;
+
+  /// The full list of today's timings is open.
+  bool _allTimings = false;
 
   late final AnimationController _pulse = AnimationController(
     vsync: this,
@@ -135,11 +139,13 @@ class _TirumalaLiveCardState extends State<TirumalaLiveCard>
     final ssd = _freshSsd(live.ssd, now);
     final queue = _freshQueue(live.queue, now);
     final yesterday = _freshYesterday(live.yesterday, now);
+    final schedule = _freshSchedule(live.schedule, now);
 
     final blocks = <Widget>[
       if (ssd != null) _ssdBlock(ssd, now),
       if (queue != null) _queueBlock(queue, now),
       if (yesterday != null) _yesterdayBlock(yesterday, now),
+      if (schedule != null) _scheduleBlock(schedule),
     ];
 
     if (blocks.isEmpty) {
@@ -159,6 +165,7 @@ class _TirumalaLiveCardState extends State<TirumalaLiveCard>
             live.ssdSource ?? "https://www.tirumala.org/",
           ),
         ),
+        _musicRow(),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
           child: LookCard(
@@ -246,9 +253,7 @@ class _TirumalaLiveCardState extends State<TirumalaLiveCard>
 
     final where =
         q.queueNote ??
-        (q.compartments != null
-            ? "${q.compartments} compartments full"
-            : null);
+        (q.compartments != null ? "${q.compartments} compartments full" : null);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -327,6 +332,267 @@ class _TirumalaLiveCardState extends State<TirumalaLiveCard>
     );
   }
 
+  // ============================================================
+  // MUSIC AND SVBC (Lokesh, 10 Nov 2026)
+  // ============================================================
+
+  // TTD's own channel, as svbcttd.com links it: songs and chants in
+  // Telugu, Tamil and Kannada - theirs to play, so we link to them.
+  static const _svbcRadio = "https://www.mslivecdn.com/svbcradio/";
+  static const _svbcYouTube = "https://www.youtube.com/user/svbcttd";
+
+  Widget _musicRow() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
+      child: Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: [
+          ValueListenableBuilder<bool>(
+            valueListenable: TempleMusic.playing,
+            builder: (context, on, _) => _pill(
+              icon: on ? Icons.pause_rounded : Icons.music_note_rounded,
+              label: on ? "Pause temple music" : "Play temple music",
+              selected: on,
+              toggle: true,
+              onTap: TempleMusic.toggle,
+            ),
+          ),
+          _pill(
+            icon: Icons.radio_rounded,
+            label: "SVBC Radio",
+            external: true,
+            onTap: () => LaunchService.openLink(_svbcRadio),
+          ),
+          _pill(
+            icon: Icons.smart_display_outlined,
+            label: "SVBC on YouTube",
+            external: true,
+            onTap: () => LaunchService.openLink(_svbcYouTube),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _pill({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool selected = false,
+    bool toggle = false,
+    bool external = false,
+  }) {
+    final l = context.look;
+    final fg = selected ? l.onNavy : l.ink;
+
+    return Semantics(
+      button: true,
+      toggled: toggle ? selected : null,
+      child: Material(
+        color: selected ? l.navy : l.surface,
+        shape: StadiumBorder(
+          side: BorderSide(color: selected ? l.navy : l.rule),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(icon, size: 18, color: fg),
+                const SizedBox(width: 6),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontFamily: LookText.text,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: fg,
+                  ),
+                ),
+                if (external) ...[
+                  const SizedBox(width: 4),
+                  Icon(Icons.north_east_rounded, size: 14, color: l.soft),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ============================================================
+  // TODAY'S TIMINGS (Lokesh, 10 Nov 2026)
+  // ============================================================
+
+  /// What is on now and next at a glance; the whole day on a tap.
+  Widget _scheduleBlock(TirumalaSchedule s) {
+    final l = context.look;
+    final india = _indiaNow();
+    final nowM = _dayMinutes(
+      "${india.hour.toString().padLeft(2, "0")}:"
+      "${india.minute.toString().padLeft(2, "0")}",
+    );
+    final today = DateTime(india.year, india.month, india.day);
+    final date = s.date;
+
+    // Before 2 am it is still the previous day's schedule at the temple.
+    final live =
+        date != null &&
+        (_sameDay(date, today) ||
+            (nowM >= 1440 &&
+                _sameDay(date, today.subtract(const Duration(days: 1)))));
+
+    final current = <TirumalaSlot>[];
+    TirumalaSlot? next;
+    if (live) {
+      for (final slot in s.items) {
+        if (_isNow(slot, nowM)) {
+          current.add(slot);
+        } else if (nowM < _dayMinutes(slot.from) && next == null) {
+          next = slot;
+        }
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _labelRow(
+          "Today's timings",
+          trailing: date == null
+              ? s.weekday
+              : live
+              ? _day(date)
+              : "TTD's list for ${_day(date)}",
+        ),
+        const SizedBox(height: 10),
+        for (final slot in current) _slotLine(slot, now: true),
+        if (next != null) _slotLine(next, next: true),
+        if (live && current.isEmpty && next == null)
+          Text("Today's sevas are over.", style: _body(l.soft)),
+        if (_allTimings) ...[
+          const SizedBox(height: 4),
+          Container(height: 1, color: l.rule),
+          const SizedBox(height: 10),
+          for (final slot in s.items)
+            _slotLine(
+              slot,
+              now: live && current.contains(slot),
+              done: live && _isDone(slot, nowM),
+            ),
+        ],
+        TextButton(
+          onPressed: () => setState(() => _allTimings = !_allTimings),
+          style: TextButton.styleFrom(
+            padding: EdgeInsets.zero,
+            minimumSize: const Size(0, 36),
+            foregroundColor: l.ink,
+          ),
+          child: Text(
+            _allTimings ? "Hide the full list" : "All of today's timings",
+            style: TextStyle(
+              fontFamily: LookText.text,
+              fontWeight: FontWeight.w600,
+              decoration: TextDecoration.underline,
+              decorationColor: l.ink,
+            ),
+          ),
+        ),
+        Text(
+          "From TTD's daily schedule, in India time. Sevas are for "
+          "seva-ticket holders; Darshanam is when pilgrims in the queue get "
+          "darshan.",
+          style: _small(l.soft),
+        ),
+      ],
+    );
+  }
+
+  /// One line of the day: its time, its name, and Now, Next or Closed
+  /// to pilgrims.
+  Widget _slotLine(
+    TirumalaSlot slot, {
+    bool now = false,
+    bool next = false,
+    bool done = false,
+  }) {
+    final l = context.look;
+
+    final tags = <(String, Color, Color)>[
+      if (now) ("Now", l.success, Colors.white),
+      if (next) ("Next", l.wash, l.navy),
+      if (slot.closed) ("Closed to pilgrims", l.raised, l.soft),
+    ];
+
+    return Opacity(
+      opacity: done ? 0.45 : 1,
+      child: Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: now
+            ? const EdgeInsets.symmetric(horizontal: 10, vertical: 8)
+            : EdgeInsets.zero,
+        decoration: now
+            ? BoxDecoration(
+                color: l.success.withValues(alpha: l.isDark ? 0.16 : 0.10),
+                borderRadius: BorderRadius.circular(12),
+              )
+            : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_slotTime(slot), style: _small(l.soft)),
+            const SizedBox(height: 2),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  slot.name,
+                  style: TextStyle(
+                    fontFamily: LookText.text,
+                    fontSize: 14.5,
+                    height: 1.35,
+                    fontWeight: slot.isDarshan
+                        ? FontWeight.w700
+                        : FontWeight.w500,
+                    color: slot.closed ? l.soft : l.ink,
+                  ),
+                ),
+                for (final (text, bg, fg) in tags)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: bg,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      text,
+                      style: TextStyle(
+                        fontFamily: LookText.text,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: fg,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _labelRow(String label, {String? trailing, bool live = false}) {
     final l = context.look;
 
@@ -374,6 +640,46 @@ class _TirumalaLiveCardState extends State<TirumalaLiveCard>
     return at != null && now.difference(at) < _bulletinFresh ? q : null;
   }
 
+  TirumalaSchedule? _freshSchedule(TirumalaSchedule? s, DateTime now) {
+    final at = s?.readAt;
+    return at != null && now.difference(at) < _bulletinFresh ? s : null;
+  }
+
+  /// India time now, wherever the phone is: TTD's times are India time.
+  static DateTime _indiaNow() =>
+      DateTime.now().toUtc().add(const Duration(hours: 5, minutes: 30));
+
+  /// Minutes into the temple's day: 02:30 first, past midnight last.
+  static int _dayMinutes(String hhmm) {
+    final parts = hhmm.split(":");
+    final m = int.parse(parts[0]) * 60 + int.parse(parts[1]);
+    return m < 120 ? m + 1440 : m;
+  }
+
+  static int _endMinutes(TirumalaSlot slot) {
+    final to = slot.to;
+    return to == null ? _dayMinutes(slot.from) + 15 : _dayMinutes(to);
+  }
+
+  static bool _isNow(TirumalaSlot slot, int nowM) =>
+      nowM >= _dayMinutes(slot.from) && nowM < _endMinutes(slot);
+
+  static bool _isDone(TirumalaSlot slot, int nowM) => nowM >= _endMinutes(slot);
+
+  /// "19:00" -> "7:00 pm".
+  static String _clock12(String hhmm) {
+    final parts = hhmm.split(":");
+    final h = int.parse(parts[0]);
+    return "${h % 12 == 0 ? 12 : h % 12}:${parts[1]} ${h < 12 ? "am" : "pm"}";
+  }
+
+  static String _slotTime(TirumalaSlot s) {
+    final to = s.to;
+    return to == null
+        ? _clock12(s.from)
+        : "${_clock12(s.from)} – ${_clock12(to)}";
+  }
+
   TirumalaYesterday? _freshYesterday(TirumalaYesterday? y, DateTime now) {
     final date = y?.date;
     return date != null && now.difference(date) < const Duration(days: 3)
@@ -401,8 +707,18 @@ class _TirumalaLiveCardState extends State<TirumalaLiveCard>
 
   static const _weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   static const _months = [
-    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    "Jan",
+    "Feb",
+    "Mar",
+    "Apr",
+    "May",
+    "Jun",
+    "Jul",
+    "Aug",
+    "Sep",
+    "Oct",
+    "Nov",
+    "Dec",
   ];
 
   static bool _sameDay(DateTime a, DateTime b) =>
