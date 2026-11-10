@@ -1231,6 +1231,10 @@ a.card { display: block; text-decoration: none; color: inherit; }
 .dt-red .dt-status i { background: var(--danger); }
 .dt-grey .dt-status { background: var(--raised); color: var(--soft); }
 .dt-grey .dt-status i { background: var(--faint); }
+/* No light: TTD hasn't said (₹300/₹500 after the sale opens). */
+.dt-none::before { background: var(--rule); }
+.dt-none .dt-status { background: var(--raised); color: var(--soft); }
+.dt-none .dt-status i { display: none; }
 .dt-cols { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; background: var(--canvas); border-radius: 14px; }
 .dt-cols > div { padding: 9px 8px; text-align: center; min-width: 0; }
 .dt-cols > div + div { border-left: 1px solid var(--rule); }

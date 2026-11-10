@@ -347,7 +347,6 @@
   var MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var MONTH_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
     "October", "November", "December"];
-  var DAY = 24 * HOUR;
 
   function el(tag, cls, text) {
     var e = document.createElement(tag);
@@ -356,14 +355,15 @@
     return e;
   }
 
-  // "2027-01" -> [2027, 1]; the month after; "Jan 2027"; "January".
+  // "2027-01" -> [2027, 1]; whether that month has ended in India;
+  // "Jan 2027"; "January".
   function ym(s) {
     var p = String(s).split("-");
     return [Number(p[0]), Number(p[1])];
   }
-  function nextMonth(s) {
+  function monthOver(s, now) {
     var v = ym(s);
-    return v[1] === 12 ? v[0] + 1 + "-01" : v[0] + "-" + String(v[1] + 1).padStart(2, "0");
+    return now >= Date.UTC(v[0], v[1], 1) - 5.5 * HOUR;
   }
   function monthShort(s) {
     var v = ym(s);
@@ -407,6 +407,9 @@
     var ssd = data.ssd;
     var q = data.queue;
     var ssdOk = !!(ssd && ssd.readAt && now - Date.parse(ssd.readAt) < SSD_FRESH);
+    // The schedule is on the same TTD page: read lately means the page was.
+    var sch = data.schedule;
+    var pageRead = !!(sch && sch.readAt && now - Date.parse(sch.readAt) < SSD_FRESH);
     var queueOk = !!(q && q.postedAt && now - Date.parse(q.postedAt) < BULLETIN_FRESH && isNumber(q.freeDarshanHours));
     var hours = !queueOk ? "–" : isNumber(q.freeDarshanHoursTo)
       ? q.freeDarshanHours + "–" + q.freeDarshanHoursTo : "~" + q.freeDarshanHours;
@@ -423,10 +426,21 @@
       state = "red";
       label = "Finished";
       foot = "Tokens for " + day + " are over." + queueLine + " Free at TTD's counters in Tirupati.";
-    } else {
+    } else if (ssdOk) {
       state = "grey";
       label = "Not open yet";
-      foot = (ssdOk && ssd.note) || "TTD isn't showing SSD tokens right now." + queueLine;
+      foot = ssd.note || "TTD isn't showing SSD tokens right now." + queueLine;
+    } else if (pageRead) {
+      // TTD's page was read just now and has no SSD box (at night, or a
+      // festival): say just that - no light, no guess. TTD's terms: its
+      // information is shown as it is (Lokesh, 10 Nov 2026).
+      state = "none";
+      label = "Not shown now";
+      foot = "TTD isn't showing SSD tokens on tirumala.org right now." + queueLine;
+    } else {
+      state = "none";
+      label = "See TTD's site";
+      foot = "SSD token details aren't showing here right now - see tirumala.org." + queueLine;
     }
 
     return ticketCard({
@@ -451,28 +465,27 @@
     };
     var at = quota && quota[kind] ? Date.parse(quota[kind]) : NaN;
 
-    if (!isFinite(at)) {
-      o.state = "grey";
-      o.label = "Not open yet";
-      o.cols = [["Next sale", "Soon"], ["For", quota ? monthShort(quota.forMonth) : "–"], ["Book", "Online"]];
-      o.foot = "TTD announces each month's sale date on TTD News - it shows here the moment TTD posts it.";
+    // TTD's notice says when a sale opens - never how many tickets are
+    // left (that's only after login on TTD's site). So the card says what
+    // the notice says and nothing more: no "on sale now", no light we
+    // can't know. TTD's terms: its information is shown as it is (Lokesh,
+    // 10 Nov 2026).
+    if (!isFinite(at) || monthOver(quota.forMonth, now)) {
+      o.state = "none";
+      o.label = "See TTD's site";
+      o.cols = [["Next sale", "–"], ["For", "–"], ["Book", "Online"]];
+      o.foot = "TTD announces each month's sale date on TTD News. It shows here once TTD posts it.";
     } else if (now < at) {
       o.state = "grey";
       o.label = "Not open yet";
       o.cols = [["Next sale", dayLabel(indiaDay(at)).replace(/^\w+ /, "")], ["For", monthShort(quota.forMonth)], ["Book", "Online"]];
       o.foot = "Goes on sale " + when(new Date(at).toISOString(), 0) + " on TTD's site.";
-    } else if (now < at + DAY) {
-      o.state = "green";
-      o.label = "On sale now";
-      o.cols = [["Sale", "Open now"], ["For", monthShort(quota.forMonth)], ["Book", "Online"]];
-      o.foot = "On sale since " + when(new Date(at).toISOString(), now) + " - they go fast, book on TTD's site.";
     } else {
-      var next = nextMonth(quota.forMonth);
-      o.state = "grey";
-      o.label = "Not open yet";
-      o.cols = [["Next sale", "Soon"], ["For", monthShort(next)], ["Book", "Online"]];
+      o.state = "none";
+      o.label = "Sale opened";
+      o.cols = [["Opened", dayLabel(indiaDay(at)).replace(/^\w+ /, "")], ["For", monthShort(quota.forMonth)], ["Left", "See TTD"]];
       o.foot = monthFull(quota.forMonth) + "'s tickets went on sale " + when(new Date(at).toISOString(), 0) +
-        ". TTD announces " + monthFull(next) + "'s date mid-month - it shows here the moment TTD posts it.";
+        ", as per TTD's notice. See how many are left on TTD's site.";
     }
     return ticketCard(o);
   }
