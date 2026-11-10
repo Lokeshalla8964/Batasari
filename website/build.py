@@ -69,6 +69,8 @@ def icon(name, size=None):
 
 NAV = [
     ("features", "Features", "/features.html"),
+    # Live SSD tokens and darshan wait from TTD - Lokesh, 10 Nov 2026.
+    ("tirumala", "Tirumala", "/tirumala.html"),
     ("how", "How it works", "/#how"),
     ("pricing", "Pricing", "/#pricing"),
     ("faq", "FAQ", "/faq.html"),
@@ -162,6 +164,7 @@ FOOT = """</main>
         <h2>Product</h2>
         <ul>
           <li><a href="/features.html">Features</a></li>
+          <li><a href="/tirumala.html">Tirumala live</a></li>
           <li><a href="/#how">How it works</a></li>
           <li><a href="/#pricing">Pricing</a></li>
           <li><a href="/faq.html">FAQ</a></li>

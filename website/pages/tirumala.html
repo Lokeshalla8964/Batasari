@@ -1,0 +1,59 @@
+<!--META {
+  "title": "Tirumala live – SSD tokens and darshan wait today | Batasari",
+  "description": "Tirumala today, straight from TTD: the SSD tokens being issued now, the wait for free darshan, where the queue has reached, and yesterday's pilgrims. Refreshed every minute.",
+  "path": "/tirumala.html",
+  "nav": "tirumala"
+} -->
+
+<section class="page-hero">
+  <div class="container">
+    <span class="eyebrow">Live from TTD</span>
+    <h1>Tirumala live</h1>
+    <p class="lead">The SSD tokens being issued now, today's wait for free darshan, and yesterday's pilgrims - straight from TTD's website, refreshed every minute while this page is open.</p>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container">
+    <div class="card ttd-card" aria-live="polite">
+      <p class="ttd-status" id="ttd-status">Reading TTD's website…</p>
+      <noscript><p class="ttd-status">Turn on JavaScript to see the live status, or check <a href="https://www.tirumala.org/" rel="noopener">tirumala.org</a>.</p></noscript>
+
+      <div class="ttd-block" id="ttd-ssd" hidden>
+        <div class="ttd-label"><span class="ttd-dot" id="ttd-dot" aria-hidden="true"></span><span>SSD tokens</span><span class="ttd-time" id="ttd-ssd-time"></span></div>
+        <p class="ttd-big" id="ttd-ssd-slot"></p>
+        <p class="ttd-soft" id="ttd-ssd-day"></p>
+        <p class="ttd-left" id="ttd-ssd-left"></p>
+        <p class="ttd-soft" id="ttd-ssd-note" hidden></p>
+      </div>
+
+      <div class="ttd-block" id="ttd-queue" hidden>
+        <div class="ttd-label"><span id="ttd-queue-label">Free darshan · today</span><span class="ttd-time" id="ttd-queue-time"></span></div>
+        <p class="ttd-big" id="ttd-queue-hours"></p>
+        <p class="ttd-soft" id="ttd-queue-sub">Wait without an SSD token</p>
+        <p class="ttd-where" id="ttd-queue-where" hidden>{{icon:pin}}<span id="ttd-queue-where-text"></span></p>
+      </div>
+
+      <div class="ttd-block" id="ttd-yesterday" hidden>
+        <div class="ttd-label"><span id="ttd-yesterday-label">Yesterday</span></div>
+        <div class="ttd-stats" id="ttd-stats"></div>
+      </div>
+
+      <p class="ttd-source">Source: TTD - <a href="https://www.tirumala.org/" rel="noopener">tirumala.org</a> and <a href="https://news.tirumala.org/" rel="noopener" id="ttd-news-link">TTD News</a>. Times are India time. Numbers can change by the time you get there.</p>
+    </div>
+  </div>
+</section>
+
+<section class="section-sm">
+  <div class="container">
+    <div class="cta-band reveal">
+      <h2>Going to Tirumala?</h2>
+      <p>Find people going the same day, see what the trip costs, and split it - in Batasari.</p>
+      <div class="hero-actions">
+        <a class="btn btn-light" href="{{APP}}">Open Batasari {{icon:arrow}}</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script src="/assets/tirumala-live.js" defer></script>

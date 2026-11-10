@@ -1086,3 +1086,65 @@ a.card { display: block; text-decoration: none; color: inherit; }
   *, *::before, *::after { transition: none !important; animation: none !important; }
   .reveal { opacity: 1; transform: none; }
 }
+
+/* ------------------------------------------------------------
+   Tirumala live (/tirumala.html, assets/tirumala-live.js):
+   TTD's SSD tokens, today's wait, yesterday's totals - the card
+   the app shows. Lokesh, 10 Nov 2026.
+   ------------------------------------------------------------ */
+
+.ttd-card { max-width: 680px; padding: 24px 22px; }
+.ttd-card .ttd-status { color: var(--soft); }
+.ttd-block:not([hidden]) ~ .ttd-block:not([hidden]) {
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--rule);
+}
+.ttd-label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+.ttd-time {
+  margin-left: auto;
+  font-size: 0.8rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+  white-space: nowrap;
+}
+.ttd-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+  box-shadow: 0 0 0 4px var(--success-wash);
+  animation: ttd-breathe 1.4s ease-in-out infinite alternate;
+}
+.ttd-dot.is-stale { background: var(--faint); box-shadow: 0 0 0 4px var(--raised); animation: none; }
+@keyframes ttd-breathe { from { opacity: 0.4; } to { opacity: 1; } }
+.ttd-card .ttd-big {
+  margin-top: 10px;
+  font-family: var(--display);
+  font-weight: 700;
+  font-size: 1.75rem;
+  line-height: 1.15;
+  color: var(--ink);
+}
+.ttd-card .ttd-soft { margin-top: 4px; color: var(--soft); }
+.ttd-card .ttd-left { margin-top: 8px; font-weight: 600; }
+.ttd-left.is-out { color: var(--danger); }
+.ttd-left.is-open { color: var(--success); }
+.ttd-card .ttd-where { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; color: var(--ink); }
+.ttd-where svg { flex: none; width: 18px; height: 18px; margin-top: 3px; }
+.ttd-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+.ttd-stats b { display: block; font-family: var(--display); font-size: 1.35rem; color: var(--ink); }
+.ttd-stats span { color: var(--soft); font-size: 0.9rem; }
+.ttd-card .ttd-source { margin-top: 22px; font-size: 0.85rem; color: var(--faint); }
+.ttd-source a { color: inherit; }
