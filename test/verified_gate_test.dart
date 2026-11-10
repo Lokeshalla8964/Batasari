@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:batasari/screens/profile/get_verified_screen.dart';
+import 'package:batasari/services/trust_service.dart';
 import 'package:batasari/services/update_notifier.dart';
 import 'package:batasari/services/verified_gate.dart';
 import 'package:batasari/widgets/verified_chat_gate.dart';
@@ -308,6 +309,162 @@ void main() {
       await t.pumpWidget(page());
       await t.pumpAndSettle();
       expect(find.text("Get verified"), findsOneWidget);
+    });
+  });
+
+  // A tester's tick was paused on 6 Nov 2026 (a new profile photo that
+  // wasn't her). Her old request still said "approved": the screen said
+  // "You're verified", Post a trip said "Get the Verified tick", and
+  // there was no way to take the new face check.
+  group("a paused tick", () {
+    final pausedAt = DateTime.utc(2026, 11, 6, 9, 32);
+    final pausedProfile = <String, dynamic>{
+      "is_verified": false,
+      "verified_paused_at": pausedAt.toIso8601String(),
+      "verified_pause_reason":
+          "Your new profile photo isn't you take a new face check to get "
+          "the tick back",
+    };
+    VerificationRequest request(String status, DateTime at, {String? note}) =>
+        VerificationRequest(status: status, note: note, createdAt: at);
+
+    test("an old approved request is not the tick", () {
+      final s = VerifiedGate.decide(
+        pausedProfile,
+        request("approved", DateTime.utc(2026, 10, 9)),
+      );
+      expect(s.step, VerifiedStep.paused);
+      expect(s.note, startsWith("Your new profile photo"));
+    });
+
+    test("a new face check after the pause is being checked", () {
+      final s = VerifiedGate.decide(
+        pausedProfile,
+        request("pending", DateTime.utc(2026, 11, 10)),
+      );
+      expect(s.step, VerifiedStep.waiting);
+    });
+
+    test("a new face check that wasn't approved shows its own note", () {
+      final s = VerifiedGate.decide(
+        pausedProfile,
+        request("rejected", DateTime.utc(2026, 11, 10), note: "Too dark."),
+      );
+      expect(s.step, VerifiedStep.rejected);
+      expect(s.note, "Too dark.");
+    });
+
+    test("a rejection from before the pause doesn't hide the pause", () {
+      final s = VerifiedGate.decide(
+        pausedProfile,
+        request("rejected", DateTime.utc(2026, 10, 1)),
+      );
+      expect(s.step, VerifiedStep.paused);
+    });
+
+    test("the tick, and no tick with nothing asked", () {
+      final back = VerifiedGate.decide({
+        "is_verified": true,
+        "verified_gender": "woman",
+      }, null);
+      expect(back.isVerified, isTrue);
+      expect(back.gender, "woman");
+
+      expect(
+        VerifiedGate.decide({"is_verified": false}, null).step,
+        VerifiedStep.notVerified,
+      );
+    });
+
+    test("the words say how to get it back, once", () {
+      expect(
+        VerifiedGate.pausedWords(pausedProfile["verified_pause_reason"]),
+        "Your new profile photo isn't you take a new face check to get the "
+        "tick back.",
+      );
+      expect(
+        VerifiedGate.pausedWords("Reported as a fake profile"),
+        "Reported as a fake profile. Take a new face check to get it back.",
+      );
+      expect(
+        VerifiedGate.pausedWords(null),
+        "Our team paused it. Take a new face check to get it back.",
+      );
+    });
+
+    testWidgets("Post a trip shows the pause and the face check", (t) async {
+      VerifiedGate.debugSet(
+        const VerifiedStatus(
+          VerifiedStep.paused,
+          note: "Reported as a fake profile",
+        ),
+      );
+      bool? result;
+      await t.pumpWidget(
+        harness((c) async => result = await VerifiedGate.ensureVerified(c)),
+      );
+      await t.tap(find.text("Act"));
+      await t.pumpAndSettle();
+
+      expect(find.text("Your Verified tick is paused"), findsOneWidget);
+      expect(
+        find.textContaining("Reported as a fake profile. Take a new face"),
+        findsOneWidget,
+      );
+      expect(find.text("Take a new face check"), findsOneWidget);
+      expect(find.text("Get the Verified tick to connect"), findsNothing);
+
+      // The action itself doesn't go ahead.
+      await t.tap(find.text("Not now"));
+      await t.pumpAndSettle();
+      expect(result, isFalse);
+    });
+
+    testWidgets("the banner says it's paused", (t) async {
+      VerifiedGate.debugSet(const VerifiedStatus(VerifiedStep.paused));
+      await t.pumpWidget(
+        const MaterialApp(home: Scaffold(body: VerifyBanner())),
+      );
+      await t.pumpAndSettle();
+
+      expect(
+        find.text(
+          "Your Verified tick is paused - take a new face check to get it "
+          "back.",
+        ),
+        findsOneWidget,
+      );
+      await t.tap(find.text("See why"));
+      await t.pumpAndSettle();
+      expect(find.text("Take a new face check"), findsOneWidget);
+    });
+
+    test("the screen says 'You're verified' only with the tick", () {
+      expect(
+        GetVerifiedScreen.showsVerified(
+          profileVerified: false,
+          alreadyVerified: false,
+          latestStatus: "approved",
+        ),
+        isFalse,
+      );
+      expect(
+        GetVerifiedScreen.showsVerified(
+          profileVerified: true,
+          alreadyVerified: false,
+          latestStatus: "approved",
+        ),
+        isTrue,
+      );
+      // Offline - the profile couldn't be read: the old reading.
+      expect(
+        GetVerifiedScreen.showsVerified(
+          profileVerified: null,
+          alreadyVerified: false,
+          latestStatus: "approved",
+        ),
+        isTrue,
+      );
     });
   });
 

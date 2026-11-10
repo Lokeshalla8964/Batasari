@@ -21,6 +21,11 @@ enum VerifiedStep {
 
   /// The last selfie wasn't approved.
   rejected,
+
+  /// Staff paused the tick: a fake-profile report, or a new profile
+  /// photo that isn't the verified person. A new face check approved by
+  /// staff gives it back. Their old request still says "approved".
+  paused,
 }
 
 class VerifiedStatus {
@@ -32,7 +37,8 @@ class VerifiedStatus {
   /// or null when not stated. Only women-only and men-only trips use it.
   final String? gender;
 
-  /// The team's note on a selfie that wasn't approved.
+  /// The team's note on a selfie that wasn't approved, or why the tick
+  /// was paused.
   final String? note;
 
   bool get isVerified => step == VerifiedStep.verified;
@@ -137,29 +143,19 @@ abstract final class VerifiedGate {
 
       final profile = await Supabase.instance.client
           .from("profiles")
-          .select("is_verified, verified_gender")
+          .select(
+            "is_verified, verified_gender, verified_paused_at, "
+            "verified_pause_reason",
+          )
           .eq("id", me)
           .maybeSingle();
 
-      VerifiedStatus next;
-
-      if (profile?["is_verified"] == true) {
-        next = VerifiedStatus(
-          VerifiedStep.verified,
-          gender: profile?["verified_gender"]?.toString(),
-        );
-      } else {
-        final request = await TrustService.latestRequest();
-
-        next = switch (request?.status) {
-          "pending" => const VerifiedStatus(VerifiedStep.waiting),
-          "rejected" => VerifiedStatus(
-            VerifiedStep.rejected,
-            note: request?.note,
-          ),
-          _ => const VerifiedStatus(VerifiedStep.notVerified),
-        };
-      }
+      final next = decide(
+        profile,
+        profile?["is_verified"] == true
+            ? null
+            : await TrustService.latestRequest(),
+      );
 
       // Signed out, or someone else signed in, while this was loading.
       if (_userId != me) return status.value;
@@ -175,6 +171,64 @@ abstract final class VerifiedGate {
       // Offline: keep what was known. The database still decides.
       return _statusFor == me ? status.value : null;
     }
+  }
+
+  /// Where someone stands, from their profile row and their latest face
+  /// check request.
+  ///
+  /// The profile's is_verified decides whether they have the tick; the
+  /// request only says why not. A paused tick leaves the old request
+  /// "approved" - reading that as verified is the bug a tester hit on
+  /// 10 Nov 2026: "You're verified" on one screen, "Get the Verified
+  /// tick" on the next, and no way to take the new face check. A check
+  /// sent after the pause speaks for itself.
+  static VerifiedStatus decide(
+    Map<String, dynamic>? profile,
+    VerificationRequest? request,
+  ) {
+    if (profile?["is_verified"] == true) {
+      return VerifiedStatus(
+        VerifiedStep.verified,
+        gender: profile?["verified_gender"]?.toString(),
+      );
+    }
+
+    final pausedAt = DateTime.tryParse(
+      profile?["verified_paused_at"]?.toString() ?? "",
+    );
+    final afterPause =
+        request != null &&
+        (pausedAt == null || request.createdAt.isAfter(pausedAt));
+
+    return switch (request?.status) {
+      "pending" => const VerifiedStatus(VerifiedStep.waiting),
+      "rejected" when afterPause => VerifiedStatus(
+        VerifiedStep.rejected,
+        note: request.note,
+      ),
+      _ when pausedAt != null => VerifiedStatus(
+        VerifiedStep.paused,
+        note: profile?["verified_pause_reason"]?.toString().trim(),
+      ),
+      "rejected" => VerifiedStatus(VerifiedStep.rejected, note: request?.note),
+      _ => const VerifiedStatus(VerifiedStep.notVerified),
+    };
+  }
+
+  /// What someone whose tick is paused reads: the team's reason, and how
+  /// to get the tick back unless the reason already says so.
+  static String pausedWords(String? reason) {
+    var why = (reason ?? "").trim();
+
+    if (why.isNotEmpty && !RegExp(r"[.!?]$").hasMatch(why)) why = "$why.";
+
+    final how = why.toLowerCase().contains("face check")
+        ? ""
+        : "Take a new face check to get it back.";
+
+    if (why.isEmpty) return "Our team paused it. $how".trim();
+
+    return how.isEmpty ? why : "$why $how";
   }
 
   /// The words for a women-only or men-only trip someone with the tick

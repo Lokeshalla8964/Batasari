@@ -6,8 +6,9 @@ import '../theme/look.dart';
 
 /// "Get the Verified tick to connect": what someone sees when they try
 /// to join, post or chat without the tick - and where the banners and
-/// the chat bar lead. Three states: not verified yet, a selfie waiting
-/// for the team, and a selfie that wasn't approved.
+/// the chat bar lead. Four states: not verified yet, a selfie waiting
+/// for the team, a selfie that wasn't approved, and a tick the team
+/// paused.
 class GetVerifiedSheet extends StatelessWidget {
   const GetVerifiedSheet({super.key, required this.status});
 
@@ -72,6 +73,29 @@ class GetVerifiedSheet extends StatelessWidget {
             onPressed: () => _openVerification(context),
             icon: const Icon(Icons.photo_camera_front_outlined),
             label: const Text("Try again"),
+          ),
+        ];
+
+      // A tick the team paused: the reason, and the way back. It used to
+      // read as "Get the Verified tick", and the screen behind it said
+      // "You're verified" - with no face check to take (10 Nov 2026).
+      case VerifiedStep.paused:
+        icon = Icons.pause_circle_outline;
+        tint = context.look.gold;
+        title = "Your Verified tick is paused";
+        body =
+            "${VerifiedGate.pausedWords(status.note)} Until then you can "
+            "browse everything.";
+        buttons = [
+          ElevatedButton.icon(
+            onPressed: () => _openVerification(context),
+            icon: const Icon(Icons.photo_camera_front_outlined),
+            label: const Text("Take a new face check"),
+          ),
+          const SizedBox(height: 4),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text("Not now"),
           ),
         ];
 

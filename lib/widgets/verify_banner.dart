@@ -73,6 +73,7 @@ class _VerifyBannerState extends State<VerifyBanner> {
         }
 
         final waiting = status.step == VerifiedStep.waiting;
+        final paused = status.step == VerifiedStep.paused;
         final l = context.look;
 
         return Padding(
@@ -87,7 +88,11 @@ class _VerifyBannerState extends State<VerifyBanner> {
             child: Row(
               children: [
                 Icon(
-                  waiting ? Icons.hourglass_top_rounded : Icons.verified,
+                  waiting
+                      ? Icons.hourglass_top_rounded
+                      : paused
+                      ? Icons.pause_circle_outline
+                      : Icons.verified,
                   size: 22,
                   color: l.navy,
                 ),
@@ -97,6 +102,9 @@ class _VerifyBannerState extends State<VerifyBanner> {
                     waiting
                         ? "We're checking your selfie - you'll hear from us "
                               "soon."
+                        : paused
+                        ? "Your Verified tick is paused - take a new face "
+                              "check to get it back."
                         : "Get the Verified tick to join trips and meet "
                               "travellers",
                     style: TextStyle(
@@ -112,7 +120,7 @@ class _VerifyBannerState extends State<VerifyBanner> {
                     onPressed: () => GetVerifiedSheet.show(context, status),
                     style: TextButton.styleFrom(foregroundColor: l.ink),
                     child: Text(
-                      "Get verified",
+                      paused ? "See why" : "Get verified",
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         decoration: TextDecoration.underline,
