@@ -91,7 +91,7 @@ class DestinationDetailsScreen extends StatelessWidget {
             actions: [
               if (_isTirumala)
                 const Padding(
-                  padding: EdgeInsets.only(right: 16),
+                  padding: EdgeInsets.only(right: 9),
                   child: Center(child: TempleSoundButton()),
                 ),
             ],

@@ -2,6 +2,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../theme/look.dart';
 import '../widgets/look_page.dart';
 
 /// The temple music on the Tirupati page (Lokesh, 10 Nov 2026).
@@ -153,7 +154,9 @@ class _TempleMusicAutoplayState extends State<TempleMusicAutoplay>
 }
 
 /// The small speaker on the temple page's photo: the only control for
-/// the music (Lokesh: never a row of buttons).
+/// the music (Lokesh: never a row of buttons; "the mute keep it small",
+/// 10 Nov 2026). A 30px circle with a 16px icon - smaller than Back -
+/// but the tap area stays 44px, so it's still easy to hit.
 class TempleSoundButton extends StatelessWidget {
   const TempleSoundButton({super.key});
 
@@ -161,11 +164,40 @@ class TempleSoundButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: TempleMusic.playing,
-      builder: (context, on, _) => LookRoundButton(
-        icon: on ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-        tooltip: on ? "Mute temple music" : "Play temple music",
-        onPressed: TempleMusic.toggleByChoice,
-      ),
+      builder: (context, on, _) {
+        final l = context.look;
+        final tooltip = on ? "Mute temple music" : "Play temple music";
+
+        return Semantics(
+          button: true,
+          label: tooltip,
+          excludeSemantics: true,
+          onTap: TempleMusic.toggleByChoice,
+          child: Tooltip(
+            message: tooltip,
+            child: InkResponse(
+              onTap: TempleMusic.toggleByChoice,
+              radius: 22,
+              child: SizedBox.square(
+                dimension: 44,
+                child: Center(
+                  child: DecoratedBox(
+                    decoration: lookRoundDecoration(l),
+                    child: SizedBox.square(
+                      dimension: 30,
+                      child: Icon(
+                        on ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+                        size: 16,
+                        color: on ? l.ink : l.soft,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
