@@ -1150,9 +1150,6 @@ a.card { display: block; text-decoration: none; color: inherit; }
 .ttd-source a { color: inherit; }
 
 /* Tirumala: the music bar and today's timings (Lokesh, 10 Nov 2026). */
-.ttd-music { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
-.ttd-music .btn svg { width: 16px; height: 16px; }
-.ttd-music .btn[aria-pressed="true"] { background: var(--ink); color: var(--page); }
 .ttd-card .ttd-timings-note { margin-top: 6px; font-size: 0.9rem; }
 .ttd-slots { list-style: none; margin: 14px 0 0; padding: 0; }
 .ttd-slot {
@@ -1187,3 +1184,76 @@ a.card { display: block; text-decoration: none; color: inherit; }
 @media (max-width: 520px) {
   .ttd-slot { grid-template-columns: 1fr; gap: 2px; }
 }
+
+/* Tirumala: the speaker that mutes the temple music (Lokesh, 10 Nov 2026). */
+.ttd-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ttd-sound {
+  width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid var(--rule);
+  background: var(--surface); color: var(--ink); display: grid; place-items: center; cursor: pointer;
+  box-shadow: var(--shadow-sm);
+}
+.ttd-sound svg { width: 20px; height: 20px; }
+.ttd-sound .off { display: none; }
+.ttd-sound.is-off .on { display: none; }
+.ttd-sound.is-off .off { display: block; color: var(--soft); }
+
+/* Darshan tickets: Free, ₹300, ₹500 - a card each with a light (Lokesh's sketch). */
+.ttd-tickets { max-width: 680px; }
+.ttd-h2 { font-size: clamp(1.6rem, 3vw, 2rem); }
+.ttd-hint { font-family: var(--display); font-style: italic; font-weight: 700; color: var(--soft); margin-top: 4px; }
+.dt {
+  position: relative; overflow: hidden; margin-top: 14px; padding: 16px 18px 16px 22px;
+  background: var(--surface); border: 1px solid var(--card-border); border-radius: 22px; box-shadow: var(--shadow-sm);
+}
+.dt::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+.dt-green::before { background: var(--success); }
+.dt-red::before { background: var(--danger); }
+.dt-grey::before { background: var(--faint); }
+.dt-top { display: flex; align-items: center; gap: 12px; }
+.dt-price {
+  width: 52px; height: 52px; flex: none; border-radius: 14px; display: grid; place-items: center;
+  font-family: var(--display); font-weight: 700; font-size: 1.05rem;
+}
+.p-free { background: var(--success-wash); color: var(--success); font-size: 0.9rem; }
+.p-300 { background: var(--wash); color: var(--navy); }
+.p-500 { background: var(--gold-wash); color: var(--gold); }
+.dt-name { flex: 1; min-width: 0; }
+.dt-name h3 { font-family: var(--font); font-size: 1rem; font-weight: 700; line-height: 1.2; }
+.dt-name p { font-size: 0.82rem; color: var(--soft); margin-top: 2px; }
+.dt-status {
+  align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+  padding: 4px 10px; border-radius: 999px; font-size: 0.74rem; font-weight: 700;
+}
+.dt-status i { width: 9px; height: 9px; border-radius: 2px; }
+.dt-green .dt-status { background: var(--success-wash); color: var(--success); }
+.dt-green .dt-status i { background: var(--success); }
+.dt-red .dt-status { background: var(--danger-wash); color: var(--danger); }
+.dt-red .dt-status i { background: var(--danger); }
+.dt-grey .dt-status { background: var(--raised); color: var(--soft); }
+.dt-grey .dt-status i { background: var(--faint); }
+.dt-cols { display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; background: var(--canvas); border-radius: 14px; }
+.dt-cols > div { padding: 9px 8px; text-align: center; min-width: 0; }
+.dt-cols > div + div { border-left: 1px solid var(--rule); }
+.dt-cols span {
+  display: block; font-size: 0.66rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--soft); white-space: nowrap;
+}
+.dt-cols b { display: block; font-family: var(--display); font-size: 1.2rem; margin-top: 3px; }
+.dt-cols b.r { color: var(--danger); }
+.dt-cols span i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 1px; }
+/* Lokesh, 10 Nov: Live in green with a green dot, Hours in orange with an orange dot. */
+.c-live span, .c-live b { color: var(--success); }
+.c-live span i { background: var(--success); box-shadow: 0 0 0 3px var(--success-wash); animation: ttd-breathe 1.4s ease-in-out infinite alternate; }
+.c-hours span, .c-hours b { color: #c2620a; }
+.c-hours span i { background: #f28c28; box-shadow: 0 0 0 3px rgba(242, 140, 40, 0.2); }
+@media (prefers-color-scheme: dark) { .c-hours span, .c-hours b { color: #f2a65a; } }
+.dt-foot { font-size: 0.84rem; color: var(--soft); line-height: 1.45; margin-top: 10px; }
+.dt-legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; margin-top: 14px; font-size: 0.8rem; font-weight: 600; color: var(--soft); }
+.dt-legend i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 5px; }
+.dt-legend .g { background: var(--success); }
+.dt-legend .r { background: var(--danger); }
+.dt-legend .n { background: var(--faint); }
+.dt-book { width: 100%; justify-content: center; margin-top: 14px; }
+.dt-book svg { width: 16px; height: 16px; }
+.ttd-tickets .ttd-source { margin-top: 14px; font-size: 0.85rem; line-height: 1.45; color: var(--faint); }
+.ttd-tickets .ttd-source a { color: inherit; }

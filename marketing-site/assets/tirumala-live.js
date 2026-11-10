@@ -187,6 +187,9 @@
     show("ttd-timings", scheduleOk);
     if (scheduleOk) renderSchedule(sch, now, today);
 
+    // Free, ₹300 and ₹500, in one place.
+    show("ttd-tickets", renderTickets(data, now));
+
     // The bulletin's own post on TTD News - only ever a TTD News link.
     var link = data.sources && data.sources.bulletin;
     if (typeof link === "string" && link.indexOf("https://news.tirumala.org/") === 0) {
@@ -271,26 +274,225 @@
     });
   }
 
-  // ---- Temple music: only when tapped (Lokesh, 10 Nov 2026) ----
+  // ---- Temple music: plays by itself, very low (Lokesh, 10 Nov 2026) ----
+  // Our own track. Browsers allow sound only after the visitor's first tap
+  // or key, so it starts at once where allowed and otherwise on that first
+  // tap. The small speaker mutes it, and the choice is remembered.
+  var MUTE_KEY = "batasari.templeMusic.muted";
+  var VOLUME = 0.25;
   var audio = $("ttd-audio");
-  var musicButton = $("ttd-music");
-  if (audio && musicButton) {
-    musicButton.addEventListener("click", function () {
+  var sound = $("ttd-sound");
+
+  function mutedByChoice() {
+    try {
+      return localStorage.getItem(MUTE_KEY) === "1";
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function rememberMuted(on) {
+    try {
+      localStorage.setItem(MUTE_KEY, on ? "1" : "0");
+    } catch (e) {}
+  }
+
+  function startMusic() {
+    if (!audio || mutedByChoice() || document.hidden) return;
+    audio.volume = VOLUME;
+    var playing = audio.play();
+    if (playing && playing.catch) playing.catch(function () {});
+  }
+
+  function showSound() {
+    var on = !audio.paused;
+    sound.classList.toggle("is-off", !on);
+    sound.setAttribute("aria-pressed", String(!on));
+    sound.setAttribute("aria-label", on ? "Mute temple music" : "Play temple music");
+  }
+
+  if (audio && sound) {
+    var firstTap = function () {
+      document.removeEventListener("pointerdown", firstTap, true);
+      document.removeEventListener("keydown", firstTap, true);
+      startMusic();
+    };
+    document.addEventListener("pointerdown", firstTap, true);
+    document.addEventListener("keydown", firstTap, true);
+
+    sound.addEventListener("click", function () {
       if (audio.paused) {
-        var playing = audio.play();
-        if (playing && playing.catch) playing.catch(function () {});
+        rememberMuted(false);
+        startMusic();
       } else {
+        rememberMuted(true);
         audio.pause();
       }
     });
-    audio.addEventListener("play", function () {
-      musicButton.setAttribute("aria-pressed", "true");
-      setText("ttd-music-label", "Pause temple music");
+
+    audio.addEventListener("play", showSound);
+    audio.addEventListener("pause", showSound);
+
+    // Quiet while the tab is in the background; back when it returns.
+    document.addEventListener("visibilitychange", function () {
+      if (document.hidden) audio.pause();
+      else if (audio.currentTime > 0) startMusic();
     });
-    audio.addEventListener("pause", function () {
-      musicButton.setAttribute("aria-pressed", "false");
-      setText("ttd-music-label", "Play temple music");
+
+    startMusic();
+    showSound();
+  }
+
+  // ---- Darshan tickets: Free, ₹300, ₹500 (Lokesh's sketch, 10 Nov 2026) ----
+  var MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  var MONTH_FULL = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
+    "October", "November", "December"];
+  var DAY = 24 * HOUR;
+
+  function el(tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  // "2027-01" -> [2027, 1]; the month after; "Jan 2027"; "January".
+  function ym(s) {
+    var p = String(s).split("-");
+    return [Number(p[0]), Number(p[1])];
+  }
+  function nextMonth(s) {
+    var v = ym(s);
+    return v[1] === 12 ? v[0] + 1 + "-01" : v[0] + "-" + String(v[1] + 1).padStart(2, "0");
+  }
+  function monthShort(s) {
+    var v = ym(s);
+    return MONTH_NAMES[v[1] - 1] + " " + v[0];
+  }
+  function monthFull(s) {
+    return MONTH_FULL[ym(s)[1] - 1];
+  }
+
+  // One card: the price, the name, the light, three columns, a line.
+  function ticketCard(o) {
+    var card = el("div", "dt dt-" + o.state);
+    var top = el("div", "dt-top");
+    top.appendChild(el("div", "dt-price " + o.priceClass, o.price));
+    var name = el("div", "dt-name");
+    name.appendChild(el("h3", null, o.name));
+    name.appendChild(el("p", null, o.sub));
+    top.appendChild(name);
+    var status = el("span", "dt-status");
+    status.appendChild(el("i"));
+    status.appendChild(document.createTextNode(o.label));
+    top.appendChild(status);
+    card.appendChild(top);
+
+    var cols = el("div", "dt-cols");
+    o.cols.forEach(function (c) {
+      var col = el("div", c[2] || "");
+      var label = el("span");
+      if (c[2] === "c-live" || c[2] === "c-hours") label.appendChild(el("i"));
+      label.appendChild(document.createTextNode(c[0]));
+      col.appendChild(label);
+      col.appendChild(el("b", c[3] || "", c[1]));
+      cols.appendChild(col);
     });
+    card.appendChild(cols);
+    card.appendChild(el("p", "dt-foot", o.foot));
+    return card;
+  }
+
+  function freeCard(data, now) {
+    var ssd = data.ssd;
+    var q = data.queue;
+    var ssdOk = !!(ssd && ssd.readAt && now - Date.parse(ssd.readAt) < SSD_FRESH);
+    var queueOk = !!(q && q.postedAt && now - Date.parse(q.postedAt) < BULLETIN_FRESH && isNumber(q.freeDarshanHours));
+    var hours = !queueOk ? "–" : isNumber(q.freeDarshanHoursTo)
+      ? q.freeDarshanHours + "–" + q.freeDarshanHoursTo : "~" + q.freeDarshanHours;
+    var left = ssdOk ? ssd.ticketsLeft : null;
+    var day = ssdOk && ssd.date ? dayLabel(ssd.date) : "";
+    var queueLine = queueOk ? " Without a token, the queue is about " + hours.replace("~", "") + " hours." : "";
+
+    var state, label, foot;
+    if (ssdOk && isNumber(left) && left > 0) {
+      state = "green";
+      label = "Available";
+      foot = "Tokens for " + day + " are being given now - free at TTD's counters in Tirupati, first come first served.";
+    } else if (ssdOk && isNumber(left)) {
+      state = "red";
+      label = "Finished";
+      foot = "Tokens for " + day + " are over." + queueLine + " Free at TTD's counters in Tirupati.";
+    } else {
+      state = "grey";
+      label = "Not open yet";
+      foot = (ssdOk && ssd.note) || "TTD isn't showing SSD tokens right now." + queueLine;
+    }
+
+    return ticketCard({
+      state: state, label: label, price: "Free", priceClass: "p-free",
+      name: "Sarva Darshan", sub: "Free SSD token",
+      cols: [
+        ["Live", ssdOk && ssd.slot ? "Slot " + ssd.slot : "–", "c-live"],
+        ["Tokens left", isNumber(left) ? count(left) : "–", "", left === 0 ? "r" : ""],
+        ["Hours", hours, "c-hours"],
+      ],
+      foot: foot,
+    });
+  }
+
+  function saleCard(quota, kind, now) {
+    var isSrivani = kind === "srivani";
+    var o = {
+      price: isSrivani ? "₹500" : "₹300",
+      priceClass: isSrivani ? "p-500" : "p-300",
+      name: isSrivani ? "VIP Break Darshan" : "Special Entry Darshan",
+      sub: isSrivani ? "Srivani Trust · ₹10,000 donation" : "Booked online",
+    };
+    var at = quota && quota[kind] ? Date.parse(quota[kind]) : NaN;
+
+    if (!isFinite(at)) {
+      o.state = "grey";
+      o.label = "Not open yet";
+      o.cols = [["Next sale", "Soon"], ["For", quota ? monthShort(quota.forMonth) : "–"], ["Book", "Online"]];
+      o.foot = "TTD announces each month's sale date on TTD News - it shows here the moment TTD posts it.";
+    } else if (now < at) {
+      o.state = "grey";
+      o.label = "Not open yet";
+      o.cols = [["Next sale", dayLabel(indiaDay(at)).replace(/^\w+ /, "")], ["For", monthShort(quota.forMonth)], ["Book", "Online"]];
+      o.foot = "Goes on sale " + when(new Date(at).toISOString(), 0) + " on TTD's site.";
+    } else if (now < at + DAY) {
+      o.state = "green";
+      o.label = "On sale now";
+      o.cols = [["Sale", "Open now"], ["For", monthShort(quota.forMonth)], ["Book", "Online"]];
+      o.foot = "On sale since " + when(new Date(at).toISOString(), now) + " - they go fast, book on TTD's site.";
+    } else {
+      var next = nextMonth(quota.forMonth);
+      o.state = "grey";
+      o.label = "Not open yet";
+      o.cols = [["Next sale", "Soon"], ["For", monthShort(next)], ["Book", "Online"]];
+      o.foot = monthFull(quota.forMonth) + "'s tickets went on sale " + when(new Date(at).toISOString(), 0) +
+        ". TTD announces " + monthFull(next) + "'s date mid-month - it shows here the moment TTD posts it.";
+    }
+    return ticketCard(o);
+  }
+
+  // Draws the three cards; false when there's nothing to show yet.
+  function renderTickets(data, now) {
+    var box = $("dt-cards");
+    if (!box) return false;
+    if (!data.ssd && !data.queue && !data.quota) return false;
+
+    box.textContent = "";
+    box.appendChild(freeCard(data, now));
+    box.appendChild(saleCard(data.quota, "sed300", now));
+    box.appendChild(saleCard(data.quota, "srivani", now));
+
+    var link = data.quota && data.quota.link;
+    if (typeof link === "string" && link.indexOf("https://news.tirumala.org/") === 0) {
+      $("dt-quota-link").href = link;
+    }
+    return true;
   }
 
   function anythingShown() {

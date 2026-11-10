@@ -37,8 +37,15 @@ const BULLETIN_API =
   "&orderby=date&order=desc&per_page=3" +
   "&_fields=id,date_gmt,link,title,content";
 
+const QUOTA_API =
+  "https://news.tirumala.org/wp-json/wp/v2/posts" +
+  "?search=quota%20release&orderby=date&order=desc&per_page=4" +
+  "&_fields=id,date_gmt,link,title,content";
+
 const SSD_EVERY_MS = 2 * 60 * 1000;
 const BULLETIN_EVERY_MS = 15 * 60 * 1000;
+// The quota notice comes once a month.
+const QUOTA_EVERY_MS = 3 * 60 * 60 * 1000;
 // After a failed read: try again sooner than the usual gap, not at once.
 const RETRY_MS = 60 * 1000;
 const FETCH_TIMEOUT_MS = 8000;
@@ -257,6 +264,94 @@ function parseBulletin(post) {
   };
 }
 
+// ------------------------------------------------------------
+// SOURCE 3: TTD'S MONTHLY QUOTA NOTICE ON TTD NEWS
+// ------------------------------------------------------------
+// Lokesh, 10 Nov 2026: Free, ₹300 and ₹500 darshan "all in one place".
+// TTD shows ₹300 and Srivani (₹500 VIP break) tickets left only after
+// login, but posts when each month's tickets go on sale: "Oct 24, 10 AM:
+// Rs. 300 Special Entry Darshan", "11 AM: Srivani Trust darshan tickets"
+// (a line without a date keeps the one above).
+
+const MONTH_INDEX = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+};
+
+/// The notice's lines, as plain text.
+function lines(html) {
+  return decodeEntities(String(html ?? "").replace(/<\/(p|li|div|h\d)>|<br\s*\/?>/gi, "\n").replace(/<[^>]*>/g, " "))
+    .split("\n")
+    .map((l) => l.replace(/\s+/g, " ").trim())
+    .filter(Boolean);
+}
+
+/// A TTD News quota notice -> {forMonth: "2027-01", sed300, srivani}
+/// (sale times as ISO, India time). Null when it isn't one.
+function parseQuota(post) {
+  if (!post) return null;
+  const title = plainText(post.title?.rendered ?? post.title);
+  if (!/quota/i.test(title)) return null;
+
+  const text = lines(post.content?.rendered ?? post.content);
+  const posted = post.date_gmt ? new Date(`${post.date_gmt}Z`) : null;
+  const postYear = posted ? posted.getUTCFullYear() : null;
+  const postMonth = posted ? posted.getUTCMonth() + 1 : null;
+
+  // "...for the month of January 2027", or the title: "JANUARY DARSHAN ..."
+  const forText = /for the month of ([A-Za-z]+)\s+(\d{4})/i.exec(text.join(" "));
+  let forMonth = null;
+  if (forText && MONTH_INDEX[forText[1].slice(0, 3).toLowerCase()]) {
+    forMonth = `${forText[2]}-${String(MONTH_INDEX[forText[1].slice(0, 3).toLowerCase()]).padStart(2, "0")}`;
+  } else {
+    const m = /^([A-Za-z]+)\s+DARSHAN/i.exec(title);
+    const month = m && MONTH_INDEX[m[1].slice(0, 3).toLowerCase()];
+    if (month && postYear) forMonth = `${month < postMonth ? postYear + 1 : postYear}-${String(month).padStart(2, "0")}`;
+  }
+
+  const sales = { sed300: null, srivani: null };
+  let day = null;
+  let month = null;
+  for (const line of text) {
+    const m = /^(?:([A-Za-z]{3,9})\.?\s+(\d{1,2}),?\s*)?(\d{1,2})(?::(\d{2}))?\s*(AM|PM)\s*:\s*(.+)$/i.exec(line);
+    if (!m) continue;
+    if (m[1] && MONTH_INDEX[m[1].slice(0, 3).toLowerCase()]) {
+      month = MONTH_INDEX[m[1].slice(0, 3).toLowerCase()];
+      day = Number(m[2]);
+    }
+    if (!month || !day || !postYear) continue;
+
+    const kind = /special entry darshan|rs\.?\s*300\b|₹\s*300\b/i.test(m[6]) ? "sed300"
+      : /srivani/i.test(m[6]) ? "srivani"
+      : null;
+    if (!kind || sales[kind]) continue;
+
+    let hour = Number(m[3]) % 12;
+    if (/pm/i.test(m[5])) hour += 12;
+    const year = month < postMonth - 6 ? postYear + 1 : postYear;
+    sales[kind] = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}` +
+      `T${String(hour).padStart(2, "0")}:${m[4] ?? "00"}:00+05:30`;
+  }
+
+  if (!forMonth || (!sales.sed300 && !sales.srivani)) return null;
+
+  return {
+    forMonth,
+    ...sales,
+    postedAt: posted ? posted.toISOString() : null,
+    link: typeof post.link === "string" ? post.link : null,
+  };
+}
+
+/// The newest quota notice among the posts WordPress returned.
+function newestQuota(posts) {
+  if (!Array.isArray(posts)) return null;
+  for (const p of posts) {
+    const q = parseQuota(p);
+    if (q) return q;
+  }
+  return null;
+}
+
 /// The newest darshan bulletin among the posts WordPress returned.
 function newestBulletin(posts) {
   if (!Array.isArray(posts)) return null;
@@ -287,6 +382,8 @@ const cache = {
   bulletin: null,
   bulletinReadAt: null,
   nextBulletinAt: 0,
+  quota: null,
+  nextQuotaAt: 0,
 };
 let refreshing = null;
 
@@ -334,6 +431,20 @@ function refresh(now = Date.now()) {
     );
   }
 
+  if (now >= cache.nextQuotaAt) {
+    cache.nextQuotaAt = now + RETRY_MS;
+    jobs.push(
+      fetchText(QUOTA_API)
+        .then((text) => {
+          const quota = newestQuota(JSON.parse(text));
+          if (!quota) throw new Error("no quota notice among the newest posts");
+          cache.quota = quota;
+          cache.nextQuotaAt = Date.now() + QUOTA_EVERY_MS;
+        })
+        .catch((e) => console.warn(`tirumala-live: TTD News quota - ${e.message}`)),
+    );
+  }
+
   if (!jobs.length) return Promise.resolve();
 
   refreshing = Promise.all(jobs).finally(() => {
@@ -352,6 +463,7 @@ function snapshot() {
     queue: b?.queue ? { ...b.queue, postedAt: b.postedAt } : null,
     yesterday: b?.yesterday ?? null,
     schedule: cache.schedule ? { ...cache.schedule, readAt: cache.scheduleReadAt } : null,
+    quota: cache.quota,
     sources: { ssd: SSD_URL, bulletin: b?.link ?? NEWS_URL },
   };
 }
@@ -378,6 +490,8 @@ function resetForTests() {
     bulletin: null,
     bulletinReadAt: null,
     nextBulletinAt: 0,
+    quota: null,
+    nextQuotaAt: 0,
   });
   refreshing = null;
 }
@@ -386,10 +500,12 @@ module.exports = {
   registerTirumalaLive,
   parseSsd,
   parseSchedule,
+  parseQuota,
   parseBulletin,
   newestBulletin,
   plainText,
   resetForTests,
   SSD_URL,
   BULLETIN_API,
+  QUOTA_API,
 };

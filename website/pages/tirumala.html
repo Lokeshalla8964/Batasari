@@ -7,16 +7,16 @@
 
 <section class="page-hero">
   <div class="container">
-    <span class="eyebrow">Live from TTD</span>
+    <!-- Temple music plays by itself, very low (Lokesh, 10 Nov 2026) - from
+         the first tap, as browsers allow. Only a small speaker to mute it. -->
+    <div class="ttd-hero-top">
+      <span class="eyebrow">Live from TTD</span>
+      <button class="ttd-sound is-off" id="ttd-sound" type="button" aria-label="Play temple music" aria-pressed="true">
+        <span class="on">{{icon:volume}}</span><span class="off">{{icon:volume-off}}</span>
+      </button>
+    </div>
     <h1>Tirumala live</h1>
     <p class="lead">The SSD tokens being issued now, today's wait for free darshan, and yesterday's pilgrims - straight from TTD's website, refreshed every minute while this page is open.</p>
-    <!-- Music only when tapped: our own temple music, and TTD's own SVBC
-         for songs and chants in your language (Lokesh, 10 Nov 2026). -->
-    <div class="ttd-music">
-      <button class="btn btn-secondary btn-sm" id="ttd-music" type="button" aria-pressed="false">{{icon:music}}<span id="ttd-music-label">Play temple music</span></button>
-      <a class="btn btn-secondary btn-sm" href="https://www.mslivecdn.com/svbcradio/" rel="noopener" target="_blank">SVBC Radio {{icon:external}}</a>
-      <a class="btn btn-secondary btn-sm" href="https://www.youtube.com/user/svbcttd" rel="noopener" target="_blank">SVBC on YouTube {{icon:external}}</a>
-    </div>
     <audio id="ttd-audio" src="/assets/temple-music.m4a" preload="none" loop></audio>
   </div>
 </section>
@@ -59,6 +59,22 @@
       <div class="ttd-label"><span>Today's timings</span><span class="ttd-time" id="ttd-day"></span></div>
       <p class="ttd-soft ttd-timings-note">From TTD's daily schedule, in India time. Sevas are for seva-ticket holders; Darshanam is when pilgrims in the queue get darshan.</p>
       <ol class="ttd-slots" id="ttd-slots"></ol>
+    </div>
+  </div>
+</section>
+
+<!-- Free, ₹300 and ₹500 darshan in one place (Lokesh's sketch, 10 Nov 2026):
+     a card each, a light on top - green available, red finished, grey
+     not open yet. Filled in by assets/tirumala-live.js. -->
+<section class="section-sm" id="ttd-tickets" hidden>
+  <div class="container">
+    <div class="ttd-tickets">
+      <h2 class="ttd-h2">Darshan tickets</h2>
+      <p class="ttd-hint">Free, ₹300 and ₹500 - all in one place.</p>
+      <div id="dt-cards"></div>
+      <div class="dt-legend"><span><i class="g"></i>Available</span><span><i class="r"></i>Finished</span><span><i class="n"></i>Not open yet</span></div>
+      <a class="btn btn-primary dt-book" href="https://ttdevasthanams.ap.gov.in" rel="noopener" target="_blank">Book on TTD's site {{icon:external}}</a>
+      <p class="ttd-source">Free tokens: live from tirumala.org. ₹300 and ₹500 sale dates: TTD's monthly notice on <a href="https://news.tirumala.org/" rel="noopener" id="dt-quota-link">TTD News</a>. Tickets left for ₹300 and ₹500 show on TTD's site after you log in.</p>
     </div>
   </div>
 </section>

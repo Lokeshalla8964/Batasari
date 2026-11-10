@@ -53,6 +53,28 @@ function post(dateGmt, title, lines) {
   };
 }
 
+// TTD News, 17 Oct 2026: the January quota notice, as TTD wrote it.
+const JAN_QUOTA = {
+  id: 2,
+  date_gmt: "2026-10-17T12:50:06",
+  link: "https://news.tirumala.org/january-darshan-and-seva-online-quota-release-schedule/",
+  title: { rendered: "JANUARY DARSHAN AND SEVA ONLINE QUOTA RELEASE SCHEDULE _ జనవరి నెల దర్శన మరియు వసతి కోటా విడుదల వివరాలు" },
+  content: {
+    rendered: [
+      "Tirumala, 17 October 2026: TTD will release the following Darshan and accommodation quotas online for the month of January 2027:",
+      "October 19, 10 AM: Srivari Arjitha Seva (Suprabhatham, Thomala, Archana, Ashtadala Pada Padmaradhana). E-dip registration till Oct. 21, 10 AM.",
+      "Oct. 22, 10 AM: Kalyanotsavam, Unjal Seva, Arjitha Brahmotsavam, Sahasradeepalankara Seva.",
+      "Oct. 22, 3 PM: Virtual Seva and darshan slots.",
+      "Oct. 23, 10 AM: Anga Pradakshina tokens.",
+      "11 AM: Srivani Trust darshan tickets.",
+      "3 PM:&nbsp; Senior citizens, differently abled, and chronically ill devotees.",
+      "Oct 24, 10 AM: Rs. 300 Special Entry Darshan",
+      "Oct. 24, 3 PM: Accommodation in Tirumala and Tirupati.",
+      "Devotees are advised to book only through the official TTD website: https://ttdevasthanams.ap.gov.in",
+    ].map((l) => `<p>${l}</p>`).join("\n"),
+  },
+};
+
 // TTD News, 9 Nov 2026: the queue is outside the compartments.
 const NOV_9 = post("2026-11-09T02:27:52", "Total pilgrims who had darshan on 08.11.2026: 78,228", [
   "Total pilgrims who had darshan on 08.11.2026: 78,228",
@@ -140,6 +162,37 @@ test("what pilgrims don't attend is marked closed, and commas get spaces", () =>
 
 test("a page without the schedule box gives no schedule", () => {
   assert.equal(live.parseSchedule(SSD_BOX), null);
+});
+
+// ------------------------------------------------------------
+// THE MONTHLY QUOTA NOTICE
+// ------------------------------------------------------------
+
+test("the quota notice gives when ₹300 and Srivani tickets go on sale", () => {
+  const q = live.parseQuota(JAN_QUOTA);
+  assert.equal(q.forMonth, "2027-01");
+  assert.equal(q.sed300, "2026-10-24T10:00:00+05:30");
+  // "11 AM: Srivani..." has no date of its own: it keeps Oct 23 from above.
+  assert.equal(q.srivani, "2026-10-23T11:00:00+05:30");
+  assert.equal(q.postedAt, "2026-10-17T12:50:06.000Z");
+  assert.equal(q.link, JAN_QUOTA.link);
+});
+
+test("a notice in December for January's sale crosses into the new year", () => {
+  const dec = {
+    ...JAN_QUOTA,
+    date_gmt: "2026-12-16T09:00:00",
+    title: { rendered: "MARCH DARSHAN AND SEVA ONLINE QUOTA RELEASE SCHEDULE" },
+    content: { rendered: "<p>for the month of March 2027:</p><p>Jan 2, 10 AM: Rs. 300 Special Entry Darshan</p>" },
+  };
+  const q = live.parseQuota(dec);
+  assert.equal(q.forMonth, "2027-03");
+  assert.equal(q.sed300, "2027-01-02T10:00:00+05:30");
+  assert.equal(q.srivani, null);
+});
+
+test("other news is not a quota notice", () => {
+  assert.equal(live.parseQuota(NOV_9), null);
 });
 
 // ------------------------------------------------------------
@@ -255,7 +308,9 @@ test("the route gives SSD, queue and yesterday, and reads TTD once", async (t) =
   live.resetForTests();
 
   const asked = stubFetch((url) =>
-    url === live.SSD_URL ? ok(`<html>${SSD_BOX}${SCHEDULE_BOX}</html>`) : ok(JSON.stringify([NOV_9, NOV_8])),
+    url === live.SSD_URL ? ok(`<html>${SSD_BOX}${SCHEDULE_BOX}</html>`)
+      : url === live.QUOTA_API ? ok(JSON.stringify([NOV_9, JAN_QUOTA]))
+      : ok(JSON.stringify([NOV_9, NOV_8])),
   );
 
   const handler = route();
@@ -273,11 +328,13 @@ test("the route gives SSD, queue and yesterday, and reads TTD once", async (t) =
   assert.equal(first.body.yesterday.pilgrims, 78228);
   assert.equal(first.body.sources.bulletin, "https://news.tirumala.org/total-pilgrims/");
   assert.match(first.headers["Cache-Control"], /s-maxage=30/);
-  assert.equal(asked.length, 2);
+  assert.equal(first.body.quota.forMonth, "2027-01");
+  assert.equal(first.body.quota.sed300, "2026-10-24T10:00:00+05:30");
+  assert.equal(asked.length, 3);
 
   // Asked again at once: served from memory, TTD is not asked again.
   await call(handler);
-  assert.equal(asked.length, 2);
+  assert.equal(asked.length, 3);
 });
 
 test("TTD down: an empty answer, never an error", async (t) => {
@@ -302,6 +359,7 @@ test("TTD down: an empty answer, never an error", async (t) => {
     queue: null,
     yesterday: null,
     schedule: null,
+    quota: null,
     sources: { ssd: live.SSD_URL, bulletin: "https://news.tirumala.org/" },
   });
 });
