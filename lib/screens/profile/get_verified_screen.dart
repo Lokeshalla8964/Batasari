@@ -30,8 +30,9 @@ class GetVerifiedScreen extends StatefulWidget {
   /// "You're verified" only when the profile has the tick. An old
   /// "approved" request is not enough: pausing a tick leaves it behind,
   /// and a tester whose tick was paused was told "You're verified" with
-  /// no way to take the new face check (10 Nov 2026). Without the
-  /// profile (offline), the old reading.
+  /// no way to take the new face check (10 Nov 2026). [profileVerified]
+  /// is the profile's tick, or the gate's when the profile couldn't be
+  /// read; with neither, the old reading.
   static bool showsVerified({
     required bool? profileVerified,
     required bool alreadyVerified,
@@ -82,10 +83,16 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
     final latest = await TrustService.latestRequest();
     final row = await AuthService.profile();
     final wait = await TrustService.faceCheckWait();
+    // The profile couldn't be read (a bad network moment): what the gate
+    // already knows - "paused" from the Post a trip that led here - so an
+    // old "approved" never stands in for the tick on its own.
+    final known = row == null ? await VerifiedGate.current() : null;
     if (!mounted) return;
     setState(() {
       _latest = latest;
-      _verifiedNow = row == null ? null : row["is_verified"] == true;
+      _verifiedNow = row != null
+          ? row["is_verified"] == true
+          : known?.isVerified;
       _gender = Gender.of(row);
       _pausedBecause =
           row?["verified_paused_at"] != null && row?["is_verified"] != true
