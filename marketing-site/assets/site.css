@@ -1188,11 +1188,11 @@ a.card { display: block; text-decoration: none; color: inherit; }
 /* Tirumala: the speaker that mutes the temple music (Lokesh, 10 Nov 2026). */
 .ttd-hero-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ttd-sound {
-  width: 44px; height: 44px; flex: none; border-radius: 50%; border: 1px solid var(--rule);
+  width: 32px; height: 32px; flex: none; border-radius: 50%; border: 1px solid var(--rule); padding: 0;
   background: var(--surface); color: var(--ink); display: grid; place-items: center; cursor: pointer;
   box-shadow: var(--shadow-sm);
 }
-.ttd-sound svg { width: 20px; height: 20px; }
+.ttd-sound svg { width: 16px; height: 16px; }
 .ttd-sound .off { display: none; }
 .ttd-sound.is-off .on { display: none; }
 .ttd-sound.is-off .off { display: block; color: var(--soft); }
