@@ -1148,3 +1148,42 @@ a.card { display: block; text-decoration: none; color: inherit; }
 .ttd-stats span { color: var(--soft); font-size: 0.9rem; }
 .ttd-card .ttd-source { margin-top: 22px; font-size: 0.85rem; color: var(--faint); }
 .ttd-source a { color: inherit; }
+
+/* Tirumala: the music bar and today's timings (Lokesh, 10 Nov 2026). */
+.ttd-music { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.ttd-music .btn svg { width: 16px; height: 16px; }
+.ttd-music .btn[aria-pressed="true"] { background: var(--ink); color: var(--page); }
+.ttd-card .ttd-timings-note { margin-top: 6px; font-size: 0.9rem; }
+.ttd-slots { list-style: none; margin: 14px 0 0; padding: 0; }
+.ttd-slot {
+  display: grid;
+  grid-template-columns: 9.5em 1fr;
+  gap: 12px;
+  align-items: baseline;
+  padding: 10px 12px;
+  border-radius: 12px;
+}
+.ttd-slot + .ttd-slot { border-top: 1px solid var(--rule); }
+.ttd-slot-time { color: var(--soft); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ttd-slot-name { color: var(--ink); }
+.ttd-slot.is-darshan .ttd-slot-name { font-weight: 700; }
+.ttd-slot.is-done { opacity: 0.45; }
+.ttd-slot.is-now { background: var(--success-wash); border-top-color: transparent; }
+.ttd-slot.is-now + .ttd-slot { border-top-color: transparent; }
+.ttd-slot.is-closed .ttd-slot-name { color: var(--soft); }
+.ttd-slot-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.ttd-slot-tag.tag-now { background: var(--success); color: #fff; }
+.ttd-slot-tag.tag-next { border: 1px solid var(--navy); color: var(--navy); }
+.ttd-slot-tag.tag-closed { background: var(--raised); color: var(--soft); }
+@media (max-width: 520px) {
+  .ttd-slot { grid-template-columns: 1fr; gap: 2px; }
+}

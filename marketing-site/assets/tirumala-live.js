@@ -181,6 +181,12 @@
       });
     }
 
+    // Today's darshan and seva timings, from TTD's day schedule.
+    var sch = data.schedule;
+    var scheduleOk = !!(sch && sch.items && sch.items.length && sch.readAt && now - Date.parse(sch.readAt) < BULLETIN_FRESH);
+    show("ttd-timings", scheduleOk);
+    if (scheduleOk) renderSchedule(sch, now, today);
+
     // The bulletin's own post on TTD News - only ever a TTD News link.
     var link = data.sources && data.sources.bulletin;
     if (typeof link === "string" && link.indexOf("https://news.tirumala.org/") === 0) {
@@ -188,6 +194,103 @@
     }
 
     return any;
+  }
+
+  // ---- Today's timings (Lokesh, 10 Nov 2026) ----
+
+  // Minutes into the temple's day: 02:30 Suprabhatam first, past
+  // midnight last - as the backend sorts them.
+  function dayMinutes(hhmm) {
+    var p = String(hhmm).split(":");
+    var m = Number(p[0]) * 60 + Number(p[1]);
+    return m < 120 ? m + 1440 : m;
+  }
+
+  // "19:00" -> "7:00 pm", "00:45" -> "12:45 am".
+  function clock12(hhmm) {
+    var p = String(hhmm).split(":");
+    var h = Number(p[0]);
+    return (h % 12 || 12) + ":" + p[1] + " " + (h < 12 ? "am" : "pm");
+  }
+
+  function nowDayMinutes(now) {
+    var hhmm = new Intl.DateTimeFormat("en-GB", { timeZone: TZ, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(now));
+    return dayMinutes(hhmm);
+  }
+
+  function renderSchedule(sch, now, today) {
+    var nowDM = nowDayMinutes(now);
+    // Before 2 am it is still the previous day's schedule at the temple.
+    var live = sch.date === today || (nowDM >= 1440 && sch.date === addDays(today, -1));
+
+    setText("ttd-day", sch.date ? (live ? "" : "TTD's list for ") + dayLabel(sch.date) : sch.weekday || "");
+
+    var list = $("ttd-slots");
+    list.textContent = "";
+    var nextFound = false;
+
+    sch.items.forEach(function (it) {
+      var start = dayMinutes(it.from);
+      var end = it.to ? dayMinutes(it.to) : start + 15;
+      var state = "";
+      if (live) {
+        if (nowDM >= start && nowDM < end) state = "is-now";
+        else if (nowDM >= end) state = "is-done";
+        else if (!nextFound) {
+          state = "is-next";
+          nextFound = true;
+        }
+      }
+
+      var li = document.createElement("li");
+      li.className = "ttd-slot" + (state ? " " + state : "") + (it.closed ? " is-closed" : "") +
+        (/^darshan/i.test(it.name) ? " is-darshan" : "");
+
+      var time = document.createElement("span");
+      time.className = "ttd-slot-time";
+      time.textContent = clock12(it.from) + (it.to ? " – " + clock12(it.to) : "");
+
+      var name = document.createElement("span");
+      name.className = "ttd-slot-name";
+      name.textContent = it.name;
+
+      var tags = [];
+      if (state === "is-now") tags.push(["Now", "tag-now"]);
+      if (state === "is-next") tags.push(["Next", "tag-next"]);
+      if (it.closed) tags.push(["Closed to pilgrims", "tag-closed"]);
+      tags.forEach(function (t) {
+        var s = document.createElement("span");
+        s.className = "ttd-slot-tag " + t[1];
+        s.textContent = t[0];
+        name.appendChild(s);
+      });
+
+      li.appendChild(time);
+      li.appendChild(name);
+      list.appendChild(li);
+    });
+  }
+
+  // ---- Temple music: only when tapped (Lokesh, 10 Nov 2026) ----
+  var audio = $("ttd-audio");
+  var musicButton = $("ttd-music");
+  if (audio && musicButton) {
+    musicButton.addEventListener("click", function () {
+      if (audio.paused) {
+        var playing = audio.play();
+        if (playing && playing.catch) playing.catch(function () {});
+      } else {
+        audio.pause();
+      }
+    });
+    audio.addEventListener("play", function () {
+      musicButton.setAttribute("aria-pressed", "true");
+      setText("ttd-music-label", "Pause temple music");
+    });
+    audio.addEventListener("pause", function () {
+      musicButton.setAttribute("aria-pressed", "false");
+      setText("ttd-music-label", "Play temple music");
+    });
   }
 
   function anythingShown() {

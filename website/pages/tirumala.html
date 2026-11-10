@@ -10,6 +10,14 @@
     <span class="eyebrow">Live from TTD</span>
     <h1>Tirumala live</h1>
     <p class="lead">The SSD tokens being issued now, today's wait for free darshan, and yesterday's pilgrims - straight from TTD's website, refreshed every minute while this page is open.</p>
+    <!-- Music only when tapped: our own temple music, and TTD's own SVBC
+         for songs and chants in your language (Lokesh, 10 Nov 2026). -->
+    <div class="ttd-music">
+      <button class="btn btn-secondary btn-sm" id="ttd-music" type="button" aria-pressed="false">{{icon:music}}<span id="ttd-music-label">Play temple music</span></button>
+      <a class="btn btn-secondary btn-sm" href="https://www.mslivecdn.com/svbcradio/" rel="noopener" target="_blank">SVBC Radio {{icon:external}}</a>
+      <a class="btn btn-secondary btn-sm" href="https://www.youtube.com/user/svbcttd" rel="noopener" target="_blank">SVBC on YouTube {{icon:external}}</a>
+    </div>
+    <audio id="ttd-audio" src="/assets/temple-music.m4a" preload="none" loop></audio>
   </div>
 </section>
 
@@ -40,6 +48,17 @@
       </div>
 
       <p class="ttd-source">Source: TTD - <a href="https://www.tirumala.org/" rel="noopener">tirumala.org</a> and <a href="https://news.tirumala.org/" rel="noopener" id="ttd-news-link">TTD News</a>. Times are India time. Numbers can change by the time you get there.</p>
+    </div>
+  </div>
+</section>
+
+<!-- Today's darshan and seva timings, from TTD's own day schedule (Lokesh, 10 Nov 2026). -->
+<section class="section-sm" id="ttd-timings" hidden>
+  <div class="container">
+    <div class="card ttd-card">
+      <div class="ttd-label"><span>Today's timings</span><span class="ttd-time" id="ttd-day"></span></div>
+      <p class="ttd-soft ttd-timings-note">From TTD's daily schedule, in India time. Sevas are for seva-ticket holders; Darshanam is when pilgrims in the queue get darshan.</p>
+      <ol class="ttd-slots" id="ttd-slots"></ol>
     </div>
   </div>
 </section>

@@ -20,6 +20,29 @@ const SSD_BOX = `
   <span id="cph_Home_lblNote">Note: Live tickets status may vary by the time pilgrim reaches physically at the counters. Pligrims are waiting in the Q-line to take the SSD tokens. Tickets will be issued on first-come-first-service basis</span>
 </strong></td>`;
 
+// The "Day Schedules" box on the same page, 10 Nov 2026 (a Tuesday), as
+// TTD wrote it: the day's own seva first, then the day in order.
+const DAY = [
+  ["06:00 - 07:00 hrs", "Ashtadala Pada Padmaradhana"],
+  ["02:30-03:00 hrs", "Suprabhatam"],
+  ["03:30 - 04:00 hrs", "Thomala Seva"],
+  ["04:00 - 04:15 hrs", "Koluvu and Panchanga Sravanam (Ekantam)"],
+  ["04:15 - 05:00 hrs", "First Archana i.e.,Sahasranama Archana"],
+  ["06:00 - 07:00 hrs", "Suddi Ashtadala Pada Padmaradhana Second Bell"],
+  ["07:00 - 19:00 hrs", "Darshanam"],
+  ["12:00 - 17:00 hrs", "Kalyanostavam,Brahmostavam,Vasanthostavam, Unjal Seva"],
+  ["17:30 - 18:30 hrs", "Sahasra Deepalankarana Seva"],
+  ["19:00 - 20:00 hrs", "Suddhi,Night Kainkaryams (Ekantam) and Night Bell"],
+  ["20:00 - 00:30 hrs", "Darshanam"],
+  ["00:30 - 00:45 hrs", "Suddi and preparations for Ekanta Seva"],
+  ["00:45 hrs", "Ekanta Seva"],
+];
+const SCHEDULE_BOX = `
+<span id="cph_Home_spnDate" style="color: #470000; font-weight: bold;">10-11-2026 , Tuesday</span>
+<div id="cph_Home_divEvents" style="width:100%"><table style='width:195px' align='center'>
+${DAY.map(([time, name]) => `<tr>\n<td style='color: #a40508;'>${time}</td>\n</tr>\n<tr>\n<td style='color:#000000;'>${name}</td>\n</tr>`).join("\n")}
+</table></div>`;
+
 function post(dateGmt, title, lines) {
   return {
     id: 1,
@@ -82,6 +105,41 @@ test("a ticket count with a comma is read whole", () => {
 
 test("a page without the box gives nothing, not zeros", () => {
   assert.equal(live.parseSsd("<html><body>Welcome to TTD</body></html>"), null);
+});
+
+// ------------------------------------------------------------
+// TODAY'S SCHEDULE
+// ------------------------------------------------------------
+
+test("the day's schedule comes in the temple's order, Suprabhatam first", () => {
+  const s = live.parseSchedule(`<html>${SCHEDULE_BOX}</html>`);
+  assert.equal(s.date, "2026-11-10");
+  assert.equal(s.weekday, "Tuesday");
+  assert.equal(s.items.length, 13);
+  assert.deepEqual(s.items[0], { from: "02:30", to: "03:00", name: "Suprabhatam", closed: false });
+  // Past midnight stays at the end of the day.
+  assert.deepEqual(s.items.at(-1), { from: "00:45", to: null, name: "Ekanta Seva", closed: true });
+  assert.deepEqual(
+    s.items.map((i) => i.from),
+    ["02:30", "03:30", "04:00", "04:15", "06:00", "06:00", "07:00", "12:00", "17:30", "19:00", "20:00", "00:30", "00:45"],
+  );
+});
+
+test("what pilgrims don't attend is marked closed, and commas get spaces", () => {
+  const s = live.parseSchedule(SCHEDULE_BOX);
+  const closed = s.items.filter((i) => i.closed).map((i) => i.name);
+  assert.deepEqual(closed, [
+    "Koluvu and Panchanga Sravanam (Ekantam)",
+    "Suddhi, Night Kainkaryams (Ekantam) and Night Bell",
+    "Suddi and preparations for Ekanta Seva",
+    "Ekanta Seva",
+  ]);
+  assert.ok(s.items.some((i) => i.name === "Kalyanostavam, Brahmostavam, Vasanthostavam, Unjal Seva"));
+  assert.ok(s.items.some((i) => i.name === "First Archana i.e., Sahasranama Archana"));
+});
+
+test("a page without the schedule box gives no schedule", () => {
+  assert.equal(live.parseSchedule(SSD_BOX), null);
 });
 
 // ------------------------------------------------------------
@@ -197,13 +255,16 @@ test("the route gives SSD, queue and yesterday, and reads TTD once", async (t) =
   live.resetForTests();
 
   const asked = stubFetch((url) =>
-    url === live.SSD_URL ? ok(`<html>${SSD_BOX}</html>`) : ok(JSON.stringify([NOV_9, NOV_8])),
+    url === live.SSD_URL ? ok(`<html>${SSD_BOX}${SCHEDULE_BOX}</html>`) : ok(JSON.stringify([NOV_9, NOV_8])),
   );
 
   const handler = route();
   const first = await call(handler);
 
   assert.equal(first.body.success, true);
+  assert.equal(first.body.schedule.weekday, "Tuesday");
+  assert.equal(first.body.schedule.items.length, 13);
+  assert.ok(first.body.schedule.readAt);
   assert.equal(first.body.ssd.slot, "1");
   assert.equal(first.body.ssd.ticketsLeft, 0);
   assert.ok(first.body.ssd.readAt);
@@ -240,8 +301,28 @@ test("TTD down: an empty answer, never an error", async (t) => {
     ssd: null,
     queue: null,
     yesterday: null,
+    schedule: null,
     sources: { ssd: live.SSD_URL, bulletin: "https://news.tirumala.org/" },
   });
+});
+
+test("SSD tokens stopped for a festival: the schedule still shows", async (t) => {
+  const realFetch = global.fetch;
+  const realWarn = console.warn;
+  t.after(() => {
+    global.fetch = realFetch;
+    console.warn = realWarn;
+    live.resetForTests();
+  });
+  live.resetForTests();
+  console.warn = () => {};
+
+  stubFetch((url) =>
+    url === live.SSD_URL ? ok(`<html>${SCHEDULE_BOX}</html>`) : ok(JSON.stringify([NOV_9])),
+  );
+  const out = await call(route());
+  assert.equal(out.body.ssd, null);
+  assert.equal(out.body.schedule.items[0].name, "Suprabhatam");
 });
 
 test("TTD down after a good read: the last good reading stays", async (t) => {

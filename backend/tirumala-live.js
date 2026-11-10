@@ -125,6 +125,64 @@ function parseSsd(html) {
 }
 
 // ------------------------------------------------------------
+// SOURCE 1, AGAIN: TODAY'S SCHEDULE ON WWW.TIRUMALA.ORG
+// ------------------------------------------------------------
+// Lokesh, 10 Nov 2026: the darshan and seva timings, live, under the
+// Tirumala card. TTD's own "Day Schedules" box sits on the same home
+// page as the SSD box, so it costs no extra request. It changes with
+// the weekday (a Tuesday adds Ashtadala Pada Padmaradhana), and TTD
+// lists the day's own seva first.
+
+/// Minutes into the temple's day, which starts with Suprabhatam before
+/// dawn and runs past midnight: 02:30 sorts first, 00:45 last.
+function dayMinutes(hhmm) {
+  const [h, m] = hhmm.split(":").map(Number);
+  const minutes = h * 60 + m;
+  return minutes < 120 ? minutes + 1440 : minutes;
+}
+
+/// "06:00 - 07:00 hrs" -> {from: "06:00", to: "07:00"}; "00:45 hrs" -> {from: "00:45", to: null}.
+function timeRange(text) {
+  const m = /^(\d{1,2})[:.](\d{2})\s*(?:-\s*(\d{1,2})[:.](\d{2}))?\s*(?:hrs)?\.?$/i.exec(String(text).trim());
+  if (!m) return null;
+  return {
+    from: `${m[1].padStart(2, "0")}:${m[2]}`,
+    to: m[3] ? `${m[3].padStart(2, "0")}:${m[4]}` : null,
+  };
+}
+
+/// Today's sevas and darshan hours, in the temple's order. "closed" marks
+/// what pilgrims don't attend - TTD's "(Ekantam)", and Ekanta Seva and
+/// its preparations. Null when the box is missing.
+function parseSchedule(html) {
+  const block = /<div[^>]*\bid="cph_Home_divEvents"[^>]*>([\s\S]*?)<\/div>/i.exec(html);
+  if (!block) return null;
+
+  const cells = [...block[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)]
+    .map((m) => plainText(m[1]))
+    .filter(Boolean);
+
+  const items = [];
+  for (let i = 0; i < cells.length - 1; i++) {
+    const time = timeRange(cells[i]);
+    if (!time || timeRange(cells[i + 1])) continue;
+
+    const name = cells[i + 1].replace(/\s*,\s*/g, ", ").replace(/\s+/g, " ").trim();
+    items.push({ ...time, name, closed: /ekant/i.test(name) });
+    i++;
+  }
+  if (!items.length) return null;
+
+  items.sort((a, b) => dayMinutes(a.from) - dayMinutes(b.from));
+
+  // "10-11-2026 , Tuesday"
+  const stamp = spanText(html, "cph_Home_spnDate") || "";
+  const weekday = /,\s*([A-Za-z]+)/.exec(stamp)?.[1] ?? null;
+
+  return { date: isoFromDmy(stamp), weekday, items };
+}
+
+// ------------------------------------------------------------
 // SOURCE 2: THE DAILY BULLETIN ON TTD NEWS
 // ------------------------------------------------------------
 
@@ -224,6 +282,8 @@ const cache = {
   ssd: null,
   ssdReadAt: null,
   nextSsdAt: 0,
+  schedule: null,
+  scheduleReadAt: null,
   bulletin: null,
   bulletinReadAt: null,
   nextBulletinAt: 0,
@@ -241,6 +301,14 @@ function refresh(now = Date.now()) {
     jobs.push(
       fetchText(SSD_URL)
         .then((html) => {
+          // The schedule first: it's on the same page, and a missing SSD
+          // box (tokens stopped for a festival) mustn't hide it.
+          const schedule = parseSchedule(html);
+          if (schedule) {
+            cache.schedule = schedule;
+            cache.scheduleReadAt = new Date().toISOString();
+          }
+
           const ssd = parseSsd(html);
           if (!ssd) throw new Error("the Slotted Sarva Darshan box was not found");
           cache.ssd = ssd;
@@ -283,6 +351,7 @@ function snapshot() {
     ssd: cache.ssd ? { ...cache.ssd, readAt: cache.ssdReadAt } : null,
     queue: b?.queue ? { ...b.queue, postedAt: b.postedAt } : null,
     yesterday: b?.yesterday ?? null,
+    schedule: cache.schedule ? { ...cache.schedule, readAt: cache.scheduleReadAt } : null,
     sources: { ssd: SSD_URL, bulletin: b?.link ?? NEWS_URL },
   };
 }
@@ -304,6 +373,8 @@ function resetForTests() {
     ssd: null,
     ssdReadAt: null,
     nextSsdAt: 0,
+    schedule: null,
+    scheduleReadAt: null,
     bulletin: null,
     bulletinReadAt: null,
     nextBulletinAt: 0,
@@ -314,6 +385,7 @@ function resetForTests() {
 module.exports = {
   registerTirumalaLive,
   parseSsd,
+  parseSchedule,
   parseBulletin,
   newestBulletin,
   plainText,
