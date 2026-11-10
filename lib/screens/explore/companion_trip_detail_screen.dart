@@ -29,7 +29,6 @@ import '../../widgets/place_image.dart';
 import '../../services/day_plan_service.dart';
 import '../../services/premium_gate.dart';
 import '../../widgets/day_stops.dart';
-import '../../widgets/tirumala_live_card.dart';
 import '../plan/day_plan_builder_screen.dart';
 import '../plan/plan_invite_sheet.dart';
 
@@ -388,7 +387,8 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
     final ok = await PremiumGate.require(
       context,
       feature: "boost your trip",
-      benefit: "Your trip at the top of the trip lists for 24 hours, once a week.",
+      benefit:
+          "Your trip at the top of the trip lists for 24 hours, once a week.",
     );
 
     if (!ok || !mounted) return;
@@ -398,12 +398,16 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
     try {
       await CompanionTripService.boost(trip.id);
       messenger.showSnackBar(
-        const SnackBar(content: Text("Boosted: at the top of the trip lists for 24 hours.")),
+        const SnackBar(
+          content: Text("Boosted: at the top of the trip lists for 24 hours."),
+        ),
       );
       await _load();
     } catch (e) {
       final reason = e.toString().replaceFirst("Exception: ", "");
-      messenger.showSnackBar(SnackBar(content: Text("Couldn't boost: $reason")));
+      messenger.showSnackBar(
+        SnackBar(content: Text("Couldn't boost: $reason")),
+      );
     }
   }
 
@@ -667,10 +671,6 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
           const LookSection(title: "The plan"),
           _pad(_tripCard(trip)),
 
-          // Going to Tirupati or Tirumala: the hill's SSD tokens and
-          // today's queue, live from TTD - Lokesh, 9 Nov 2026.
-          if (!_tripOver && _goesToTirumala(trip)) const TirumalaLiveCard(),
-
           // A day plan's stops, in order, each with its own links.
           if (trip.hasStops) ...[
             LookSection(
@@ -716,12 +716,6 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
         ],
       ),
     );
-  }
-
-  /// A trip to Tirupati or Tirumala, where the hill's live status helps.
-  bool _goesToTirumala(CompanionTrip trip) {
-    final where = "${trip.destination ?? ""} ${trip.city}".toLowerCase();
-    return where.contains("tirupati") || where.contains("tirumala");
   }
 
   Widget _pad(Widget child, {double top = 14}) {

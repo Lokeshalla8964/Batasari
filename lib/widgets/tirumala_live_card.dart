@@ -3,14 +3,16 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import '../services/launch_service.dart';
-import '../services/temple_music.dart';
 import '../services/tirumala_live_service.dart';
 import '../theme/look.dart';
+import 'darshan_tickets.dart';
 import 'look_widgets.dart';
 
-/// "Tirumala live", on the home page and on trips to Tirupati: the SSD
-/// tokens being issued now, today's wait for free darshan, and
-/// yesterday's totals - straight from TTD's website, read by the
+/// "Tirumala live", on the Tirupati page only, under TTD's own box
+/// (Lokesh, 10 Nov 2026 - it used to be on Home and on trips there): the
+/// SSD tokens being issued now, today's wait for free darshan,
+/// yesterday's totals and today's timings, then Darshan tickets - Free,
+/// ₹300 and ₹500 in one place - straight from TTD's website, read by the
 /// backend (backend/tirumala-live.js).
 ///
 /// Lokesh, 9 Nov 2026: filled in by the backend itself, with nobody
@@ -19,7 +21,10 @@ import 'look_widgets.dart';
 /// refresh fails, and draws nothing until there is something to show.
 /// A reading too old to be called live is left out, never shown as now.
 class TirumalaLiveCard extends StatefulWidget {
-  const TirumalaLiveCard({super.key});
+  const TirumalaLiveCard({super.key, this.embedded = false});
+
+  /// Inside a page that already has its side margins (the Tirupati page).
+  final bool embedded;
 
   @override
   State<TirumalaLiveCard> createState() => _TirumalaLiveCardState();
@@ -153,6 +158,7 @@ class _TirumalaLiveCardState extends State<TirumalaLiveCard>
     }
 
     final l = context.look;
+    final side = widget.embedded ? 0.0 : 20.0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -161,13 +167,13 @@ class _TirumalaLiveCardState extends State<TirumalaLiveCard>
           title: "Tirumala live",
           hint: "Straight from TTD's website, kept up to date.",
           action: "TTD site",
+          padding: EdgeInsets.fromLTRB(side, 24, side, 0),
           onAction: () => LaunchService.openLink(
             live.ssdSource ?? "https://www.tirumala.org/",
           ),
         ),
-        _musicRow(),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+          padding: EdgeInsets.fromLTRB(side, 14, side, 0),
           child: LookCard(
             padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
             child: Column(
@@ -190,6 +196,12 @@ class _TirumalaLiveCardState extends State<TirumalaLiveCard>
               ],
             ),
           ),
+        ),
+        // Free, ₹300 and ₹500, in one place (Lokesh's sketch).
+        DarshanTickets(
+          live: live,
+          pulse: _pulse,
+          padding: EdgeInsets.symmetric(horizontal: side),
         ),
       ],
     );
@@ -329,99 +341,6 @@ class _TirumalaLiveCardState extends State<TirumalaLiveCard>
             ],
           ),
       ],
-    );
-  }
-
-  // ============================================================
-  // MUSIC AND SVBC (Lokesh, 10 Nov 2026)
-  // ============================================================
-
-  // TTD's own channel, as svbcttd.com links it: songs and chants in
-  // Telugu, Tamil and Kannada - theirs to play, so we link to them.
-  static const _svbcRadio = "https://www.mslivecdn.com/svbcradio/";
-  static const _svbcYouTube = "https://www.youtube.com/user/svbcttd";
-
-  Widget _musicRow() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
-      child: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          ValueListenableBuilder<bool>(
-            valueListenable: TempleMusic.playing,
-            builder: (context, on, _) => _pill(
-              icon: on ? Icons.pause_rounded : Icons.music_note_rounded,
-              label: on ? "Pause temple music" : "Play temple music",
-              selected: on,
-              toggle: true,
-              onTap: TempleMusic.toggle,
-            ),
-          ),
-          _pill(
-            icon: Icons.radio_rounded,
-            label: "SVBC Radio",
-            external: true,
-            onTap: () => LaunchService.openLink(_svbcRadio),
-          ),
-          _pill(
-            icon: Icons.smart_display_outlined,
-            label: "SVBC on YouTube",
-            external: true,
-            onTap: () => LaunchService.openLink(_svbcYouTube),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _pill({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    bool selected = false,
-    bool toggle = false,
-    bool external = false,
-  }) {
-    final l = context.look;
-    final fg = selected ? l.onNavy : l.ink;
-
-    return Semantics(
-      button: true,
-      toggled: toggle ? selected : null,
-      child: Material(
-        color: selected ? l.navy : l.surface,
-        shape: StadiumBorder(
-          side: BorderSide(color: selected ? l.navy : l.rule),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 18, color: fg),
-                const SizedBox(width: 6),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontFamily: LookText.text,
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w600,
-                    color: fg,
-                  ),
-                ),
-                if (external) ...[
-                  const SizedBox(width: 4),
-                  Icon(Icons.north_east_rounded, size: 14, color: l.soft),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 

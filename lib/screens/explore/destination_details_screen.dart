@@ -8,6 +8,9 @@ import '../../widgets/going_there_section.dart';
 import '../nearby/live_nearby_screen.dart';
 import '../../widgets/network_photo.dart';
 import '../../widgets/temple_official_card.dart';
+import '../../widgets/read_more_text.dart';
+import '../../widgets/tirumala_live_card.dart';
+import '../../services/temple_music.dart';
 import '../planner/plan_trip_screen.dart';
 import '../../widgets/guide_budget_sheet.dart';
 import '../../theme/look.dart';
@@ -84,6 +87,14 @@ class DestinationDetailsScreen extends StatelessWidget {
               padding: EdgeInsets.only(left: 16),
               child: Center(child: LookBackButton()),
             ),
+            // The temple music's only control: a small speaker to mute.
+            actions: [
+              if (_isTirumala)
+                const Padding(
+                  padding: EdgeInsets.only(right: 16),
+                  child: Center(child: TempleSoundButton()),
+                ),
+            ],
             backgroundColor: colour,
             surfaceTintColor: colour,
             elevation: 0,
@@ -99,7 +110,14 @@ class DestinationDetailsScreen extends StatelessWidget {
             ),
           ),
 
-          SliverToBoxAdapter(child: _header(context, colour)),
+          // Tucked 1px up under the photo, so no hairline shows between
+          // them on any screen (Lokesh, 10 Nov 2026).
+          SliverToBoxAdapter(
+            child: Transform.translate(
+              offset: const Offset(0, -1),
+              child: _header(context, colour),
+            ),
+          ),
 
           SliverToBoxAdapter(
             child: Padding(
@@ -119,8 +137,9 @@ class DestinationDetailsScreen extends StatelessWidget {
                   const SizedBox(height: 10),
 
                   // The destination's own description, instead of the
-                  // one-size-fits-all "weekend trips" blurb.
-                  Text(
+                  // one-size-fits-all "weekend trips" blurb - two lines,
+                  // the rest on "Read more" (Lokesh, 10 Nov 2026).
+                  ReadMoreText(
                     destination.description,
                     style: TextStyle(fontSize: 15.5, height: 1.6, color: l.ink),
                   ),
@@ -136,6 +155,15 @@ class DestinationDetailsScreen extends StatelessWidget {
                   // A temple's own app or booking site (Tirupati: TTD's
                   // app). Nothing for other places.
                   TempleOfficialCard(place: destination.name),
+
+                  // Tirupati: TTD's live status, today's timings and the
+                  // darshan tickets, right under TTD's box - and the
+                  // temple music, which plays with the page (Lokesh,
+                  // 10 Nov 2026).
+                  if (_isTirumala) ...[
+                    const TirumalaLiveCard(embedded: true),
+                    const TempleMusicAutoplay(),
+                  ],
 
                   // ================================================
                   // WHO'S GOING
@@ -216,6 +244,12 @@ class DestinationDetailsScreen extends StatelessWidget {
   // ============================================================
   // PIECES
   // ============================================================
+
+  /// Tirupati / Tirumala: the page with TTD's live status and the music.
+  bool get _isTirumala {
+    final name = destination.name.toLowerCase();
+    return name.contains("tirupati") || name.contains("tirumala");
+  }
 
   /// The place's name and facts on its own colour, under the photos.
   Widget _header(BuildContext context, Color colour) {

@@ -184,11 +184,16 @@ class _PhotoGalleryState extends State<PhotoGallery> {
                   gradient: LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    stops: const [0, 0.3, 0.68, 1],
+                    // Solid colour for the last few pixels, so the photo
+                    // meets the header under it without a line. Fading
+                    // until the very last pixel left a seam on the web
+                    // (Lokesh, 10 Nov 2026: "a line appeared").
+                    stops: const [0, 0.3, 0.64, 0.95, 1],
                     colors: [
                       Colors.black.withValues(alpha: 0.32),
                       Colors.transparent,
                       fade.withValues(alpha: 0),
+                      fade,
                       fade,
                     ],
                   ),

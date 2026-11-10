@@ -116,7 +116,17 @@ final List<Destination> destinations = [
     // adventurous, nor undiscovered.
     categories: const ["Spiritual Trips"],
     image: "assets/images/destinations/tirupati.webp",
-    description: "World-famous spiritual destination.",
+    // Two lines on the page, the rest on "Read more" (Lokesh, 10 Nov 2026).
+    description:
+        "Tirumala, in the seven Seshachalam hills above Tirupati, is home "
+        "to the Sri Venkateswara Swamy temple - one of the most visited "
+        "temples in the world, with tens of thousands of pilgrims every "
+        "day. Pilgrims climb the Alipiri or Srivari Mettu footpaths, or "
+        "take the ghat road by bus or car. Darshan is free in the Sarva "
+        "Darshan queue, or with a ₹300 Special Entry ticket booked online "
+        "with TTD; a tonsure and the famous laddu prasadam are part of most "
+        "visits. Close by: the Padmavathi Ammavari temple at Tiruchanoor, "
+        "Kapila Theertham and the Akasa Ganga falls.",
     duration: "2 Days",
     distance: "560 km",
     budget: "₹3500+",

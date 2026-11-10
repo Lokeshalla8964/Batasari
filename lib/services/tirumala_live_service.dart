@@ -17,6 +17,7 @@ class TirumalaLive {
     this.queue,
     this.yesterday,
     this.schedule,
+    this.quota,
     this.ssdSource,
     this.bulletinSource,
   });
@@ -27,6 +28,10 @@ class TirumalaLive {
 
   /// Today's darshan and seva timings, from TTD's day schedule.
   final TirumalaSchedule? schedule;
+
+  /// When ₹300 and Srivani (₹500) tickets go on sale, from TTD's
+  /// monthly notice.
+  final TirumalaQuota? quota;
 
   /// Where each part came from, for "TTD site".
   final String? ssdSource;
@@ -43,6 +48,7 @@ class TirumalaLive {
       queue: TirumalaQueue.fromJson(_map(json["queue"])),
       yesterday: TirumalaYesterday.fromJson(_map(json["yesterday"])),
       schedule: TirumalaSchedule.fromJson(_map(json["schedule"])),
+      quota: TirumalaQuota.fromJson(_map(json["quota"])),
       ssdSource: _string(sources?["ssd"]),
       bulletinSource: _string(sources?["bulletin"]),
     );
@@ -184,6 +190,48 @@ class TirumalaSchedule {
       date: _day(json["date"]),
       weekday: _string(json["weekday"]),
       readAt: _time(json["readAt"]),
+    );
+  }
+}
+
+/// TTD's monthly quota notice (Lokesh, 10 Nov 2026): when the ₹300
+/// Special Entry Darshan and the Srivani (₹500 VIP break) tickets for a
+/// month go on sale. TTD shows tickets left for them only after login.
+class TirumalaQuota {
+  const TirumalaQuota({
+    required this.year,
+    required this.month,
+    this.sed300,
+    this.srivani,
+    this.link,
+  });
+
+  /// The month the tickets are for: January 2027 -> 2027, 1.
+  final int year;
+  final int month;
+
+  /// When they go on sale - an instant; India time is 5:30 ahead of UTC.
+  final DateTime? sed300;
+  final DateTime? srivani;
+
+  final String? link;
+
+  static TirumalaQuota? fromJson(Map<String, dynamic>? json) {
+    final m = RegExp(
+      r"^(\d{4})-(\d{2})$",
+    ).firstMatch(_string(json?["forMonth"]) ?? "");
+    if (m == null) return null;
+
+    final link = _string(json?["link"]);
+
+    return TirumalaQuota(
+      year: int.parse(m[1]!),
+      month: int.parse(m[2]!),
+      sed300: _time(json?["sed300"]),
+      srivani: _time(json?["srivani"]),
+      link: link != null && link.startsWith("https://news.tirumala.org/")
+          ? link
+          : null,
     );
   }
 }
