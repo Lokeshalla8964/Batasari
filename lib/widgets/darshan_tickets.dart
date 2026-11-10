@@ -9,13 +9,17 @@ import 'look_widgets.dart';
 /// page under Tirumala live - Lokesh's sketch, 10 Nov 2026.
 ///
 /// A card each, with a light on top: green available, red finished, grey
-/// not open yet - each with its word, so it reads without colour too.
-/// Free (SSD tokens) is live: the slot running, tokens left, and the
-/// hours in the queue without one - Live in green with a green dot, Hours
-/// in orange with an orange dot. TTD shows ₹300 and Srivani tickets left
-/// only after login, so their cards say when TTD sells them, from TTD's
-/// monthly notice: grey until the sale, green on its day, then grey
-/// again for the next month - never "finished" without knowing.
+/// not open yet - each with its word, so it reads without colour too -
+/// and no light where TTD hasn't said. Free (SSD tokens) is live: the
+/// slot running, tokens left, and the hours in the queue without one -
+/// Live in green with a green dot, Hours in orange with an orange dot.
+/// TTD shows ₹300 and Srivani tickets left only after login, so their
+/// cards say only what TTD's monthly notice says: grey until the sale,
+/// then "Sale opened" with no light.
+///
+/// TTD's terms (Lokesh, 10 Nov 2026): credit Tirumala Tirupati
+/// Devasthanams, show its information as it is - never a guess like "on
+/// sale now" - never sell it, and say we're not a booking agent.
 class DarshanTickets extends StatelessWidget {
   const DarshanTickets({
     super.key,
@@ -63,6 +67,11 @@ class DarshanTickets extends StatelessWidget {
     final left = ssd?.ticketsLeft;
     final day = ssd?.date == null ? "" : _day(ssd!.date!);
 
+    // The schedule is on the same TTD page: read lately means the page was.
+    final scheduleRead = live.schedule?.readAt;
+    final pageRead =
+        scheduleRead != null && now.difference(scheduleRead) < _ssdFresh;
+
     final TicketLight light;
     final String label, foot;
     if (ssd != null && left != null && left > 0) {
@@ -76,10 +85,22 @@ class DarshanTickets extends StatelessWidget {
       label = "Finished";
       foot =
           "Tokens for $day are over.$queueLine Free at TTD's counters in Tirupati.";
-    } else {
+    } else if (ssd != null) {
       light = TicketLight.grey;
       label = "Not open yet";
-      foot = ssd?.note ?? "TTD isn't showing SSD tokens right now.$queueLine";
+      foot = ssd.note ?? "TTD isn't showing SSD tokens right now.$queueLine";
+    } else if (pageRead) {
+      // TTD's page was read just now and has no SSD box (at night, or a
+      // festival): say just that - no light, no guess.
+      light = TicketLight.none;
+      label = "Not shown now";
+      foot = "TTD isn't showing SSD tokens on tirumala.org right now.$queueLine";
+    } else {
+      light = TicketLight.none;
+      label = "See TTD's site";
+      foot =
+          "SSD token details aren't showing here right now - see "
+          "tirumala.org.$queueLine";
     }
 
     return TicketView(
@@ -126,56 +147,55 @@ class DarshanTickets extends StatelessWidget {
       foot: foot,
     );
 
-    if (quota == null || at == null) {
+    // TTD's notice says when a sale opens - never how many tickets are
+    // left (that's only after login on TTD's site). So the card says what
+    // the notice says and nothing more: no "on sale now", no light we
+    // can't know.
+    if (quota == null || at == null || _monthOver(quota, now)) {
       return view(
-        TicketLight.grey,
-        "Not open yet",
-        [
-          const TicketCol("Next sale", "Soon"),
-          TicketCol(
-            "For",
-            quota == null ? "–" : _month(quota.year, quota.month),
-          ),
-          const TicketCol("Book", "Online"),
+        TicketLight.none,
+        "See TTD's site",
+        const [
+          TicketCol("Next sale", "–"),
+          TicketCol("For", "–"),
+          TicketCol("Book", "Online"),
         ],
-        "TTD announces each month's sale date on TTD News - it shows here "
-            "the moment TTD posts it.",
+        "TTD announces each month's sale date on TTD News. It shows here "
+            "once TTD posts it.",
       );
     }
 
     final forMonth = _month(quota.year, quota.month);
+    final india = _india(at);
+    final day = "${india.day} ${_months[india.month - 1]}";
     if (now.isBefore(at)) {
-      final india = _india(at);
       return view(TicketLight.grey, "Not open yet", [
-        TicketCol("Next sale", "${india.day} ${_months[india.month - 1]}"),
+        TicketCol("Next sale", day),
         TicketCol("For", forMonth),
         const TicketCol("Book", "Online"),
       ], "Goes on sale ${_when(at)} on TTD's site.");
     }
 
-    if (now.isBefore(at.add(const Duration(days: 1)))) {
-      return view(TicketLight.green, "On sale now", [
-        const TicketCol("Sale", "Open now"),
-        TicketCol("For", forMonth),
-        const TicketCol("Book", "Online"),
-      ], "On sale since ${_when(at)} - they go fast, book on TTD's site.");
-    }
-
-    final nextYear = quota.month == 12 ? quota.year + 1 : quota.year;
-    final nextMonth = quota.month == 12 ? 1 : quota.month + 1;
     return view(
-      TicketLight.grey,
-      "Not open yet",
+      TicketLight.none,
+      "Sale opened",
       [
-        const TicketCol("Next sale", "Soon"),
-        TicketCol("For", _month(nextYear, nextMonth)),
-        const TicketCol("Book", "Online"),
+        TicketCol("Opened", day),
+        TicketCol("For", forMonth),
+        const TicketCol("Left", "See TTD"),
       ],
-      "${_monthsFull[quota.month - 1]}'s tickets went on sale ${_when(at)}. "
-          "TTD announces ${_monthsFull[nextMonth - 1]}'s date mid-month - it "
-          "shows here the moment TTD posts it.",
+      "${_monthsFull[quota.month - 1]}'s tickets went on sale ${_when(at)}, "
+          "as per TTD's notice. See how many are left on TTD's site.",
     );
   }
+
+  /// Whether the month of TTD's notice has ended, in India.
+  static bool _monthOver(TirumalaQuota quota, DateTime now) => !now.isBefore(
+    DateTime.utc(
+      quota.year,
+      quota.month + 1,
+    ).subtract(const Duration(hours: 5, minutes: 30)),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -227,9 +247,11 @@ class DarshanTickets extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Text(
-            "Free tokens: live from tirumala.org. ₹300 and ₹500 sale dates: "
-            "TTD's monthly notice on TTD News. Tickets left for ₹300 and ₹500 "
-            "show on TTD's site after you log in.",
+            "Source: Tirumala Tirupati Devasthanams (TTD) - free tokens live "
+            "from tirumala.org; ₹300 and ₹500 sale dates from TTD's monthly "
+            "notice on TTD News. Tickets left for ₹300 and ₹500 show on "
+            "TTD's site after you log in. Batasari is not part of TTD and is "
+            "not a booking agent - book only on TTD's official site or app.",
             style: TextStyle(
               fontFamily: LookText.text,
               fontSize: 12,
@@ -338,7 +360,9 @@ class DarshanTickets extends StatelessWidget {
   }
 }
 
-enum TicketLight { green, red, grey }
+/// Green available, red finished, grey not open yet - and none where TTD
+/// hasn't said (₹300 and ₹500 after the sale opens).
+enum TicketLight { green, red, grey, none }
 
 enum ColKind { plain, live, hours, out }
 
@@ -375,6 +399,7 @@ Color lightColour(Look l, TicketLight light) => switch (light) {
   TicketLight.green => l.success,
   TicketLight.red => l.danger,
   TicketLight.grey => l.faint,
+  TicketLight.none => l.rule,
 };
 
 /// Orange for Hours (Lokesh, 10 Nov 2026); lighter in dark.
@@ -518,8 +543,10 @@ class _TicketCard extends StatelessWidget {
     final bg = switch (view.light) {
       TicketLight.green => l.success.withValues(alpha: l.isDark ? 0.18 : 0.10),
       TicketLight.red => l.danger.withValues(alpha: l.isDark ? 0.18 : 0.10),
-      TicketLight.grey => l.raised,
+      TicketLight.grey || TicketLight.none => l.raised,
     };
+    final quiet =
+        view.light == TicketLight.grey || view.light == TicketLight.none;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -530,22 +557,24 @@ class _TicketCard extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 9,
-            height: 9,
-            decoration: BoxDecoration(
-              color: light,
-              borderRadius: BorderRadius.circular(2),
+          if (view.light != TicketLight.none) ...[
+            Container(
+              width: 9,
+              height: 9,
+              decoration: BoxDecoration(
+                color: light,
+                borderRadius: BorderRadius.circular(2),
+              ),
             ),
-          ),
-          const SizedBox(width: 6),
+            const SizedBox(width: 6),
+          ],
           Text(
             view.label,
             style: TextStyle(
               fontFamily: LookText.text,
               fontSize: 11.5,
               fontWeight: FontWeight.w700,
-              color: view.light == TicketLight.grey ? l.soft : light,
+              color: quiet ? l.soft : light,
             ),
           ),
         ],

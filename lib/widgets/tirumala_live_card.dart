@@ -189,8 +189,9 @@ class _TirumalaLiveCardState extends State<TirumalaLiveCard>
                 ],
                 const SizedBox(height: 14),
                 Text(
-                  "Source: TTD - tirumala.org and TTD News. Numbers can "
-                  "change by the time you get there.",
+                  "Source: Tirumala Tirupati Devasthanams (TTD) - "
+                  "tirumala.org and TTD News. Numbers can change by the "
+                  "time you get there.",
                   style: _small(l.faint),
                 ),
               ],
