@@ -53,6 +53,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String travelInterests = "";
 
   bool isVerified = false;
+
+  /// The team paused the tick; a new face check gets it back.
+  bool isPaused = false;
   bool isLoading = true;
 
   /// Photo upload in progress - blocks a second tap and shows a spinner
@@ -163,6 +166,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       languages = value("languages");
       travelInterests = value("travel_interests");
       isVerified = row?["is_verified"] == true;
+      isPaused = !isVerified && row?["verified_paused_at"] != null;
       VerifiedGate.noteProfile(row);
       premium = status;
       _trips = trips;
@@ -615,11 +619,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.verified_outlined, color: ink, size: 18),
+            Icon(
+              isPaused ? Icons.pause_circle_outline : Icons.verified_outlined,
+              color: ink,
+              size: 18,
+            ),
             const SizedBox(width: 6),
             Flexible(
               child: Text(
-                "Get the Verified tick",
+                // A paused tick says so: "Get the Verified tick" led to
+                // a screen that said "You're verified" (10 Nov 2026).
+                isPaused
+                    ? "Verified tick paused - see why"
+                    : "Get the Verified tick",
                 style: TextStyle(color: ink, fontWeight: FontWeight.w600),
               ),
             ),
