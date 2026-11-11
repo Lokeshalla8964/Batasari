@@ -3,13 +3,27 @@ package com.batasari.app
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Bundle
+import androidx.activity.enableEdgeToEdge
 import androidx.core.content.FileProvider
-import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
 
-class MainActivity : FlutterActivity() {
+/**
+ * Edge-to-edge on every Android version (Google Play's recommendation,
+ * 11 Nov 2026): Android 15 and newer already draw the app behind the
+ * status and navigation bars, and this does the same on older phones, so
+ * the app looks alike everywhere. enableEdgeToEdge() needs a
+ * ComponentActivity - hence FlutterFragmentActivity, not FlutterActivity.
+ */
+class MainActivity : FlutterFragmentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+    }
 
     private val channel = "batasari/share"
 
