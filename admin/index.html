@@ -3323,9 +3323,14 @@ function listBusy(){
     }
   }
 
-  if (list.querySelector("[data-decide]:not(.hide), [data-show]:disabled, [data-pshow]:disabled")) {
+  if (list.querySelector("[data-decide]:not(.hide), [data-show]:disabled, [data-pshow]:disabled, [data-ashow]:disabled")) {
     return "photos are open";
   }
+
+  // One person's page (openUser) has no list behind it to refresh:
+  // reloading put the Users search in its place every 15 seconds, so a
+  // person opened from a ticket jumped to Users (Lokesh, 14 Nov 2026).
+  if (list.querySelector("#users-back")) return "a person's page is open";
 
   // A new Premium code's DM, not yet copied: the code can't be made twice.
   if (list.querySelector("#fp-msg")) return "a new code is waiting to be sent";
