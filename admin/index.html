@@ -1902,9 +1902,7 @@ function autoCard(a){
       ${why.length ? `<div class="meta mt-6">${esc(why.join(" · "))}</div>` : ""}
       ${a.outcome === "rejected" && a.note ? `<div class="meta mt-6">They were told: “${esc(a.note)}”</div>` : ""}
       ${later}
-      ${approved ? `<div class="vphotos" data-aphotos="${a.id}"></div>
-        <div class="pills mt-10">
-          <button class="small" data-ashow="${a.id}">Look at the photos</button>
+      ${approved ? `<div class="pills mt-10">
           ${a.is_verified
             ? `<button class="small danger" data-apause="${a.user_id}">Wrong - pause the tick</button>`
             : '<span class="small muted">Tick paused</span>'}
@@ -2042,20 +2040,8 @@ async function loadVerifications(){
     loadVerifications();
   });
 
-  // An automatic approval: look at the photos, and pause the tick if wrong.
-  $("list").querySelectorAll("[data-ashow]").forEach((b) => {
-    b.onclick = async () => {
-      b.disabled = true;
-      const id = b.dataset.ashow;
-      const links = await photoLinks("/api/staff/verification-photos", { requestId: id });
-      if (!links) { b.disabled = false; return; }
-
-      $("list").querySelector(`[data-aphotos="${id}"]`).innerHTML =
-        photoBox(links.front, "Front (live)") + photoBox(links.side, "Side (live)");
-      b.textContent = "Photos open for two minutes";
-    };
-  });
-
+  // An automatic approval looks wrong: pause the tick. Its photos are
+  // already deleted (deleted once decided, 14 Nov 2026).
   $("list").querySelectorAll("[data-apause]").forEach((b) => {
     b.onclick = async () => {
       const reason = prompt(
@@ -2112,7 +2098,7 @@ async function loadVerifications(){
 
       const box = $("list").querySelector(`[data-pphotos="${id}"]`);
       box.insertAdjacentHTML("beforeend", links.none
-        ? '<div class="small muted" style="align-self:center">No approved verification photos are kept for them (verified before photos were kept). Decide from the photo alone.</div>'
+        ? '<div class="small muted" style="align-self:center">Verification photos are deleted once the check is decided, so there is nothing to compare. Decide from the photo alone.</div>'
         : photoBox(links.front, "Verified: front") + photoBox(links.side, "Verified: side"));
       b.textContent = "Photos open for two minutes";
 
@@ -2206,7 +2192,7 @@ async function setVerification(id, status, button){
     }
 
     if (!confirm(`Approve as ${GENDER_LABEL[gender]}? Their Verified tick appears for everyone ` +
-                 "and they can connect with travellers. Their photos stay private, for later checks.")) {
+                 "and they can connect with travellers. Their photos are deleted once you approve.")) {
       return;
     }
   }
@@ -3323,7 +3309,7 @@ function listBusy(){
     }
   }
 
-  if (list.querySelector("[data-decide]:not(.hide), [data-show]:disabled, [data-pshow]:disabled, [data-ashow]:disabled")) {
+  if (list.querySelector("[data-decide]:not(.hide), [data-show]:disabled, [data-pshow]:disabled")) {
     return "photos are open";
   }
 

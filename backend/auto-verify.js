@@ -37,6 +37,10 @@
 // it goes to staff's "Profile photo checks" list (profile_photo_checks),
 // which never holds up the tick; "Not the same person" pauses it there.
 //
+// Once a request is decided its photos are deleted, approved or rejected
+// (Lokesh, 14 Nov 2026: "delete them automatically after verification");
+// staff keep Claude's answers and the reasons, never the photos.
+//
 // Only women's requests decide themselves (AUTO_GENDERS, his call on
 // 14 Nov): men's, and those that don't state a gender, wait for staff
 // with the phone's hints, and Claude never sees their photos.
@@ -379,8 +383,16 @@ async function checkRequest(db, requestId, ask = askClaude) {
     await queueProfilePhotoCheck(db, request.user_id);
   }
 
-  if (rejected) {
+  // Decided: the photos go now, approved or rejected (verifications.js).
+  if (approved || rejected) {
     try {
+      if (approved) {
+        const { error: unlinkErr } = await db
+          .from("verification_requests")
+          .update({ selfie_path: null, side_path: null })
+          .eq("id", requestId);
+        if (unlinkErr) throw new Error(unlinkErr.message);
+      }
       await deletePhotos(db, request.user_id, await keptPhotos(db, request.user_id));
     } catch (e) {
       // The decision stands; the next cleanup removes the photos.

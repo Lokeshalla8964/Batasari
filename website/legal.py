@@ -37,8 +37,7 @@ TERMS = [
      "operators (see Private packages). Who you meet or travel with is your "
      "own decision. We can't check everyone: the Verified tick means two live "
      "photos from the app's face check were checked - automatically or by a "
-     "person on our team - and that a face in the person's profile photo is "
-     "checked against them; not that a person is safe or honest."),
+     "person on our team - not that a person is safe or honest."),
 
     ("Bookings on other sites",
      "Book buttons open other websites and apps, such as IRCTC and bus, "
@@ -234,14 +233,11 @@ PRIVACY = [
      "AI service (Claude, by Anthropic), which gets only those two photos "
      "and the gender you chose - not your name or anything else - and "
      "doesn't use them to train its AI; otherwise, or if the automatic "
-     "check can't decide, a person on our verification team looks. Our "
-     "verification team can see "
-     "the photos and the automatic results to make sure the check works, "
-     "and every look is recorded; women's photos are checked by women on "
-     "the team whenever one is available. If you're verified, we keep them "
-     "while you have your account - to check that a face in a new profile "
-     "photo is still you - and delete them with your account; if not, "
-     "they're deleted as soon as the check is done. If the face check sees "
+     "check can't decide, a person on our verification team looks. Every "
+     "look by our team is recorded, and women's photos are checked by women "
+     "on the team whenever one is available. We don't keep the photos: "
+     "they're deleted automatically as soon as the check is decided, "
+     "approved or not. If the face check sees "
      "a photo or a screen instead of a live face three times in a day, it "
      "waits 24 hours and lets our safety team know. Your gender "
      "is shown on your profile and on your cards in Connect and on trips "

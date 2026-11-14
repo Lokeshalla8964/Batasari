@@ -153,7 +153,7 @@ test("decision: an approval needs every check ticked", async () => {
   assert.match(json.message, /Tick every check/);
 });
 
-test("decision: an approval saves the checklist and keeps the photos", async () => {
+test("decision: an approval saves the checklist and deletes the photos (14 Nov 2026)", async () => {
   const db = fakeDb();
   const all = Object.fromEntries(CHECKLIST.map((k) => [k, true]));
   const { status } = await call("/api/staff/verification-decision",
@@ -164,8 +164,9 @@ test("decision: an approval saves the checklist and keeps the photos", async () 
   assert.equal(update.status, "approved");
   assert.equal(update.checklist.by, "staff-1");
   assert.ok(CHECKLIST.every((k) => update.checklist[k] === true));
-  assert.equal("selfie_path" in update, false);
-  assert.equal(db.calls.some((c) => c[0] === "remove"), false);
+  assert.equal(update.selfie_path, null);
+  assert.equal(update.side_path, null);
+  assert.ok(db.calls.some((c) => c[0] === "remove"), "photos deleted once decided");
 });
 
 test("decision: the older app's single selfie is still deleted after approval, as it promised", async () => {

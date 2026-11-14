@@ -698,7 +698,8 @@ const FAQS = [
       "photos take themselves - then tap Upload. They're checked - often " +
       "automatically within a minute, otherwise by a person on our team, " +
       "usually within a day - and the tick appears on its own. No ID " +
-      "documents are needed, and your photos stay private.",
+      "documents are needed, and your photos are deleted once they're " +
+      "checked.",
     keywords: [
       "verified", "verify", "verification", "blue tick", "tick", "badge",
       "face check", "blink", "selfie",

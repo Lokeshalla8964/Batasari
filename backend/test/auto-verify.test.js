@@ -47,6 +47,7 @@ function fakeDb({ claim = "ok", req = request(), finish = true, profileUrl = nul
       eq() { return this; },
       in() { return this; },
       limit() { return this; },
+      update(fields) { calls.push(["update", name, fields]); return this; },
       async maybeSingle() {
         if (name === "verification_requests") return { data: req, error: null };
         if (name === "profiles") return { data: { profile_image_url: profileUrl }, error: null };
@@ -190,7 +191,9 @@ test("check: approved - saved with the gender they chose and the whole checklist
 
   assert.deepEqual(db.calls.find((c) => c[0] === "insert"),
     ["insert", "profile_photo_checks", { user_id: USER, photo_url: "https://x.supabase.co/storage/v1/object/public/avatars/me.jpg" }]);
-  assert.equal(db.calls.some((c) => c[0] === "remove"), false, "approved photos are kept");
+  // Decided: the photos go, and the request no longer points at them.
+  assert.deepEqual(db.calls.find((c) => c[0] === "update"), ["update", "verification_requests", { selfie_path: null, side_path: null }]);
+  assert.deepEqual(db.calls.find((c) => c[0] === "remove"), ["remove", [`${USER}/1-front.jpg`, `${USER}/1-side.jpg`]]);
 });
 
 test("check: approved with no profile photo, or one already queued - nothing queued", async () => {

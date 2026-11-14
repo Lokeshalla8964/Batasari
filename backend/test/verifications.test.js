@@ -75,7 +75,7 @@ function fakeTable(responses, log) {
   };
 }
 
-test("decision: an approval keeps the photos and saves who decided, only if still waiting", async () => {
+test("decision: an approval drops the photo links too (deleted once decided), only if still waiting", async () => {
   const log = [];
   const db = fakeTable([{ data: [{ id: "r1" }], error: null }], log);
   const checklist = { face: true, same: true, live: true, gender: true, adult: true, by: "staff-1" };
@@ -85,7 +85,7 @@ test("decision: an approval keeps the photos and saves who decided, only if stil
 
   assert.equal(saved, true);
   assert.deepEqual(log, [{
-    fields: { status: "approved", note: null, gender: "woman", reviewed_by: "staff-1", checklist },
+    fields: { status: "approved", note: null, gender: "woman", reviewed_by: "staff-1", checklist, selfie_path: null, side_path: null },
     filters: ["id=r1", "status=pending"],
   }]);
 });
@@ -134,7 +134,7 @@ test("decision: an approval saves the gender staff confirmed; a rejection never 
   await _saveDecision(db, { id: "r2" }, "rejected", "The code isn't readable", "staff-1", "man");
 
   assert.deepEqual(log.map((l) => l.fields), [
-    { status: "approved", note: null, gender: "woman", reviewed_by: "staff-1" },
+    { status: "approved", note: null, gender: "woman", reviewed_by: "staff-1", selfie_path: null, side_path: null },
     { status: "rejected", note: "The code isn't readable", reviewed_by: "staff-1", selfie_path: null, side_path: null },
   ]);
 });

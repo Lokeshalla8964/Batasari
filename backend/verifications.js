@@ -14,7 +14,8 @@
 // POST /api/staff/photo-check-photos  { accessToken, checkId }
 //
 // The same for a profile photo check: the traveller's approved
-// verification photos, to compare with the new profile photo.
+// verification photos, to compare with the new profile photo - only
+// requests from before 14 Nov 2026 can still have any.
 //
 // POST /api/staff/verification-decision
 //   { accessToken, requestId, status: "approved" | "rejected", note,
@@ -24,17 +25,19 @@
 // Approves or rejects a "Get verified" request by hand - the ones the
 // automatic check (auto-verify.js, 14 Nov 2026) left for a person:
 // approving needs every checklist item ticked, and the checklist is saved
-// with the decision and who made it. Approved photos are KEPT while the account
-// exists (Lokesh, 2026-10-14), so a later profile photo can be checked
-// against them; they're deleted with the account. A rejected request's
-// photos are deleted at once - nobody needs them - and so is the single
-// selfie from the older app, which promised that.
+// with the decision and who made it.
+//
+// Photos are deleted as soon as a request is decided, approved or
+// rejected (Lokesh, 14 Nov 2026: "don't store the photos ... delete them
+// automatically after verification"). Only a request still waiting for a
+// decision keeps its photos, until it's decided. (From 14 Oct to 14 Nov
+// approved photos were kept for later profile photo checks.)
 //
 // POST /api/staff/verification-cleanup  { accessToken }
 //
-// Deletes every verification photo no waiting or approved request uses:
-// rejected ones, older attempts. The portal calls it when the
-// Verifications tab opens.
+// Deletes every verification photo no waiting request uses: decided
+// ones, older attempts. The portal calls it when the Verifications tab
+// opens.
 //
 // All of them run with the service key after verifyStaff.
 
@@ -58,16 +61,22 @@ const GENDERS = ["woman", "man", "unspecified"];
 /// portal shows the words; keep the keys the same there.
 const CHECKLIST = ["face", "same", "live", "gender", "adult"];
 
-/// Deletes the files in [userId]'s folder, except paths in [keep].
-/// Returns how many went.
-async function deletePhotos(db, userId, keep = new Set()) {
+/// How new a file must be for the cleanup to leave it: it may belong to
+/// a face check being sent right now.
+const FRESH_MS = 10 * 60 * 1000;
+
+/// Deletes the files in [userId]'s folder, except paths in [keep] and
+/// files younger than [minAgeMs]. Returns how many went.
+async function deletePhotos(db, userId, keep = new Set(), minAgeMs = 0) {
   if (!UUID.test(String(userId))) return 0;
 
   const { data: files, error } = await db.storage.from(BUCKET).list(userId, { limit: 1000 });
   if (error) throw new Error(error.message);
 
+  const now = Date.now();
   const paths = (files || [])
     .filter((f) => f.id && f.name) // folders have no id
+    .filter((f) => !minAgeMs || !f.created_at || now - new Date(f.created_at).getTime() >= minAgeMs)
     .map((f) => `${userId}/${f.name}`)
     .filter((p) => !keep.has(p));
 
@@ -79,13 +88,12 @@ async function deletePhotos(db, userId, keep = new Set()) {
   return paths.length;
 }
 
-/// Photos still needed: those of requests waiting for a decision, and
-/// of approved ones.
+/// Photos still needed: only those of requests waiting for a decision.
 async function keptPhotos(db, userId = null) {
   let query = db
     .from("verification_requests")
     .select("selfie_path, side_path")
-    .in("status", ["pending", "approved"]);
+    .in("status", ["pending"]);
   if (userId) query = query.eq("user_id", userId);
 
   const { data, error } = await query;
@@ -136,16 +144,9 @@ async function linksFor(db, paths) {
   return Object.fromEntries(wanted.map(([k, p]) => [k, byPath[p] ?? null]));
 }
 
-/// Whether a decided request's photos are kept: approved ones from the
-/// app's two-photo face check. The older app (one selfie, no side photo)
-/// told travellers their selfie is deleted once checked, so it still is.
-function keepsPhotos(request, status) {
-  return status === "approved" && Boolean(request.side_path);
-}
-
-/// The decision itself, only while the request is still waiting. Photos
-/// that aren't kept lose their links (and are deleted next); kept ones
-/// stay. An approval saves the gender and the checklist.
+/// The decision itself, only while the request is still waiting. The
+/// photos lose their links (and are deleted next): none are kept once a
+/// request is decided. An approval saves the gender and the checklist.
 async function saveDecision(db, request, status, note, staffId, gender = null, checklist = null) {
   const base = { status, note: status === "rejected" ? note : null };
 
@@ -163,10 +164,8 @@ async function saveDecision(db, request, status, note, staffId, gender = null, c
 
   const full = { ...base, reviewed_by: staffId };
   if (status === "approved" && checklist) full.checklist = checklist;
-  if (!keepsPhotos(request, status)) {
-    full.selfie_path = null;
-    full.side_path = null;
-  }
+  full.selfie_path = null;
+  full.side_path = null;
 
   let { data, error } = await attempt(full);
 
@@ -380,20 +379,19 @@ function registerVerifications(app) {
 
     let photosDeleted = 0;
 
-    if (!keepsPhotos(request, status)) {
-      try {
-        photosDeleted = await deletePhotos(db, request.user_id, await keptPhotos(db, request.user_id));
-      } catch (error) {
-        // The decision stands; the next cleanup removes the photos.
-        console.error("[verifications] photo delete failed:", error.message);
+    // Decided: the photos go now, approved or rejected.
+    try {
+      photosDeleted = await deletePhotos(db, request.user_id, await keptPhotos(db, request.user_id));
+    } catch (error) {
+      // The decision stands; the next cleanup removes the photos.
+      console.error("[verifications] photo delete failed:", error.message);
 
-        await alertOwner({
-          summary: "Verification photos could not be deleted after a decision",
-          detail: `Request: ${request.id}\nError: ${error.message}\nThe next cleanup will try again.`,
-          area: "verification",
-          severity: "low",
-        });
-      }
+      await alertOwner({
+        summary: "Verification photos could not be deleted after a decision",
+        detail: `Request: ${request.id}\nError: ${error.message}\nThe next cleanup will try again.`,
+        area: "verification",
+        severity: "low",
+      });
     }
 
     return res.json({ success: true, status, photosDeleted });
@@ -413,15 +411,17 @@ function registerVerifications(app) {
 
       let deleted = 0;
 
+      // A file from the last few minutes may belong to a face check being
+      // sent right now, before its request is saved: it's left for next time.
       for (const folder of (folders || []).filter((f) => !f.id && UUID.test(f.name)).slice(0, 300)) {
-        deleted += await deletePhotos(db, folder.name, keep);
+        deleted += await deletePhotos(db, folder.name, keep, FRESH_MS);
       }
 
-      // Rejected requests no longer point at a photo.
+      // Decided requests no longer point at a photo.
       await db
         .from("verification_requests")
         .update({ selfie_path: null, side_path: null })
-        .eq("status", "rejected");
+        .in("status", ["approved", "rejected"]);
 
       return res.json({ success: true, deleted });
     } catch (error) {
