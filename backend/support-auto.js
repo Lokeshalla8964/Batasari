@@ -6,6 +6,13 @@
 // explanation - "how do I see my trips", "what does Premium change" -
 // and leaves everything else untouched for a human.
 //
+// Since 14 Nov 2026 it runs by itself every 15 minutes (supabase v22:
+// cron job assistant-tickets, through pg_net, with the database's
+// secret - see auto-verify.js), and still from the portal's button.
+// Lokesh: "who will manage my user messages at any time ... and what it
+// has done it will note it down". Kept cheap on purpose: Claude Haiku
+// 5.5, at most SUPPORT_AUTO_DAILY_CAP model calls a day (default 10).
+//
 // This reverses, narrowly and on purpose, the rule stated at the top of
 // staff-assist.js: that a human approves every word reaching a
 // traveller. That rule is right for anything that costs money or makes
@@ -17,50 +24,49 @@
 // matter:
 //
 //   1. What it will not touch is decided in code, not in the prompt.
-//      A prompt is an instruction to a model that can be argued with by
-//      the very text it is reading; the category and tripwire checks
-//      below run before the model is called at all, and no reply the
-//      model produces can get past them.
+//      Only the categories in ANSWERABLE are looked at, and the
+//      tripwire words below keep money, safety, scams and anyone asking
+//      for a person away from the model altogether; no reply the model
+//      produces can get past them.
 //
 //   2. The traveller can always say no. Any reply from them reopens
-//      the ticket (see supabase/ticket_reopen.sql) and it lands back in
-//      the queue. Without that trigger this feature must not ship.
+//      the ticket (supabase v22, from ticket_reopen.sql) and it lands
+//      back in the queue. Without that trigger this must not run.
 //
 //   3. Every automatic reply is attributable. It goes in with
 //      author_id null and from_staff true, so the portal can tell an
-//      assistant's answer from an agent's, and say so to the traveller.
+//      assistant's answer from an agent's, and says so to the traveller.
+//      Every reply, and every ticket it leaves for a person, gets an
+//      internal note, and the reply goes in the activity log.
 
 const Anthropic = require("@anthropic-ai/sdk");
 const { z } = require("zod");
 const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
-const { createClient } = require("@supabase/supabase-js");
-const { verifyStaff, serverError } = require("./alerts.js");
+const { verifyStaff, logStaff, serviceClient, serverError } = require("./alerts.js");
+const { faqPromptSection } = require("./support-faqs.js");
+const { overSharedLimit } = require("./rate-limit.js");
 
-const MODEL = "claude-haiku-4-5";
-const MAX_TOKENS = 1024;
+const MODEL = process.env.SUPPORT_AUTO_MODEL || "claude-haiku-5-5";
+const MAX_TOKENS = 2048;
 
-// How many tickets one run will look at.
+/// Model calls a day, for every run together - the cost stays small.
+const DAILY_CAP = Number(process.env.SUPPORT_AUTO_DAILY_CAP) || 10;
+
+// How many tickets one run will ask the model about.
 //
 // Bounded because this is a serverless function on a request timeout,
-// and because a bug here should cost ten wrong replies, not four
-// hundred.
-const BATCH = 10;
+// and because a bug here should cost a few wrong replies, not hundreds.
+const BATCH = 5;
 
 // ------------------------------------------------------------
 // WHAT IS NEVER TOUCHED
 // ------------------------------------------------------------
 
-// Categories the assistant may not answer, whatever it thinks.
-//
-// Payment and Account are money and access - the two places a wrong
-// answer costs something that cannot be taken back. Booking is here
-// because a "booking issue" is nearly always about a real reservation
-// with money behind it, even when it reads like a question.
-const BLOCKED_CATEGORIES = new Set([
-  "Payment Issue",
-  "Booking Issue",
-  "Account Issue",
-]);
+// The only categories the assistant may answer. Payment, Booking and
+// Account are money and access; Safety is a person's safety; "App
+// problem" reports something broken; "partner" is a business. Anything
+// else - including categories added later - waits for a person.
+const ANSWERABLE = ["Other", "Trips & squads"];
 
 // Words that pull a ticket out of scope no matter which category it
 // was filed under.
@@ -74,12 +80,19 @@ const TRIPWIRES = new RegExp(
     // money
     "refund", "charged", "charge", "payment", "paid", "money", "rupees",
     "debited", "deducted", "upi", "card", "bank", "invoice", "receipt",
+    "₹", "rs\\.?\\s?\\d",
     // trust and law
     "fraud", "scam", "cheat", "police", "legal", "lawyer", "court",
     "complaint to", "consumer",
+    // fake profiles and scams (Lokesh, 14 Nov: "fake accounts and fake
+    // persons are around")
+    "fake", "imperson", "otp", "password", "advance", "whatsapp",
+    "telegram", "loan", "invest", "lottery", "prize", "crypto", "bitcoin",
+    "gift card", "http", "www\\.",
     // safety
     "unsafe", "harass", "threat", "abuse", "stalk", "follow", "emergency",
     "accident", "hospital", "injured", "assault", "blackmail", "stolen",
+    "suicide", "kill",
     // the person asking for a person
     "speak to a human", "talk to someone", "call me", "manager",
   ].join("|"),
@@ -95,8 +108,8 @@ const DecisionSchema = z.object({
         "facts given, with no account lookup and no promise of any kind."
     ),
   confidence: z
-    .enum(["low", "medium", "high"])
-    .describe("How sure you are the answer is correct and complete."),
+    .string()
+    .describe('"low", "medium" or "high": how sure you are the answer is correct and complete.'),
   reply: z
     .string()
     .describe(
@@ -115,13 +128,12 @@ const SYSTEM_PROMPT = `You are deciding whether a Batasari support
 ticket can be closed with a single explanatory reply, or whether it
 needs a human.
 
-Batasari is a travel-companion app for travellers across India.
-Travellers compare bus fares, post trips so others can join them, and
-book through the app. Premium costs Rs 29 a month and reduces the
-booking service fee, raises group and comparison limits, and speeds up
-non-urgent notifications. Safety features are never behind payment.
-Fares shown for some routes are demonstration data while supplier
-integrations are being approved.
+Batasari is an Indian travel app: travellers post trips and find
+verified people going the same way, chat in squads, split costs, plan
+trips and stay safe. These are its written answers to common questions
+- the only facts you may use:
+
+${faqPromptSection()}
 
 SET can_resolve TRUE only when ALL of these hold:
 - It is a general question about how the app works.
@@ -134,7 +146,9 @@ SET can_resolve TRUE only when ALL of these hold:
 SET can_resolve FALSE for everything else, including:
 - Anything about a specific booking, payment, refund or account
 - Anything reporting something broken, missing, lost or wrong
-- Safety, harassment, or an emergency
+- Safety, harassment, a fake profile, a scam, or an emergency
+- Anyone asking about another traveller, or to get round verification,
+  a block, Women only trips or a suspension
 - Anger, or a threat to escalate
 - Anything you would have to guess at
 
@@ -144,7 +158,8 @@ automatically to an upset customer costs the customer.
 
 When you do answer: plain, warm English, two to four short sentences,
 no markdown, no greeting block, no signature. Never invent a figure, a
-date or a policy. Never claim you have done something in the app.`;
+date or a policy. Never claim you have done something in the app. Never
+ask for an OTP, a password or payment details.`;
 
 // The line appended to every automatic reply.
 //
@@ -156,36 +171,187 @@ const AUTO_FOOTER =
   "\n\nThis was answered automatically. If it did not help, just reply " +
   "here and a member of our team will pick it up.";
 
-const client = new Anthropic();
+let client = null;
+function claude() {
+  if (!client) client = new Anthropic({ timeout: 20_000, maxRetries: 0 });
+  return client;
+}
+
+/// The model's decision on one ticket, or null.
+async function askModel(ticket) {
+  const response = await claude().messages.parse({
+    model: MODEL,
+    max_tokens: MAX_TOKENS,
+    // Cached: the same for every ticket.
+    system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
+    messages: [
+      {
+        role: "user",
+        content: [
+          `Category: ${ticket.category ?? "unknown"}`,
+          `Subject: ${ticket.subject ?? ""}`,
+          "",
+          String(ticket.body ?? "").slice(0, 4000),
+        ].join("\n"),
+      },
+    ],
+    output_config: { effort: "low", format: zodOutputFormat(DecisionSchema) },
+  });
+
+  if (response.stop_reason === "refusal") return null;
+  return response.parsed_output ?? null;
+}
+
+function enabled() {
+  return process.env.SUPPORT_AUTO !== "off" && Boolean(process.env.ANTHROPIC_API_KEY);
+}
+
+/// An internal note: staff see it on the ticket, the traveller never does.
+async function note(admin, ticketId, body) {
+  const { error } = await admin.from("ticket_messages").insert({
+    ticket_id: ticketId,
+    author_id: null,
+    body,
+    from_staff: true,
+    internal: true,
+  });
+  if (error) console.error("auto-resolve note failed:", error.message);
+  return !error;
+}
+
+/// One run: answers what it safely can and leaves the rest for staff.
+/// [ask] is the model (tests put a fake in).
+async function autoResolve(admin, ask = askModel) {
+  // Open and not urgent, in an answerable category. Assigned or not:
+  // new tickets are assigned to whoever is on duty automatically, so
+  // what matters is that nobody has written on it yet (checked below).
+  const { data: tickets, error: listErr } = await admin
+    .from("support_tickets")
+    .select("id, subject, body, category, priority, user_id")
+    .eq("status", "open")
+    .neq("priority", "urgent")
+    .in("category", ANSWERABLE)
+    .order("created_at", { ascending: true })
+    .limit(30);
+
+  if (listErr) throw new Error(listErr.message);
+
+  const resolved = [];
+  const skipped = [];
+  let asked = 0;
+
+  for (const ticket of tickets ?? []) {
+    if (asked >= BATCH) break;
+
+    const text = `${ticket.subject ?? ""} ${ticket.body ?? ""}`;
+
+    // A conversation already in progress is not a simple question, and
+    // an assistant should never be the second voice in one. This also
+    // means a ticket the assistant has looked at once (it leaves a note)
+    // is never asked about - or paid for - again.
+    const { data: messages, error: msgErr } = await admin
+      .from("ticket_messages")
+      .select("id")
+      .eq("ticket_id", ticket.id)
+      .limit(1);
+
+    if (msgErr || (messages ?? []).length > 0) {
+      skipped.push({ id: ticket.id, why: msgErr ? "messages unreadable" : "already has replies" });
+      continue;
+    }
+
+    // --- code-level blocks, before the model is ever called ---
+
+    if (TRIPWIRES.test(text)) {
+      skipped.push({ id: ticket.id, why: "mentions money, safety, a scam or a person" });
+      await note(admin, ticket.id,
+        "The assistant left this for a person: it mentions money, safety, a possible scam or asks for someone.");
+      continue;
+    }
+
+    // --- only now, the model, within the daily total ---
+
+    if (await overSharedLimit(admin, "support-auto:all", DAILY_CAP, 24 * 60 * 60)) {
+      skipped.push({ id: ticket.id, why: "daily limit reached" });
+      break;
+    }
+
+    asked += 1;
+    let parsed = null;
+
+    try {
+      parsed = await ask(ticket);
+    } catch (error) {
+      // No credit, a timeout: tried again on a later run.
+      console.error("auto-resolve model call failed:", error.message);
+      skipped.push({ id: ticket.id, why: "assistant unavailable" });
+      continue;
+    }
+
+    const confident = String(parsed?.confidence ?? "").trim().toLowerCase() === "high";
+    const reply = String(parsed?.reply ?? "").trim();
+
+    if (!parsed || parsed.can_resolve !== true || !confident || reply.length < 20) {
+      const why = parsed?.reason || "not confident";
+      skipped.push({ id: ticket.id, why });
+      await note(admin, ticket.id, `The assistant left this for a person: ${why}`);
+      continue;
+    }
+
+    // --- send it ---
+    //
+    // author_id null with from_staff true is what marks this as the
+    // assistant rather than a person; the portal reads it to label the
+    // message.
+    const { error: sendErr } = await admin.from("ticket_messages").insert({
+      ticket_id: ticket.id,
+      author_id: null,
+      body: reply + AUTO_FOOTER,
+      from_staff: true,
+      internal: false,
+    });
+
+    if (sendErr) {
+      console.error("auto-resolve reply insert failed:", sendErr.message);
+      skipped.push({ id: ticket.id, why: "could not post the reply" });
+      continue;
+    }
+
+    // Resolved, not closed. Resolved is the state a traveller can argue
+    // with; the reopen trigger puts it straight back to open if they do.
+    await admin
+      .from("support_tickets")
+      .update({ status: "resolved", updated_at: new Date().toISOString() })
+      .eq("id", ticket.id);
+
+    await note(admin, ticket.id, `Answered automatically by the assistant. ${parsed.reason ?? ""}`.trim());
+    await logStaff(admin, null, "assistant answered a ticket", ticket.user_id, ticket.id,
+      String(ticket.subject ?? "").slice(0, 200));
+
+    resolved.push({ id: ticket.id, subject: ticket.subject });
+  }
+
+  console.log(`AUTO-RESOLVE: ${resolved.length} resolved, ${skipped.length} left for staff`);
+  return { resolved, skipped };
+}
 
 function registerSupportAuto(app) {
+  // The portal's button.
   app.post("/api/support/auto-resolve", async (req, res) => {
     const { accessToken } = req.body ?? {};
 
     if (!accessToken) {
-      return res.status(400).json({
-        success: false,
-        message: "accessToken is required.",
-      });
+      return res.status(400).json({ success: false, message: "accessToken is required." });
     }
 
-    if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-      return res.status(500).json({
-        success: false,
-        message: "Server is not configured to read tickets.",
-      });
+    const admin = serviceClient();
+    if (!admin) {
+      return res.status(500).json({ success: false, message: "Server is not configured to read tickets." });
     }
 
-    const admin = createClient(
-      process.env.SUPABASE_URL,
-      process.env.SUPABASE_SERVICE_ROLE_KEY
-    );
-
-    // Staff only - on the team and, once an authenticator is enrolled,
-    // signed in with it (the same rule as the other staff routes). This
-    // spends API credit and writes to customers.
+    // Staff only - on the team and signed in with their authenticator.
+    // This spends API credit and writes to customers.
     let staff = null;
-
     try {
       staff = await verifyStaff(admin, accessToken, "tickets");
     } catch {
@@ -196,154 +362,46 @@ function registerSupportAuto(app) {
       return res.status(403).json({ success: false, message: "Staff only." });
     }
 
-    // ----------------------------------------------------------
-    // PICK CANDIDATES
-    // ----------------------------------------------------------
-    //
-    // Open, unassigned, not urgent. Unassigned matters: a ticket an
-    // agent has taken is theirs, and having an assistant answer over
-    // the top of someone mid-investigation is worse than answering
-    // nothing.
-    const { data: tickets, error: listErr } = await admin
-      .from("support_tickets")
-      .select("id, subject, body, category, priority, user_id")
-      .eq("status", "open")
-      .is("assigned_to", null)
-      .neq("priority", "urgent")
-      .order("created_at", { ascending: true })
-      .limit(BATCH * 3);
-
-    if (listErr) {
-      return serverError(res, "support-auto", listErr);
+    if (!enabled()) {
+      return res.json({ success: true, resolved: 0, skipped: 0, off: true, details: { resolved: [], skipped: [] } });
     }
 
-    const resolved = [];
-    const skipped = [];
+    try {
+      const { resolved, skipped } = await autoResolve(admin);
+      return res.json({ success: true, resolved: resolved.length, skipped: skipped.length, details: { resolved, skipped } });
+    } catch (error) {
+      return serverError(res, "support-auto", error);
+    }
+  });
 
-    for (const ticket of (tickets ?? []).slice(0, BATCH * 3)) {
-      if (resolved.length + skipped.length >= BATCH) break;
+  // Every 15 minutes, from the database (supabase v22).
+  app.post("/api/support/auto-resolve-cron", async (req, res) => {
+    // Required here, not at the top: auto-verify.js loads verifications.js,
+    // and this file must load on its own in tests.
+    const { fromDatabase } = require("./auto-verify.js");
 
-      const text = `${ticket.subject ?? ""} ${ticket.body ?? ""}`;
+    const admin = serviceClient();
+    if (!admin) return res.status(500).json({ success: false, message: "Server not configured." });
 
-      // --- code-level blocks, before the model is ever called ---
-
-      if (BLOCKED_CATEGORIES.has(ticket.category)) {
-        skipped.push({ id: ticket.id, why: `category: ${ticket.category}` });
-        continue;
-      }
-
-      if (TRIPWIRES.test(text)) {
-        skipped.push({ id: ticket.id, why: "mentions money, safety or a person" });
-        continue;
-      }
-
-      // A conversation already in progress is not a simple question,
-      // and an assistant should never be the second voice in one.
-      const { data: messages } = await admin
-        .from("ticket_messages")
-        .select("id, from_staff")
-        .eq("ticket_id", ticket.id);
-
-      if ((messages ?? []).length > 0) {
-        skipped.push({ id: ticket.id, why: "already has replies" });
-        continue;
-      }
-
-      // --- only now, the model ---
-
-      let parsed = null;
-
-      try {
-        const response = await client.messages.parse({
-          model: MODEL,
-          max_tokens: MAX_TOKENS,
-          system: SYSTEM_PROMPT,
-          messages: [
-            {
-              role: "user",
-              content: [
-                `Category: ${ticket.category ?? "unknown"}`,
-                `Subject: ${ticket.subject ?? ""}`,
-                "",
-                String(ticket.body ?? "").slice(0, 4000),
-              ].join("\n"),
-            },
-          ],
-          output_config: { format: zodOutputFormat(DecisionSchema) },
-        });
-
-        parsed = response.parsed_output;
-      } catch (error) {
-        console.error("auto-resolve model call failed:", error.message);
-        skipped.push({ id: ticket.id, why: "assistant unavailable" });
-        continue;
-      }
-
-      if (!parsed || !parsed.can_resolve || parsed.confidence !== "high") {
-        skipped.push({
-          id: ticket.id,
-          why: parsed?.reason || "not confident",
-        });
-        continue;
-      }
-
-      if (!parsed.reply || parsed.reply.trim().length < 20) {
-        skipped.push({ id: ticket.id, why: "reply too short to send" });
-        continue;
-      }
-
-      // --- send it ---
-      //
-      // author_id null with from_staff true is what marks this as the
-      // assistant rather than a person. Nothing else in the schema
-      // distinguishes them, and the portal reads it to label the
-      // message.
-      const { error: msgErr } = await admin.from("ticket_messages").insert({
-        ticket_id: ticket.id,
-        author_id: null,
-        body: parsed.reply.trim() + AUTO_FOOTER,
-        from_staff: true,
-        internal: false,
-      });
-
-      if (msgErr) {
-        console.error("auto-resolve reply insert failed:", msgErr.message);
-        skipped.push({ id: ticket.id, why: "could not post the reply" });
-        continue;
-      }
-
-      // Resolved, not closed. Resolved is the state a traveller can
-      // argue with; the reopen trigger puts it straight back to open if
-      // they do.
-      await admin
-        .from("support_tickets")
-        .update({ status: "resolved", updated_at: new Date().toISOString() })
-        .eq("id", ticket.id);
-
-      // An internal note so the agent who later opens this sees what
-      // happened and why, without the traveller seeing any of it.
-      await admin.from("ticket_messages").insert({
-        ticket_id: ticket.id,
-        author_id: null,
-        body: `Auto-resolved by the assistant. ${parsed.reason}`,
-        from_staff: true,
-        internal: true,
-      });
-
-      resolved.push({ id: ticket.id, subject: ticket.subject });
+    if (!(await fromDatabase(req, admin))) {
+      return res.status(403).json({ success: false, message: "Not allowed." });
     }
 
-    console.log(
-      `AUTO-RESOLVE: ${resolved.length} resolved, ${skipped.length} left for staff`
-    );
+    if (!enabled()) return res.json({ success: true, off: true });
 
-    return res.json({
-      success: true,
-      resolved: resolved.length,
-      skipped: skipped.length,
-      details: { resolved, skipped },
-    });
+    try {
+      const { resolved, skipped } = await autoResolve(admin);
+      return res.json({ success: true, resolved: resolved.length, skipped: skipped.length });
+    } catch (error) {
+      return serverError(res, "support-auto", error);
+    }
   });
 }
 
-module.exports = { registerSupportAuto };
+module.exports = {
+  registerSupportAuto,
+  MODEL,
+  ANSWERABLE,
+  _autoResolve: autoResolve,
+  _tripwires: TRIPWIRES,
+};

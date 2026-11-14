@@ -31,7 +31,8 @@ const { verifyStaff, staffCan } = require("./alerts.js");
 // Haiku rather than Opus: these are short, grounded rewrites of text
 // the agent then edits, not reasoning problems. Roughly a fifth the
 // cost of Opus, which matters on a per-ticket action.
-const MODEL = "claude-haiku-4-5";
+// The cheapest model (Lokesh, 14 Nov 2026: keep the cost small).
+const MODEL = process.env.STAFF_ASSIST_MODEL || "claude-haiku-5-5";
 
 const MAX_TOKENS = 2048;
 
@@ -91,25 +92,31 @@ const DraftSchema = z.object({
       "What happened, what should have happened, how to reproduce. " +
         "Empty string when is_bug is false."
     ),
+  // Strings, not enums: the SDK can't hold the model to a list, and an
+  // unexpected word must not lose the draft (read through oneOf below).
   bug_area: z
-    .enum([
-      "payments",
-      "booking",
-      "transport",
-      "hotels",
-      "account",
-      "trip-planner",
-      "safety",
-      "other",
-    ])
-    .describe("Rough area of the app. Ignored when is_bug is false."),
-  bug_severity: z
-    .enum(["low", "normal", "high", "critical"])
+    .string()
     .describe(
+      'Rough area of the app: "payments", "booking", "transport", "hotels", ' +
+        '"account", "trip-planner", "safety" or "other". Ignored when is_bug is false.'
+    ),
+  bug_severity: z
+    .string()
+    .describe(
+      '"low", "normal", "high" or "critical". ' +
       "critical only for money loss, data loss, or a safety feature " +
         "failing. Ignored when is_bug is false."
     ),
 });
+
+const AREAS = ["payments", "booking", "transport", "hotels", "account", "trip-planner", "safety", "other"];
+const SEVERITIES = ["low", "normal", "high", "critical"];
+
+/// [value] when it is one of [allowed], else [fallback].
+function oneOf(value, allowed, fallback) {
+  const v = String(value ?? "").trim().toLowerCase();
+  return allowed.includes(v) ? v : fallback;
+}
 
 function registerStaffAssist(app) {
   app.post("/api/support/draft", async (req, res) => {
@@ -203,9 +210,9 @@ function registerStaffAssist(app) {
       const response = await client.messages.parse({
         model: MODEL,
         max_tokens: MAX_TOKENS,
-        system: SYSTEM_PROMPT,
+        system: [{ type: "text", text: SYSTEM_PROMPT, cache_control: { type: "ephemeral" } }],
         messages: [{ role: "user", content: prompt.slice(0, 20000) }],
-        output_config: { format: zodOutputFormat(DraftSchema) },
+        output_config: { effort: "low", format: zodOutputFormat(DraftSchema) },
       });
 
       const parsed = response.parsed_output;
@@ -226,8 +233,8 @@ function registerStaffAssist(app) {
             user_id: ticket.user_id,
             summary: parsed.bug_summary,
             detail: parsed.bug_detail,
-            area: parsed.bug_area,
-            severity: parsed.bug_severity,
+            area: oneOf(parsed.bug_area, AREAS, "other"),
+            severity: oneOf(parsed.bug_severity, SEVERITIES, "low"),
           });
         } catch (e) {
           console.error("bug_reports insert failed:", e.message);

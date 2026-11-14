@@ -67,6 +67,7 @@ const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 
 const { verifyStaff, logStaff, serviceClient, serverError } = require("./alerts.js");
 const { CHECKLIST, deletePhotos, keptPhotos } = require("./verifications.js");
+const { overSharedLimit } = require("./rate-limit.js");
 
 const MODEL = process.env.AUTO_VERIFY_MODEL || "claude-sonnet-5-5";
 const BUCKET = "verifications";
@@ -78,6 +79,10 @@ const MAX_PHOTO_BYTES = 4.5 * 1024 * 1024;
 /// Automatic checks for one person in 24 hours; more wait for staff, so
 /// nobody can run up the bill by sending photo after photo.
 const DAILY_LIMIT = 3;
+
+/// Automatic checks for everyone together in 24 hours (about Rs 1 each);
+/// more wait for staff. Lokesh keeps the Claude cost small.
+const ALL_DAILY_LIMIT = Number(process.env.AUTO_VERIFY_DAILY_CAP) || 5;
 
 /// One Claude answer, inside the 30-second function limit (vercel.json).
 /// No retry: a check that fails is tried again by the staff run.
@@ -338,6 +343,10 @@ async function checkRequest(db, requestId, ask = askClaude) {
       failure = PERSON_DECIDES;
     } else if (!request.selfie_path || !request.side_path) {
       failure = "older app: front photo only";
+    } else if (await overSharedLimit(db, "auto-verify:all", ALL_DAILY_LIMIT, 24 * 60 * 60)) {
+      // Tried again by the staff run, once the day's total allows.
+      failure = `today's ${ALL_DAILY_LIMIT} automatic checks are used up`;
+      retry = true;
     } else {
       const [front, side] = await Promise.all([
         photoBase64(db, request.selfie_path),
@@ -489,6 +498,7 @@ module.exports = {
   AUTO_GENDERS,
   PERSON_DECIDES,
   SYSTEM_PROMPT,
+  fromDatabase,
   _decide: decide,
   _answers: answers,
   _phoneSigns: phoneSigns,

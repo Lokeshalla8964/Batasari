@@ -1548,10 +1548,10 @@ async function autoResolve(){
 
 $("auto-resolve").onclick = autoResolve;
 
-// Switch on once the AI assistant is funded (see staff-assist.js).
-// Until then the buttons stay visible but disabled with a "Coming
-// soon" tag, so staff know the help is on its way rather than broken.
-const AI_HELPERS_ON = false;
+// On since 14 Nov 2026, when the Claude credit was added (staff-assist.js,
+// support-auto.js). Set false to show them disabled with a "Coming soon"
+// tag again, so staff know the help is on its way rather than broken.
+const AI_HELPERS_ON = true;
 if (!AI_HELPERS_ON) {
   for (const id of ["auto-resolve", "suggest-reply"]) {
     const b = $(id);

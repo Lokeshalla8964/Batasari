@@ -278,6 +278,9 @@ function serverError(res, where, error, message = "Something went wrong. Please 
 
 module.exports = {
   alertOwner,
+  // For the assistant's daily report (assistant-report.js).
+  adminEmails,
+  sendEmail,
   registerProblemReports,
   verifyStaff,
   staffCan,
