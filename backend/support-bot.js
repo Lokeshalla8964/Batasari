@@ -396,7 +396,11 @@ function registerSupportBot(app) {
     // and offer the questions Dari can answer. offerTicket tells the
     // app a person is needed - it raises the ticket itself for Premium
     // members, and points everyone else to the ticket form.
-    if (!process.env.ANTHROPIC_API_KEY) {
+    //
+    // Dari asks the model only when SUPPORT_BOT_AI=on. Lokesh, 14 Nov
+    // 2026: the Claude credit is kept for the women's automatic face
+    // check (auto-verify.js), so Dari gives its written answers only.
+    if (!process.env.ANTHROPIC_API_KEY || process.env.SUPPORT_BOT_AI !== "on") {
       return res.json(noAnswer());
     }
 
