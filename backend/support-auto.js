@@ -11,7 +11,7 @@
 // secret - see auto-verify.js), and still from the portal's button.
 // Lokesh: "who will manage my user messages at any time ... and what it
 // has done it will note it down". Kept cheap on purpose: Claude Haiku
-// 5.5, at most SUPPORT_AUTO_DAILY_CAP model calls a day (default 10).
+// 5.5, at most SUPPORT_AUTO_DAILY_CAP model calls a day (default 5).
 //
 // This reverses, narrowly and on purpose, the rule stated at the top of
 // staff-assist.js: that a human approves every word reaching a
@@ -50,7 +50,7 @@ const MODEL = process.env.SUPPORT_AUTO_MODEL || "claude-haiku-5-5";
 const MAX_TOKENS = 2048;
 
 /// Model calls a day, for every run together - the cost stays small.
-const DAILY_CAP = Number(process.env.SUPPORT_AUTO_DAILY_CAP) || 10;
+const DAILY_CAP = Number(process.env.SUPPORT_AUTO_DAILY_CAP) || 5;
 
 // How many tickets one run will ask the model about.
 //

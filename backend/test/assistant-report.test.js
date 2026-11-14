@@ -19,6 +19,11 @@ function report(waiting = {}, done = {}) {
       safetyNotes: 0, website: 0, feedback: 0, photoChecks: 0, problems: 0, ...waiting,
     },
     people: { newPeople: 4, newVerified: 2 },
+    aiUse: [
+      { label: "Dari answers", rupees: 0.07, cap: 15, used: 10 },
+      { label: "ticket checks", rupees: 0.1, cap: 5, used: 2 },
+      { label: "women's face checks", rupees: 1, cap: 3, used: 1 },
+    ],
   };
 }
 
@@ -36,6 +41,9 @@ test("report: what was done and what waits, safety first", () => {
   assert.ok(text.indexOf("safety reports open") < text.indexOf("men's face checks for you"), "safety first");
   assert.match(text, /4 people joined, 2 got verified/);
   assert.match(text, /staff\.batasariapp\.com/);
+  // 10 x 0.07 + 2 x 0.10 + 1 x 1 = Rs 1.90
+  assert.match(text, /AI USED TODAY \(about Rs 1\.90 of Claude credit\)/);
+  assert.match(text, /- 1 women's face checks \(limit 3 a day\)/);
 });
 
 test("report: nothing waiting says so", () => {

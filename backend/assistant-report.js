@@ -17,6 +17,15 @@ const { serviceClient, serverError, adminEmails, sendEmail } = require("./alerts
 
 const PORTAL = "https://staff.batasariapp.com";
 
+/// The daily totals each AI job counts (rate-limit.js), what one use
+/// costs at most, in rupees, and the daily limit - so the email can say
+/// what the AI used today. Lokesh: "use the credit very very carefully".
+const AI_USE = [
+  { bucket: "support-ai:all", label: "Dari answers", rupees: 0.07, cap: 15 },
+  { bucket: "support-auto:all", label: "ticket checks", rupees: 0.1, cap: 5 },
+  { bucket: "auto-verify:all", label: "women's face checks", rupees: 1, cap: 3 },
+];
+
 /// How many rows match - 0 when the count can't be read, so one broken
 /// line never stops the report.
 async function count(query) {
@@ -70,6 +79,23 @@ async function gather(db, now = new Date()) {
     count(db.from("verification_requests").select("id", head).eq("status", "approved").gte("reviewed_at", since)),
   ]);
 
+  // What the AI used today. The totals count from midnight UTC (5:30 AM
+  // in India), like the limits themselves.
+  const dayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
+  let aiUse = AI_USE.map((a) => ({ ...a, used: 0 }));
+  try {
+    const { data: hits, error } = await db
+      .from("rate_limit_hits")
+      .select("bucket, hits")
+      .eq("window_start", dayStart)
+      .in("bucket", AI_USE.map((a) => a.bucket));
+    if (error) throw new Error(error.message);
+    aiUse = AI_USE.map((a) => ({ ...a, used: (hits ?? []).find((h) => h.bucket === a.bucket)?.hits ?? 0 }));
+  } catch (e) {
+    console.error("[daily-report] AI use failed:", e.message);
+    aiUse = null;
+  }
+
   // The tickets the assistant answered, by subject.
   let answered = [];
   try {
@@ -93,10 +119,21 @@ async function gather(db, now = new Date()) {
       safetyNotes, website, feedback, photoChecks, problems,
     },
     people: { newPeople, newVerified },
+    aiUse,
   };
 }
 
 const n = (v) => (v == null ? "?" : String(v));
+
+/// "AI USED TODAY (about Rs 1.20 of Claude credit)" and one line per job.
+function aiLines(aiUse) {
+  if (!aiUse) return ["AI USED TODAY: couldn't be read."];
+  const rupees = aiUse.reduce((s, a) => s + a.used * a.rupees, 0);
+  return [
+    `AI USED TODAY (about Rs ${rupees.toFixed(2)} of Claude credit)`,
+    ...aiUse.map((a) => `- ${a.used} ${a.label} (limit ${a.cap} a day)`),
+  ];
+}
 
 /// The email, as plain text a phone shows well.
 function compose(r, now = new Date()) {
@@ -134,6 +171,8 @@ function compose(r, now = new Date()) {
       : ["- Nothing - all clear."]),
     "",
     `NEW: ${n(r.people.newPeople)} people joined, ${n(r.people.newVerified)} got verified.`,
+    "",
+    ...aiLines(r.aiUse),
     "",
     "Instagram and Facebook messages aren't counted here yet - check the",
     "Meta Business Suite inbox for anything the auto-replies didn't answer.",

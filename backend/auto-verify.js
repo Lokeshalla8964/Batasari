@@ -82,7 +82,7 @@ const DAILY_LIMIT = 3;
 
 /// Automatic checks for everyone together in 24 hours (about Rs 1 each);
 /// more wait for staff. Lokesh keeps the Claude cost small.
-const ALL_DAILY_LIMIT = Number(process.env.AUTO_VERIFY_DAILY_CAP) || 5;
+const ALL_DAILY_LIMIT = Number(process.env.AUTO_VERIFY_DAILY_CAP) || 3;
 
 /// One Claude answer, inside the 30-second function limit (vercel.json).
 /// No retry: a check that fails is tried again by the staff run.

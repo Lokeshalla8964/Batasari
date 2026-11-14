@@ -262,14 +262,14 @@ async function fileBugQuietly(parsed, userId) {
 
 // The model is paid per call and this route needs no sign-in, so each
 // address gets a few model answers a minute, and all travellers
-// together a daily total (SUPPORT_AI_DAILY_CAP, default 30 - Lokesh
+// together a daily total (SUPPORT_AI_DAILY_CAP, default 15 - Lokesh
 // keeps the cost small; the written answers are free and unlimited).
 // Written-down answers are free and never limited. Counted in this
 // copy's memory first, then across every copy in the database
 // (rate-limit.js), so spreading requests over copies gains nothing.
 const MODEL_WINDOW_MS = 60 * 1000;
 const MODEL_PER_WINDOW = 8;
-const MODEL_DAILY_CAP = Number(process.env.SUPPORT_AI_DAILY_CAP) || 30;
+const MODEL_DAILY_CAP = Number(process.env.SUPPORT_AI_DAILY_CAP) || 15;
 const modelCalls = new Map();
 
 // An abusive message looks the traveller up in Supabase (for their
