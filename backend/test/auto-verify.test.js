@@ -1,0 +1,394 @@
+// node --test test/
+//
+// The automatic verification check (auto-verify.js) with a fake Supabase
+// client and a fake Claude: when it approves, rejects or leaves a request
+// for staff, what is saved, which photos go, and that only the database
+// can start it.
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+
+process.env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || "test-key-not-real";
+
+const {
+  registerAutoVerify, _decide, _answers, _phoneSigns, _checkRequest, _fromDatabase,
+  _forgetSecret, _useClient, _useClaude, DAILY_LIMIT,
+} = require("../auto-verify.js");
+
+const USER = "11111111-2222-4333-8444-555555555555";
+const REQUEST = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const SECRET = "s".repeat(64);
+
+const PHONE_OK = { blink: true, asked: "left", turn: "left", depth: true };
+
+const ALL_YES = {
+  face: "yes", same: "yes", live: "yes", turned: "yes",
+  adult: "yes", gender: "yes", clear: "yes", note: "",
+};
+
+function request(over = {}) {
+  return {
+    id: REQUEST, user_id: USER, status: "pending", gender: "woman", checks: PHONE_OK,
+    selfie_path: `${USER}/1-front.jpg`, side_path: `${USER}/1-side.jpg`,
+    ...over,
+  };
+}
+
+/// A fake Supabase client: one request, the RPCs of supabase v21, the
+/// private bucket, and a record of every call.
+function fakeDb({ claim = "ok", req = request(), finish = true, profileUrl = null, openCheck = false,
+  secret = SECRET, kept = [] } = {}) {
+  const calls = [];
+
+  const table = (name) => {
+    const q = {
+      name,
+      select() { return this; },
+      eq() { return this; },
+      in() { return this; },
+      limit() { return this; },
+      async maybeSingle() {
+        if (name === "verification_requests") return { data: req, error: null };
+        if (name === "profiles") return { data: { profile_image_url: profileUrl }, error: null };
+        return { data: null, error: null };
+      },
+      async insert(row) {
+        calls.push(["insert", name, row]);
+        return { error: null };
+      },
+      then(resolve) {
+        // An awaited select: the photos still kept, or open photo checks.
+        if (name === "verification_requests") resolve({ data: kept, error: null });
+        else if (name === "profile_photo_checks") resolve({ data: openCheck ? [{ id: "c1" }] : [], error: null });
+        else resolve({ data: [], error: null });
+      },
+    };
+    return q;
+  };
+
+  return {
+    calls,
+    from: table,
+    rpc: async (name, args) => {
+      calls.push(["rpc", name, args]);
+      if (name === "claim_auto_check") return { data: claim, error: null };
+      if (name === "finish_auto_check") return { data: finish, error: null };
+      if (name === "auto_verify_secret") return { data: secret, error: null };
+      if (name === "auto_check_due") return { data: [], error: null };
+      if (name === "staff_signed") return { data: true, error: null };
+      return { data: null, error: null };
+    },
+    auth: { getUser: async () => ({ data: { user: { id: "staff-1", email: "s@example.invalid" } }, error: null }) },
+    storage: {
+      from(bucket) {
+        assert.equal(bucket, "verifications");
+        return {
+          async download(path) {
+            calls.push(["download", path]);
+            return { data: { arrayBuffer: async () => new TextEncoder().encode(`jpeg:${path}`).buffer }, error: null };
+          },
+          async list(prefix) {
+            calls.push(["list", prefix]);
+            return { data: [{ id: "f1", name: "1-front.jpg" }, { id: "f2", name: "1-side.jpg" }], error: null };
+          },
+          async remove(paths) {
+            calls.push(["remove", paths]);
+            return { data: paths, error: null };
+          },
+        };
+      },
+    },
+  };
+}
+
+const rpcArgs = (db, name) => db.calls.find((c) => c[0] === "rpc" && c[1] === name)?.[2];
+const asked = (verdict) => async () => ({ verdict, failure: null });
+
+// ---------- the rules ----------
+
+test("rules: every check clearly yes, and the phone saw the blink and the turn - approved", () => {
+  assert.deepEqual(_decide(request(), ALL_YES), { outcome: "approved", why: [] });
+});
+
+test("rules: gender or age unclear, or a gender no - waits for a person, never rejected", () => {
+  for (const [k, v] of [["gender", "unsure"], ["gender", "no"], ["adult", "unsure"], ["adult", "no"]]) {
+    const d = _decide(request(), { ...ALL_YES, [k]: v });
+    assert.equal(d.outcome, "waiting", `${k}: ${v}`);
+    assert.deepEqual(d.why, [`${k}: ${v}`]);
+  }
+});
+
+test("rules: a clear no on face, same or live - rejected, with what to fix", () => {
+  const d = _decide(request(), { ...ALL_YES, live: "no", note: "Please use your own face, not a screen." });
+  assert.equal(d.outcome, "rejected");
+  assert.deepEqual(d.why, ["live: no"]);
+  assert.equal(d.note, "Please use your own face, not a screen.");
+
+  const quiet = _decide(request(), { ...ALL_YES, same: "no", note: "  " });
+  assert.equal(quiet.outcome, "rejected");
+  assert.match(quiet.note, /take the face check again/);
+});
+
+test("rules: anything unsure waits; a blurry photo isn't a rejection", () => {
+  const d = _decide(request(), { ...ALL_YES, clear: "unsure", turned: "no" });
+  assert.equal(d.outcome, "waiting");
+  assert.deepEqual(d.why, ["turned: no", "clear: unsure"]);
+});
+
+test("rules: no gender stated - the gender answer doesn't matter, and no women-only access follows", () => {
+  const d = _decide(request({ gender: null }), { ...ALL_YES, gender: "unsure" });
+  assert.equal(d.outcome, "approved");
+});
+
+test("rules: what the phone didn't see keeps it for a person, even if Claude says yes", () => {
+  assert.deepEqual(_phoneSigns(request()).missing, []);
+  assert.deepEqual(_phoneSigns(request({ checks: { ...PHONE_OK, blink: false } })).missing, ["no blink seen on the phone"]);
+  assert.deepEqual(_phoneSigns(request({ checks: { ...PHONE_OK, turn: "right" } })).missing, ["head turn not seen on the phone"]);
+  assert.deepEqual(_phoneSigns(request({ checks: { ...PHONE_OK, depth: false } })).missing,
+    ["looked flat on the phone - photo or screen?"]);
+  // A phone that couldn't judge depth isn't held against them.
+  assert.deepEqual(_phoneSigns(request({ checks: { ...PHONE_OK, depth: null } })).missing, []);
+
+  const d = _decide(request({ checks: { ...PHONE_OK, depth: false } }), ALL_YES);
+  assert.equal(d.outcome, "waiting");
+});
+
+test("rules: no answer from Claude - waits", () => {
+  assert.equal(_decide(request(), null).outcome, "waiting");
+});
+
+test("answers: only a plain yes or no counts; anything else is unsure", () => {
+  const a = _answers({ face: "Yes", same: " no. ", live: "probably", turned: "", adult: "YES", note: "  Retake it.  " });
+  assert.deepEqual(a, {
+    face: "yes", same: "no", live: "unsure", turned: "unsure", adult: "yes",
+    gender: "unsure", clear: "unsure", note: "Retake it.",
+  });
+});
+
+// ---------- one request, end to end ----------
+
+test("check: approved - saved with the gender they chose and the whole checklist; profile photo queued", async () => {
+  const db = fakeDb({ profileUrl: "https://x.supabase.co/storage/v1/object/public/avatars/me.jpg" });
+  let saw;
+  const result = await _checkRequest(db, REQUEST, async (front, side, stated) => {
+    saw = { front, side, stated };
+    return { verdict: ALL_YES, failure: null };
+  });
+
+  assert.deepEqual(result, { outcome: "approved", why: [] });
+
+  // Claude got the two photos and the stated gender - nothing else.
+  assert.equal(Buffer.from(saw.front, "base64").toString(), `jpeg:${USER}/1-front.jpg`);
+  assert.equal(Buffer.from(saw.side, "base64").toString(), `jpeg:${USER}/1-side.jpg`);
+  assert.equal(saw.stated, "woman");
+
+  const finish = rpcArgs(db, "finish_auto_check");
+  assert.equal(finish.p_outcome, "approved");
+  assert.deepEqual(finish.p_checklist, { face: true, same: true, live: true, gender: true, adult: true });
+  assert.equal(finish.p_failed_face_check, false);
+  assert.equal(finish.p_retry, false);
+
+  assert.deepEqual(db.calls.find((c) => c[0] === "insert"),
+    ["insert", "profile_photo_checks", { user_id: USER, photo_url: "https://x.supabase.co/storage/v1/object/public/avatars/me.jpg" }]);
+  assert.equal(db.calls.some((c) => c[0] === "remove"), false, "approved photos are kept");
+});
+
+test("check: approved with no profile photo, or one already queued - nothing queued", async () => {
+  const none = fakeDb();
+  await _checkRequest(none, REQUEST, asked(ALL_YES));
+  assert.equal(none.calls.some((c) => c[0] === "insert"), false);
+
+  const open = fakeDb({ profileUrl: "https://x.example/me.jpg", openCheck: true });
+  await _checkRequest(open, REQUEST, asked(ALL_YES));
+  assert.equal(open.calls.some((c) => c[0] === "insert"), false);
+});
+
+test("check: looked like a screen - rejected with the reason, photos deleted, counts as a failed face check", async () => {
+  const db = fakeDb();
+  const result = await _checkRequest(db, REQUEST, asked({ ...ALL_YES, live: "no", note: "Use your own face, not a screen." }));
+
+  assert.equal(result.outcome, "rejected");
+  const finish = rpcArgs(db, "finish_auto_check");
+  assert.equal(finish.p_outcome, "rejected");
+  assert.equal(finish.p_note, "Use your own face, not a screen.");
+  assert.equal(finish.p_failed_face_check, true);
+  assert.equal(finish.p_checklist, null);
+
+  assert.deepEqual(db.calls.find((c) => c[0] === "remove"), ["remove", [`${USER}/1-front.jpg`, `${USER}/1-side.jpg`]]);
+});
+
+test("check: two different people - rejected, but not counted as a photo or a screen", async () => {
+  const db = fakeDb();
+  await _checkRequest(db, REQUEST, asked({ ...ALL_YES, same: "no" }));
+
+  assert.equal(rpcArgs(db, "finish_auto_check").p_failed_face_check, false);
+});
+
+test("check: Claude can't be reached (no credit) - waits for staff, and may be tried again", async () => {
+  const db = fakeDb();
+  const result = await _checkRequest(db, REQUEST, async () => {
+    throw new Error("Your credit balance is too low");
+  });
+
+  assert.equal(result.outcome, "waiting");
+  const finish = rpcArgs(db, "finish_auto_check");
+  assert.equal(finish.p_outcome, "waiting");
+  assert.equal(finish.p_retry, true);
+  assert.ok(finish.p_why.includes("Your credit balance is too low"));
+  assert.equal(db.calls.some((c) => c[0] === "remove"), false);
+});
+
+test("check: Claude declines - waits for staff, not tried again", async () => {
+  const db = fakeDb();
+  const result = await _checkRequest(db, REQUEST, async () => ({ verdict: null, failure: "Claude declined to check these photos" }));
+
+  assert.equal(result.outcome, "waiting");
+  assert.equal(rpcArgs(db, "finish_auto_check").p_retry, false);
+});
+
+test("check: the older one-photo app - waits, and Claude isn't asked", async () => {
+  const db = fakeDb({ req: request({ side_path: null }) });
+  let called = false;
+  const result = await _checkRequest(db, REQUEST, async () => { called = true; });
+
+  assert.equal(result.outcome, "waiting");
+  assert.equal(called, false);
+  assert.equal(db.calls.some((c) => c[0] === "download"), false);
+});
+
+test("check: already checking, already decided, or too many today - Claude isn't asked", async () => {
+  for (const claim of ["busy", "decided", "limit"]) {
+    const db = fakeDb({ claim });
+    let called = false;
+    const result = await _checkRequest(db, REQUEST, async () => { called = true; });
+
+    assert.equal(called, false, claim);
+    assert.equal(db.calls.some((c) => c[1] === "finish_auto_check"), false, claim);
+    if (claim === "limit") assert.equal(result.outcome, "waiting");
+  }
+
+  const db = fakeDb();
+  await _checkRequest(db, REQUEST, asked(ALL_YES));
+  assert.deepEqual(rpcArgs(db, "claim_auto_check"), { p_request: REQUEST, p_daily_limit: DAILY_LIMIT });
+});
+
+test("check: staff decided while Claude was looking - nothing more happens", async () => {
+  const db = fakeDb({ finish: false, profileUrl: "https://x.example/me.jpg" });
+  const result = await _checkRequest(db, REQUEST, asked({ ...ALL_YES, live: "no" }));
+
+  assert.equal(result.outcome, "already decided");
+  assert.equal(db.calls.some((c) => c[0] === "remove" || c[0] === "insert"), false);
+});
+
+// ---------- what Claude is sent ----------
+
+test("Claude: two photos and the stated gender, structured answers, low effort; a refusal waits", async () => {
+  let params;
+  _useClaude({
+    messages: {
+      parse: async (p) => {
+        params = p;
+        return { stop_reason: "end_turn", parsed_output: ALL_YES };
+      },
+    },
+  });
+
+  const db = fakeDb();
+  const result = await _checkRequest(db, REQUEST);
+  assert.equal(result.outcome, "approved");
+
+  assert.equal(params.output_config.effort, "low");
+  assert.equal(params.output_config.format.type, "json_schema");
+  const content = params.messages[0].content;
+  assert.equal(content.filter((b) => b.type === "image").length, 2);
+  assert.ok(content.every((b) => b.type !== "image" || b.source.media_type === "image/jpeg"));
+  const words = content.filter((b) => b.type === "text").map((b) => b.text).join(" ");
+  assert.match(words, /said they are a woman/);
+  assert.equal(words.includes(USER), false, "no user ID");
+  assert.match(params.system, /Never try to recognise or name anyone/);
+
+  _useClaude({ messages: { parse: async () => ({ stop_reason: "refusal", parsed_output: null }) } });
+  const refused = await _checkRequest(fakeDb(), REQUEST);
+  assert.equal(refused.outcome, "waiting");
+
+  _useClaude(null);
+});
+
+// ---------- only the database starts a check ----------
+
+function get(headers) {
+  return { get: (name) => headers[name.toLowerCase()] };
+}
+
+test("secret: only a call with the database's secret starts a check", async () => {
+  _forgetSecret();
+  const db = fakeDb();
+
+  assert.equal(await _fromDatabase(get({ "x-auto-verify-secret": SECRET }), db), true);
+  assert.equal(await _fromDatabase(get({ "x-auto-verify-secret": "t".repeat(64) }), db), false);
+  assert.equal(await _fromDatabase(get({ "x-auto-verify-secret": SECRET + "x" }), db), false);
+
+  // Too short to be it: the database isn't even asked.
+  _forgetSecret();
+  const quiet = fakeDb();
+  assert.equal(await _fromDatabase(get({}), quiet), false);
+  assert.equal(await _fromDatabase(get({ "x-auto-verify-secret": "short" }), quiet), false);
+  assert.equal(quiet.calls.length, 0);
+
+  // No secret in the database (v21 not run): nothing gets in.
+  _forgetSecret();
+  assert.equal(await _fromDatabase(get({ "x-auto-verify-secret": SECRET }), fakeDb({ secret: null })), false);
+  _forgetSecret();
+});
+
+function routes() {
+  const r = {};
+  registerAutoVerify({ post: (path, handler) => (r[path] = handler) });
+  return r;
+}
+
+async function call(path, req, db) {
+  _useClient(() => db);
+  let status = 200;
+  let json;
+  const res = {
+    status(code) { status = code; return this; },
+    json(b) { json = b; return this; },
+  };
+  await routes()[path]({ get: () => undefined, ...req }, res);
+  return { status, json };
+}
+
+test("route: without the secret - 403, nothing checked", async () => {
+  _forgetSecret();
+  const db = fakeDb();
+  const { status } = await call("/api/verification/auto-check", { body: { requestId: REQUEST } }, db);
+
+  assert.equal(status, 403);
+  assert.equal(db.calls.some((c) => c[1] === "claim_auto_check"), false);
+});
+
+test("route: AUTO_VERIFY=off - the database's call is answered, nothing checked", async () => {
+  _forgetSecret();
+  process.env.AUTO_VERIFY = "off";
+  try {
+    const db = fakeDb();
+    const { status, json } = await call("/api/verification/auto-check",
+      { body: { requestId: REQUEST }, get: get({ "x-auto-verify-secret": SECRET }).get }, db);
+
+    assert.equal(status, 200);
+    assert.equal(json.outcome, "off");
+    assert.equal(db.calls.some((c) => c[1] === "claim_auto_check"), false);
+  } finally {
+    delete process.env.AUTO_VERIFY;
+    _forgetSecret();
+  }
+});
+
+test("route: the staff run needs a verifier", async () => {
+  const db = fakeDb();
+  db.from = () => ({ select() { return this; }, eq() { return this; }, maybeSingle: async () => ({ data: null }) });
+  const { status } = await call("/api/staff/auto-verify-run", { body: { accessToken: "x.e30.y" } }, db);
+
+  assert.equal(status, 403);
+});

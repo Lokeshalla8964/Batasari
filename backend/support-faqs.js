@@ -694,11 +694,12 @@ const FAQS = [
     answer:
       "Profile -> tap \"Not verified yet\" -> Get verified -> Start face " +
       "check. Fit your face in the circle (it turns green when it's " +
-      "right) and blink once - the photo takes itself - then tap Upload. " +
-      "Our team checks it matches your profile photo - usually within 1-2 " +
-      "days - and the tick appears on its own. No ID documents are " +
-      "needed. The photo is seen only by the Batasari team and deleted " +
-      "once they have checked it.",
+      "right), blink, then turn your head the way it asks - the two " +
+      "photos take themselves - then tap Upload. They're checked " +
+      "automatically, usually within a minute, and the tick appears on " +
+      "its own. If the automatic check can't decide, a person on our team " +
+      "looks - usually within a day. No ID documents are needed, and your " +
+      "photos stay private.",
     keywords: [
       "verified", "verify", "verification", "blue tick", "tick", "badge",
       "face check", "blink", "selfie",

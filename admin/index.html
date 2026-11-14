@@ -1834,6 +1834,74 @@ function checkFlags(r){
   return out.join("");
 }
 
+/// The automatic check's questions (backend/auto-verify.js), in words.
+const AUTO_ITEM = {
+  face: "Clear face", same: "Same person in both", live: "Live photo",
+  turned: "Head turned", adult: "18 or older", gender: "Gender matches", clear: "Sharp and bright",
+};
+
+const AUTO_PILL = {
+  approved: ["Approved automatically", "#166534", "#ECFDF5"],
+  rejected: ["Rejected automatically", "#B91C1C", "#FEF2F2"],
+  waiting: ["Needed a person", "#B45309", "#FEF3C7"],
+  checking: ["Checking…", "#475569", "#F1F5F9"],
+  "not needed": ["Staff decided first", "#475569", "#F1F5F9"],
+};
+
+/// One reason from the automatic check, in words: "gender: unsure" -
+/// "Gender matches: not sure".
+function autoWhy(w){
+  const m = /^(\w+): (yes|no|unsure)$/.exec(String(w ?? ""));
+  if (m && AUTO_ITEM[m[1]]) return `${AUTO_ITEM[m[1]]}: ${m[2] === "unsure" ? "not sure" : m[2]}`;
+  return String(w ?? "");
+}
+
+/// What the automatic check said about a waiting request.
+function autoLine(a){
+  const flag = (tone, text) => `<span class="flag ${tone}">${text}</span>`;
+  if (!a) return `<div class="mt-6">${flag("warn", "Not checked automatically yet")}</div>`;
+  if (a.outcome === "checking") return `<div class="mt-6">${flag("ok", "Being checked automatically…")}</div>`;
+
+  const why = (a.why ?? []).map(autoWhy).filter(Boolean);
+  return `<div class="mt-6 small">${flag("warn", "Automatic check couldn't decide")}
+      ${why.length ? `<span class="muted">${esc(why.join(" · "))}</span>` : ""}
+      ${a.retry ? '<span class="muted"> - it can be tried again</span>' : ""}</div>`;
+}
+
+/// One automatic result, for staff to look over.
+function autoCard(a){
+  const [label, color, bg] = AUTO_PILL[a.outcome] ?? [a.outcome, "#475569", "#F1F5F9"];
+  const why = (a.why ?? []).map(autoWhy).filter(Boolean);
+  const v = a.verdict ?? {};
+  const answers = Object.keys(AUTO_ITEM).filter((k) => v[k])
+    .map((k) => `<span class="flag ${v[k] === "yes" ? "ok" : v[k] === "no" ? "bad" : "warn"}">${esc(AUTO_ITEM[k])}: ${esc(v[k] === "unsure" ? "not sure" : v[k])}</span>`)
+    .join("");
+  const later = a.outcome !== a.status && a.status !== "pending" && a.outcome !== "not needed"
+    ? `<div class="meta">Then decided by staff: ${esc(a.status)}</div>` : "";
+  const approved = a.outcome === "approved" && a.status === "approved";
+
+  return `<div class="card mb-8" data-auto="${a.id}">
+      <div class="rowline">
+        <div class="grow-1">
+          <div class="subject">${esc(a.full_name || "No name set")}</div>
+          <div class="meta">checked ${when(a.checked_at ?? a.created_at)} · says ${esc(GENDER_LABEL[a.gender] ?? "not stated")}</div>
+        </div>
+        <div class="right"><span class="pill" style="color:${color};background:${bg}">${esc(label)}</span></div>
+      </div>
+      ${answers ? `<div class="mt-8">${answers}</div>` : ""}
+      ${why.length ? `<div class="meta mt-6">${esc(why.join(" · "))}</div>` : ""}
+      ${a.outcome === "rejected" && a.note ? `<div class="meta mt-6">They were told: “${esc(a.note)}”</div>` : ""}
+      ${later}
+      ${approved ? `<div class="vphotos" data-aphotos="${a.id}"></div>
+        <div class="pills mt-10">
+          <button class="small" data-ashow="${a.id}">Look at the photos</button>
+          ${a.is_verified
+            ? `<button class="small danger" data-apause="${a.user_id}">Wrong - pause the tick</button>`
+            : '<span class="small muted">Tick paused</span>'}
+        </div>` : ""}
+    </div>`;
+}
+
 /// A photo on a card: a public profile photo, a two-minute link, or a
 /// gap saying why there's none.
 function photoBox(url, label){
@@ -1863,9 +1931,11 @@ async function loadVerifications(){
   // opened - not again on every automatic refresh.
   if (!quiet) verificationCleanup();
 
-  const [queueQ, checksQ] = await Promise.all([
+  const [queueQ, checksQ, autoQ] = await Promise.all([
     db.rpc("staff_verification_queue"),
     db.rpc("staff_photo_checks"),
+    // Before supabase v21 there are no automatic checks: the list is empty.
+    db.rpc("staff_auto_checks"),
   ]);
 
   if (queueQ.error || checksQ.error) {
@@ -1876,14 +1946,23 @@ async function loadVerifications(){
 
   const rows = queueQ.data ?? [];
   const photoChecks = checksQ.data ?? [];
+  const autoRows = autoQ.error ? [] : (autoQ.data ?? []);
   const forWomen = Number(counts.verify_for_women ?? 0);
+  // Waiting with no automatic answer yet, or one that couldn't finish.
+  const unchecked = rows.filter((r) => !r.auto_check || r.auto_check.retry).length;
 
   const intro = `<div class="card mb-12 small" style="line-height:1.55">
-      Oldest first. Open the photos only to decide - every look is recorded, and
-      the links stop working after two minutes. Approve only when every check
-      is ticked; judge that it's a real, live person matching their photos,
-      never how they look.
+      New face checks are checked automatically within a minute: approved when
+      everything is clearly right, rejected - with the reason - when it clearly
+      isn't. Only the ones the check couldn't decide wait here for you. Look over
+      the automatic results under <b>Automatic checks</b> below.
+      <div class="mt-6">Oldest first. Open the photos only to decide - every look is
+      recorded, and the links stop working after two minutes. Approve only when every
+      check is ticked; judge that it's a real, live person matching their photos,
+      never how they look.</div>
       ${forWomen > 0 ? `<div class="mt-6"><b>${forWomen}</b> women's ${forWomen === 1 ? "request is" : "requests are"} waiting for a woman verifier.</div>` : ""}
+      ${unchecked > 0 ? `<div class="mt-6"><b>${unchecked}</b> not checked automatically yet.
+        <button class="small" id="autoRun">Check them automatically</button></div>` : ""}
     </div>`;
 
   const cards = rows.map((r) => `<div class="card mb-8" data-request="${r.id}">
@@ -1895,6 +1974,7 @@ async function loadVerifications(){
         <div class="right"><span class="pill" style="color:#B45309;background:#FEF3C7">Waiting</span></div>
       </div>
       <div class="mt-8">${checkFlags(r)}</div>
+      ${autoLine(r.auto_check)}
       <div class="vphotos" data-photos="${r.id}">
         ${photoBox(r.profile_image_url, "Profile photo")}
       </div>
@@ -1934,9 +2014,51 @@ async function loadVerifications(){
       </div>
     </div>`).join("") || '<div class="card small muted">No profile photos to check.</div>';
 
+  const autoCards = autoRows.map((a) => autoCard(a)).join("") ||
+    '<div class="card small muted">No automatic checks yet.</div>';
+
   $("list").innerHTML = intro +
     `<div class="section-title">Get verified requests</div>${cards}` +
-    `<div class="section-title">Profile photo checks</div>${checkCards}`;
+    `<div class="section-title">Profile photo checks</div>${checkCards}` +
+    `<div class="section-title">Automatic checks (latest 50)</div>${autoCards}`;
+
+  $("autoRun")?.addEventListener("click", async (e) => {
+    e.target.disabled = true;
+    e.target.textContent = "Checking…";
+    const j = await staffPost("/api/staff/auto-verify-run", {});
+    if (j && !j.success) alert(j.message ?? "Could not run the automatic check.");
+    if (j?.off) alert("The automatic check is switched off on the server.");
+    loadVerifications();
+  });
+
+  // An automatic approval: look at the photos, and pause the tick if wrong.
+  $("list").querySelectorAll("[data-ashow]").forEach((b) => {
+    b.onclick = async () => {
+      b.disabled = true;
+      const id = b.dataset.ashow;
+      const links = await photoLinks("/api/staff/verification-photos", { requestId: id });
+      if (!links) { b.disabled = false; return; }
+
+      $("list").querySelector(`[data-aphotos="${id}"]`).innerHTML =
+        photoBox(links.front, "Front (live)") + photoBox(links.side, "Side (live)");
+      b.textContent = "Photos open for two minutes";
+    };
+  });
+
+  $("list").querySelectorAll("[data-apause]").forEach((b) => {
+    b.onclick = async () => {
+      const reason = prompt(
+        "Why pause their Verified tick? They see this - e.g. \"We couldn't confirm " +
+        "your photos. Please take the face check again.\"");
+      if (reason === null) return;
+      if (reason.trim().length < 5) { alert("Write a reason - they see it."); return; }
+
+      b.disabled = true;
+      const { error } = await db.rpc("staff_pause_verified", { p_user: b.dataset.apause, p_reason: reason.trim() });
+      if (error) { alert("Could not pause: " + error.message); b.disabled = false; return; }
+      loadVerifications();
+    };
+  });
 
   // Show photos: front and side next to the profile photo; then the
   // checklist. Approve waits for every tick and a gender.

@@ -392,6 +392,12 @@ registerModeration(app);
 const { registerVerifications } = require("./verifications.js");
 registerVerifications(app);
 
+// Get verified requests check themselves within a minute: approved when
+// everything is clearly right, rejected with the reason when it clearly
+// isn't, otherwise left for staff. See auto-verify.js.
+const { registerAutoVerify } = require("./auto-verify.js");
+registerAutoVerify(app);
+
 // Find a traveller by the Batasari ID on their profile. See travellers.js.
 const { registerTravellers } = require("./travellers.js");
 registerTravellers(app);

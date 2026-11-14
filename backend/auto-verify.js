@@ -1,0 +1,468 @@
+// ============================================================
+// AUTOMATIC VERIFICATION (Lokesh, 14 Nov 2026)
+// ============================================================
+//
+// "Do the automatic checks - why again manual?" A Get verified request
+// now decides itself within a minute: approved when everything is
+// clearly right, rejected - with the reason, so they know what to fix -
+// when it clearly isn't, and left for a person only when the check
+// can't tell. Staff see every automatic result afterwards (portal:
+// Verifications → Automatic checks) and can pause a tick there.
+//
+// POST /api/verification/auto-check   { requestId }
+//   header x-auto-verify-secret
+//   The database calls this the moment a face check is sent (supabase
+//   v21: trigger verification_auto_check, through pg_net). The secret is
+//   made by and kept in the database's vault; this reads it back with
+//   auto_verify_secret(), which only the service key may call - so no
+//   person ever handles it.
+//
+// POST /api/staff/auto-verify-run     { accessToken }
+//   A verifier runs the check on requests still waiting for one: sent
+//   while it was off, or when Claude couldn't be reached. Three at a time.
+//
+// What is checked is the staff checklist (verifications.js CHECKLIST):
+//   face   - one clear human face in the front photo, one person in each
+//   same   - the same person, same place, clothes and light in both photos
+//            (the phone takes both in one go, following the face)
+//   live   - a live camera photo: the phone saw a blink, the head turn it
+//            asked for and a 3D head, and Claude sees no screen, print,
+//            mask, drawing or edited image
+//   gender - the person appears to match the gender they chose; women-only
+//            and men-only trips depend on it (profiles.verified_gender)
+//   adult  - clearly 18 or older
+//
+// Faces are never matched to anyone: Claude judges only these two photos.
+// So the profile photo isn't compared here - after an automatic approval
+// it goes to staff's "Profile photo checks" list (profile_photo_checks),
+// which never holds up the tick; "Not the same person" pauses it there.
+//
+// Approved only when every item is clearly yes. Rejected only for a clear
+// no on face, same or live - never for gender or age, which wait for a
+// person. Unclear, declined, an error, no credit, the older one-photo app,
+// or more than DAILY_LIMIT checks for one person in a day: it waits for
+// staff, exactly as before this file. A rejection because it looked like
+// a photo or a screen counts as a failed face check (face_check_failures):
+// three in a day and the app waits 24 hours, as it does on the phone.
+//
+// Claude sees only the two photos and the gender they chose - no name, no
+// ID, nothing else. Results are kept in verification_auto_checks, which
+// only verifiers can read - never the traveller.
+//
+// Off: AUTO_VERIFY=off in the backend's settings, or no ANTHROPIC_API_KEY.
+// Every request then waits for staff, as before.
+
+const crypto = require("node:crypto");
+const Anthropic = require("@anthropic-ai/sdk");
+const { z } = require("zod");
+const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
+
+const { verifyStaff, logStaff, serviceClient, serverError } = require("./alerts.js");
+const { CHECKLIST, deletePhotos, keptPhotos } = require("./verifications.js");
+
+const MODEL = process.env.AUTO_VERIFY_MODEL || "claude-sonnet-5-5";
+const BUCKET = "verifications";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/// Claude takes images up to 5 MB; the app's photos are far smaller.
+const MAX_PHOTO_BYTES = 4.5 * 1024 * 1024;
+
+/// Automatic checks for one person in 24 hours; more wait for staff, so
+/// nobody can run up the bill by sending photo after photo.
+const DAILY_LIMIT = 3;
+
+/// One Claude answer, inside the 30-second function limit (vercel.json).
+/// No retry: a check that fails is tried again by the staff run.
+const CLAUDE_TIMEOUT_MS = 20_000;
+
+/// Requests the staff run checks at once.
+const RUN_SIZE = 3;
+
+/// What the traveller reads when a check is rejected and Claude gave no
+/// sentence of its own.
+const DEFAULT_NOTE =
+  "We couldn't confirm a live photo of you. Please take the face check again " +
+  "in good light, facing the camera, with nothing covering your face.";
+
+// The SDK can't hold Claude to a list of words (it turns an enum into a
+// description), so each answer is a string, and anything but a plain
+// "yes" or "no" counts as "unsure" (answers()) - a person looks.
+const QUESTIONS = ["face", "same", "live", "turned", "adult", "gender", "clear"];
+const Answer = z.string().describe('"yes", "no" or "unsure"');
+
+const VerdictSchema = z.object({
+  ...Object.fromEntries(QUESTIONS.map((k) => [k, Answer])),
+  note: z.string(),
+});
+
+/// Claude's answers, each "yes", "no" or "unsure".
+function answers(raw) {
+  const out = {};
+  for (const k of QUESTIONS) {
+    const v = String(raw?.[k] ?? "").trim().toLowerCase().replace(/[^a-z]/g, "");
+    out[k] = v === "yes" || v === "no" ? v : "unsure";
+  }
+  out.note = String(raw?.note ?? "").trim().slice(0, 300);
+  return out;
+}
+
+const SYSTEM_PROMPT = `You check selfie verifications for Batasari, an Indian travel app where
+verified people meet and travel together. You get two photos that the app's
+face check took of one person, one after the other: photo 1 facing the
+camera after a blink, photo 2 after they turned their head as the app asked.
+
+Answer each question with "yes", "no" or "unsure". Say "yes" only when it is
+clear. When you cannot tell, say "unsure" - a person on the team will look.
+Never try to recognise or name anyone, and never compare these photos with
+anyone else: judge only these two photos.
+
+- face: photo 1 shows one clear human face looking at the camera, and there
+  is only one person in each photo.
+- same: both photos show the same person in the same place at the same time
+  (face, hair, clothes, background and light all match).
+- live: both are live camera photos of a real person - not a photo of a
+  screen or of a printed photo, not a mask, drawing, cartoon, AI-made or
+  edited image, and no filter, sticker or object hides the face.
+- turned: in photo 2 the head is clearly turned to one side, compared with
+  photo 1.
+- adult: the person is clearly an adult, 18 or older. If they could be under
+  18, say "unsure".
+- gender: whether the person appears to be the gender they said, from what
+  is clearly visible. If you cannot tell, say "unsure". If they chose not to
+  say, answer "yes".
+- clear: both photos are sharp and bright enough to judge.
+- note: if any answer is "no", one short, kind sentence telling them what to
+  fix when they take the face check again, for example "Please take it in
+  good light, facing the camera, with nothing covering your face." Never
+  mention gender, age or how they look. If nothing is "no", leave it empty.`;
+
+// The Claude client and the database client; tests put fakes in.
+let claudeClient = null;
+let clientFor = serviceClient;
+
+function claude() {
+  if (!claudeClient) {
+    claudeClient = new Anthropic({ timeout: CLAUDE_TIMEOUT_MS, maxRetries: 0 });
+  }
+  return claudeClient;
+}
+
+function enabled() {
+  return process.env.AUTO_VERIFY !== "off" && Boolean(process.env.ANTHROPIC_API_KEY);
+}
+
+/// The gender they chose, as the staff checklist and the database use it.
+function statedGender(gender) {
+  return gender === "woman" || gender === "man" ? gender : "unspecified";
+}
+
+/// What the phone saw (request.checks): the blink, the turn the app asked
+/// for, and no flat face. A phone that couldn't judge depth (null) isn't
+/// held against them; Claude still looks for a screen or a print.
+function phoneSigns(request) {
+  const c = request.checks || {};
+  const missing = [];
+
+  if (!request.side_path) missing.push("older app: front photo only");
+  if (c.blink !== true) missing.push("no blink seen on the phone");
+  if (!c.asked || c.turn !== c.asked) missing.push("head turn not seen on the phone");
+  if (c.depth === false) missing.push("looked flat on the phone - photo or screen?");
+
+  return { ok: missing.length === 0, missing };
+}
+
+/// The decision, from the phone's signs and Claude's answers (or none):
+/// { outcome: "approved" | "rejected" | "waiting", why: [...], note? }.
+/// A pure function, so the rules are easy to read and test.
+function decide(request, verdict) {
+  const phone = phoneSigns(request);
+  const stated = statedGender(request.gender);
+
+  if (!verdict) {
+    return { outcome: "waiting", why: [...phone.missing] };
+  }
+
+  // A clear no on the basics: tell them what to fix. Never for gender or
+  // age - those always wait for a person.
+  const clearNo = ["face", "same", "live"].filter((k) => verdict[k] === "no");
+  if (clearNo.length) {
+    const note = String(verdict.note || "").trim().slice(0, 300) || DEFAULT_NOTE;
+    return { outcome: "rejected", why: clearNo.map((k) => `${k}: no`), note };
+  }
+
+  const needed = ["face", "same", "live", "turned", "adult", "clear"];
+  if (stated !== "unspecified") needed.push("gender");
+
+  const notYes = needed.filter((k) => verdict[k] !== "yes").map((k) => `${k}: ${verdict[k]}`);
+  const why = [...phone.missing, ...notYes];
+
+  return why.length ? { outcome: "waiting", why } : { outcome: "approved", why: [] };
+}
+
+/// A photo from the private bucket, as base64.
+async function photoBase64(db, path) {
+  const { data, error } = await db.storage.from(BUCKET).download(path);
+  if (error) throw new Error(`photo download failed: ${error.message}`);
+
+  const bytes = Buffer.from(await data.arrayBuffer());
+  if (bytes.length > MAX_PHOTO_BYTES) throw new Error("photo too large to check");
+  return bytes.toString("base64");
+}
+
+/// Claude's answers for the two photos: { verdict, failure }.
+async function askClaude(front, side, stated) {
+  const said =
+    stated === "woman" ? "They said they are a woman." :
+    stated === "man" ? "They said they are a man." :
+    "They chose not to say their gender, so answer gender: yes.";
+
+  const response = await claude().messages.parse({
+    model: MODEL,
+    max_tokens: 4000,
+    system: SYSTEM_PROMPT,
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: "Photo 1 - facing the camera, after a blink:" },
+          { type: "image", source: { type: "base64", media_type: "image/jpeg", data: front } },
+          { type: "text", text: "Photo 2 - after turning the head as the app asked:" },
+          { type: "image", source: { type: "base64", media_type: "image/jpeg", data: side } },
+          { type: "text", text: said },
+        ],
+      },
+    ],
+    output_config: {
+      // Short visual checks, not a reasoning problem.
+      effort: "low",
+      format: zodOutputFormat(VerdictSchema),
+    },
+  });
+
+  if (response.stop_reason === "refusal") {
+    return { verdict: null, failure: "Claude declined to check these photos" };
+  }
+  if (!response.parsed_output) {
+    return { verdict: null, failure: "Claude's answer couldn't be read" };
+  }
+  return { verdict: answers(response.parsed_output), failure: null };
+}
+
+/// After an automatic approval: a profile photo is looked over by staff
+/// later, against the verification photos. Never holds up the tick.
+async function queueProfilePhotoCheck(db, userId) {
+  const { data: profile } = await db
+    .from("profiles")
+    .select("profile_image_url")
+    .eq("id", userId)
+    .maybeSingle();
+
+  const url = profile?.profile_image_url;
+  if (!url || !/^https:\/\//i.test(url)) return false;
+
+  const { data: open } = await db
+    .from("profile_photo_checks")
+    .select("id")
+    .eq("user_id", userId)
+    .eq("status", "pending")
+    .limit(1);
+  if ((open || []).length) return false;
+
+  const { error } = await db.from("profile_photo_checks").insert({ user_id: userId, photo_url: url });
+  if (error) {
+    console.error("[auto-verify] profile photo check not queued:", error.message);
+    return false;
+  }
+  return true;
+}
+
+function shortError(e) {
+  return String(e?.message || e).slice(0, 200);
+}
+
+/// Checks one request. Never throws: whatever goes wrong, the request is
+/// still waiting for staff, as it always was.
+async function checkRequest(db, requestId, ask = askClaude) {
+  // Only one check at a time per request, and DAILY_LIMIT per person
+  // (supabase v21 claim_auto_check): "ok", "decided", "busy" or "limit".
+  const { data: state, error: claimErr } = await db.rpc("claim_auto_check", {
+    p_request: requestId,
+    p_daily_limit: DAILY_LIMIT,
+  });
+  if (claimErr) return { outcome: "error", why: [claimErr.message] };
+  if (state === "limit") return { outcome: "waiting", why: [`more than ${DAILY_LIMIT} automatic checks in a day`] };
+  if (state !== "ok") return { outcome: state === "decided" ? "already decided" : "already checked", why: [] };
+
+  let request = null;
+  let verdict = null;
+  let failure = null;
+  let retry = false;
+
+  try {
+    const { data, error } = await db
+      .from("verification_requests")
+      .select("id, user_id, status, gender, checks, selfie_path, side_path")
+      .eq("id", requestId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!data) return { outcome: "already decided", why: [] };
+    request = data;
+
+    if (!request.selfie_path || !request.side_path) {
+      failure = "older app: front photo only";
+    } else {
+      const [front, side] = await Promise.all([
+        photoBase64(db, request.selfie_path),
+        photoBase64(db, request.side_path),
+      ]);
+      ({ verdict, failure } = await ask(front, side, statedGender(request.gender)));
+    }
+  } catch (e) {
+    // No credit, a timeout, a photo that won't load: staff decide, and
+    // the staff run may try again.
+    failure = shortError(e);
+    retry = true;
+  }
+
+  // The request couldn't even be read: only that reason.
+  const decision = request ? decide(request, verdict) : { outcome: "waiting", why: [] };
+  if (failure && !decision.why.includes(failure)) decision.why.push(failure);
+
+  const approved = decision.outcome === "approved";
+  const rejected = decision.outcome === "rejected";
+
+  const { data: saved, error: saveErr } = await db.rpc("finish_auto_check", {
+    p_request: requestId,
+    p_outcome: decision.outcome,
+    p_why: decision.why,
+    p_verdict: verdict,
+    p_model: MODEL,
+    p_retry: retry,
+    p_note: rejected ? decision.note : null,
+    // The database saves the gender they chose with the tick.
+    p_checklist: approved ? Object.fromEntries(CHECKLIST.map((k) => [k, true])) : null,
+    // Looked like a photo or a screen: a failed face check, as on the phone.
+    p_failed_face_check: rejected && verdict?.live === "no",
+  });
+
+  if (saveErr) {
+    console.error("[auto-verify] save failed:", saveErr.message);
+    return { outcome: "error", why: [saveErr.message] };
+  }
+  if (saved !== true) return { outcome: "already decided", why: [] };
+
+  if (approved) {
+    await queueProfilePhotoCheck(db, request.user_id);
+  }
+
+  if (rejected) {
+    try {
+      await deletePhotos(db, request.user_id, await keptPhotos(db, request.user_id));
+    } catch (e) {
+      // The decision stands; the next cleanup removes the photos.
+      console.error("[auto-verify] photo delete failed:", e.message);
+    }
+  }
+
+  return { outcome: decision.outcome, why: decision.why };
+}
+
+// The database's secret, read back from its vault, for a few minutes.
+let secretCache = { value: null, at: 0 };
+
+async function databaseSecret(db) {
+  if (secretCache.value && Date.now() - secretCache.at < 10 * 60 * 1000) return secretCache.value;
+
+  const { data, error } = await db.rpc("auto_verify_secret");
+  if (error || typeof data !== "string" || data.length < 32) return null;
+
+  secretCache = { value: data, at: Date.now() };
+  return data;
+}
+
+/// Whether a call carries the database's secret.
+async function fromDatabase(req, db) {
+  const given = Buffer.from(String(req.get("x-auto-verify-secret") || ""));
+  if (given.length < 32) return false;
+
+  const wanted = await databaseSecret(db);
+  if (!wanted) return false;
+
+  const want = Buffer.from(wanted);
+  return given.length === want.length && crypto.timingSafeEqual(given, want);
+}
+
+function registerAutoVerify(app) {
+  app.post("/api/verification/auto-check", async (req, res) => {
+    const db = clientFor();
+    if (!db) return res.status(500).json({ success: false, message: "Server not configured." });
+
+    if (!(await fromDatabase(req, db))) {
+      return res.status(403).json({ success: false, message: "Not allowed." });
+    }
+
+    const requestId = req.body?.requestId;
+    if (!UUID.test(String(requestId || ""))) {
+      return res.status(400).json({ success: false, message: "requestId is required." });
+    }
+
+    if (!enabled()) {
+      return res.json({ success: true, outcome: "off" });
+    }
+
+    const result = await checkRequest(db, requestId);
+    return res.json({ success: true, ...result });
+  });
+
+  app.post("/api/staff/auto-verify-run", async (req, res) => {
+    const { accessToken } = req.body ?? {};
+    if (!accessToken) return res.status(400).json({ success: false, message: "accessToken is required." });
+
+    const db = clientFor();
+    if (!db) return res.status(500).json({ success: false, message: "Server not configured." });
+
+    const staff = await verifyStaff(db, accessToken, "verify");
+    if (!staff) return res.status(403).json({ success: false, message: "Only verifiers can do this." });
+
+    if (!enabled()) {
+      return res.json({ success: true, off: true, results: [] });
+    }
+
+    // Oldest first: never checked, or a check that couldn't finish.
+    const { data: due, error } = await db.rpc("auto_check_due", { p_limit: RUN_SIZE + 1 });
+    if (error) return serverError(res, "auto-verify", error);
+
+    const ids = (due || []).map((r) => r.id).filter((id) => UUID.test(String(id)));
+    const now = ids.slice(0, RUN_SIZE);
+
+    const results = await Promise.all(
+      now.map(async (id) => ({ id, ...(await checkRequest(db, id)) }))
+    );
+
+    await logStaff(db, staff.id, "ran the automatic check", null, null,
+      results.map((r) => r.outcome).join(", ") || "nothing waiting");
+
+    return res.json({ success: true, results, more: ids.length > now.length });
+  });
+}
+
+module.exports = {
+  registerAutoVerify,
+  MODEL,
+  DAILY_LIMIT,
+  SYSTEM_PROMPT,
+  _decide: decide,
+  _answers: answers,
+  _phoneSigns: phoneSigns,
+  _checkRequest: checkRequest,
+  _fromDatabase: fromDatabase,
+  _forgetSecret: () => {
+    secretCache = { value: null, at: 0 };
+  },
+  _useClient: (factory) => {
+    clientFor = factory;
+  },
+  _useClaude: (fake) => {
+    claudeClient = fake;
+  },
+};

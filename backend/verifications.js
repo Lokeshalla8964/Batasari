@@ -21,9 +21,10 @@
 //     gender: "woman" | "man" | "unspecified",          (approvals)
 //     checklist: { face, same, live, gender, adult } }  (approvals)
 //
-// Approves or rejects a "Get verified" request, by hand only: approving
-// needs every checklist item ticked, and the checklist is saved with the
-// decision and who made it. Approved photos are KEPT while the account
+// Approves or rejects a "Get verified" request by hand - the ones the
+// automatic check (auto-verify.js, 14 Nov 2026) left for a person:
+// approving needs every checklist item ticked, and the checklist is saved
+// with the decision and who made it. Approved photos are KEPT while the account
 // exists (Lokesh, 2026-10-14), so a later profile photo can be checked
 // against them; they're deleted with the account. A rejected request's
 // photos are deleted at once - nobody needs them - and so is the single
@@ -433,6 +434,9 @@ function registerVerifications(app) {
 module.exports = {
   registerVerifications,
   CHECKLIST,
+  // For the automatic check (auto-verify.js).
+  deletePhotos,
+  keptPhotos,
   _deletePhotos: deletePhotos,
   _saveDecision: saveDecision,
   _mayCheck: mayCheck,
