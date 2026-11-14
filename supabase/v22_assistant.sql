@@ -6,7 +6,8 @@
 -- safe to run again.
 --
 -- "Who will manage my user messages at any time ... and what it has
--- done it will note it down." Four things:
+-- done it will note it down." Five things (the fifth from the security
+-- check: the database's web calls are for the database only):
 --
 --   * A traveller writing back on a resolved or closed ticket reopens
 --     it. The app already promises this ("Write below and it reopens
@@ -258,6 +259,21 @@ select cron.schedule(
   '30 15 * * *',
   $$ select public.assistant_call('/api/assistant/daily-report') $$
 );
+
+-- ============================================================
+-- 4. WEB CALLS ARE FOR THE DATABASE ONLY (security check, 14 Nov 2026)
+-- ============================================================
+--
+-- pg_net came with rights for every visitor and signed-in user: to run
+-- net.http_post and read its call log. The API doesn't expose the net
+-- schema today, so nobody could reach them - but if it ever did, anyone
+-- could make the database call any address, or read the secret header
+-- for the second it's queued. Only the database's own functions (which
+-- run as its owner) need them.
+
+revoke all on all tables in schema net from anon, authenticated;
+revoke all on all functions in schema net from anon, authenticated;
+revoke usage on schema net from anon, authenticated;
 
 -- Check: both jobs, and the reopen trigger.
 select jobname, schedule, active from cron.job where jobname like 'assistant-%';
