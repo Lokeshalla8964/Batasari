@@ -1856,11 +1856,21 @@ function autoWhy(w){
   return String(w ?? "");
 }
 
+/// Requests the automatic check leaves to staff on purpose - men's, and
+/// those that don't state a gender (backend auto-verify.js PERSON_DECIDES).
+const PERSON_DECIDES = "a person decides:";
+const forStaff = (a) => (a?.why ?? []).some((w) => String(w).startsWith(PERSON_DECIDES));
+
 /// What the automatic check said about a waiting request.
 function autoLine(a){
   const flag = (tone, text) => `<span class="flag ${tone}">${text}</span>`;
   if (!a) return `<div class="mt-6">${flag("warn", "Not checked automatically yet")}</div>`;
   if (a.outcome === "checking") return `<div class="mt-6">${flag("ok", "Being checked automatically…")}</div>`;
+  if (forStaff(a)) {
+    const hints = (a.why ?? []).filter((w) => !String(w).startsWith(PERSON_DECIDES));
+    return `<div class="mt-6 small">${flag("ok", "For you to approve")}
+      ${hints.length ? `<span class="muted">${esc(hints.join(" · "))}</span>` : ""}</div>`;
+  }
 
   const why = (a.why ?? []).map(autoWhy).filter(Boolean);
   return `<div class="mt-6 small">${flag("warn", "Automatic check couldn't decide")}
@@ -1952,10 +1962,11 @@ async function loadVerifications(){
   const unchecked = rows.filter((r) => !r.auto_check || r.auto_check.retry).length;
 
   const intro = `<div class="card mb-12 small" style="line-height:1.55">
-      New face checks are checked automatically within a minute: approved when
+      Women's face checks are checked automatically within a minute: approved when
       everything is clearly right, rejected - with the reason - when it clearly
-      isn't. Only the ones the check couldn't decide wait here for you. Look over
-      the automatic results under <b>Automatic checks</b> below.
+      isn't. Men's, and those that don't state a gender, wait here for you to
+      approve, with any the automatic check couldn't decide. Look over the
+      automatic results under <b>Automatic checks</b> below.
       <div class="mt-6">Oldest first. Open the photos only to decide - every look is
       recorded, and the links stop working after two minutes. Approve only when every
       check is ticked; judge that it's a real, live person matching their photos,
@@ -2014,7 +2025,7 @@ async function loadVerifications(){
       </div>
     </div>`).join("") || '<div class="card small muted">No profile photos to check.</div>';
 
-  const autoCards = autoRows.map((a) => autoCard(a)).join("") ||
+  const autoCards = autoRows.filter((a) => !forStaff(a)).map((a) => autoCard(a)).join("") ||
     '<div class="card small muted">No automatic checks yet.</div>';
 
   $("list").innerHTML = intro +

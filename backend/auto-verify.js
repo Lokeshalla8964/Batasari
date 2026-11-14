@@ -37,6 +37,10 @@
 // it goes to staff's "Profile photo checks" list (profile_photo_checks),
 // which never holds up the tick; "Not the same person" pauses it there.
 //
+// Only women's requests decide themselves (AUTO_GENDERS, his call on
+// 14 Nov): men's, and those that don't state a gender, wait for staff
+// with the phone's hints, and Claude never sees their photos.
+//
 // Approved only when every item is clearly yes. Rejected only for a clear
 // no on face, same or live - never for gender or age, which wait for a
 // person. Unclear, declined, an error, no credit, the older one-photo app,
@@ -77,6 +81,24 @@ const CLAUDE_TIMEOUT_MS = 20_000;
 
 /// Requests the staff run checks at once.
 const RUN_SIZE = 3;
+
+/// Whose requests decide themselves. Lokesh, 14 Nov 2026: "for female
+/// users do automatic, for male person I will approve them". Men's, and
+/// those of people who chose not to say, wait for staff - Claude isn't
+/// asked about them. AUTO_VERIFY_GENDERS=woman,man,unspecified widens it.
+const GENDERS = ["woman", "man", "unspecified"];
+const AUTO_GENDERS = String(process.env.AUTO_VERIFY_GENDERS || "woman")
+  .split(",")
+  .map((g) => g.trim())
+  .filter((g) => GENDERS.includes(g));
+
+const GENDER_WORDS = { woman: "women", man: "men", unspecified: "people who didn't say" };
+
+/// The reason saved for those; the portal shows them as "For you to
+/// decide" and keeps them out of its list of automatic checks.
+const PERSON_DECIDES =
+  "a person decides: automatic approval is only for " +
+  (AUTO_GENDERS.map((g) => GENDER_WORDS[g]).join(" and ") || "nobody");
 
 /// What the traveller reads when a check is rejected and Claude gave no
 /// sentence of its own.
@@ -308,7 +330,9 @@ async function checkRequest(db, requestId, ask = askClaude) {
     if (!data) return { outcome: "already decided", why: [] };
     request = data;
 
-    if (!request.selfie_path || !request.side_path) {
+    if (!AUTO_GENDERS.includes(statedGender(request.gender))) {
+      failure = PERSON_DECIDES;
+    } else if (!request.selfie_path || !request.side_path) {
       failure = "older app: front photo only";
     } else {
       const [front, side] = await Promise.all([
@@ -450,6 +474,8 @@ module.exports = {
   registerAutoVerify,
   MODEL,
   DAILY_LIMIT,
+  AUTO_GENDERS,
+  PERSON_DECIDES,
   SYSTEM_PROMPT,
   _decide: decide,
   _answers: answers,

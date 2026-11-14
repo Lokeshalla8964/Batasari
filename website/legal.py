@@ -36,10 +36,9 @@ TERMS = [
      "agent: the private packages in the app are run by independent tour "
      "operators (see Private packages). Who you meet or travel with is your "
      "own decision. We can't check everyone: the Verified tick means two live "
-     "photos from the app's face check were checked - automatically, or by a "
-     "person on our team when the automatic check can't decide - and that a "
-     "face in the person's profile photo is checked against them; not that a "
-     "person is safe or honest."),
+     "photos from the app's face check were checked - automatically or by a "
+     "person on our team - and that a face in the person's profile photo is "
+     "checked against them; not that a person is safe or honest."),
 
     ("Bookings on other sites",
      "Book buttons open other websites and apps, such as IRCTC and bus, "
@@ -231,11 +230,12 @@ PRIVACY = [
      "Privacy & Security and you're not shown in Connect or found by name "
      "(your Batasari ID still finds you). The face check finds your face, "
      "a blink and a turn of your head on your own device; only the two "
-     "photos you upload are sent. They're checked automatically by an AI "
-     "service (Claude, by Anthropic), which gets only those two photos and "
-     "the gender you chose - not your name or anything else - and doesn't "
-     "use them to train its AI. If the automatic check can't decide, a "
-     "person on our verification team looks. Our verification team can see "
+     "photos you upload are sent. They may be checked automatically by an "
+     "AI service (Claude, by Anthropic), which gets only those two photos "
+     "and the gender you chose - not your name or anything else - and "
+     "doesn't use them to train its AI; otherwise, or if the automatic "
+     "check can't decide, a person on our verification team looks. Our "
+     "verification team can see "
      "the photos and the automatic results to make sure the check works, "
      "and every look is recorded; women's photos are checked by women on "
      "the team whenever one is available. If you're verified, we keep them "

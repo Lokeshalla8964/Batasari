@@ -12,7 +12,7 @@ process.env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || "test-key-not-r
 
 const {
   registerAutoVerify, _decide, _answers, _phoneSigns, _checkRequest, _fromDatabase,
-  _forgetSecret, _useClient, _useClaude, DAILY_LIMIT,
+  _forgetSecret, _useClient, _useClaude, DAILY_LIMIT, AUTO_GENDERS, PERSON_DECIDES,
 } = require("../auto-verify.js");
 
 const USER = "11111111-2222-4333-8444-555555555555";
@@ -244,6 +244,25 @@ test("check: Claude declines - waits for staff, not tried again", async () => {
 
   assert.equal(result.outcome, "waiting");
   assert.equal(rpcArgs(db, "finish_auto_check").p_retry, false);
+});
+
+test("check: men's requests, and those that don't state a gender, wait for staff - Claude never sees them", async () => {
+  assert.deepEqual(AUTO_GENDERS, ["woman"]);
+
+  for (const gender of ["man", "unspecified", null]) {
+    const db = fakeDb({ req: request({ gender }) });
+    let called = false;
+    const result = await _checkRequest(db, REQUEST, async () => { called = true; });
+
+    assert.equal(result.outcome, "waiting", String(gender));
+    assert.equal(called, false, String(gender));
+    assert.equal(db.calls.some((c) => c[0] === "download"), false, "no photo leaves the bucket");
+    const finish = rpcArgs(db, "finish_auto_check");
+    assert.equal(finish.p_outcome, "waiting");
+    assert.equal(finish.p_retry, false, "not tried again");
+    assert.ok(finish.p_why.includes(PERSON_DECIDES));
+  }
+  assert.match(PERSON_DECIDES, /^a person decides: automatic approval is only for women$/);
 });
 
 test("check: the older one-photo app - waits, and Claude isn't asked", async () => {
