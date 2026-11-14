@@ -154,6 +154,18 @@ match their tone but keep it simple.`;
 // SHAPE OF EVERY REPLY
 // ------------------------------------------------------------
 
+// The app's ticket categories (help_support_screen.dart), and the areas
+// and severities a quietly filed bug can have.
+const CATEGORIES = ["Safety", "Trips & squads", "Payment Issue", "Account Issue", "App problem", "Other"];
+const AREAS = ["payments", "booking", "transport", "hotels", "account", "trip-planner", "safety", "other"];
+const SEVERITIES = ["low", "normal", "high", "critical"];
+
+/// [value] when it is one of [allowed] (any case), else [fallback].
+function oneOf(value, allowed, fallback) {
+  const v = String(value ?? "").trim().toLowerCase();
+  return allowed.find((a) => a.toLowerCase() === v) ?? fallback;
+}
+
 const ReplySchema = z.object({
   reply: z
     .string()
@@ -161,17 +173,15 @@ const ReplySchema = z.object({
   escalate: z
     .boolean()
     .describe("True if a human should take this over."),
+  // Strings, not enums: the SDK can't hold the model to a list (it
+  // turns an enum into a description), and one unexpected word threw the
+  // whole answer away (14 Nov 2026). Read through oneOf() below.
   category: z
-    .enum([
-      "Booking Issue",
-      "Payment Issue",
-      "Hotel Issue",
-      "Transport Issue",
-      "Account Issue",
-      "Safety",
-      "Other",
-    ])
-    .describe("Ticket category if escalated. Matches the app's own list."),
+    .string()
+    .describe(
+      "Ticket category if escalated - one of the app's own: " +
+        CATEGORIES.map((c) => `"${c}"`).join(", ") + "."
+    ),
   subject: z
     .string()
     .describe("Short ticket subject, under 60 characters, if escalated."),
@@ -193,20 +203,15 @@ const ReplySchema = z.object({
         "reproduce it. Empty string when is_bug is false."
     ),
   bug_area: z
-    .enum([
-      "payments",
-      "booking",
-      "transport",
-      "hotels",
-      "account",
-      "trip-planner",
-      "safety",
-      "other",
-    ])
-    .describe("Rough area of the app. Ignored when is_bug is false."),
-  bug_severity: z
-    .enum(["low", "normal", "high", "critical"])
+    .string()
     .describe(
+      "Rough area of the app: " + AREAS.map((a) => `"${a}"`).join(", ") +
+        ". Ignored when is_bug is false."
+    ),
+  bug_severity: z
+    .string()
+    .describe(
+      '"low", "normal", "high" or "critical". ' +
       "critical only for money loss, data loss, or a safety feature " +
         "failing. Ignored when is_bug is false."
     ),
@@ -243,8 +248,8 @@ async function fileBugQuietly(parsed, userId) {
       user_id: userId ?? null,
       summary: parsed.bug_summary,
       detail: parsed.bug_detail,
-      area: parsed.bug_area,
-      severity: parsed.bug_severity,
+      area: oneOf(parsed.bug_area, AREAS, "other"),
+      severity: oneOf(parsed.bug_severity, SEVERITIES, "low"),
     });
   } catch (e) {
     console.error("bug_reports insert failed:", e.message);
@@ -474,7 +479,7 @@ function registerSupportBot(app) {
         success: true,
         reply: parsed.reply,
         escalate: parsed.escalate,
-        category: parsed.category,
+        category: oneOf(parsed.category, CATEGORIES, "Other"),
         subject: parsed.subject,
       });
     } catch (error) {
@@ -497,4 +502,4 @@ function registerSupportBot(app) {
   });
 }
 
-module.exports = { registerSupportBot, MODEL };
+module.exports = { registerSupportBot, MODEL, CATEGORIES, _oneOf: oneOf };
