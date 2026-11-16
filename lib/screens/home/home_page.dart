@@ -453,9 +453,14 @@ class _HomePageState extends State<HomePage> {
                             ),
                             child: Text(
                               "$unread",
+                              // The badge is 19 high: the count grows with
+                              // the phone's font only up to 120%.
+                              textScaler: MediaQuery.textScalerOf(
+                                context,
+                              ).clamp(maxScaleFactor: 1.2),
                               style: TextStyle(
                                 color: l.onAccent,
-                                fontSize: 10.5,
+                                fontSize: 11,
                                 fontWeight: FontWeight.w700,
                               ),
                             ),
@@ -803,6 +808,13 @@ class _HomePageState extends State<HomePage> {
     // Saffron, as in the look's sample: a warm card that isn't a place.
     const saffron = Color(0xFFC86A1E);
 
+    // A narrow phone or big text: a smaller photo leaves the words room.
+    // The "Plan a trip" pill ran 16 pixels past the card on a 320-wide
+    // phone at 130% text (every_screen_layout_test, 14 Nov 2026).
+    final roomy =
+        MediaQuery.sizeOf(context).width >= 360 &&
+        MediaQuery.textScalerOf(context).scale(14) <= 16;
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
       child: Material(
@@ -838,8 +850,12 @@ class _HomePageState extends State<HomePage> {
                       ),
                       const SizedBox(height: 14),
                       Container(
-                        height: 38,
-                        padding: const EdgeInsets.symmetric(horizontal: 15),
+                        // Grows with big text instead of cutting it.
+                        constraints: const BoxConstraints(minHeight: 38),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 15,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(999),
@@ -847,12 +863,16 @@ class _HomePageState extends State<HomePage> {
                         child: const Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              "Plan a trip",
-                              style: TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFF0E1726),
+                            Flexible(
+                              child: Text(
+                                "Plan a trip",
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w600,
+                                  color: Color(0xFF0E1726),
+                                ),
                               ),
                             ),
                             SizedBox(width: 6),
@@ -868,10 +888,10 @@ class _HomePageState extends State<HomePage> {
                   ),
                 ),
                 const SizedBox(width: 14),
-                const PlaceImage(
+                PlaceImage(
                   place: "Ananthagiri Hills",
-                  width: 100,
-                  height: 124,
+                  width: roomy ? 100 : 72,
+                  height: roomy ? 124 : 96,
                   radius: 18,
                   credit: false,
                 ),
@@ -1227,7 +1247,7 @@ class HomeTripCard extends StatelessWidget {
                             ),
                             backgroundImage: photo == null
                                 ? null
-                                : NetworkImage(photo),
+                                : sizedNetworkImage(context, photo, 26),
                             child: photo == null
                                 ? Text(
                                     name.characters.first.toUpperCase(),

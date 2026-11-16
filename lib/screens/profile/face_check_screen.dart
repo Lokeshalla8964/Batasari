@@ -314,9 +314,9 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
         return (
           "Your photos",
           _blinked && turned
-              ? "Upload them to send them to our team, or take them again."
-              : "We couldn't see a ${_blinked ? "turn" : "blink"}, so our "
-                    "team will check these photos more carefully.",
+              ? "Upload them to have them checked, or take them again."
+              : "We couldn't see a ${_blinked ? "turn" : "blink"}, so a "
+                    "person on our team will check these photos.",
         );
 
       case _Stage.notReal:
@@ -677,8 +677,8 @@ class _FaceCheckScreenState extends State<FaceCheckScreen> {
                   const SizedBox(height: 18),
                   const Text(
                     "The face check runs on your device. Only the photos you "
-                    "upload are sent, and only our verification team sees "
-                    "them.",
+                    "upload are sent, to be checked automatically or by our "
+                    "verification team.",
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white54,

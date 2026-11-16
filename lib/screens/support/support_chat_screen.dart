@@ -247,25 +247,31 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
             const SizedBox(width: 11),
 
             // The name, then what it is - someone opening this for the
-            // first time should not have to guess who Dari is.
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text("Dari", style: LookText.heading(19, color: l.ink)),
-                const SizedBox(height: 1),
-                Text(
-                  "Batasari's travel assistant",
-                  // Its own weight, not the bar title's bold.
-                  style: TextStyle(
-                    fontFamily: LookText.text,
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w500,
-                    letterSpacing: 0,
-                    color: l.soft,
+            // first time should not have to guess who Dari is. Flexible:
+            // on a 320-wide phone at 130% text the line ran past the bar
+            // (every_screen_layout_test, 14 Nov 2026).
+            Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text("Dari", style: LookText.heading(19, color: l.ink)),
+                  const SizedBox(height: 1),
+                  Text(
+                    "Batasari's travel assistant",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    // Its own weight, not the bar title's bold.
+                    style: TextStyle(
+                      fontFamily: LookText.text,
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      letterSpacing: 0,
+                      color: l.soft,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),

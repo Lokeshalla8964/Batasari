@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'network_photo.dart';
 
 import '../services/auth_service.dart';
 import '../theme/look.dart';
@@ -57,7 +58,9 @@ class UserAvatar extends StatelessWidget {
           // foregroundImage (not backgroundImage) so that a failed load
           // falls through to the child initials instead of showing an
           // empty circle.
-          foregroundImage: hasPhoto ? NetworkImage(url) : null,
+          foregroundImage: hasPhoto
+              ? sizedNetworkImage(context, url, radius * 2)
+              : null,
           onForegroundImageError: hasPhoto ? (_, _) {} : null,
           child: Text(
             AuthService.initials,

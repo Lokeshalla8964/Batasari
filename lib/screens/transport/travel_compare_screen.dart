@@ -1652,7 +1652,7 @@ class _ClassChip extends StatelessWidget {
                   (
                     note,
                     TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       color: price == null ? l.navy : fare.live ? l.success : l.faint,
                       fontWeight: fare.live || price == null ? FontWeight.w700 : FontWeight.w400,
                     ),

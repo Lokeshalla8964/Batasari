@@ -661,7 +661,7 @@ class _PremiumBadge extends StatelessWidget {
       child: const Text(
         "PREMIUM",
         style: TextStyle(
-          fontSize: 9,
+          fontSize: 11,
           fontWeight: FontWeight.w900,
           color: Colors.white,
           letterSpacing: 0.5,

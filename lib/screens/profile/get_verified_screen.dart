@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -16,10 +17,12 @@ import '../../widgets/look_widgets.dart';
 ///
 /// The face check takes two live photos - the front after a blink, the
 /// side after a turn of the head the way it asks - which a photo found
-/// online or held up to the camera can't do, and the Batasari team
-/// checks them by hand and turns the tick on. The photos are kept
-/// privately while the account exists, so a new profile photo can be
-/// checked against them (Lokesh's list, items 14 and 15). No ID
+/// online or held up to the camera can't do. They're checked
+/// automatically within a minute (backend auto-verify.js, 14 Nov 2026),
+/// or by the Batasari team when the check can't decide, and the tick
+/// turns on by itself. The photos are deleted as soon as the check is
+/// decided, approved or not (Lokesh, 14 Nov 2026: "don't store the
+/// photos"). No ID
 /// documents - storing copies of Aadhaar or other IDs isn't needed to
 /// show a person is who their photos say.
 class GetVerifiedScreen extends StatefulWidget {
@@ -66,6 +69,13 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
   /// next try is allowed.
   DateTime? _waitUntil;
 
+  /// While a request is being checked, it looks again every few seconds,
+  /// so an automatic decision shows here within a minute. It stops after
+  /// a few minutes: a person deciding takes longer.
+  Timer? _poll;
+  int _polls = 0;
+  bool _looking = false;
+
   @override
   void initState() {
     super.initState();
@@ -74,12 +84,37 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
 
   @override
   void dispose() {
+    _poll?.cancel();
     // Whatever happened here, the app's reminders follow it.
     VerifiedGate.refresh();
     super.dispose();
   }
 
-  Future<void> _load() async {
+  void _watch() {
+    _poll?.cancel();
+    _polls = 0;
+    if (_latest?.status != "pending") return;
+
+    _poll = Timer.periodic(const Duration(seconds: 8), (timer) async {
+      _polls++;
+      if (!mounted || _polls > 20) {
+        timer.cancel();
+        return;
+      }
+      if (_looking) return;
+
+      _looking = true;
+      await _load(watch: false);
+      _looking = false;
+
+      if (mounted && _latest?.status != "pending") {
+        timer.cancel();
+        VerifiedGate.refresh();
+      }
+    });
+  }
+
+  Future<void> _load({bool watch = true}) async {
     final latest = await TrustService.latestRequest();
     final row = await AuthService.profile();
     final wait = await TrustService.faceCheckWait();
@@ -101,6 +136,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
       _waitUntil = wait != null && wait.isAfter(DateTime.now()) ? wait : null;
       _loading = false;
     });
+    if (watch) _watch();
   }
 
   /// Only for an account that somehow has no gender yet: sign-up and
@@ -246,8 +282,15 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
         Icons.hourglass_top,
         context.look.gold,
         "We're checking your photos",
-        "A person on our team checks them by hand - usually within 1-2 "
-            "days. The tick appears on its own once it's approved.",
+        // Only women's requests are checked automatically (Lokesh, 14 Nov
+        // 2026); men's and not-stated ones are checked by a person.
+        _gender == "woman"
+            ? "They're checked automatically - usually within a minute. If "
+                  "the check can't decide, a person on our team looks, "
+                  "usually within a day. The tick appears on its own once "
+                  "it's approved."
+            : "A person on our team checks them - usually within a day. "
+                  "The tick appears on its own once it's approved.",
       );
     } else {
       final until = _waitUntil?.toLocal();
@@ -407,13 +450,13 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
           ),
           const SizedBox(height: 16),
           Text(
-            "Your photos stay private. Only our verification team sees "
-            "them, and every look is recorded; women's photos are checked "
-            "by women on the team whenever one is available. If you're "
-            "verified, we keep them while you have your account, "
-            "to check later that your profile photo is still you, and "
-            "delete them with your account. The face check itself runs on "
-            "your device.",
+            "Your photos stay private. They may be checked automatically by "
+            "an AI service, which gets only these two photos and the gender "
+            "you chose; otherwise a person on our verification team looks. "
+            "Every look is recorded, and women's photos are "
+            "checked by women on the team whenever one is available. We "
+            "don't keep them: they're deleted as soon as the check is done. "
+            "The face check itself runs on your device.",
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 12,

@@ -512,13 +512,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
         children: [
           LookSection(
             title: "Private packages",
-            hint: "Whole trips from verified tour operators - travel, stay "
+            hint:
+                "Whole trips from verified tour operators - travel, stay "
                 "and sightseeing, booked and paid in the app.",
             action: AuthService.isSignedIn ? "Your bookings" : null,
             onAction: AuthService.isSignedIn
                 ? () => Navigator.push(
                     context,
-                    MaterialPageRoute(builder: (_) => const MyPackageBookingsScreen()),
+                    MaterialPageRoute(
+                      builder: (_) => const MyPackageBookingsScreen(),
+                    ),
                   )
                 : null,
           ),
@@ -577,9 +580,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
                               color: l.navy,
                             ),
                             const SizedBox(width: 9),
-                            Text(
-                              "No operators yet",
-                              style: LookText.heading(19, color: l.ink),
+                            // Wraps at 200% text (Android 14+) instead of
+                            // running 29 pixels off the card (14 Nov 2026).
+                            Flexible(
+                              child: Text(
+                                "No operators yet",
+                                style: LookText.heading(19, color: l.ink),
+                              ),
                             ),
                           ],
                         ),

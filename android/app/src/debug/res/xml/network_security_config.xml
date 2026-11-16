@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  DEBUG BUILDS ONLY (this folder overrides src/main for debug).
+
+  Plain HTTP is allowed here so a debug build can talk to a backend on
+  the laptop: flutter run with the dart-define API_HOST=192.168.1.5,
+  or "localhost" over adb reverse tcp:3000 tcp:3000. A per-domain list
+  did not reliably match "localhost", hence the blunt base-config.
+
+  Released builds use src/main/res/xml/network_security_config.xml,
+  which is HTTPS only (security check, 14 Nov 2026).
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

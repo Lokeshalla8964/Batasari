@@ -477,6 +477,12 @@ class _PillTabItem extends StatelessWidget {
                       Text(
                         tab.label,
                         maxLines: 1,
+                        // The bar is 46 high: at the largest font setting
+                        // the label ran 5 pixels out of it (14 Nov 2026).
+                        // Tab labels grow up to 130%, like Android's own.
+                        textScaler: MediaQuery.textScalerOf(
+                          context,
+                        ).clamp(maxScaleFactor: 1.3),
                         style: TextStyle(
                           fontFamily: LookText.text,
                           fontSize: 11,

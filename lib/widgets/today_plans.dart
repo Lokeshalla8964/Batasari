@@ -451,7 +451,7 @@ class _TodayPlansState extends State<TodayPlans> with WidgetsBindingObserver {
                           child: const Text(
                             "YOU'RE HERE",
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.8,
                               color: Colors.white,

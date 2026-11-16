@@ -367,7 +367,7 @@ class _StyleTile extends StatelessWidget {
                 textAlign: TextAlign.center,
                 maxLines: 2,
                 style: TextStyle(
-                  fontSize: 10.5,
+                  fontSize: 11,
                   height: 1.25,
                   color: selected
                       ? context.look.onNavy.withValues(alpha: 0.72)
@@ -593,7 +593,7 @@ class _Badge extends StatelessWidget {
       ),
       child: Text(
         text,
-        style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: fg),
+        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg),
       ),
     );
   }
@@ -1024,7 +1024,7 @@ class PlanTotalBar extends StatelessWidget {
                     const Text(
                       "TOTAL COST",
                       style: TextStyle(
-                        fontSize: 10.5,
+                        fontSize: 11,
                         letterSpacing: 1.1,
                         fontWeight: FontWeight.w800,
                         color: Colors.white70,

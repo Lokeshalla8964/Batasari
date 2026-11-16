@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../theme/look.dart';
+import 'network_photo.dart';
 import '../theme/place_colours.dart';
 import 'look_widgets.dart';
 
@@ -436,7 +437,7 @@ class LookAvatar extends StatelessWidget {
       return CircleAvatar(
         radius: radius,
         backgroundColor: context.look.raised,
-        backgroundImage: NetworkImage(url),
+        backgroundImage: sizedNetworkImage(context, url, radius * 2),
       );
     }
 

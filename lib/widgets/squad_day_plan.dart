@@ -327,7 +327,7 @@ class _SquadDayPlanCardState extends State<SquadDayPlanCard> {
                           child: Text(
                             "NOW",
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.8,
                               color: l.onAccent,

@@ -1060,7 +1060,7 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
                 child: Text(
                   "NEW",
                   style: TextStyle(
-                    fontSize: 9,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1,
                     color: on ? l.onNavy : l.success,
@@ -1076,7 +1076,7 @@ class _DayPlanBuilderScreenState extends State<DayPlanBuilderScreen> {
                 child: Text(
                   "${at + 1}",
                   style: const TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
                   ),

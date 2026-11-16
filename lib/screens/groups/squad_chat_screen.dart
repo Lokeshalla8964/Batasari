@@ -24,6 +24,7 @@ import '../../widgets/verified_chat_gate.dart';
 import '../../theme/look.dart';
 import '../../theme/place_colours.dart';
 import '../../widgets/look_page.dart';
+import '../../widgets/network_photo.dart';
 
 /// A squad's conversation - or, for a direct squad, a one-to-one chat.
 ///
@@ -1119,6 +1120,8 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                     : Image.network(
                         link,
                         fit: BoxFit.cover,
+                        // Decoded at the bubble's size, not full size.
+                        cacheWidth: decodeWidth(context, 230),
                         loadingBuilder: (context, child, progress) =>
                             progress == null
                             ? child
@@ -1229,7 +1232,7 @@ class _SquadChatScreenState extends State<SquadChatScreen> {
                 Text(
                   _time(message.createdAt),
                   style: TextStyle(
-                    fontSize: 10.5,
+                    fontSize: 11,
                     color: mine ? Colors.white60 : context.look.soft,
                   ),
                 ),

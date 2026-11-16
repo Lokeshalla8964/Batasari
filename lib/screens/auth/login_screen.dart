@@ -45,7 +45,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// Phone sign-in texts the code through Twilio (Supabase Auth ->
   /// Phone). Each text costs money; email codes are free.
-  static const bool _phoneSignInEnabled = true;
+  ///
+  /// Off (Lokesh, 14 Nov 2026): the Twilio account is a trial, which texts
+  /// only numbers verified on it (error 21608), so real people never got
+  /// their code. Upgrading Twilio (about ₹7 a text to India) or moving to
+  /// MSG91 (DLT registration, about ₹5,900) costs more than email codes,
+  /// which are free - so sign-in is email only until he decides otherwise.
+  static const bool _phoneSignInEnabled = false;
 
   bool isLoading = false;
 
@@ -322,46 +328,52 @@ class _LoginScreenState extends State<LoginScreen> {
           bottom: false,
           child: Padding(
             padding: EdgeInsets.fromLTRB(28, 0, 28, wide ? 0 : 36),
-            child: Column(
-              mainAxisAlignment: wide
-                  ? MainAxisAlignment.center
-                  : MainAxisAlignment.end,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: 54,
-                  height: 54,
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(17),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.22),
+            // Shrinks to fit its share of the screen instead of running
+            // past it: at Android 14's 200% text it ran 145 pixels over,
+            // and a small phone with the keyboard open does the same
+            // (every_screen_layout_test, 14 Nov 2026).
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: wide ? Alignment.centerLeft : Alignment.bottomLeft,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 54,
+                    height: 54,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(17),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.22),
+                      ),
+                    ),
+                    padding: const EdgeInsets.all(11),
+                    child: Image.asset(
+                      "assets/brand/logo_white.png",
+                      filterQuality: FilterQuality.high,
                     ),
                   ),
-                  padding: const EdgeInsets.all(11),
-                  child: Image.asset(
-                    "assets/brand/logo_white.png",
-                    filterQuality: FilterQuality.high,
+
+                  const SizedBox(height: 22),
+
+                  Text(
+                    "Batasari",
+                    style: LookText.heading(40, color: Colors.white),
                   ),
-                ),
 
-                const SizedBox(height: 22),
+                  const SizedBox(height: 8),
 
-                Text(
-                  "Batasari",
-                  style: LookText.heading(40, color: Colors.white),
-                ),
-
-                const SizedBox(height: 8),
-
-                Text(
-                  "Plan the trip, split the cost,\nand never travel alone.",
-                  style: LookText.hint(
-                    size: 17,
-                    color: Colors.white.withValues(alpha: 0.85),
+                  Text(
+                    "Plan the trip, split the cost,\nand never travel alone.",
+                    style: LookText.hint(
+                      size: 17,
+                      color: Colors.white.withValues(alpha: 0.85),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

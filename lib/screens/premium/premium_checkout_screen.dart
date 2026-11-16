@@ -316,7 +316,7 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                           child: Text(
                             "SAVE ${plan.discountPercent}%",
                             style: TextStyle(
-                              fontSize: 10,
+                              fontSize: 11,
                               fontWeight: FontWeight.w700,
                               letterSpacing: 0.6,
                               color: context.look.success,

@@ -17,6 +17,28 @@ import '../theme/look.dart';
 ///
 /// This is also the seam for a photo API later: swap what happens
 /// inside this widget and every screen picks it up.
+/// [url] decoded at about the size it is shown - twice over, so a photo
+/// wider than it is tall still fills a circle - instead of the full 1600
+/// pixels it was uploaded at. Full-size decodes for small avatars made
+/// lists stutter on cheaper phones and can run them out of memory
+/// (smoothness check, 14 Nov 2026).
+ImageProvider sizedNetworkImage(BuildContext context, String url, double size) {
+  final px = (size * 2 * MediaQuery.devicePixelRatioOf(context)).ceil();
+  return ResizeImage(
+    NetworkImage(url),
+    width: px,
+    height: px,
+    policy: ResizeImagePolicy.fit,
+  );
+}
+
+/// The decode width for a photo [width] logical pixels wide, or null
+/// when its width isn't fixed.
+int? decodeWidth(BuildContext context, double? width) =>
+    width == null || !width.isFinite
+    ? null
+    : (width * MediaQuery.devicePixelRatioOf(context)).ceil();
+
 class NetworkPhoto extends StatelessWidget {
   final String? url;
   final double? height;
@@ -75,6 +97,7 @@ class NetworkPhoto extends StatelessWidget {
                 height: height,
                 width: width,
                 fit: fit,
+                cacheWidth: decodeWidth(context, width),
                 // Wikimedia's photo links redirect without CORS headers,
                 // which the web build's image decoder needs; a plain
                 // browser <img> shows them anyway.

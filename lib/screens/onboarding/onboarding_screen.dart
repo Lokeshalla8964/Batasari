@@ -60,26 +60,34 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ),
 
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-            child: ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                minimumSize: const Size(double.infinity, 54),
+          // Above the phone's own navigation buttons: since 1.0.17 the
+          // app draws under them on every Android version, and this
+          // button sat half under Back / Home / Recents - the first
+          // screen a new person sees (every_screen_layout_test, 14 Nov).
+          SafeArea(
+            top: false,
+            minimum: const EdgeInsets.only(bottom: 20),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+              child: ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 54),
+                ),
+                onPressed: () {
+                  if (currentPage < 2) {
+                    _controller.nextPage(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeInOut,
+                    );
+                  } else {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    );
+                  }
+                },
+                child: Text(currentPage == 2 ? "Get Started" : "Next"),
               ),
-              onPressed: () {
-                if (currentPage < 2) {
-                  _controller.nextPage(
-                    duration: const Duration(milliseconds: 300),
-                    curve: Curves.easeInOut,
-                  );
-                } else {
-                  Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(builder: (_) => const LoginScreen()),
-                  );
-                }
-              },
-              child: Text(currentPage == 2 ? "Get Started" : "Next"),
             ),
           ),
 
