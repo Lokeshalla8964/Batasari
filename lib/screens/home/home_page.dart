@@ -1035,8 +1035,12 @@ class _HomePageState extends State<HomePage> {
                     ],
                   ),
                 ),
+                // A short preview so the photo stays visible; the full
+                // caption is on the post itself (tap the card).
                 child: Text(
                   meme.caption,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: LookText.heading(
                     18,
                     color: Colors.white,

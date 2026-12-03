@@ -454,16 +454,20 @@ class _PillTabItem extends StatelessWidget {
                       Icon(tab.selectedIcon, size: 21, color: l.onNavy),
                       const SizedBox(width: 6),
                       Flexible(
-                        child: Text(
-                          tab.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.fade,
-                          softWrap: false,
-                          style: TextStyle(
-                            fontFamily: LookText.text,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: l.onNavy,
+                        // Shrinks to fit instead of fading out at big
+                        // font sizes (3 Dec 2026).
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            tab.label,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontFamily: LookText.text,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: l.onNavy,
+                            ),
                           ),
                         ),
                       ),
@@ -474,20 +478,26 @@ class _PillTabItem extends StatelessWidget {
                     children: [
                       Icon(tab.icon, size: 23, color: l.soft),
                       const SizedBox(height: 2),
-                      Text(
-                        tab.label,
-                        maxLines: 1,
-                        // The bar is 46 high: at the largest font setting
-                        // the label ran 5 pixels out of it (14 Nov 2026).
-                        // Tab labels grow up to 130%, like Android's own.
-                        textScaler: MediaQuery.textScalerOf(
-                          context,
-                        ).clamp(maxScaleFactor: 1.3),
-                        style: TextStyle(
-                          fontFamily: LookText.text,
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: l.soft,
+                      // A name wider than its tab shrinks to fit: it was
+                      // cut to "Connec" on a 360-wide phone with the font
+                      // one step up (3 Dec 2026).
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          tab.label,
+                          maxLines: 1,
+                          // The bar is 46 high: at the largest font setting
+                          // the label ran 5 pixels out of it (14 Nov 2026).
+                          // Tab labels grow up to 130%, like Android's own.
+                          textScaler: MediaQuery.textScalerOf(
+                            context,
+                          ).clamp(maxScaleFactor: 1.3),
+                          style: TextStyle(
+                            fontFamily: LookText.text,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: l.soft,
+                          ),
                         ),
                       ),
                     ],
