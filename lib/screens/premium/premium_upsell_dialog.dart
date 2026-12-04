@@ -68,6 +68,7 @@ class PremiumUpsellDialog extends StatelessWidget {
             const _Benefit(
               text: "Support within 4 hours - Dari raises tickets for you",
             ),
+            const _Benefit(text: "Verified tick in about a minute - checked automatically"),
             const _Benefit(text: "Premium badge in your squads"),
             const _Benefit(text: "2% off private packages from tour operators"),
             const _Benefit(text: "New private packages a day before everyone"),

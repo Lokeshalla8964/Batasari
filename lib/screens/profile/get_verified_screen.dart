@@ -59,6 +59,10 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
   /// with the photos so staff can check it. No longer asked here.
   String? _gender;
 
+  /// Premium members are checked automatically whatever their gender
+  /// (his notebook, 4 Dec 2026), and first in line for a person.
+  bool _premium = false;
+
   /// Why staff paused their Verified tick, when they have.
   String? _pausedBecause;
 
@@ -114,10 +118,20 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
     });
   }
 
+  /// Unsure counts as no: the words then promise nothing extra.
+  static Future<bool> _isPremium() async {
+    try {
+      return await AuthService.isPremium();
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<void> _load({bool watch = true}) async {
     final latest = await TrustService.latestRequest();
     final row = await AuthService.profile();
     final wait = await TrustService.faceCheckWait();
+    final premium = await _isPremium();
     // The profile couldn't be read (a bad network moment): what the gate
     // already knows - "paused" from the Post a trip that led here - so an
     // old "approved" never stands in for the tick on its own.
@@ -129,6 +143,7 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
           ? row["is_verified"] == true
           : known?.isVerified;
       _gender = Gender.of(row);
+      _premium = premium;
       _pausedBecause =
           row?["verified_paused_at"] != null && row?["is_verified"] != true
           ? (row?["verified_pause_reason"]?.toString().trim() ?? "")
@@ -282,15 +297,18 @@ class _GetVerifiedScreenState extends State<GetVerifiedScreen> {
         Icons.hourglass_top,
         context.look.gold,
         "We're checking your photos",
-        // Only women's requests are checked automatically (Lokesh, 14 Nov
-        // 2026); men's and not-stated ones are checked by a person.
-        _gender == "woman"
+        // Women's requests are checked automatically (Lokesh, 14 Nov
+        // 2026), and Premium members' whatever their gender (4 Dec);
+        // the rest are checked by a person.
+        _gender == "woman" || _premium
             ? "They're checked automatically - usually within a minute. If "
-                  "the check can't decide, a person on our team looks, "
-                  "usually within a day. The tick appears on its own once "
-                  "it's approved."
+                  "the check can't decide, a person on our team looks"
+                  "${_premium ? ", Premium members first" : ", usually within a day"}. "
+                  "The tick appears on its own once it's approved."
             : "A person on our team checks them - usually within a day. "
-                  "The tick appears on its own once it's approved.",
+                  "The tick appears on its own once it's approved. With "
+                  "Premium, the check is automatic - usually within a "
+                  "minute.",
       );
     } else {
       final until = _waitUntil?.toLocal();

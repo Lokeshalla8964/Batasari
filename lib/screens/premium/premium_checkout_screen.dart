@@ -518,6 +518,13 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
                   "can't solve something, it raises the ticket for you.",
             ),
             const _BenefitRow(
+              icon: Icons.verified_outlined,
+              title: "Verified tick in about a minute",
+              subtitle:
+                  "Your face check is done automatically - the same full "
+                  "check, without waiting for a person.",
+            ),
+            const _BenefitRow(
               icon: Icons.workspace_premium_outlined,
               title: "Premium badge",
               subtitle: "Shown next to your name in every squad.",

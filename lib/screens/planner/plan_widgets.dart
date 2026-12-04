@@ -808,7 +808,7 @@ class _BudgetDialogState extends State<BudgetDialog> {
   }
 }
 
-/// A cost to count or not: local travel, a place's entry ticket.
+/// A cost to count or not: a place's entry ticket.
 class TickRow extends StatelessWidget {
   const TickRow({
     super.key,
