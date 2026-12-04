@@ -89,6 +89,89 @@ class UpdateNotifier {
         priority: Priority.defaultPriority,
       );
 
+  /// Rider help (RiderHelpService, PushService): its own channel, so a
+  /// rider near you being stuck always rings, and it can be turned off
+  /// on its own in Android's settings. Firebase's pushes use it too.
+  static const String riderHelpChannel = "rider_help";
+
+  static const AndroidNotificationChannel _riderHelpChannel =
+      AndroidNotificationChannel(
+        riderHelpChannel,
+        "Rider help",
+        description:
+            "A rider near you is stuck, someone is coming to help you, "
+            "and your messages with them",
+        importance: Importance.max,
+      );
+
+  static const AndroidNotificationDetails _riderHelpAndroid =
+      AndroidNotificationDetails(
+        riderHelpChannel,
+        "Rider help",
+        channelDescription:
+            "A rider near you is stuck, someone is coming to help you, "
+            "and your messages with them",
+        importance: Importance.max,
+        priority: Priority.high,
+      );
+
+  /// An update to one already on the phone - "help is on the way" - no
+  /// sound.
+  static const AndroidNotificationDetails _riderHelpQuietAndroid =
+      AndroidNotificationDetails(
+        riderHelpChannel,
+        "Rider help",
+        channelDescription:
+            "A rider near you is stuck, someone is coming to help you, "
+            "and your messages with them",
+        importance: Importance.max,
+        priority: Priority.low,
+        silent: true,
+      );
+
+  /// Makes the rider help channel, before any push arrives for it.
+  static Future<void> makeRiderHelpChannel() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+    try {
+      await _init();
+      await _plugin
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >()
+          ?.createNotificationChannel(_riderHelpChannel);
+    } catch (e) {
+      debugPrint("UpdateNotifier.makeRiderHelpChannel: $e");
+    }
+  }
+
+  /// A rider help notification. [id] is the request's: a newer one for
+  /// the same request replaces the older.
+  static Future<void> showRiderHelp({
+    required int id,
+    required String title,
+    String? body,
+    required String payload,
+    bool quiet = false,
+  }) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+
+    try {
+      await _init();
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: NotificationDetails(
+          android: quiet ? _riderHelpQuietAndroid : _riderHelpAndroid,
+        ),
+        payload: payload,
+      );
+    } catch (e) {
+      debugPrint("UpdateNotifier.showRiderHelp: $e");
+    }
+  }
+
   /// Settings > Notifications > Fun reminders. On unless turned off.
   static const String funRemindersKey = "batasari.fun_reminders";
 

@@ -54,7 +54,10 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
       if (mounted) {
         setState(() {
           _all = all;
-          _asked = [for (final r in waiting) if (!r.isTrip) r];
+          _asked = [
+            for (final r in waiting)
+              if (!r.isTrip) r,
+          ];
         });
       }
     } catch (_) {
@@ -141,20 +144,25 @@ class _ConnectionsScreenState extends State<ConnectionsScreen> {
       padding: const EdgeInsets.only(bottom: 14),
       child: DecoratedBox(
         decoration: context.look.card(radius: 22),
-        child: RequestCard(
-          request: r,
-          busy: _busy == r.key,
-          error: _errors[r.key],
-          onAccept: () => _answer(r, true),
-          onDecline: () => _answer(r, false),
-          onNotInterested: () => _notInterested(r),
-          onReport: () => reportPerson(
-            context,
-            userId: r.userId,
-            name: r.name,
-            where: "request to connect",
+        // The card ends at its buttons here; on the pop-up, See all and
+        // Later come under them.
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: RequestCard(
+            request: r,
+            busy: _busy == r.key,
+            error: _errors[r.key],
+            onAccept: () => _answer(r, true),
+            onDecline: () => _answer(r, false),
+            onNotInterested: () => _notInterested(r),
+            onReport: () => reportPerson(
+              context,
+              userId: r.userId,
+              name: r.name,
+              where: "request to connect",
+            ),
+            onBlock: () => _block(r),
           ),
-          onBlock: () => _block(r),
         ),
       ),
     );

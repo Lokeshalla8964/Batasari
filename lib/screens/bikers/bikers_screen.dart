@@ -9,11 +9,15 @@ import '../../models/squad_model.dart';
 import '../../services/squad_service.dart';
 import '../groups/create_group_screen.dart';
 import '../groups/squad_chat_screen.dart';
+import '../../services/live_location_service.dart';
+import '../../services/rider_help_service.dart';
 import '../../services/verified_gate.dart';
 import '../../theme/look.dart';
 import '../../theme/place_colours.dart';
 import '../../widgets/look_page.dart';
 import '../../widgets/look_widgets.dart';
+import 'ride_card.dart';
+import 'rider_help_parts.dart';
 
 /// The companion-trip category this tab reads and writes.
 ///
@@ -27,14 +31,18 @@ const String kBikeRidesCategory = "Bike Rides";
 ///
 /// Three things in one place because to a rider they are one activity,
 /// not three features: who is riding where (Rides), who to ride with
-/// regularly (Clubs), and what to ride if you do not own a bike
-/// (Rentals).
+/// regularly (Clubs), and where to get the bike fixed or filled up on
+/// the way (Garages). Above them, on every tab, ride mode and Find help
+/// ([RideCard]) - help when a ride goes wrong.
 ///
-/// Only the first two carry real data. Rides is the existing
-/// companion-trip system under [kBikeRidesCategory], so posting,
-/// browsing and join requests behave exactly as they do in Explore.
-/// Clubs are ordinary Batasari groups. Rentals has no booking partner
-/// connected and says so - see [_RentalsTab].
+/// Rides is the existing companion-trip system under
+/// [kBikeRidesCategory], so posting, browsing and join requests behave
+/// exactly as they do in Explore. Clubs are ordinary Batasari groups.
+/// Garages lists the repair shops and petrol pumps on the map near you.
+///
+/// Garages took Rentals' place (Lokesh, 4 Dec 2026: "Remove rentals,
+/// keep any other in that place"): Rentals had no booking partner and
+/// only ever said "coming soon".
 class BikersScreen extends StatefulWidget {
   const BikersScreen({super.key});
 
@@ -71,17 +79,21 @@ class _BikersScreenState extends State<BikersScreen>
             hint: "Rides to join, clubs to ride with.",
             padding: EdgeInsets.symmetric(horizontal: 20),
           ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
+            child: RideCard(),
+          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
             child: LookPillTabs(
               controller: _tabController,
-              tabs: const ["Rides", "Clubs", "Rentals"],
+              tabs: const ["Rides", "Clubs", "Garages"],
             ),
           ),
           Expanded(
             child: TabBarView(
               controller: _tabController,
-              children: const [_RidesTab(), _ClubsTab(), _RentalsTab()],
+              children: const [_RidesTab(), _ClubsTab(), _GaragesTab()],
             ),
           ),
         ],
@@ -344,66 +356,117 @@ class _ClubsTabState extends State<_ClubsTab> {
 }
 
 // ============================================================
-// RENTALS TAB - deliberately empty until a partner is connected
+// GARAGES TAB - repair shops and petrol pumps near you
 // ============================================================
 
-/// No invented inventory here.
-///
-/// The same call made when five made-up groups were removed from the
-/// app: a list of bikes with prices and ratings that
-/// nobody can actually book reads as a real service, and wastes the
-/// rider's time when tapping one leads nowhere. This says what is
-/// missing instead.
-class _RentalsTab extends StatelessWidget {
-  const _RentalsTab();
+/// Repair and puncture shops, and petrol pumps, on the map near you -
+/// nearest first, each with Call (when the map has a number) and
+/// Directions. The same lists Find help shows a rider who's stuck, here
+/// for any day: a slow puncture before a long ride, or fuel on a road
+/// you don't know.
+class _GaragesTab extends StatefulWidget {
+  const _GaragesTab();
+
+  @override
+  State<_GaragesTab> createState() => _GaragesTabState();
+}
+
+class _GaragesTabState extends State<_GaragesTab>
+    with AutomaticKeepAliveClientMixin {
+  HelpProblem _kind = HelpProblem.repair;
+  (double, double)? _here;
+  String? _whyNoLocation;
+  bool _locating = true;
+
+  // Switching tabs keeps the list instead of asking the map again.
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _locate();
+  }
+
+  Future<void> _locate() async {
+    setState(() => _locating = true);
+    final (at, problem) = await LiveLocationService.here();
+    if (!mounted) return;
+
+    setState(() {
+      _locating = false;
+      if (at != null) _here = (at.latitude, at.longitude);
+      _whyNoLocation = at == null ? problem : null;
+    });
+  }
+
+  Widget _chip(HelpProblem kind, String label) {
+    return ChoiceChip(
+      label: Text(label),
+      avatar: Icon(
+        problemIcon(kind),
+        size: 18,
+        color: _kind == kind ? context.look.onNavy : context.look.navy,
+      ),
+      selected: _kind == kind,
+      showCheckmark: false,
+      onSelected: (_) => setState(() => _kind = kind),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
+
+    final l = context.look;
+    final here = _here;
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(20, 16, 20, 30),
       children: [
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: context.look.gold.withValues(
-              alpha: context.look.isDark ? 0.14 : 0.10,
-            ),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.info_outline, color: context.look.gold, size: 20),
-
-              const SizedBox(width: 10),
-
-              Expanded(
-                child: Text(
-                  "Bike rentals are not connected yet. Real availability "
-                  "and prices will appear here once a rental partner is "
-                  "approved - better to show nothing than a list of bikes "
-                  "you cannot actually book.",
-                  style: TextStyle(
-                    fontSize: 13,
-                    height: 1.45,
-                    color: context.look.ink,
-                  ),
-                ),
-              ),
-            ],
-          ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _chip(HelpProblem.repair, "Repair & puncture"),
+            _chip(HelpProblem.petrol, "Petrol pumps"),
+          ],
         ),
-
-        const SizedBox(height: 40),
-
-        const _EmptyState(
-          icon: Icons.two_wheeler,
-          title: "Rentals coming soon",
-          body:
-              "Riding somewhere without your own bike? Post the ride "
-              "anyway - someone with a spare seat may be going the "
-              "same way.",
-          shrink: true,
+        const SizedBox(height: 14),
+        if (here != null)
+          HelpPlaces(
+            problem: _kind,
+            lat: here.$1,
+            lng: here.$2,
+            titled: false,
+            everything: true,
+          )
+        else if (_locating)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else ...[
+          HelpNote(
+            icon: Icons.location_off_outlined,
+            text:
+                "${_whyNoLocation ?? "Couldn't get your location."} It's "
+                "needed to show what's near you.",
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _locate,
+              icon: const Icon(Icons.refresh, size: 18),
+              label: const Text("Try again"),
+            ),
+          ),
+        ],
+        const SizedBox(height: 18),
+        Text(
+          "Stuck on a ride? Find help, at the top, can also ask Verified "
+          "riders near you to come.",
+          style: TextStyle(fontSize: 13, height: 1.45, color: l.soft),
         ),
       ],
     );
@@ -423,21 +486,25 @@ class _EmptyState extends StatelessWidget {
   final String title;
   final String body;
 
-  /// True inside a scrolling parent, where Center would fight the
-  /// ListView for height.
-  final bool shrink;
-
   const _EmptyState({
     required this.icon,
     required this.title,
     required this.body,
-    this.shrink = false,
   });
 
   @override
   Widget build(BuildContext context) {
     final content = LookEmpty(icon: icon, title: title, hint: body);
 
-    return shrink ? content : Center(child: content);
+    // Centred in the space under the ride card, as before - and it
+    // scrolls on a phone too short for it (a small screen, big text).
+    return LayoutBuilder(
+      builder: (context, box) => SingleChildScrollView(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: box.maxHeight),
+          child: Center(child: content),
+        ),
+      ),
+    );
   }
 }

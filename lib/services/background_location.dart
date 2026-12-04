@@ -11,8 +11,9 @@ import 'package:geolocator/geolocator.dart';
 /// off, with a notification saying why - Android allows that only as a
 /// "location" foreground service, which Play asks a declaration and a
 /// short video for (docs/play-store/listing.md). The notification names
-/// the most important use running: live location before the day plan.
-/// On the website, positions come while the page is open.
+/// the most important use running: asking riders for help, then live
+/// location, then a ride, then the day plan. On the website, positions
+/// come while the page is open.
 ///
 /// Android starts the service only while Batasari is on screen, so a
 /// change of words with the app in the background can fail; [resumed]
@@ -23,7 +24,15 @@ class BackgroundLocation {
   /// Who wants positions, in the order their words win.
   static const String live = "live";
   static const String day = "day";
-  static const List<String> _order = [live, day];
+
+  /// Asking riders near you for help (RiderHelpService): your spot stays
+  /// right for the rider coming.
+  static const String help = "help";
+
+  /// On a ride, helping riders near you who get stuck (RiderHelpService).
+  static const String ride = "ride";
+
+  static const List<String> _order = [help, live, ride, day];
 
   static final Map<String, ValueChanged<Position>> _wanting = {};
   static StreamSubscription<Position>? _positions;
@@ -102,23 +111,42 @@ class BackgroundLocation {
         accuracy: LocationAccuracy.high,
         distanceFilter: 0,
         intervalDuration: const Duration(minutes: 1),
-        foregroundNotificationConfig: lead == live
-            ? const ForegroundNotificationConfig(
-                notificationTitle: "Sharing your live location",
-                notificationText:
-                    "Until your trip ends. Open Batasari to stop sharing.",
-                notificationChannelName: "Live location",
-                setOngoing: true,
-                enableWakeLock: true,
-              )
-            : const ForegroundNotificationConfig(
-                notificationTitle: "Following your day",
-                notificationText:
-                    "Stops tick when you reach them. Open Batasari to stop.",
-                notificationChannelName: "Day plan",
-                setOngoing: true,
-                enableWakeLock: true,
-              ),
+        foregroundNotificationConfig: switch (lead) {
+          help => const ForegroundNotificationConfig(
+            notificationTitle: "Asking riders near you for help",
+            notificationText:
+                "Your spot stays right for the rider coming. Open Batasari "
+                "when you're sorted.",
+            notificationChannelName: "Rider help",
+            setOngoing: true,
+            enableWakeLock: true,
+          ),
+          live => const ForegroundNotificationConfig(
+            notificationTitle: "Sharing your live location",
+            notificationText:
+                "Until your trip ends. Open Batasari to stop sharing.",
+            notificationChannelName: "Live location",
+            setOngoing: true,
+            enableWakeLock: true,
+          ),
+          ride => const ForegroundNotificationConfig(
+            notificationTitle: "On a ride",
+            notificationText:
+                "Riders near you who get stuck can ask you for help. Open "
+                "Batasari to stop the ride.",
+            notificationChannelName: "Ride mode",
+            setOngoing: true,
+            enableWakeLock: true,
+          ),
+          _ => const ForegroundNotificationConfig(
+            notificationTitle: "Following your day",
+            notificationText:
+                "Stops tick when you reach them. Open Batasari to stop.",
+            notificationChannelName: "Day plan",
+            setOngoing: true,
+            enableWakeLock: true,
+          ),
+        },
       );
     }
 

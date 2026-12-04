@@ -53,6 +53,12 @@
         <service
             android:name="androidx.work.impl.foreground.SystemForegroundService"
             tools:node="remove"/>
+        <!-- Rider help pushes (Firebase) ring on their own channel, which
+             the app makes (UpdateNotifier.makeRiderHelpChannel). Used only
+             once Firebase is set up (res/values/firebase.xml). -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_channel_id"
+            android:value="rider_help"/>
         <activity
             android:name=".MainActivity"
             android:exported="true"

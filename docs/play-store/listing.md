@@ -99,6 +99,16 @@ Batasari is free to use.
   6. Back in Batasari, tap Stop for today on the Today card: the notification goes away.
 - No background location permission is asked for, so the separate "Location permissions" form isn't needed.
 
+**Foreground service permissions (1.2.0): rider help.** Two more uses of the same location foreground service, so the declaration is updated before 1.2.0 goes to any track: App content → Foreground service permissions → Location → edit. The type and use case stay the same.
+- Describe the feature (replaces the text above): "Four features the user starts. 1) Live location for a trip: when a traveller chooses to share their live location in a trip's chat - with their squad, or with family through a private link - the app keeps sending where they are until the trip ends or they tap Stop sharing. 2) A day plan's stops: on the day of a plan the traveller made or joined, the app checks on the phone when they reach each stop and ticks it, until the day's stops are done or they tap Stop for today. Only "reached" is sent, never the position. 3) Ride mode, for bikers who choose to help other riders: after the rider taps Start ride, the app sends where they are every few minutes, so that when a Verified rider within 10 km is stuck (out of petrol, a breakdown, an accident) they can be alerted. Nobody sees the position; only the latest is kept, and it is deleted when they tap Stop ride, or after 12 hours. 4) Asking for help: while a stuck rider's request is open, the app keeps their spot up to date for the one rider who is coming, until they tap I'm sorted. A notification shows the whole time in all four."
+- If the task is deferred or interrupted (replaces the text above): "Live location: their squad or family would see an old position while the traveller is on the road, which defeats the safety purpose. Day plan: the phone is in a pocket while the traveller is out, so stops would not tick. Ride mode: the phone is in the rider's pocket while they ride, so a rider stuck nearby could not be matched with them - the alert would go to people who are no longer near, or to no one. Asking for help: the rider coming would ride to an old spot."
+- Video: a second unlisted YouTube video, about 45 seconds, recorded with "Batasari Video" on the reviewer account:
+  1. Open Bikers. Tap Start ride; on the "Help riders near you?" sheet tap Yes, start my ride.
+  2. Pull down the notifications: "On a ride" is there. Press Home, open another app for a few seconds, come back.
+  3. Tap Stop ride, pull down the notifications: it's gone.
+  4. Tap Find help, then Petrol, then Ask riders near me. Pull down the notifications: "Asking riders near you for help" is there.
+  5. Back in Batasari, tap I don't need help now: the notification goes away.
+
 **Data deletion:**
 - Users can request deletion: Yes – in the app (Profile → Privacy & Security → Delete my account) and on the web
 - Web link: https://batasariapp.com/delete-account.html
@@ -121,17 +131,18 @@ Data collected (all "Collected", not "Shared"; not processed ephemerally). Names
 | User IDs | Required | App functionality, Account management |
 | Phone number | Optional | App functionality (shared with a trip partner only after both agree) |
 | Other info (date of birth - required; gender, home city, languages, occupation, bio) | Required | App functionality; Fraud prevention, security, and compliance (18+ check) |
-| Precise location | Optional | App functionality (Nearby places, location shared in a squad chat; from 1.0.6 live location for a trip and the family link – only the latest position is kept, deleted when sharing stops) |
+| Precise location | Optional | App functionality (Nearby places, location shared in a squad chat; from 1.0.6 live location for a trip and the family link – only the latest position is kept, deleted when sharing stops; from 1.2.0 rider help – while on a ride, only the latest position, used to find riders within 10 km and deleted when the ride stops; a request's spot, seen only by the rider who comes and deleted a day after it ends) |
 | Approximate location | Optional | App functionality |
 | Photos | Optional | App functionality; Fraud prevention, security, and compliance (verification selfie) |
-| Other in-app messages | Optional | App functionality; Fraud prevention, security, and compliance (reported chats) |
+| Other in-app messages | Optional | App functionality; Fraud prevention, security, and compliance (reported chats; from 1.2.0 the rider help chat, kept 30 days) |
+| Device or other IDs | Optional | App functionality (from 1.2.0: the phone's Firebase push token, so rider help alerts arrive - deleted on sign-out) |
 | Other user-generated content (trips, posts, secret places, where you're going next, support tickets, app feedback) | Optional | App functionality, Analytics (app feedback) |
 | Other actions (likes, join requests) | Optional | App functionality |
 | App interactions (when the app was last open, for Online now in Connect - since 1.0.3) | Required | App functionality |
 | Purchase history | Optional | App functionality (Premium), Account management |
 | Other financial info (UPI ID, Split costs expenses) | Optional | App functionality |
 
-Not collected: card or bank details (entered only on Razorpay's own page), videos, audio, files, calendar, contacts (emergency contacts stay on the phone and texts go through the phone's own SMS app), health, web browsing, app interactions, crash logs, device or advertising IDs, income, religion, caste.
+Not collected: card or bank details (entered only on Razorpay's own page), videos, audio, files, calendar, contacts (emergency contacts stay on the phone and texts go through the phone's own SMS app), health, web browsing, app interactions, crash logs, advertising IDs, income, religion, caste. (Device or other IDs: collected from 1.2.0 - see the table.)
 
 ## Before going live – decisions for you
 

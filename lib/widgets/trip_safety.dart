@@ -313,11 +313,13 @@ class SosSheet {
       case "112":
         await LaunchService.call("112");
       case "contacts":
-        await _alertContacts(context);
+        await alertContacts(context);
     }
   }
 
-  static Future<void> _alertContacts(BuildContext context) async {
+  /// Opens the phone's messages app to your emergency contacts: you need
+  /// help, and where you are. Also from Find help's Trouble.
+  static Future<void> alertContacts(BuildContext context) async {
     void say(String text) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)

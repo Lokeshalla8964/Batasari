@@ -953,7 +953,7 @@ class _HomePageState extends State<HomePage> {
           fg: Colors.white,
           onTap: () => _openAndRefresh(const MyTripsScreen()),
         ),
-        // Rides, clubs and rentals in one place - see bikers_screen.dart.
+        // Rides, clubs and garages in one place - see bikers_screen.dart.
         (
           label: "Bikers",
           icon: Icons.two_wheeler_rounded,

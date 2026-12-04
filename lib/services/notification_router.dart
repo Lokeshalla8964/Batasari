@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 
 import '../routing/app_navigator.dart';
+import '../screens/bikers/find_help_screen.dart';
+import '../screens/bikers/help_rider_screen.dart';
 import '../screens/chat/connections_screen.dart';
 import '../screens/create/create_hub_screen.dart';
 import '../screens/explore/companion_trip_detail_screen.dart';
@@ -137,6 +139,15 @@ class NotificationRouter {
           postId != null && postId.isNotEmpty
               ? PostScreen(postId: postId)
               : const MemeFeedScreen(),
+        );
+
+      // Rider help: your own request, or a rider near you who asked.
+      case "rider_help":
+        final requestId = data["request_id"];
+        await push(
+          data["role"] == "asker"
+              ? const FindHelpScreen()
+              : HelpRiderScreen(requestId: requestId),
         );
 
       // A fun nudge: what its line was written for (v18) - Create (a

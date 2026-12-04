@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/profile_basics.dart';
+import 'push_service.dart';
+import 'rider_help_service.dart';
 import 'update_notifier.dart';
 
 /// Real authentication, replacing the fake login.
@@ -194,6 +196,8 @@ class AuthService {
   static Future<void> signOut() async {
     // Stop this account's notifications before its session goes.
     await UpdateNotifier.stop();
+    await PushService.stop();
+    await RiderHelpService.stop();
 
     await _client.auth.signOut();
 
