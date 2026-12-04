@@ -10,7 +10,6 @@ import '../../models/nearby_place_model.dart';
 import '../../models/transport_model.dart';
 import '../../models/trip_estimate.dart';
 import '../../services/affiliate_service.dart';
-import '../../services/auth_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../../services/saved_plans.dart';
 import '../../services/transport_service.dart';
@@ -38,10 +37,14 @@ import '../../widgets/look_widgets.dart';
 /// actually plan: tap a popular place or a weekend instead of typing,
 /// see the total first, change one thing and watch it move.
 ///
-/// Train and flight fares are live. Bus, car and local travel are typical
-/// figures, labelled as estimates wherever they appear - good for
-/// planning, not a quote. Stay and food are the traveller's own budget.
-/// The arithmetic lives in models/trip_estimate.dart, where it is tested.
+/// Who's going decides how the cost splits (his notes, 3 Dec 2026): a
+/// couple or a group of friends share equally; open to all, each
+/// person's figure depends on how many join ([CostSplit]).
+///
+/// Train and flight fares are live. Bus and car are typical figures,
+/// labelled as estimates wherever they appear - good for planning, not a
+/// quote. Stay and food are the traveller's own budget. The arithmetic
+/// lives in models/trip_estimate.dart, where it is tested.
 class PlanTripScreen extends StatefulWidget {
   const PlanTripScreen({super.key, this.initialDestination, this.initialPlan});
 
@@ -58,6 +61,11 @@ class PlanTripScreen extends StatefulWidget {
 }
 
 enum _When { thisWeekend, nextWeekend, custom }
+
+/// Who's going: just you, the two of you, your own group of friends -
+/// or open to all, where anyone can ask to join and how many go isn't
+/// fixed.
+enum _Who { solo, couple, friends, anyone }
 
 const _months = [
   "Jan",
@@ -79,7 +87,10 @@ String _day(DateTime d) =>
     "${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}";
 
 class _PlanTripScreenState extends State<PlanTripScreen> {
-  final _from = TextEditingController(text: "Hyderabad");
+  /// Empty until the traveller says where they start (his notes, 3 Dec
+  /// 2026: "keep nothing on it"). It used to start as Hyderabad, or
+  /// their home city - a guess to clear before typing their own.
+  final _from = TextEditingController();
   late final TextEditingController _to = TextEditingController(
     text: widget.initialDestination ?? "",
   );
@@ -88,12 +99,12 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   );
   final _resultsKey = GlobalKey();
 
-  /// Typed or chosen by the traveller - their home city must not
-  /// overwrite it when the profile arrives late.
-  bool _fromEdited = false;
-
   _When _when = _When.thisWeekend;
   late DateTimeRange _dates = _weekend(0);
+
+  _Who _who = _Who.couple;
+
+  /// How many go. Open to all: how many can go at most, you included.
   int _travellers = 2;
 
   // Working it out ----------------------------------------------------
@@ -143,7 +154,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   /// day. Null: no stay, skip food.
   int? _stay;
   int? _food;
-  bool _local = true;
   Set<String> _skipped = {};
   bool _picked = false;
   bool _savedNow = false;
@@ -168,7 +178,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     super.initState();
     _loadPartner();
     _loadSaved();
-    _start();
   }
 
   @override
@@ -178,43 +187,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     _to.dispose();
     _plan.dispose();
     super.dispose();
-  }
-
-  Future<void> _start() async {
-    await _loadHomeCity();
-
-    if (!mounted) return;
-
-    if ((widget.initialDestination ?? "").trim().isNotEmpty) _work();
-  }
-
-  /// Plans start from where the traveller lives, when their profile
-  /// says - or else from the city they are in now, when their location
-  /// is known. Neither: Hyderabad stays.
-  Future<void> _loadHomeCity() async {
-    var city = "";
-
-    try {
-      if (AuthService.isSignedIn) {
-        final row = await AuthService.profile().timeout(
-          const Duration(seconds: 3),
-        );
-        city = (row?["home_city"] as String?)?.trim() ?? "";
-      }
-    } catch (_) {
-      // No profile, no connection: try where they are instead.
-    }
-
-    final here = UserLocation.position.value;
-
-    if (city.isEmpty && here != null) {
-      city = nearestKnownPlace(here.lat, here.lng, citiesOnly: true) ?? "";
-    }
-
-    if (!mounted || city.isEmpty || _fromEdited) return;
-    if (placeKey(city) == placeKey(_to.text)) return;
-
-    setState(() => _from.text = city);
   }
 
   Future<void> _loadPartner() async {
@@ -287,9 +259,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   // Route -------------------------------------------------------------
 
-  void _routeEdited({bool from = false}) {
-    if (from) _fromEdited = true;
-
+  void _routeEdited() {
     setState(() {
       if (_shown || _loading) {
         _shown = false;
@@ -338,7 +308,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     setState(() {
       _from.text = _to.text;
       _to.text = a;
-      _fromEdited = true;
     });
 
     if (_from.text.trim().isNotEmpty && _to.text.trim().isNotEmpty) _work();
@@ -487,7 +456,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     if (!_picked || (settling && !_userPicked)) {
       _way = est.wayFor(TripStyle.budget);
       _style = _way == null ? null : TripStyle.budget;
-      if (!_picked) _local = true;
       _picked = true;
     }
 
@@ -567,9 +535,19 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     way: _way,
     stay: _stay,
     food: _food,
-    local: _local,
     tickets: _tickets,
   );
+
+  /// The same picks as what each person pays for themselves and what's
+  /// shared, so the cost can be shown for any number going.
+  CostSplit get _split => _estimate.split(
+    way: _way,
+    stay: _stay,
+    food: _food,
+    tickets: _tickets,
+  );
+
+  bool get _open => _who == _Who.anyone;
 
   double get _perPerson => _lines.fold(0, (sum, l) => sum + l.perPerson);
 
@@ -580,6 +558,40 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       _savedNow = false;
     });
   }
+
+  /// Solo, couple or friends, from how many are going.
+  static _Who _whoFor(int n) => switch (n) {
+    1 => _Who.solo,
+    2 => _Who.couple,
+    _ => _Who.friends,
+  };
+
+  void _pickWho(_Who who) => _update(() {
+    _who = who;
+    _travellers = switch (who) {
+      _Who.solo => 1,
+      _Who.couple => 2,
+      // A group is three or more; it starts at four, as "4 friends" did.
+      _Who.friends || _Who.anyone => _travellers >= 3 ? _travellers : 4,
+    };
+  });
+
+  /// The - and + beside Who's going. For a fixed group the number says
+  /// who it is; open to all stays open, from two (you and one more).
+  void _stepTravellers(int by) => _update(() {
+    _travellers = (_travellers + by).clamp(_open ? 2 : 1, 20);
+    if (!_open) _who = _whoFor(_travellers);
+  });
+
+  /// Under Who's going: what the choice means for the cost.
+  String get _whoLine => switch (_who) {
+    _Who.solo => "Just you.",
+    _Who.couple => "The two of you - shared costs split between you.",
+    _Who.friends => "$_travellers of you - shared costs split equally.",
+    _Who.anyone =>
+      "Open to all: up to $_travellers people, you included. Shared "
+          "costs split between whoever goes.",
+  };
 
   void _pickWay(TravelWay way) => _update(() {
     _userPicked = true;
@@ -662,7 +674,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         ],
       ),
       bottomNavigationBar: _shown
-          ? PlanTotalBar(perPerson: perPerson, travellers: _travellers)
+          ? PlanTotalBar(
+              perPerson: perPerson,
+              travellers: _travellers,
+              open: _open,
+            )
           : null,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 36),
@@ -902,8 +918,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       _from.text = plan.from;
       _to.text = plan.to;
       _plan.text = plan.plan;
-      _fromEdited = true;
       _travellers = plan.travellers.clamp(1, 20);
+      _who = plan.open && _travellers > 1
+          ? _Who.anyone
+          : _whoFor(_travellers);
 
       if (passed) {
         final weekend = _weekend(0);
@@ -922,7 +940,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       _style = null;
       _stay = plan.stay;
       _food = plan.food;
-      _local = plan.local;
       _skipped = plan.skippedPlaces.toSet();
       _picked = true;
     });
@@ -967,7 +984,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     way: _way?.name,
     stay: _stay,
     food: _food,
-    local: _local,
+    open: _open,
     skippedPlaces: _skipped.toList(),
     perPerson: _perPerson.round(),
     savedAt: DateTime.now(),
@@ -1030,17 +1047,40 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     );
   }
 
-  /// Guide places, nearest to the starting point first.
+  /// Guide places, nearest the starting point first - or, before one is
+  /// picked, nearest where the traveller is now, when that's known.
   List<(Destination, int?)> get _popular {
     final from = _from.text.trim();
+    final here = from.isEmpty ? UserLocation.position.value : null;
+
+    int? km(Destination d) {
+      if (from.isNotEmpty) return roadKmBetween(from, d.name);
+
+      final there = positionOf(d.name);
+      if (here == null || there == null) return null;
+
+      return roadKmFromPoints((here.lat, here.lng), there);
+    }
 
     final ranked =
-        [for (final d in destinations) (d, roadKmBetween(from, d.name))]
+        [for (final d in destinations) (d, km(d))]
             .where((e) => e.$2 == null || e.$2! >= TripRates.minRoadTripKm)
             .toList()
           ..sort((a, b) => (a.$2 ?? 99999).compareTo(b.$2 ?? 99999));
 
     return ranked;
+  }
+
+  /// "Nearest first" only when there's somewhere to measure from.
+  String get _popularLabel {
+    final from = _from.text.trim();
+
+    if (from.isNotEmpty) return "Trips from $from · nearest first";
+    if (UserLocation.position.value != null) {
+      return "Trips near you · nearest first";
+    }
+
+    return "Popular trips";
   }
 
   Widget _tripCard() {
@@ -1068,8 +1108,11 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                   children: [
                     PlaceSearchField(
                       controller: _from,
-                      onChanged: (_) => _routeEdited(from: true),
-                      onSelected: (_) => _routeEdited(from: true),
+                      onChanged: (_) => _routeEdited(),
+                      onSelected: (_) {
+                        _routeEdited();
+                        if (_to.text.trim().isNotEmpty) _work();
+                      },
                       decoration: const InputDecoration(
                         labelText: "From",
                         prefixIcon: Icon(Icons.trip_origin, size: 20),
@@ -1102,9 +1145,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
           if (_to.text.trim().isEmpty) ...[
             const SizedBox(height: 14),
-            _label(
-              "Trips from ${_from.text.trim().isEmpty ? "you" : _from.text.trim()} · nearest first",
-            ),
+            _label(_popularLabel),
             const SizedBox(height: 8),
             // One swipeable line: every guide place, without pushing the
             // rest of the form down the screen.
@@ -1164,8 +1205,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               Expanded(child: _label("Who's going")),
               IconButton.outlined(
                 visualDensity: VisualDensity.compact,
-                onPressed: _travellers > 1
-                    ? () => _update(() => _travellers--)
+                onPressed: _travellers > (_open ? 2 : 1)
+                    ? () => _stepTravellers(-1)
                     : null,
                 icon: const Icon(Icons.remove, size: 18),
               ),
@@ -1182,25 +1223,26 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               ),
               IconButton.outlined(
                 visualDensity: VisualDensity.compact,
-                onPressed: _travellers < 20
-                    ? () => _update(() => _travellers++)
-                    : null,
+                onPressed: _travellers < 20 ? () => _stepTravellers(1) : null,
                 icon: const Icon(Icons.add, size: 18),
               ),
             ],
           ),
           const SizedBox(height: 6),
-          PlanSegments<int>(
+          PlanSegments<_Who>(
             options: const [
-              (1, "Solo", null),
-              (2, "Couple", null),
-              (4, "4 friends", null),
-              (8, "Group of 8", null),
+              (_Who.solo, "Solo", null),
+              (_Who.couple, "Couple", null),
+              (_Who.friends, "Friends", null),
+              (_Who.anyone, "Anyone", null),
             ],
-            selected: const [1, 2, 4, 8].contains(_travellers)
-                ? _travellers
-                : null,
-            onSelect: (n) => _update(() => _travellers = n),
+            selected: _who,
+            onSelect: _pickWho,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            _whoLine,
+            style: TextStyle(fontSize: 12.5, color: context.look.soft),
           ),
 
           const SizedBox(height: 18),
@@ -1269,7 +1311,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           step("Live flight fares", _flightDone),
           if (km != null && km >= TripRates.minRoadTripKm)
             step("Road distance · about $km km", true),
-          step("Stay, food and local costs", true),
+          step("Stay and food", true),
         ],
       ),
     );
@@ -1346,9 +1388,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           ),
           const SizedBox(height: 2),
           Text(
-            _travellers > 1
-                ? "${formatRupees(perPerson * _travellers)} for all $_travellers, split equally"
-                : "Just you",
+            _summaryLine(perPerson),
             style: const TextStyle(fontSize: 13, color: Colors.white70),
           ),
           const SizedBox(height: 16),
@@ -1356,6 +1396,24 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         ],
       ),
     );
+  }
+
+  /// Under the big figure: who it's for - and, open to all, what it is
+  /// if nobody else joins.
+  String _summaryLine(double perPerson) {
+    final n = _travellers;
+
+    if (!_open) {
+      return n > 1
+          ? "${formatRupees(perPerson * n)} for all $n, split equally"
+          : "Just you";
+    }
+
+    final split = _split;
+    if (split.isEven) return "The same for each, however many join";
+
+    return "If all $n go · ${formatRupees(split.perPersonFor(1))} if it's "
+        "just you";
   }
 
   List<Widget> _results() {
@@ -1373,7 +1431,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       _gettingThere(est),
       _staySection(est),
       _foodSection(est),
-      _thingsToDo(est),
+      _thingsToDo(),
+      _splitSection(),
       _companionsSection(),
       _actions(),
       _footnote(),
@@ -1414,7 +1473,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         subtitle: "$_routeTo is right next to $_routeFrom",
         child: _note(
           Icons.near_me_outlined,
-          "No long trip to pay for - local travel below covers getting around.",
+          "No long trip to pay for - it's close enough to get around locally.",
         ),
       );
     }
@@ -1675,33 +1734,15 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     );
   }
 
-  Widget _thingsToDo(TripEstimate est) {
+  Widget _thingsToDo() {
     final guide = _guide;
     final planned = guide == null
         ? const <List<NearbyPlace>>[]
         : planDays(guide, _days);
 
-    final local = TickRow(
-      icon: Icons.local_taxi_outlined,
-      title: "Local travel",
-      note:
-          "Autos, cabs and local buses · about ${formatRupees(TripRates.localPerDay)} a day",
-      amount: formatRupees(est.localPerPerson),
-      selected: _local,
-      onChanged: (v) => _update(() => _local = v),
-    );
-
-    if (guide == null || planned.isEmpty) {
-      return PlanSection(
-        icon: Icons.local_activity_outlined,
-        title: "Things to do",
-        subtitle: "Tick what to count · per person",
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [local],
-        ),
-      );
-    }
+    // Only a guide place has places to tick. Local travel used to be
+    // here too (his notes, 3 Dec 2026: "remove this one, no need").
+    if (guide == null || planned.isEmpty) return const SizedBox.shrink();
 
     return PlanSection(
       icon: Icons.local_activity_outlined,
@@ -1751,8 +1792,221 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                 style: TextStyle(fontSize: 12.5, color: context.look.soft),
               ),
             ),
+        ],
+      ),
+    );
+  }
+
+  /// How the cost divides between the people going (his notes, 3 Dec
+  /// 2026): what each pays for themselves, what's shared - and, open to
+  /// all, what each pays for every number that might go.
+  Widget _splitSection() {
+    final split = _split;
+    final n = _travellers;
+
+    // Nothing picked, or just you: nothing to divide.
+    if (split.isEmpty || n == 1) return const SizedBox.shrink();
+
+    final l = context.look;
+    final est = _estimate;
+    final rooms = CostSplit.roomsFor(n);
+    final cars = CostSplit.carsFor(n);
+
+    final own = [
+      if (_way != null && _way != TravelWay.car && est.wayPerPerson(_way!) != null)
+        _way!.label,
+      if (_food != null && _food! > 0) "food",
+      if (_tickets > 0) "entry tickets",
+    ];
+
+    String join(List<String> parts) {
+      final text = parts.join(", ");
+      return text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
+    }
+
+    Widget row(String title, String note, String amount, {bool strong = false}) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: strong ? FontWeight.w800 : FontWeight.w700,
+                      color: l.ink,
+                    ),
+                  ),
+                  if (note.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      note,
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        height: 1.35,
+                        color: l.soft,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(width: 12),
+            Text(
+              amount,
+              style: TextStyle(
+                fontSize: strong ? 15 : 14,
+                fontWeight: FontWeight.w800,
+                color: l.navy,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final parts = <Widget>[
+      if (split.each > 0)
+        row("Each pays their own", join(own), formatRupees(split.each)),
+      if (split.room > 0)
+        _open
+            ? row(
+                "Stay, shared",
+                "Two to a room, split between whoever goes",
+                "${formatRupees(split.room)} a room",
+              )
+            : row(
+                "Stay, shared",
+                "$rooms ${rooms == 1 ? "room" : "rooms"}, two to a room · "
+                    "split $n ways",
+                formatRupees(split.room * rooms),
+              ),
+      if (split.car > 0)
+        _open
+            ? row(
+                "Car, shared",
+                "Fuel and tolls, ${TripRates.carSeats} to a car, split "
+                    "between whoever goes",
+                "${formatRupees(split.car)} a car",
+              )
+            : row(
+                "Car, shared",
+                "$cars ${cars == 1 ? "car" : "cars"}, fuel and tolls · "
+                    "split $n ways",
+                formatRupees(split.car * cars),
+              ),
+    ];
+
+    final Widget outcome;
+
+    if (!_open) {
+      outcome = Column(
+        children: [
+          row("Each of you", "", formatRupees(split.perPersonFor(n)),
+              strong: true),
+          row("All $n together", "", formatRupees(split.totalFor(n))),
+        ],
+      );
+    } else if (split.isEven) {
+      // Nothing shared: the same for each, however many go.
+      outcome = row(
+        "Each person",
+        "The same however many join",
+        formatRupees(split.perPersonFor(n)),
+        strong: true,
+      );
+    } else {
+      outcome = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            "EACH PAYS, BY HOW MANY GO",
+            style: LookText.caps(color: l.soft),
+          ),
           const SizedBox(height: 10),
-          local,
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final width = (constraints.maxWidth - 16) / 3;
+
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (var going = 1; going <= n; going++)
+                    Container(
+                      width: width,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: going == n ? l.navy : l.wash,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            going == 1 ? "Just you" : "$going going",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: going == n ? l.onNavy : l.soft,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              formatRupees(split.perPersonFor(going)),
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w800,
+                                color: going == n ? l.onNavy : l.ink,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+          if (split.room > 0 && n >= 3) ...[
+            const SizedBox(height: 8),
+            Text(
+              "Two to a room: with an odd number, one room has one person, "
+              "so each pays a little more.",
+              style: TextStyle(fontSize: 12, height: 1.4, color: l.soft),
+            ),
+          ],
+        ],
+      );
+    }
+
+    return PlanSection(
+      icon: Icons.pie_chart_outline_rounded,
+      title: "How it splits",
+      subtitle: _open
+          ? "Open to all · up to $n going"
+          : "Between the $n of you",
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ...parts,
+          if (parts.isNotEmpty) ...[
+            Divider(height: 8, color: l.rule),
+            const SizedBox(height: 10),
+          ],
+          outcome,
         ],
       ),
     );
@@ -1903,10 +2157,10 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     return Padding(
       padding: const EdgeInsets.only(top: 22),
       child: Text(
-        "Train and flight fares are live. Bus, car and local travel are typical "
-        "figures for planning - real prices vary. Stay and food are your own "
-        "budget. Batasari doesn't sell tickets: every Book button opens the "
-        "official site.",
+        "Train and flight fares are live. Bus and car are typical figures for "
+        "planning - real prices vary. Stay and food are your own budget. "
+        "Batasari doesn't sell tickets: every Book button opens the official "
+        "site.",
         textAlign: TextAlign.center,
         style: TextStyle(
           fontSize: 11.5,
@@ -1919,28 +2173,50 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   // Sharing and handing the plan on -----------------------------------
 
-  /// What each person pays for themselves, for the trip post, whose own
-  /// figures are the shared travel and stay.
-  String _ownCostsNote() {
+  /// The costs in words, for the trip post's notes: what each person
+  /// pays for themselves and what's shared. The post carries the figures
+  /// too; the words are for app versions from before costs moved as
+  /// people join, which show only these notes.
+  String _costsNote() {
     final est = _estimate;
+    final split = _split;
+    final travel = _way == null || _way == TravelWay.car
+        ? null
+        : est.wayPerPerson(_way!);
 
     final own = [
-      if (_food != null)
+      if (travel != null)
+        "${_way!.label.toLowerCase()} about ${formatRupees(travel)} there "
+            "and back",
+      if (_food != null && _food! > 0)
         "food about ${formatRupees(est.foodPerPerson(_food!))}",
-      if (_local) "local travel about ${formatRupees(est.localPerPerson)}",
       if (_tickets > 0) "entry tickets ${formatRupees(_tickets)}",
     ];
 
-    return own.isEmpty
-        ? ""
-        : "Each person also pays their own ${own.join(", ")}.";
+    final shared = [
+      if (split.room > 0)
+        "the stay, ${formatRupees(split.room)} a room for ${est.nights} "
+            "${est.nights == 1 ? "night" : "nights"}, two to a room",
+      if (split.car > 0)
+        "the car's fuel and tolls, about ${formatRupees(split.car)} a car, "
+            "${TripRates.carSeats} to a car",
+    ];
+
+    return [
+      if (own.isNotEmpty) "Each person pays their own ${own.join(", ")}.",
+      if (shared.isNotEmpty)
+        "Shared between everyone who goes: ${shared.join("; ")}.",
+    ].join(" ");
   }
 
   String get _shareText {
     final buffer = StringBuffer()
       ..writeln("Trip plan: $_routeFrom → $_routeTo")
       ..writeln(
-        "$_whenLabel · $_travellers ${_travellers == 1 ? "traveller" : "travellers"}",
+        _open
+            ? "$_whenLabel · open to all, up to $_travellers going"
+            : "$_whenLabel · $_travellers "
+                  "${_travellers == 1 ? "traveller" : "travellers"}",
       );
 
     final plan = _plan.text.trim();
@@ -1960,7 +2236,14 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       ..writeln()
       ..write("Total: ${formatRupees(_perPerson)} per person");
 
-    if (_travellers > 1) {
+    if (_open) {
+      final alone = _split.perPersonFor(1);
+
+      buffer.write(" if all $_travellers go");
+      if ((alone - _perPerson).abs() >= 1) {
+        buffer.write(" (${formatRupees(alone)} if it's just one)");
+      }
+    } else if (_travellers > 1) {
       buffer.write(
         " (${formatRupees(_perPerson * _travellers)} for all $_travellers)",
       );
@@ -1984,6 +2267,8 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         to: _routeTo,
         when: _whenLabel,
         travellers: _travellers,
+        open: _open,
+        alone: _open ? _split.perPersonFor(1) : null,
         lines: _lines,
         perPerson: _perPerson,
         dayPlan: _dayPlanLines,
@@ -1996,16 +2281,12 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   Future<void> _postTrip() async {
     if (!await VerifiedGate.ensureVerified(context) || !mounted) return;
 
-    final est = _estimate;
-    final travel = _way == null ? 0.0 : (est.wayPerPerson(_way!) ?? 0);
-    final stay = (_stay == null || est.nights == 0)
-        ? 0.0
-        : est.stayPerPerson(_stay!);
+    final split = _split;
 
     var notes = [
       _plan.text.trim(),
       _dayPlanLines.join("\n"),
-      _ownCostsNote(),
+      _costsNote(),
     ].where((s) => s.isNotEmpty).join("\n\n");
 
     if (notes.length > 900) notes = "${notes.substring(0, 897)}...";
@@ -2019,10 +2300,13 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           initialFromCity: _routeFrom,
           initialDates: _dates,
           initialNotes: notes,
-          // The post's costs are for the whole group, split between
-          // everyone who goes.
-          initialTransportCost: (travel * _travellers).round(),
-          initialHotelCost: (stay * _travellers).round(),
+          // What each pays for themselves and what's shared, so the post
+          // works each person's figure out from how many have joined. It
+          // used to post a train ticket times the group as a shared cost,
+          // so a new post for four showed four tickets each.
+          initialCostEach: split.each.round(),
+          initialRoomCost: split.room.round(),
+          initialCarCost: split.car.round(),
           initialSpots: _travellers > 1 ? _travellers - 1 : null,
         ),
       ),

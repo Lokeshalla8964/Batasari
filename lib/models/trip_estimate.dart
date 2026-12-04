@@ -91,6 +91,66 @@ class TripRates {
 
 enum CostKind { travel, stay, food, local, tickets }
 
+/// How a trip's cost divides between the people who go (Lokesh, 3 Dec
+/// 2026: "per person cost and for all the split... built carefully and
+/// very logically").
+///
+/// Some costs are each person's own: a train or bus ticket, food, entry
+/// tickets - the same however many go. Others are shared: a room holds
+/// two, a car four, so each person's share of them changes as people
+/// join. One rule for Plan a trip and for a posted trip, so the two
+/// always agree: a trip planned for four and posted shows the same
+/// figure once four are going.
+class CostSplit {
+  const CostSplit({this.each = 0, this.room = 0, this.car = 0, this.fixed = 0});
+
+  /// Each person's own costs: their ticket, food, entry tickets.
+  final double each;
+
+  /// One room for the whole stay. Two to a room.
+  final double room;
+
+  /// One car there and back: fuel and tolls. [TripRates.carSeats] to a car.
+  final double car;
+
+  /// Shared costs that are the same however many go - a booking the
+  /// organiser makes for the group.
+  final double fixed;
+
+  static int roomsFor(int going) => (going / 2).ceil();
+
+  static int carsFor(int going) => (going / TripRates.carSeats).ceil();
+
+  /// Nothing to split: the same per person however many go.
+  bool get isEven => room == 0 && car == 0 && fixed == 0;
+
+  bool get isEmpty => each == 0 && isEven;
+
+  /// Everything shared, when [going] people go.
+  double sharedFor(int going) {
+    final n = going < 1 ? 1 : going;
+
+    return fixed + room * roomsFor(n) + car * carsFor(n);
+  }
+
+  /// One person's equal part of what's shared.
+  double shareFor(int going) {
+    final n = going < 1 ? 1 : going;
+
+    return sharedFor(n) / n;
+  }
+
+  /// What one person pays in all when [going] people go.
+  double perPersonFor(int going) => each + shareFor(going);
+
+  /// What everyone pays together.
+  double totalFor(int going) {
+    final n = going < 1 ? 1 : going;
+
+    return each * n + sharedFor(n);
+  }
+}
+
 /// One line of the plan's receipt, per person.
 class CostLine {
   const CostLine(this.kind, this.label, this.perPerson);
@@ -277,6 +337,25 @@ class TripEstimate {
       if (tickets > 0)
         CostLine(CostKind.tickets, "Entry tickets", tickets.toDouble()),
     ];
+  }
+
+  /// The same picks as [lines], as what each person pays for themselves
+  /// and what is shared - so the cost can be worked out for any number
+  /// of people. For [travellers] people it comes to the sum of [lines].
+  CostSplit split({TravelWay? way, int? stay, int? food, int tickets = 0}) {
+    final wayCost = way == null ? null : wayPerPerson(way);
+    final byCar = way == TravelWay.car && wayCost != null;
+
+    return CostSplit(
+      each:
+          (wayCost != null && !byCar ? wayCost : 0.0) +
+          (food != null && food > 0 ? foodPerPerson(food) : 0.0) +
+          (tickets > 0 ? tickets.toDouble() : 0.0),
+      room: stay != null && stay > 0 && nights > 0
+          ? (stay * nights).toDouble()
+          : 0.0,
+      car: byCar ? roadKm! * 2 * TripRates.carPerKm : 0.0,
+    );
   }
 }
 

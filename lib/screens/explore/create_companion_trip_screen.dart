@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import '../../models/companion_trip_model.dart';
+import '../../models/trip_estimate.dart';
 import '../../services/auth_service.dart';
 import '../../services/companion_trip_service.dart';
 import '../premium/premium_upsell_dialog.dart';
@@ -43,6 +44,14 @@ class CreateCompanionTripScreen extends StatefulWidget {
   final int? initialHotelCost;
   final int? initialSpots;
 
+  /// From Plan a trip: each person's own costs, a room for the stay and
+  /// a car's fuel and tolls, so the trip works each person's figure out
+  /// from how many have joined (see [CompanionTrip.costEach]). Given,
+  /// they take the place of the two totals.
+  final int? initialCostEach;
+  final int? initialRoomCost;
+  final int? initialCarCost;
+
   /// A day plan started from a place (Near you > Fun): what you'll do
   /// there, one of [CompanionTrip.activities].
   final String? initialActivity;
@@ -58,6 +67,9 @@ class CreateCompanionTripScreen extends StatefulWidget {
     this.initialTransportCost,
     this.initialHotelCost,
     this.initialSpots,
+    this.initialCostEach,
+    this.initialRoomCost,
+    this.initialCarCost,
     this.initialActivity,
   });
 
@@ -74,6 +86,16 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
   final notesController = TextEditingController();
   final transportCostController = TextEditingController(text: "0");
   final hotelCostController = TextEditingController(text: "0");
+
+  /// A plan's costs (see [CreateCompanionTripScreen.initialCostEach]),
+  /// shown instead of the two totals when the trip has them.
+  final costEachController = TextEditingController(text: "0");
+  final roomCostController = TextEditingController(text: "0");
+  final carCostController = TextEditingController(text: "0");
+  bool planCosts = false;
+
+  /// The plan shares a car: its box shows.
+  bool planCar = false;
 
   bool get isHiddenGems => widget.category == "Hidden Gems";
 
@@ -141,6 +163,15 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
       if (widget.initialSpots != null) {
         spotsTotal = "${widget.initialSpots!.clamp(1, freeSpotCap)}";
       }
+      if (widget.initialCostEach != null ||
+          widget.initialRoomCost != null ||
+          widget.initialCarCost != null) {
+        planCosts = true;
+        costEachController.text = "${widget.initialCostEach ?? 0}";
+        roomCostController.text = "${widget.initialRoomCost ?? 0}";
+        carCostController.text = "${widget.initialCarCost ?? 0}";
+        planCar = (widget.initialCarCost ?? 0) > 0;
+      }
       if (widget.initialDates != null) {
         tripDate = widget.initialDates!.start;
         returnDate = widget.initialDates!.end;
@@ -153,6 +184,13 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
       notesController.text = existing.notes ?? "";
       transportCostController.text = existing.transportCost.toStringAsFixed(0);
       hotelCostController.text = existing.hotelCost.toStringAsFixed(0);
+      if (existing.hasPlanCosts) {
+        planCosts = true;
+        costEachController.text = existing.costEach.toStringAsFixed(0);
+        roomCostController.text = existing.roomCost.toStringAsFixed(0);
+        carCostController.text = existing.carCost.toStringAsFixed(0);
+        planCar = existing.carCost > 0;
+      }
       spotsTotal = existing.spotsTotal.toString();
       whoCanJoin = existing.whoCanJoin;
       tripDate = existing.tripDate;
@@ -204,7 +242,80 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
     notesController.dispose();
     transportCostController.dispose();
     hotelCostController.dispose();
+    costEachController.dispose();
+    roomCostController.dispose();
+    carCostController.dispose();
     super.dispose();
+  }
+
+  /// A rupee box's amount: nothing typed is 0, and never below 0.
+  static double _amount(TextEditingController c) =>
+      (double.tryParse(c.text.trim()) ?? 0).clamp(0, 10000000).toDouble();
+
+  /// The plan's costs as typed, split the way the trip page will.
+  CostSplit get _planSplit => CostSplit(
+    each: _amount(costEachController),
+    room: _amount(roomCostController),
+    car: _amount(carCostController),
+  );
+
+  /// A plan's costs: what each person pays for themselves, and the stay
+  /// (and car) split between whoever goes - with what that comes to.
+  List<Widget> _planCostFields() {
+    final split = _planSplit;
+    final full = (int.tryParse(spotsTotal) ?? 5) + 1;
+
+    final String comesTo;
+    if (split.isEmpty) {
+      comesTo = "";
+    } else if (split.isEven) {
+      comesTo = "Each person pays ${formatRupees(split.each)}, however many "
+          "join. ";
+    } else {
+      comesTo =
+          "The stay is two to a room${planCar ? ", the car four to a car" : ""}"
+          " - split between whoever goes: about "
+          "${formatRupees(split.perPersonFor(2))} each if 2 go"
+          "${full > 2 ? ", ${formatRupees(split.perPersonFor(full))} each if "
+                    "all $full go" : ""}. ";
+    }
+
+    Widget money(TextEditingController c, String label, {String? helper}) {
+      return TextFormField(
+        controller: c,
+        keyboardType: TextInputType.number,
+        onChanged: (_) => setState(() {}),
+        decoration: InputDecoration(labelText: label, helperText: helper),
+      );
+    }
+
+    return [
+      money(
+        costEachController,
+        "Each person's own cost (₹)",
+        helper: "Their ticket, food and entry - everyone pays their own",
+      ),
+      const SizedBox(height: 12),
+      Row(
+        children: [
+          Expanded(child: money(roomCostController, "Stay, per room (₹)")),
+          if (planCar) ...[
+            const SizedBox(width: 12),
+            Expanded(child: money(carCostController, "Car, fuel and tolls (₹)")),
+          ],
+        ],
+      ),
+      const SizedBox(height: 8),
+      Text(
+        "${comesTo}Nobody pays through the app - everyone books their own "
+        "way.",
+        style: TextStyle(
+          fontSize: 12.5,
+          height: 1.4,
+          color: context.look.soft,
+        ),
+      ),
+    ];
   }
 
   Future<void> _pickDate({required bool isReturn}) async {
@@ -340,11 +451,15 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
         tripDate: tripDate!,
         returnDate: (isHiddenGems || isCityPlan) ? null : returnDate,
         notes: notesController.text.trim(),
-        transportCost:
-            double.tryParse(transportCostController.text.trim()) ?? 0,
-        hotelCost: isCityPlan
+        transportCost: planCosts
+            ? 0
+            : double.tryParse(transportCostController.text.trim()) ?? 0,
+        hotelCost: isCityPlan || planCosts
             ? 0
             : double.tryParse(hotelCostController.text.trim()) ?? 0,
+        costEach: planCosts ? _amount(costEachController) : null,
+        roomCost: planCosts ? _amount(roomCostController) : null,
+        carCost: planCosts ? _amount(carCostController) : null,
         spotsTotal: wantedSpots,
         whoCanJoin: whoCanJoin,
         activity: isCityPlan ? activity : null,
@@ -360,12 +475,15 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
         tripDate: tripDate!,
         returnDate: (isHiddenGems || isCityPlan) ? null : returnDate,
         notes: notesController.text.trim(),
-        transportCost: isCityPlan
+        transportCost: isCityPlan || planCosts
             ? 0
             : double.tryParse(transportCostController.text.trim()) ?? 0,
-        hotelCost: isCityPlan
+        hotelCost: isCityPlan || planCosts
             ? 0
             : double.tryParse(hotelCostController.text.trim()) ?? 0,
+        costEach: planCosts ? _amount(costEachController) : null,
+        roomCost: planCosts ? _amount(roomCostController) : null,
+        carCost: planCosts ? _amount(carCostController) : null,
         spotsTotal: wantedSpots,
         whoCanJoin: whoCanJoin,
         activity: isCityPlan ? activity : null,
@@ -678,44 +796,48 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
               if (!isCityPlan) ...[
                 _part("Costs"),
 
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextFormField(
-                        controller: transportCostController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: "Transport cost (₹)",
+                if (planCosts)
+                  ..._planCostFields()
+                else ...[
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: transportCostController,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: "Transport cost (₹)",
+                          ),
                         ),
                       ),
-                    ),
 
-                    const SizedBox(width: 12),
+                      const SizedBox(width: 12),
 
-                    Expanded(
-                      child: TextFormField(
-                        controller: hotelCostController,
-                        keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: "Hotel cost (₹)",
+                      Expanded(
+                        child: TextFormField(
+                          controller: hotelCostController,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: "Hotel cost (₹)",
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 8),
-
-                Text(
-                  "Shown to travellers as a per-person estimate once "
-                  "companions join. Nobody pays through the app for this - "
-                  "everyone still books and pays their own way.",
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    height: 1.4,
-                    color: context.look.soft,
+                    ],
                   ),
-                ),
+
+                  const SizedBox(height: 8),
+
+                  Text(
+                    "Shown to travellers as a per-person estimate once "
+                    "companions join. Nobody pays through the app for this - "
+                    "everyone still books and pays their own way.",
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: context.look.soft,
+                    ),
+                  ),
+                ],
               ],
 
               _part("Who's coming"),

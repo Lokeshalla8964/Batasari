@@ -990,10 +990,14 @@ class PlanTotalBar extends StatelessWidget {
     super.key,
     required this.perPerson,
     required this.travellers,
+    this.open = false,
   });
 
   final double perPerson;
   final int travellers;
+
+  /// Open to all: [perPerson] is what each pays if all [travellers] go.
+  final bool open;
 
   @override
   Widget build(BuildContext context) {
@@ -1062,7 +1066,12 @@ class PlanTotalBar extends StatelessWidget {
                   ],
                 ),
               ),
-              if (travellers > 1)
+              if (open)
+                Text(
+                  "if all $travellers go",
+                  style: const TextStyle(fontSize: 12.5, color: Colors.white70),
+                )
+              else if (travellers > 1)
                 Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.end,

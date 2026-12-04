@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../models/companion_trip_model.dart';
+import '../../models/trip_estimate.dart';
 import '../../services/auth_service.dart';
 import '../../services/launch_service.dart';
 import '../../services/companion_trip_service.dart';
@@ -621,8 +622,13 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
     final lines = <String>[
       "Going to $where on $date.",
       if (spotsLeft > 0) "$spotsLeft more can join." else "Trip is full.",
-      if (trip.costPerPerson > 0)
-        "Around Rs.${trip.costPerPerson.round()} each, split between us.",
+      // The friend asked would be one more going.
+      if (trip.costIfYouJoin > 0)
+        spotsLeft > 0
+            ? "Around Rs.${trip.costIfYouJoin.round()} each with you, split "
+                  "between us."
+            : "Around Rs.${trip.costPerPerson.round()} each, split between "
+                  "us.",
       if (trip.notes != null && trip.notes!.trim().isNotEmpty)
         "\n${trip.notes!.trim()}",
       "\nJoin me on Batasari.",
@@ -872,7 +878,16 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
               }}"
             : _whoLine(trip.whoCanJoin),
       ),
-      if (total > 0)
+      if (trip.hasPlanCosts)
+        LookFact(
+          icon: Icons.payments_outlined,
+          label: "Rough cost",
+          value:
+              "About ${_rupees(trip.costPerPerson)} each with "
+              "${trip.going} going",
+          note: _planCostNote(trip),
+        )
+      else if (total > 0)
         LookFact(
           icon: Icons.payments_outlined,
           label: "Rough cost",
@@ -1043,7 +1058,8 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
   /// more can join, beside the screen's one main button.
   Widget _joinBar(CompanionTrip trip, _Join join) {
     final l = context.look;
-    final cost = trip.costPerPerson;
+    // With them in: what they'd pay if they joined.
+    final cost = trip.costIfYouJoin;
     final room = trip.canJoin > 0 ? "${trip.canJoin} more can join" : "Full";
 
     return DecoratedBox(
@@ -1277,7 +1293,16 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
         children: [
           // A day plan, or a trip posted without costs, would only list
           // ₹0 three times.
-          if (trip.transportCost + trip.hotelCost > 0) ...[
+          if (trip.hasPlanCosts) ...[
+            ..._planCostRows(trip),
+            Divider(height: 24, color: l.rule),
+            _costRow(
+              "Estimated cost per person",
+              trip.costPerPerson,
+              bold: true,
+            ),
+            const SizedBox(height: 8),
+          ] else if (trip.transportCost + trip.hotelCost > 0) ...[
             _costRow("Transport", trip.transportCost),
             _costRow("Hotel", trip.hotelCost),
             Divider(height: 24, color: l.rule),
@@ -1303,6 +1328,47 @@ class _CompanionTripDetailScreenState extends State<CompanionTripDetailScreen> {
         ],
       ),
     );
+  }
+
+  /// What a plan's figure is made of, and what it comes to when the trip
+  /// fills - for the trip's "Rough cost".
+  String _planCostNote(CompanionTrip trip) {
+    final fixed = trip.transportCost + trip.hotelCost;
+    final full = trip.spotsTotal + 1;
+
+    final parts = [
+      if (trip.costEach > 0) "Own costs ${_rupees(trip.costEach)} each",
+      if (trip.roomCost > 0)
+        "Stay ${_rupees(trip.roomCost)} a room, two to a room",
+      if (trip.carCost > 0)
+        "Car ${_rupees(trip.carCost)}, ${TripRates.carSeats} to a car",
+      if (fixed > 0) "Booked for the group ${_rupees(fixed)}",
+    ];
+
+    return [
+      parts.join(" · "),
+      if (!trip.costSplit.isEven && full > trip.going)
+        "About ${_rupees(trip.costSplit.perPersonFor(full))} each if all "
+            "$full go",
+    ].where((s) => s.isNotEmpty).join("\n");
+  }
+
+  /// Each part of a plan's figure for one person, with everyone now going.
+  List<Widget> _planCostRows(CompanionTrip trip) {
+    final n = trip.going;
+    final fixed = trip.transportCost + trip.hotelCost;
+
+    return [
+      if (trip.costEach > 0) _costRow("Your own costs", trip.costEach),
+      if (trip.roomCost > 0)
+        _costRow(
+          "Stay, your share",
+          trip.roomCost * CostSplit.roomsFor(n) / n,
+        ),
+      if (trip.carCost > 0)
+        _costRow("Car, your share", trip.carCost * CostSplit.carsFor(n) / n),
+      if (fixed > 0) _costRow("Group booking, your share", fixed / n),
+    ];
   }
 
   Widget _costRow(String label, double amount, {bool bold = false}) {
@@ -1643,7 +1709,9 @@ class _PayOrganiserState extends State<_PayOrganiser> {
 
     if (upi == null) return;
 
-    final amount = widget.trip.costPerPerson.roundToDouble();
+    // The shared part only: their own ticket and food aren't the
+    // organiser's to collect.
+    final amount = widget.trip.sharePerPerson.roundToDouble();
     final payee = widget.trip.creatorName?.trim() ?? _first;
 
     final go = await confirmUpiPayment(
@@ -1700,7 +1768,7 @@ class _PayOrganiserState extends State<_PayOrganiser> {
 
   @override
   Widget build(BuildContext context) {
-    final amount = widget.trip.costPerPerson;
+    final amount = widget.trip.sharePerPerson;
 
     if (amount <= 0 || loading) return const SizedBox.shrink();
 

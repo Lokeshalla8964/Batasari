@@ -20,7 +20,7 @@ class SavedPlan {
     required this.way,
     required this.stay,
     required this.food,
-    required this.local,
+    this.open = false,
     required this.skippedPlaces,
     required this.perPerson,
     required this.savedAt,
@@ -40,7 +40,11 @@ class SavedPlan {
   /// per day. Null when left out.
   final int? stay;
   final int? food;
-  final bool local;
+
+  /// Open to all: [travellers] is how many can go at most, not a fixed
+  /// group. (Plans saved before 3 Dec 2026 also had a "local" travel
+  /// flag; Plan a trip no longer counts local travel, so it's ignored.)
+  final bool open;
   final List<String> skippedPlaces;
 
   /// The total when it was saved, for the card - not reused as a price.
@@ -63,7 +67,7 @@ class SavedPlan {
     "way": way,
     "stay": stay,
     "food": food,
-    "local": local,
+    "open": open,
     "skippedPlaces": skippedPlaces,
     "perPerson": perPerson,
     "savedAt": savedAt.toIso8601String(),
@@ -98,7 +102,7 @@ class SavedPlan {
         way: json["way"] as String?,
         stay: _amount(json["stay"], budgets, _oldStay),
         food: _amount(json["food"], budgets, _oldFood),
-        local: json["local"] == true,
+        open: json["open"] == true,
         skippedPlaces: [
           for (final p in (json["skippedPlaces"] as List? ?? const []))
             p.toString(),

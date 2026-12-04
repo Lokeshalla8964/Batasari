@@ -704,6 +704,7 @@ class _HomePageState extends State<HomePage> {
 
               return HomeTripCard(
                 trip: trip,
+                mine: trip.creatorId == AuthService.user?.id,
                 onTap: () =>
                     _openAndRefresh(CompanionTripDetailScreen(tripId: trip.id)),
               );
@@ -1141,7 +1142,12 @@ class _HomePageState extends State<HomePage> {
 /// place over its deep colour, the place, when, the rough cost each, who
 /// is organising and how many more can join.
 class HomeTripCard extends StatelessWidget {
-  const HomeTripCard({super.key, required this.trip, required this.onTap});
+  const HomeTripCard({
+    super.key,
+    required this.trip,
+    required this.onTap,
+    this.mine = false,
+  });
 
   /// The row's height: the photo, and the lines under it at the
   /// phone's text size (272 at 100%, 294 at 130%).
@@ -1153,8 +1159,15 @@ class HomeTripCard extends StatelessWidget {
   final CompanionTrip trip;
   final VoidCallback onTap;
 
+  /// The person looking posted it.
+  final bool mine;
+
   @override
   Widget build(BuildContext context) {
+    // Your own trip: what each pays now. Someone else's: what each would
+    // pay with you in.
+    final cost = mine ? trip.costPerPerson : trip.costIfYouJoin;
+
     // A day out is in its city, under its own name - not "Chutneys", its
     // first stop (found checking every screen, 21 Oct 2026).
     final where =
@@ -1222,10 +1235,10 @@ class HomeTripCard extends StatelessWidget {
                         ],
                       ),
 
-                      if (trip.costPerPerson > 0) ...[
+                      if (cost > 0) ...[
                         const SizedBox(height: 2),
                         Text(
-                          "About ₹${trip.costPerPerson.round()} each",
+                          "About ₹${cost.round()} each",
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(

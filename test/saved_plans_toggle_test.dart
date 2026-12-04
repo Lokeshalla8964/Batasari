@@ -15,7 +15,6 @@ void main() {
     way: "train",
     stay: 1500,
     food: 500,
-    local: true,
     skippedPlaces: const [],
     perPerson: 2400,
     savedAt: DateTime.now(),

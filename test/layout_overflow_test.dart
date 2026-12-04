@@ -1,3 +1,4 @@
+import 'package:batasari/models/trip_estimate.dart';
 import 'package:batasari/screens/create/create_hub_screen.dart';
 import 'package:batasari/screens/planner/plan_trip_screen.dart';
 import 'package:batasari/screens/planner/plan_widgets.dart';
@@ -41,7 +42,9 @@ void main() {
   testWidgets("Plan a trip fits at large text", (tester) async {
     SharedPreferences.setMockInitialValues({});
 
-    // Opened from a destination, it works the cost out by itself.
+    // Opened from a destination: From starts empty (his notes, 3 Dec
+    // 2026: "keep nothing on it"), so nothing is worked out until it's
+    // filled in.
     await _pumpOnPhone(
       tester,
       const PlanTripScreen(initialDestination: "Tirupati"),
@@ -49,6 +52,14 @@ void main() {
 
     expect(tester.takeException(), isNull);
     expect(find.text("Tirupati"), findsWidgets);
+    expect(find.text("YOUR TRIP BUDGET"), findsNothing);
+
+    await tester.enterText(find.byType(TextFormField).first, "Hyderabad");
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+    await tester.ensureVisible(find.text("See my trip cost"));
+    await tester.tap(find.text("See my trip cost"));
+    await tester.pump();
 
     await tester.runAsync(() => Future.delayed(const Duration(seconds: 3)));
     await tester.pump();
@@ -146,12 +157,116 @@ void main() {
     expect(find.text("This weekend"), findsOneWidget);
     expect(find.text("Couple"), findsOneWidget);
     expect(find.text("Dates"), findsOneWidget);
-    expect(find.textContaining("Tirupati ·"), findsOneWidget);
     expect(find.text("See my trip cost"), findsOneWidget);
 
-    await tester.tap(find.text("Group of 8"));
+    // From starts empty, and nobody's location is known here: the guide
+    // places, without a "nearest first" there's nothing to measure from.
+    final from = tester.widget<TextFormField>(
+      find.byType(TextFormField).first,
+    );
+    expect(from.controller?.text, isEmpty);
+    expect(find.text("POPULAR TRIPS"), findsOneWidget);
+    expect(find.text("Tirupati"), findsOneWidget);
+
+    // Who's going: Solo, Couple, Friends - or Anyone, open to all.
+    await tester.tap(find.text("Friends"));
     await tester.pump();
-    expect(find.text("8"), findsOneWidget);
+    expect(find.text("4"), findsOneWidget);
+    expect(find.text("4 of you - shared costs split equally."), findsOneWidget);
+
+    await tester.tap(find.text("Anyone"));
+    await tester.pump();
+    expect(find.textContaining("Open to all: up to 4 people"), findsOneWidget);
+
+    await tester.tap(find.byIcon(Icons.add));
+    await tester.pump();
+    expect(find.text("5"), findsOneWidget);
+    expect(find.textContaining("Open to all: up to 5 people"), findsOneWidget);
+
+    // Open to all goes down to two at most - you and one more.
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.byIcon(Icons.remove));
+      await tester.pump();
+    }
+    expect(find.text("2"), findsOneWidget);
+    expect(find.textContaining("Open to all"), findsOneWidget);
+
+    await tester.tap(find.text("Solo"));
+    await tester.pump();
+    expect(find.text("1"), findsOneWidget);
+    expect(find.text("Just you."), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets("Plan a trip shows how the cost splits", (tester) async {
+    SharedPreferences.setMockInitialValues({});
+
+    await _pumpOnPhone(
+      tester,
+      const PlanTripScreen(initialDestination: "Tirupati"),
+    );
+
+    await tester.enterText(find.byType(TextFormField).first, "Hyderabad");
+    FocusManager.instance.primaryFocus?.unfocus();
+    await tester.pump();
+
+    // Open to all, up to four going.
+    await tester.tap(find.text("Anyone"));
+    await tester.pump();
+    await tester.ensureVisible(find.text("See my trip cost"));
+    await tester.tap(find.text("See my trip cost"));
+    await tester.pump();
+    await tester.runAsync(() => Future.delayed(const Duration(seconds: 3)));
+    await tester.pump(const Duration(milliseconds: 600));
+
+    // No live fares here: the car, four to a car - each pays less as
+    // people join. 560 km there and back at Rs 8 a km is Rs 8,960 a car.
+    final premium = find.descendant(
+      of: find.byType(StyleSelector),
+      matching: find.text("Premium"),
+    );
+    await tester.ensureVisible(premium);
+    await tester.tap(premium);
+    await tester.pump(const Duration(milliseconds: 600));
+
+    expect(tester.takeException(), isNull);
+    expect(find.text("How it splits"), findsOneWidget);
+    expect(find.text("Open to all · up to 4 going"), findsOneWidget);
+    expect(find.text("Local travel"), findsNothing);
+
+    // Each pays their own entry tickets - every guide place starts ticked.
+    final tickets = guideFor("Tirupati")!.nearbyPlaces.fold<int>(
+      0,
+      (sum, p) => sum + p.costFor(1),
+    );
+
+    await tester.ensureVisible(find.text("EACH PAYS, BY HOW MANY GO"));
+    expect(find.text("Just you"), findsOneWidget);
+    expect(find.text(formatRupees(tickets + 8960)), findsWidgets);
+    expect(find.text("2 going"), findsOneWidget);
+    expect(find.text(formatRupees(tickets + 4480)), findsWidgets);
+    expect(find.text("3 going"), findsOneWidget);
+    expect(find.text(formatRupees(tickets + 8960 / 3)), findsWidgets);
+    expect(find.text("4 going"), findsOneWidget);
+    expect(find.text(formatRupees(tickets + 2240)), findsWidgets);
+    expect(find.text("if all 4 go"), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    // A fixed group of four: each of you, and all of you together.
+    await tester.scrollUntilVisible(
+      find.text("Friends"),
+      -400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text("Friends"));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.ensureVisible(find.text("Between the 4 of you"));
+    expect(find.text("Each of you"), findsOneWidget);
+    expect(find.text("All 4 together"), findsOneWidget);
+    // The same group total as the bar at the bottom.
+    expect(find.text(formatRupees((tickets + 2240) * 4)), findsNWidgets(2));
+    // One car for four: its fuel and tolls, split four ways.
+    expect(find.text("₹8,960"), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

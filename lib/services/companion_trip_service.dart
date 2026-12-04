@@ -124,6 +124,13 @@ class CompanionTripService {
     /// (supabase/v13). Left out, the plan is public as before.
     String? visibility,
     String? withWho,
+
+    /// A plan's costs that move as people join (supabase/
+    /// trip_cost_split.sql) - see [CompanionTrip.costEach]. Left out
+    /// for a trip posted without a plan.
+    double? costEach,
+    double? roomCost,
+    double? carCost,
   }) async {
     final uid = AuthService.user?.id;
 
@@ -175,6 +182,9 @@ class CompanionTripService {
             "notes": notes?.trim(),
             "transport_cost": transportCost,
             "hotel_cost": hotelCost,
+            "cost_each": ?costEach,
+            "room_cost": ?roomCost,
+            "car_cost": ?carCost,
             "spots_total": spotsTotal,
             "activity": activity,
             "start_time": startTime,
@@ -222,6 +232,11 @@ class CompanionTripService {
     /// (supabase/v13). Null leaves them as they were.
     String? visibility,
     String? withWho,
+
+    /// A plan's costs (see [create]). Null leaves them as they were.
+    double? costEach,
+    double? roomCost,
+    double? carCost,
   }) async {
     final uid = AuthService.user?.id;
 
@@ -243,6 +258,9 @@ class CompanionTripService {
             "notes": notes?.trim(),
             "transport_cost": transportCost,
             "hotel_cost": hotelCost,
+            "cost_each": ?costEach,
+            "room_cost": ?roomCost,
+            "car_cost": ?carCost,
             "spots_total": spotsTotal,
             "activity": activity,
             "start_time": startTime,

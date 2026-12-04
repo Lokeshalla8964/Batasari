@@ -135,7 +135,9 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text("Sat 10 Oct"), findsOneWidget);
     expect(find.text("3 more can join"), findsOneWidget);
-    expect(find.text("About ₹3000 each"), findsOneWidget);
+    // ₹3,000 split between the organiser and whoever is looking - what
+    // they'd pay if they joined (3 Dec 2026). It used to say ₹3,000 each.
+    expect(find.text("About ₹1500 each"), findsOneWidget);
     expect(find.text("Trending"), findsNothing);
 
     // Three or more people going there: the tag fits beside the name.
@@ -225,5 +227,38 @@ void main() {
     await pumpAt(1000, 1.0);
     expect(tester.takeException(), isNull);
     expect(find.text("Bikers"), findsOneWidget);
+  });
+
+  testWidgets("Home's trip card: your own trip, what each pays now", (
+    tester,
+  ) async {
+    final mine = CompanionTrip.fromJson({
+      "id": "t3",
+      "creator_id": "u1",
+      "category": "Weekend Trips",
+      "city": "Hyderabad",
+      "destination": "Goa",
+      "trip_date": "2026-10-10",
+      "spots_total": 3,
+      "spots_filled": 0,
+      "transport_cost": 1200,
+      "hotel_cost": 1800,
+    });
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: SizedBox(
+              height: 294,
+              child: HomeTripCard(trip: mine, onTap: () {}, mine: true),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    // Only the organiser going: the whole ₹3,000 is theirs for now.
+    expect(find.text("About ₹3000 each"), findsOneWidget);
   });
 }

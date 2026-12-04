@@ -480,23 +480,28 @@ class _PillTabItem extends StatelessWidget {
                       const SizedBox(height: 2),
                       // A name wider than its tab shrinks to fit: it was
                       // cut to "Connec" on a 360-wide phone with the font
-                      // one step up (3 Dec 2026).
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          tab.label,
-                          maxLines: 1,
-                          // The bar is 46 high: at the largest font setting
-                          // the label ran 5 pixels out of it (14 Nov 2026).
-                          // Tab labels grow up to 130%, like Android's own.
-                          textScaler: MediaQuery.textScalerOf(
-                            context,
-                          ).clamp(maxScaleFactor: 1.3),
-                          style: TextStyle(
-                            fontFamily: LookText.text,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: l.soft,
+                      // one step up (3 Dec 2026). The padding keeps two
+                      // shrunk names from running into one word.
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            tab.label,
+                            maxLines: 1,
+                            // The bar is 46 high: at the largest font
+                            // setting the label ran 5 pixels out of it
+                            // (14 Nov 2026). Tab labels grow up to 130%,
+                            // like Android's own.
+                            textScaler: MediaQuery.textScalerOf(
+                              context,
+                            ).clamp(maxScaleFactor: 1.3),
+                            style: TextStyle(
+                              fontFamily: LookText.text,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                              color: l.soft,
+                            ),
                           ),
                         ),
                       ),

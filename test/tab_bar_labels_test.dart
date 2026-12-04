@@ -97,7 +97,8 @@ void main() {
               );
             }
 
-            // And drawn inside its own tab, not over the next one.
+            // And drawn inside its own tab with a little room each side,
+            // so two shrunk names never read as one ("ExploreConnect").
             final shown = tester.getRect(find.text(tab.label));
             final slot = tester.getRect(
               find
@@ -107,9 +108,8 @@ void main() {
                   )
                   .first,
             );
-            if (shown.left < slot.left - 0.5 ||
-                shown.right > slot.right + 0.5) {
-              cut.add("$where: outside its tab");
+            if (shown.left < slot.left + 1 || shown.right > slot.right - 1) {
+              cut.add("$where: touches the next tab");
             }
           }
         }

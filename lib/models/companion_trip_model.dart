@@ -1,4 +1,5 @@
 import 'day_plan_model.dart';
+import 'trip_estimate.dart';
 
 /// A posted "I'm going here on this date, join me" trip.
 ///
@@ -35,6 +36,16 @@ class CompanionTrip {
   /// or moved from these - see [costPerPerson].
   final double transportCost;
   final double hotelCost;
+
+  /// From Plan a trip (supabase/trip_cost_split.sql): what each person
+  /// pays for themselves, one room for the stay (two to a room) and one
+  /// car's fuel and tolls (four to a car) - so each person's figure
+  /// moves as people join. All 0 on a trip posted without a plan, whose
+  /// [transportCost] and [hotelCost] are what the organiser books for
+  /// the group.
+  final double costEach;
+  final double roomCost;
+  final double carCost;
 
   /// Who the person posting said the trip is open to: "anyone",
   /// "women_only" or "men_only".
@@ -88,6 +99,9 @@ class CompanionTrip {
     this.startTime,
     required this.transportCost,
     required this.hotelCost,
+    this.costEach = 0,
+    this.roomCost = 0,
+    this.carCost = 0,
     this.whoCanJoin = "anyone",
     required this.spotsTotal,
     required this.spotsFilled,
@@ -242,14 +256,36 @@ class CompanionTrip {
         : "$going going · Full";
   }
 
-  /// The creator counts as one of the people splitting the cost, so
-  /// the divisor is filled spots + 1, never spotsFilled alone (which
-  /// would divide by zero on a brand new trip with nobody joined yet).
-  double get costPerPerson {
-    final headcount = spotsFilled + 1;
+  /// The organiser and everyone accepted - the people splitting the
+  /// cost. Never spotsFilled alone, which would divide by zero on a
+  /// brand new trip with nobody joined yet.
+  int get going => spotsFilled + 1;
 
-    return (transportCost + hotelCost) / headcount;
-  }
+  /// The trip's costs, split the same way Plan a trip works them out.
+  /// Transport and hotel entered on the trip are booked for the group:
+  /// shared, whatever the number.
+  CostSplit get costSplit => CostSplit(
+    each: costEach,
+    room: roomCost,
+    car: carCost,
+    fixed: transportCost + hotelCost,
+  );
+
+  /// Costs worked out from a plan, which move as people join.
+  bool get hasPlanCosts => costEach > 0 || roomCost > 0 || carCost > 0;
+
+  /// What each person pays, with everyone now going.
+  double get costPerPerson => costSplit.perPersonFor(going);
+
+  /// What each would pay with one more - the figure for someone deciding
+  /// whether to ask to join. A full trip has no room: what each pays now.
+  double get costIfYouJoin =>
+      costSplit.perPersonFor(canJoin > 0 ? going + 1 : going);
+
+  /// Each person's part of what's shared, with everyone now going -
+  /// what they settle with the organiser, who books the shared things.
+  /// Never their own ticket or food.
+  double get sharePerPerson => costSplit.shareFor(going);
 
   factory CompanionTrip.fromJson(Map<String, dynamic> json) {
     double asDouble(dynamic v) {
@@ -283,6 +319,9 @@ class CompanionTrip {
       startTime: json["start_time"]?.toString(),
       transportCost: asDouble(json["transport_cost"]),
       hotelCost: asDouble(json["hotel_cost"]),
+      costEach: asDouble(json["cost_each"]),
+      roomCost: asDouble(json["room_cost"]),
+      carCost: asDouble(json["car_cost"]),
       whoCanJoin: (json["who_can_join"] as String?) ?? "anyone",
       spotsTotal: asInt(json["spots_total"]),
       spotsFilled: asInt(json["spots_filled"]),
@@ -337,6 +376,9 @@ class CompanionTrip {
       startTime: startTime,
       transportCost: transportCost,
       hotelCost: hotelCost,
+      costEach: costEach,
+      roomCost: roomCost,
+      carCost: carCost,
       whoCanJoin: whoCanJoin,
       spotsTotal: spotsTotal,
       spotsFilled: spotsFilled,
