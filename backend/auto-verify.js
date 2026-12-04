@@ -43,7 +43,11 @@
 //
 // Only women's requests decide themselves (AUTO_GENDERS, his call on
 // 14 Nov): men's, and those that don't state a gender, wait for staff
-// with the phone's hints, and Claude never sees their photos.
+// with the phone's hints, and Claude never sees their photos - unless
+// they have Premium (his notebook, 4 Dec 2026: "while taking the premium
+// will get the instant approval for verification"). Premium is checked
+// the same way, whatever the gender, and isn't held back by the day's
+// shared total; it is never a tick without the check.
 //
 // Approved only when every item is clearly yes. Rejected only for a clear
 // no on face, same or live - never for gender or age, which wait for a
@@ -107,7 +111,19 @@ const GENDER_WORDS = { woman: "women", man: "men", unspecified: "people who didn
 /// decide" and keeps them out of its list of automatic checks.
 const PERSON_DECIDES =
   "a person decides: automatic approval is only for " +
-  (AUTO_GENDERS.map((g) => GENDER_WORDS[g]).join(" and ") || "nobody");
+  [...AUTO_GENDERS.map((g) => GENDER_WORDS[g]), "Premium members"].join(" and ");
+
+/// Whether [userId] has Premium now - the database's own answer
+/// (user_tier(), with its two days' grace after a lapse). Unsure counts
+/// as no: the request then waits for a person, as before.
+async function isPremium(db, userId) {
+  try {
+    const { data, error } = await db.rpc("user_tier", { uid: userId });
+    return !error && data === "premium";
+  } catch {
+    return false;
+  }
+}
 
 /// What the traveller reads when a check is rejected and Claude gave no
 /// sentence of its own.
@@ -343,11 +359,16 @@ async function checkRequest(db, requestId, ask = askClaude) {
     if (!data) return { outcome: "already decided", why: [] };
     request = data;
 
-    if (!AUTO_GENDERS.includes(statedGender(request.gender))) {
+    const premium = await isPremium(db, request.user_id);
+
+    if (!premium && !AUTO_GENDERS.includes(statedGender(request.gender))) {
       failure = PERSON_DECIDES;
     } else if (!request.selfie_path || !request.side_path) {
       failure = "older app: front photo only";
-    } else if (await overSharedLimit(db, "auto-verify:all", ALL_DAILY_LIMIT, 24 * 60 * 60)) {
+    } else if (
+      !premium &&
+      (await overSharedLimit(db, "auto-verify:all", ALL_DAILY_LIMIT, 24 * 60 * 60))
+    ) {
       // Tried again by the staff run, once the day's total allows.
       failure = `today's ${ALL_DAILY_LIMIT} automatic checks are used up`;
       retry = true;

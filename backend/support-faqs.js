@@ -215,7 +215,9 @@ const FAQS = [
       "Premium gets your support questions answered first - within " +
       "4 hours instead of 24 - removes the limit of 5 open join " +
       "requests, lets your " +
-      "squads grow past 15 people to 100, has me raise a support " +
+      "squads grow past 15 people to 100, checks your face for the " +
+      "Verified tick automatically - usually within a minute, the same " +
+      "full check - has me raise a support " +
       "ticket for you automatically when I can't solve something, " +
       "and shows a Premium badge in your squads. Get it from " +
       "Profile -> Batasari Premium. " +
@@ -336,11 +338,11 @@ const FAQS = [
     id: "fares-live",
     question: "Are the prices shown real?",
     answer:
-      "Train and flight fares come live and are marked LIVE. Bus, " +
-      "driving, stay, food and local travel figures in Plan a trip are " +
-      "typical estimates, marked ESTIMATE - good for planning, not a " +
-      "quote. Batasari never shows made-up bus fares; it links you to " +
-      "the sites that sell them.",
+      "Train and flight fares come live and are marked LIVE. Bus and " +
+      "driving figures in Plan a trip are typical estimates, marked " +
+      "ESTIMATE - good for planning, not a quote. Stay and food are " +
+      "your own budget. Batasari never shows made-up bus fares; it " +
+      "links you to the sites that sell them.",
     keywords: [
       "real price", "real prices", "live price", "live fare", "fares",
       "fare", "accurate", "estimate", "estimates", "correct price",
@@ -354,10 +356,13 @@ const FAQS = [
     question: "How do I work out what a trip will cost?",
     answer:
       "Home or Create -> Plan a trip, or tap a place on Home. Pick " +
-      "where from, where to, the dates and who's going, then tap Budget, " +
-      "Comfort or Premium - or choose travel, stay, food, local travel " +
-      "and the places you'll visit yourself. The total counts only what " +
-      "you pick, per person and for the group. Post it, start a squad " +
+      "where from, where to, the dates and who's going - solo, a " +
+      "couple, friends or anyone - then tap Budget, Comfort or Premium, " +
+      "or choose travel, stay, food and the places you'll visit " +
+      "yourself. It shows what each person pays and the total for the " +
+      "group: your own ticket and food, and your share of what's " +
+      "shared, like a room or a car. Posted, the trip works out each " +
+      "person's share again as people join. Post it, start a squad " +
       "from it, share it as a picture or save it for later.",
     keywords: [
       "budget", "trip cost", "cost of trip", "cost of a trip",

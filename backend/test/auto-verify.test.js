@@ -37,7 +37,7 @@ function request(over = {}) {
 /// A fake Supabase client: one request, the RPCs of supabase v21, the
 /// private bucket, and a record of every call.
 function fakeDb({ claim = "ok", req = request(), finish = true, profileUrl = null, openCheck = false,
-  secret = SECRET, kept = [] } = {}) {
+  secret = SECRET, kept = [], tier = "free" } = {}) {
   const calls = [];
 
   const table = (name) => {
@@ -77,6 +77,7 @@ function fakeDb({ claim = "ok", req = request(), finish = true, profileUrl = nul
       if (name === "auto_verify_secret") return { data: secret, error: null };
       if (name === "auto_check_due") return { data: [], error: null };
       if (name === "staff_signed") return { data: true, error: null };
+      if (name === "user_tier") return { data: tier, error: null };
       return { data: null, error: null };
     },
     auth: { getUser: async () => ({ data: { user: { id: "staff-1", email: "s@example.invalid" } }, error: null }) },
@@ -265,7 +266,48 @@ test("check: men's requests, and those that don't state a gender, wait for staff
     assert.equal(finish.p_retry, false, "not tried again");
     assert.ok(finish.p_why.includes(PERSON_DECIDES));
   }
-  assert.match(PERSON_DECIDES, /^a person decides: automatic approval is only for women$/);
+  assert.match(PERSON_DECIDES, /^a person decides: automatic approval is only for women and Premium members$/);
+});
+
+test("check: Premium - checked whatever the gender, and outside the day's total", async () => {
+  // His notebook, 4 Dec 2026: Premium gets the instant check. Still the
+  // full check - Claude looks at both photos - never a tick for paying.
+  for (const gender of ["man", "unspecified", null, "woman"]) {
+    const db = fakeDb({ req: request({ gender }), tier: "premium" });
+    let called = false;
+    const result = await _checkRequest(db, REQUEST, async (...args) => {
+      called = true;
+      return asked(ALL_YES)(...args);
+    });
+
+    assert.equal(called, true, String(gender));
+    assert.equal(result.outcome, "approved", String(gender));
+    assert.equal(
+      db.calls.some((c) => c[0] === "rpc" && c[1] === "rate_limit_hit"),
+      false,
+      "Premium doesn't use up the day's shared checks",
+    );
+    // One person's own limit a day still holds.
+    assert.deepEqual(rpcArgs(db, "claim_auto_check"), { p_request: REQUEST, p_daily_limit: DAILY_LIMIT });
+  }
+});
+
+test("check: Premium - a clear no is still a no", async () => {
+  const db = fakeDb({ req: request({ gender: "man" }), tier: "premium" });
+  const result = await _checkRequest(db, REQUEST, asked({ ...ALL_YES, same: "no" }));
+
+  assert.equal(result.outcome, "rejected");
+});
+
+test("check: not Premium, or unsure - a man's request waits for a person", async () => {
+  for (const tier of ["free", null]) {
+    const db = fakeDb({ req: request({ gender: "man" }), tier });
+    let called = false;
+    const result = await _checkRequest(db, REQUEST, async () => { called = true; });
+
+    assert.equal(result.outcome, "waiting", String(tier));
+    assert.equal(called, false, String(tier));
+  }
 });
 
 test("check: the older one-photo app - waits, and Claude isn't asked", async () => {

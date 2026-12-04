@@ -1980,7 +1980,7 @@ async function loadVerifications(){
           <div class="subject">${esc(r.full_name || "No name set")}</div>
           <div class="meta">sent ${when(r.created_at)} · says ${esc(GENDER_LABEL[r.gender] ?? "not stated")}</div>
         </div>
-        <div class="right"><span class="pill" style="color:#B45309;background:#FEF3C7">Waiting</span></div>
+        <div class="right">${r.premium ? '<span class="pill" style="color:#6D28D9;background:#EDE9FE">Premium</span> ' : ""}<span class="pill" style="color:#B45309;background:#FEF3C7">Waiting</span></div>
       </div>
       <div class="mt-8">${checkFlags(r)}</div>
       ${autoLine(r.auto_check)}
