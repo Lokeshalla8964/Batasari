@@ -1254,3 +1254,49 @@ test("ref links: a map place's own website (if it opens) and WhatsApp", async ()
     }
   );
 });
+
+// ---------- a rider stuck on a ride: petrol pumps and repair shops ----------
+
+test("nearby: petrol pumps and repair shops, named or not, each one kept", () => {
+  assert.equal(nearby.DEFAULT_RADIUS.fuel, 15000);
+  assert.equal(nearby.DEFAULT_RADIUS.repair, 15000);
+
+  const at = (id, lat, lng, tags) => ({ type: "node", id, lat, lon: lng, tags });
+  const places = nearby._shape(
+    [
+      at(1, 17.40, 78.50, { amenity: "fuel", brand: "Indian Oil" }),
+      at(2, 17.43, 78.52, { amenity: "fuel", brand: "Indian Oil" }),
+      at(3, 17.41, 78.49, { amenity: "fuel" }),
+      at(4, 17.405, 78.505, { amenity: "fuel", name: "Petrol bunk" }),
+      at(5, 17.402, 78.501, { shop: "motorcycle_repair" }),
+      at(6, 17.404, 78.503, { shop: "tyres", name: "Sri Sai Puncture Shop" }),
+      at(7, 17.406, 78.506, { craft: "mechanic" }),
+      // Not on the road: a generic name still means nothing.
+      at(8, 17.401, 78.501, { amenity: "restaurant", name: "Restaurant" }),
+    ],
+    17.40,
+    78.50
+  );
+
+  const byName = places.map((p) => `${p.name} (${p.kind})`);
+  assert.equal(byName.filter((n) => n === "Indian Oil (Petrol pump)").length, 2, "two pumps of one brand");
+  assert.ok(byName.includes("Petrol pump (Petrol pump)"), "no name: what it is");
+  assert.equal(byName.filter((n) => n.endsWith("(Petrol pump)")).length, 4);
+  assert.ok(byName.includes("Bike repair (Bike repair)"));
+  assert.ok(byName.includes("Sri Sai Puncture Shop (Tyres & puncture)"));
+  assert.ok(byName.includes("Mechanic (Mechanic)"));
+  assert.ok(!byName.some((n) => n.startsWith("Restaurant")));
+  // Nearest first.
+  assert.equal(places[0].distanceM, 0);
+});
+
+test("nearby: the map is asked for pumps and repair shops by their tags", () => {
+  const fuel = nearby._queryFor("fuel", 17.4, 78.5, 15000);
+  const repair = nearby._queryFor("repair", 17.4, 78.5, 15000);
+
+  assert.match(fuel, /"amenity"="fuel"/);
+  assert.doesNotMatch(fuel, /"amenity"="fuel"\]\["name"\]/, "unnamed pumps too");
+  assert.match(repair, /motorcycle_repair/);
+  assert.match(repair, /"craft"="mechanic"/);
+});
+

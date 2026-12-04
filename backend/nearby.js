@@ -85,7 +85,23 @@ const DEFAULT_RADIUS = {
   // every named temple, Jain temple, gurudwara and Buddhist site, not
   // only the famous few that Sights shows - worth a drive across a city.
   temples: 15000,
+  // A rider stuck on a ride (Lokesh's notebook, 4 Dec 2026): the petrol
+  // pumps and the bike repair and puncture shops near them - on a
+  // highway the next one can be well out of town.
+  fuel: 15000,
+  repair: 15000,
 };
+
+// Petrol pumps and repair shops are worth knowing about without a name
+// on the map: by their brand ("Indian Oil"), or by what they are. A
+// stuck rider needs the one 2 km away, named or not.
+const REPAIR_SHOPS = /^(motorcycle_repair|motorcycle|car_repair|tyres)$/;
+
+function roadside(tags) {
+  const t = tags || {};
+
+  return t.amenity === "fuel" || REPAIR_SHOPS.test(t.shop || "") || t.craft === "mechanic";
+}
 
 const MAX_RADIUS = 30000;
 const MAX_FUN_RADIUS = 40000;
@@ -290,6 +306,14 @@ function queryFor(category, lat, lng, radius, { more = false } = {}) {
     temples: [
       `nwr["amenity"="place_of_worship"]["religion"~"^(hindu|jain|buddhist|sikh)$"]["name"]${around};`,
     ],
+    // Named or not: see roadside().
+    fuel: [
+      `nwr["amenity"="fuel"]${around};`,
+    ],
+    repair: [
+      `nwr["shop"~"^(motorcycle_repair|motorcycle|car_repair|tyres)$"]${around};`,
+      `nwr["craft"="mechanic"]${around};`,
+    ],
   };
 
   // 80 places are plenty for a list; asking for fewer is what keeps a
@@ -359,13 +383,15 @@ function kindOf(tags) {
     resort: "Resort", motel: "Motel",
     hospital: "Hospital", clinic: "Clinic", police: "Police",
     pharmacy: "Pharmacy", fire_station: "Fire station",
+    fuel: "Petrol pump", motorcycle_repair: "Bike repair", motorcycle: "Bike shop",
+    car_repair: "Mechanic", tyres: "Tyres & puncture", mechanic: "Mechanic",
     // "See all": the small places.
     picnic_site: "Picnic spot", garden: "Garden", water: "Lake",
     temple: "Temple", wayside_shrine: "Shrine", tomb: "Tomb",
     city_gate: "Old gate", building: "Heritage building",
   };
 
-  const key = t.tourism || t.historic || t.natural || t.leisure || t.amenity || t.shop;
+  const key = t.tourism || t.historic || t.natural || t.leisure || t.amenity || t.shop || t.craft;
 
   if (labels[key]) return labels[key];
 
@@ -642,9 +668,14 @@ function shape(elements, lat, lng, limit = 60) {
 
   for (const el of elements || []) {
     const tags = el.tags || {};
-    const name = (tags["name:en"] || tags.name || "").trim();
+    const onTheRoad = roadside(tags);
+    let name = (tags["name:en"] || tags.name || "").trim();
 
-    if (name.length < 3 || GENERIC_NAMES.has(name.toLowerCase())) continue;
+    if (onTheRoad && (name.length < 3 || GENERIC_NAMES.has(name.toLowerCase()))) {
+      name = (tags["brand:en"] || tags.brand || tags.operator || "").trim() || kindOf(tags);
+    }
+
+    if (name.length < 3 || (!onTheRoad && GENERIC_NAMES.has(name.toLowerCase()))) continue;
 
     const pLat = el.lat ?? el.center?.lat;
     const pLng = el.lon ?? el.center?.lon;
@@ -668,8 +699,11 @@ function shape(elements, lat, lng, limit = 60) {
     };
 
     // The same place is often mapped twice - a node and the building
-    // around it. Keep whichever is closer.
-    const key = name.toLowerCase();
+    // around it. Keep whichever is closer. Two petrol pumps of one brand
+    // are two pumps: those go by where they are (about 100 m) too.
+    const key = onTheRoad
+      ? `${name.toLowerCase()}@${pLat.toFixed(3)},${pLng.toFixed(3)}`
+      : name.toLowerCase();
     const existing = byName.get(key);
 
     if (!existing || place.distanceM < existing.distanceM) {
@@ -898,6 +932,8 @@ const GEOAPIFY_CATEGORIES = {
   food: "catering.restaurant,catering.cafe,catering.fast_food,catering.food_court",
   stays: "accommodation.hotel,accommodation.guest_house,accommodation.hostel,accommodation.motel",
   emergency: "healthcare.hospital,healthcare.clinic_or_praxis,healthcare.pharmacy,service.police,service.fire_station",
+  fuel: "service.vehicle.fuel",
+  repair: "service.vehicle.repair",
 };
 
 const GEOAPIFY_KINDS = [
@@ -914,6 +950,8 @@ const GEOAPIFY_KINDS = [
   ["healthcare.pharmacy", "Pharmacy"],
   ["service.police", "Police"],
   ["service.fire_station", "Fire station"],
+  ["service.vehicle.fuel", "Petrol pump"],
+  ["service.vehicle.repair", "Mechanic"],
 ];
 
 /// Geoapify's answer -> Nearby's places, nearest first.
@@ -1023,6 +1061,8 @@ const PHOTON_TAGS = {
   emergency: ["amenity:hospital", "amenity:clinic", "amenity:police", "amenity:pharmacy", "amenity:fire_station"],
   town: TOWN_TAGS.map(([k, v]) => `${k}:${v}`),
   temples: ["amenity:place_of_worship"],
+  fuel: ["amenity:fuel"],
+  repair: ["shop:motorcycle_repair", "shop:motorcycle", "shop:car_repair", "shop:tyres", "craft:mechanic"],
 };
 
 const OSM_TYPES = { N: "node", W: "way", R: "relation" };
