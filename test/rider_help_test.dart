@@ -704,6 +704,35 @@ void main() {
       );
     });
 
+    testWidgets("can't help now: a button beside I can help, said kindly", (
+      tester,
+    ) async {
+      server.forMe = [FakeRiders.alert()];
+      await show(tester, const HelpRiderScreen(requestId: "req-9"));
+
+      expect(find.text("Not this time"), findsNothing);
+      final yes = tester.getCenter(find.text("I can help"));
+      final no = tester.getCenter(find.text("Can't help now"));
+      expect((yes.dy - no.dy).abs(), lessThan(2), reason: "side by side");
+      expect(no.dx, greaterThan(yes.dx));
+      expect(
+        find.ancestor(
+          of: find.text("Can't help now"),
+          matching: find.byType(OutlinedButton),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(find.text("Can't help now"));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(server.calls["decline_rider_help"], {"p_request": "req-9"});
+      expect(
+        find.text("Okay. Other riders near them have the alert too."),
+        findsOneWidget,
+      );
+    });
+
     testWidgets("nothing to help with: says so", (tester) async {
       await show(tester, const HelpRiderScreen());
       expect(find.text("No rider near you needs help now"), findsOneWidget);
@@ -786,6 +815,10 @@ void main() {
           const FindHelpScreen(problem: HelpProblem.petrol),
           width: 320,
         );
+        expect(tester.takeException(), isNull);
+
+        server.forMe = [FakeRiders.alert()];
+        await show(tester, const HelpRiderScreen(), width: 320);
         expect(tester.takeException(), isNull);
 
         server.forMe = [FakeRiders.going(FakeRiders.alert())];

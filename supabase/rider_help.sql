@@ -999,7 +999,7 @@ begin
 end;
 $$;
 
--- "Not this time": the alert goes from your list.
+-- "Can't help now": the alert goes from your list.
 create or replace function public.decline_rider_help(p_request uuid)
 returns void
 language plpgsql

@@ -647,7 +647,7 @@ class RiderHelpService {
     return (data is Map ? data["state"]?.toString() : null) ?? "closed";
   }
 
-  /// "Not this time".
+  /// "Can't help now".
   static Future<void> decline(String id) async {
     await _rpc("decline_rider_help", {"p_request": id});
     unawaited(refresh());

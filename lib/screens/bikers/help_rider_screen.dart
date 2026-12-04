@@ -270,17 +270,47 @@ class _HelpRiderScreenState extends State<HelpRiderScreen> {
                 "you say yes.",
           ),
           const SizedBox(height: 14),
-          ElevatedButton.icon(
-            onPressed: _working ? null : () => _offer(a),
-            icon: const Icon(Icons.near_me_rounded, size: 20),
-            label: const Text("I can help"),
-          ),
-          const SizedBox(height: 4),
-          TextButton(
-            onPressed: _working
-                ? null
-                : () => _do(() => RiderHelpService.decline(a.id)),
-            child: const Text("Not this time"),
+          // Two answers side by side, like Accept and Decline on a
+          // request (Lokesh, 4 Dec 2026: not a faint "Not this time"
+          // under the button).
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _working ? null : () => _offer(a),
+                  style: ElevatedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  icon: const Icon(Icons.near_me_rounded, size: 20),
+                  label: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text("I can help"),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _working
+                      ? null
+                      : () => _do(
+                          () => RiderHelpService.decline(a.id),
+                          done:
+                              "Okay. Other riders near them have the alert "
+                              "too.",
+                        ),
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(0, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                  ),
+                  child: const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text("Can't help now"),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
