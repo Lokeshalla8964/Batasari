@@ -111,7 +111,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text("Accept"), findsWidgets);
-    expect(find.text("Reject"), findsWidgets);
+    expect(find.text("Decline"), findsWidgets);
     expect(find.text("1 of 2 · See all"), findsOneWidget);
   });
 

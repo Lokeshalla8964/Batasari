@@ -1,32 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../models/profile_basics.dart';
 import '../screens/chat/connections_screen.dart';
 import '../screens/explore/companion_trip_detail_screen.dart';
 import '../services/request_inbox.dart';
 import 'block_person.dart';
-import 'network_photo.dart';
+import 'request_card.dart';
 import '../theme/look.dart';
-
-const _weekdays = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
-const _months = [
-  "Jan",
-  "Feb",
-  "Mar",
-  "Apr",
-  "May",
-  "Jun",
-  "Jul",
-  "Aug",
-  "Sep",
-  "Oct",
-  "Nov",
-  "Dec",
-];
-
-/// "Sat 17 Oct".
-String _day(DateTime d) =>
-    "${_weekdays[d.weekday - 1]} ${d.day} ${_months[d.month - 1]}";
 
 /// A waiting request floats up as a card in the middle of the screen,
 /// with the page dimmed behind it (Lokesh's list, item 2): who is
@@ -193,28 +172,9 @@ class _RequestPopupState extends State<RequestPopup> {
   }
 
   Future<void> _notInterested(IncomingRequest request) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text("Not interested?"),
-        content: Text(
-          "We'll turn this down quietly - ${request.name} isn't told. "
-          "You won't get any requests from them for 30 days.",
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text("Cancel"),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text("Not interested"),
-          ),
-        ],
-      ),
-    );
+    final ok = await confirmNotInterested(context, request.name);
 
-    if (ok != true || !mounted) return;
+    if (!ok || !mounted) return;
 
     setState(() => _busy = request.key);
     final problem = await RequestInbox.notInterested(request);
@@ -228,6 +188,15 @@ class _RequestPopupState extends State<RequestPopup> {
 
     _remove(request, userIdToo: request.userId);
   }
+
+  Future<void> _report(IncomingRequest request) => reportPerson(
+    context,
+    userId: request.userId,
+    name: request.name,
+    where: request.isTrip
+        ? "request to join ${request.trip ?? "a trip"}"
+        : "request to connect",
+  );
 
   Future<void> _block(IncomingRequest request) async {
     final blocked = await confirmAndBlock(
@@ -312,270 +281,17 @@ class _RequestPopupState extends State<RequestPopup> {
     );
   }
 
-  Widget _card(IncomingRequest r) {
-    final facts = [
-      if (r.age != null) "${r.age}",
-      ?Gender.label(r.gender),
-      ?r.homeCity,
-    ].join(" · ");
-    final busy = _busy == r.key;
-    final error = _errors[r.key];
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 8, 4),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              Icon(
-                r.isTrip ? Icons.luggage_outlined : Icons.person_add_alt_1,
-                size: 19,
-                color: context.look.navy,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  r.isTrip
-                      ? "Wants to join your ${r.isPlan ? "plan" : "trip"}"
-                      : "Wants to connect with you",
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: context.look.navy,
-                  ),
-                ),
-              ),
-              PopupMenuButton<String>(
-                tooltip: "More",
-                icon: Icon(Icons.more_vert, color: context.look.ink),
-                onSelected: (choice) =>
-                    choice == "quiet" ? _notInterested(r) : _block(r),
-                itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: "quiet",
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.visibility_off_outlined),
-                      title: Text("Not interested"),
-                      subtitle: Text(
-                        "Turn it down quietly. No requests from them for 30 days.",
-                      ),
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: "block",
-                    child: ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      leading: Icon(Icons.block, color: context.look.danger),
-                      title: Text(
-                        "Block",
-                        style: TextStyle(color: context.look.danger),
-                      ),
-                      subtitle: Text("They can't see you or contact you."),
-                    ),
-                  ),
-                ],
-              ),
-              IconButton(
-                tooltip: "Close",
-                onPressed: busy ? null : _closeAll,
-                icon: const Icon(Icons.close),
-              ),
-            ],
-          ),
-
-          if (r.isTrip && r.trip != null)
-            Padding(
-              padding: const EdgeInsets.only(right: 12, bottom: 2),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.place_outlined,
-                    size: 16,
-                    color: context.look.soft,
-                  ),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      [
-                        r.trip!,
-                        if (r.tripDate != null) _day(r.tripDate!),
-                      ].join(" · "),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        color: context.look.soft,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-          const SizedBox(height: 14),
-
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: Column(
-              children: [
-                NetworkPhoto(
-                  url: r.photo,
-                  width: 88,
-                  height: 88,
-                  radius: 44,
-                  fallbackIcon: Icons.person_outline,
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Flexible(
-                      child: Text(
-                        r.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: LookText.heading(24, color: context.look.ink),
-                      ),
-                    ),
-                    if (r.verified) ...[
-                      const SizedBox(width: 5),
-                      const Icon(Icons.verified, size: 19, color: Colors.green),
-                    ],
-                  ],
-                ),
-                if (facts.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(
-                    facts,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14.5, color: context.look.soft),
-                  ),
-                ],
-                if (r.languages != null) ...[
-                  const SizedBox(height: 6),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.translate, size: 16, color: context.look.navy),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          r.languages!,
-                          maxLines: 2,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: context.look.ink,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-                if (r.about != null) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
-                    decoration: BoxDecoration(
-                      color: context.look.wash,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          "About",
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: context.look.soft,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          r.about!,
-                          maxLines: 4,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 14, height: 1.4),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                if (error != null) ...[
-                  const SizedBox(height: 10),
-                  Text(
-                    error,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: context.look.danger, fontSize: 13),
-                  ),
-                ],
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: SizedBox(
-                        height: 50,
-                        child: ElevatedButton.icon(
-                          onPressed: busy ? null : () => _answer(r, true),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: context.look.brand,
-                            foregroundColor: Colors.white,
-                            elevation: 0,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          icon: busy
-                              ? const SizedBox(
-                                  width: 16,
-                                  height: 16,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
-                                  ),
-                                )
-                              : const Icon(Icons.check, size: 18),
-                          label: const Text(
-                            "Accept",
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: SizedBox(
-                        height: 50,
-                        child: OutlinedButton.icon(
-                          onPressed: busy ? null : () => _answer(r, false),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: context.look.ink,
-                            side: BorderSide(color: context.look.rule),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                          ),
-                          icon: const Icon(Icons.close, size: 18),
-                          label: const Text(
-                            "Reject",
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _card(IncomingRequest r) => RequestCard(
+    request: r,
+    busy: _busy == r.key,
+    error: _errors[r.key],
+    onAccept: () => _answer(r, true),
+    onDecline: () => _answer(r, false),
+    onNotInterested: () => _notInterested(r),
+    onReport: () => _report(r),
+    onBlock: () => _block(r),
+    onClose: _closeAll,
+  );
 
   Widget _footer() {
     final many = _requests.length > 1;
