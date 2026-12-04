@@ -126,6 +126,9 @@ void main() {
     await tester.pump();
 
     expect(find.text("Car, fuel and tolls (₹)"), findsOneWidget);
+    // No stay in the plan: the note names only the car.
+    expect(find.textContaining("The car four to a car"), findsOneWidget);
+    expect(find.textContaining("stay"), findsNothing);
     // One car for up to four: 8,960 split two ways, then four.
     expect(
       find.textContaining(

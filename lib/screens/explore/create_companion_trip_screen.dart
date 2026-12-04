@@ -272,8 +272,14 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
       comesTo = "Each person pays ${formatRupees(split.each)}, however many "
           "join. ";
     } else {
+      // Only what's shared: a plan by car with no stay has no room.
+      final shared = [
+        if (split.room > 0) "the stay is two to a room",
+        if (split.car > 0) "the car four to a car",
+      ].join(", ");
+
       comesTo =
-          "The stay is two to a room${planCar ? ", the car four to a car" : ""}"
+          "${shared[0].toUpperCase()}${shared.substring(1)}"
           " - split between whoever goes: about "
           "${formatRupees(split.perPersonFor(2))} each if 2 go"
           "${full > 2 ? ", ${formatRupees(split.perPersonFor(full))} each if "
@@ -285,7 +291,12 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
         controller: c,
         keyboardType: TextInputType.number,
         onChanged: (_) => setState(() {}),
-        decoration: InputDecoration(labelText: label, helperText: helper),
+        decoration: InputDecoration(
+          labelText: label,
+          helperText: helper,
+          // One line cut it off on a 393-wide phone.
+          helperMaxLines: 3,
+        ),
       );
     }
 
@@ -293,7 +304,7 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
       money(
         costEachController,
         "Each person's own cost (₹)",
-        helper: "Their ticket, food and entry - everyone pays their own",
+        helper: "Ticket, food, entry - each pays their own",
       ),
       const SizedBox(height: 12),
       Row(
