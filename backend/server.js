@@ -411,6 +411,11 @@ registerTravellers(app);
 const { registerAccountDeletion } = require("./account-deletion.js");
 registerAccountDeletion(app);
 
+// Rider help: what the database tells riders goes to their phones as a
+// push (Firebase). See rider-help.js and supabase/rider_help.sql.
+const { registerRiderHelp } = require("./rider-help.js");
+registerRiderHelp(app);
+
 // ============================================================
 // SEAT MAP
 // ============================================================
