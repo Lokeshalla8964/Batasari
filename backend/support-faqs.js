@@ -631,14 +631,37 @@ const FAQS = [
     id: "bikers",
     question: "What is Bikers?",
     answer:
-      "Bikers is for ride groups. Home -> Bikers shows the rides " +
-      "people have posted, and Create -> Post a ride finds riders for " +
-      "yours. Joining works like any trip: request, get accepted, ride " +
-      "together.",
+      "Bikers is for riders. Home -> Bikers shows the rides people " +
+      "have posted (Create -> Post a ride finds riders for yours), " +
+      "riding clubs, and Garages: repair and puncture shops and petrol " +
+      "pumps near you, with call and directions. Joining a ride works " +
+      "like any trip: request, get accepted, ride together. At the top " +
+      "are Start ride and Find help, for when a ride goes wrong.",
     keywords: [
       "bike", "bikes", "biker", "bikers", "ride", "rides", "riding",
       "rider", "riders", "motorcycle", "bullet", "royal enfield",
-      "road trip",
+      "road trip", "garages", "garage",
+    ],
+  },
+  {
+    id: "find_help",
+    question: "How does Find help work for bikers?",
+    answer:
+      "Stuck on a ride? Bikers -> Find help: pick Petrol, Repair or " +
+      "Trouble to see the petrol pumps, repair shops, or police and " +
+      "hospitals near you, with call and directions - Trouble puts " +
+      "Call 112 and your emergency contacts first. You can also ask " +
+      "riders near you: Verified riders within 10 km who chose to help " +
+      "others get an alert, and the first to say yes comes. Only they " +
+      "see your spot, first name and photo, and you chat in the app - " +
+      "no phone numbers are shared. To be one of those riders, tap " +
+      "Start ride on the Bikers tab: nobody sees where you are, and it " +
+      "stops when you tap Stop ride, or after 12 hours. Asking needs " +
+      "the Verified tick. If you're hurt or unsafe, call 112 first.",
+    keywords: [
+      "stuck", "petrol", "fuel", "puncture", "breakdown", "broke down",
+      "repair", "mechanic", "find help", "start ride", "ride mode",
+      "help other riders", "accident", "out of petrol", "tyre",
     ],
   },
   {
