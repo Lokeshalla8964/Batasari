@@ -83,11 +83,10 @@ void main() {
     expect(find.text("Transport cost (₹)"), findsNothing);
     expect(find.text("Hotel cost (₹)"), findsNothing);
 
-    // Two going share a room; three need two rooms between them.
+    // For the most who can go, as Plan a trip shows it: three need two
+    // rooms between them.
     expect(
-      find.textContaining(
-        "about ₹6,000 each if 2 go, ₹7,000 each if all 3 go.",
-      ),
+      find.textContaining("about ₹7,000 each when all 3 go."),
       findsOneWidget,
     );
 
@@ -98,9 +97,7 @@ void main() {
     );
     await tester.pump();
     expect(
-      find.textContaining(
-        "about ₹7,000 each if 2 go, ₹8,333 each if all 3 go.",
-      ),
+      find.textContaining("about ₹8,333 each when all 3 go."),
       findsOneWidget,
     );
   });
@@ -129,11 +126,9 @@ void main() {
     // No stay in the plan: the note names only the car.
     expect(find.textContaining("The car four to a car"), findsOneWidget);
     expect(find.textContaining("stay"), findsNothing);
-    // One car for up to four: 8,960 split two ways, then four.
+    // One car for up to four: 8,960 split four ways, and the ₹100 each.
     expect(
-      find.textContaining(
-        "about ₹4,580 each if 2 go, ₹2,340 each if all 4 go.",
-      ),
+      find.textContaining("about ₹2,340 each when all 4 go."),
       findsOneWidget,
     );
   });

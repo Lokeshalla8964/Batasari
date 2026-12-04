@@ -227,11 +227,13 @@ void main() {
     );
     await tester.ensureVisible(premium);
     await tester.tap(premium);
+    // The totals count to their new value over about half a second.
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
 
     expect(tester.takeException(), isNull);
     expect(find.text("How it splits"), findsOneWidget);
-    expect(find.text("Open to all · up to 4 going"), findsOneWidget);
+    expect(find.text("Open to all · for 4 people"), findsOneWidget);
     expect(find.text("Local travel"), findsNothing);
 
     // Each pays their own entry tickets - every guide place starts ticked.
@@ -240,16 +242,18 @@ void main() {
       (sum, p) => sum + p.costFor(1),
     );
 
-    await tester.ensureVisible(find.text("EACH PAYS, BY HOW MANY GO"));
-    expect(find.text("Just you"), findsOneWidget);
-    expect(find.text(formatRupees(tickets + 8960)), findsWidgets);
-    expect(find.text("2 going"), findsOneWidget);
-    expect(find.text(formatRupees(tickets + 4480)), findsWidgets);
-    expect(find.text("3 going"), findsOneWidget);
-    expect(find.text(formatRupees(tickets + 8960 / 3)), findsWidgets);
-    expect(find.text("4 going"), findsOneWidget);
+    // For the 4 in Who's going - not a list of every number that might
+    // go, which read as made-up figures (his message, 4 Dec 2026).
+    await tester.ensureVisible(find.text("Each person"));
+    expect(find.text("1 car, fuel and tolls · split 4 ways"), findsOneWidget);
+    expect(find.text("₹8,960"), findsOneWidget);
     expect(find.text(formatRupees(tickets + 2240)), findsWidgets);
-    expect(find.text("if all 4 go"), findsOneWidget);
+    expect(find.text("All 4 together"), findsOneWidget);
+    // The same total as the bar at the bottom.
+    expect(find.text(formatRupees((tickets + 2240) * 4)), findsNWidgets(2));
+    expect(find.textContaining("Once it's posted"), findsOneWidget);
+    expect(find.text("Just you"), findsNothing);
+    expect(find.text("2 going"), findsNothing);
     expect(tester.takeException(), isNull);
 
     // A fixed group of four: each of you, and all of you together.
@@ -258,9 +262,17 @@ void main() {
       -400,
       scrollable: find.byType(Scrollable).first,
     );
+    // Clear of the see-through bar at the top, which would take the tap.
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, 300));
+    await tester.pump();
     await tester.tap(find.text("Friends"));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 600));
-    await tester.ensureVisible(find.text("Between the 4 of you"));
+    await tester.scrollUntilVisible(
+      find.text("Between the 4 of you"),
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.text("Each of you"), findsOneWidget);
     expect(find.text("All 4 together"), findsOneWidget);
     // The same group total as the bar at the bottom.

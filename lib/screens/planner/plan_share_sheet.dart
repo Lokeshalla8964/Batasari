@@ -19,7 +19,6 @@ class PlanShareData {
     required this.when,
     required this.travellers,
     this.open = false,
-    this.alone,
     required this.lines,
     required this.perPerson,
     required this.dayPlan,
@@ -33,10 +32,9 @@ class PlanShareData {
   final String when;
   final int travellers;
 
-  /// Open to all: [travellers] is how many can go at most, [perPerson]
-  /// what each pays if they all do, and [alone] what one pays alone.
+  /// Open to all: [travellers] is how many can go at most, and
+  /// [perPerson] what each pays when they all do.
   final bool open;
-  final double? alone;
   final List<CostLine> lines;
   final double perPerson;
 
@@ -393,16 +391,7 @@ class PlanShareCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                if (data.open)
-                  Text(
-                    "if all ${data.travellers} go"
-                    "${data.alone != null && (data.alone! - data.perPerson).abs() >= 1 ? " · ${formatRupees(data.alone!)} if it's just one" : ""}",
-                    style: const TextStyle(
-                      fontSize: 12.5,
-                      color: Colors.white70,
-                    ),
-                  )
-                else if (data.travellers > 1)
+                if (data.travellers > 1)
                   Text(
                     "${formatRupees(data.perPerson * data.travellers)} for all "
                     "${data.travellers}",

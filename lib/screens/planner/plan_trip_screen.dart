@@ -674,11 +674,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         ],
       ),
       bottomNavigationBar: _shown
-          ? PlanTotalBar(
-              perPerson: perPerson,
-              travellers: _travellers,
-              open: _open,
-            )
+          ? PlanTotalBar(perPerson: perPerson, travellers: _travellers)
           : null,
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 36),
@@ -1398,22 +1394,13 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     );
   }
 
-  /// Under the big figure: who it's for - and, open to all, what it is
-  /// if nobody else joins.
+  /// Under the big figure: who it's for, by the number in Who's going.
   String _summaryLine(double perPerson) {
     final n = _travellers;
 
-    if (!_open) {
-      return n > 1
-          ? "${formatRupees(perPerson * n)} for all $n, split equally"
-          : "Just you";
-    }
-
-    final split = _split;
-    if (split.isEven) return "The same for each, however many join";
-
-    return "If all $n go · ${formatRupees(split.perPersonFor(1))} if it's "
-        "just you";
+    return n > 1
+        ? "${formatRupees(perPerson * n)} for all $n, split equally"
+        : "Just you";
   }
 
   List<Widget> _results() {
@@ -1797,9 +1784,13 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     );
   }
 
-  /// How the cost divides between the people going (his notes, 3 Dec
-  /// 2026): what each pays for themselves, what's shared - and, open to
-  /// all, what each pays for every number that might go.
+  /// How the cost divides for the number in Who's going (his notes, 3
+  /// Dec 2026: "based on that... per person cost and for all the split"):
+  /// what each pays for themselves, what's shared and how many ways, each
+  /// person's figure and the total. Open to all, the same for the most
+  /// who can go; once posted, the trip works each figure out from who has
+  /// joined. It used to list every number that might go - "Just you",
+  /// "2 going"... - which read as made-up figures (his message, 4 Dec).
   Widget _splitSection() {
     final split = _split;
     final n = _travellers;
@@ -1874,129 +1865,26 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       if (split.each > 0)
         row("Each pays their own", join(own), formatRupees(split.each)),
       if (split.room > 0)
-        _open
-            ? row(
-                "Stay, shared",
-                "Two to a room, split between whoever goes",
-                "${formatRupees(split.room)} a room",
-              )
-            : row(
-                "Stay, shared",
-                "$rooms ${rooms == 1 ? "room" : "rooms"}, two to a room · "
-                    "split $n ways",
-                formatRupees(split.room * rooms),
-              ),
+        row(
+          "Stay, shared",
+          "$rooms ${rooms == 1 ? "room" : "rooms"}, two to a room · "
+              "split $n ways",
+          formatRupees(split.room * rooms),
+        ),
       if (split.car > 0)
-        _open
-            ? row(
-                "Car, shared",
-                "Fuel and tolls, ${TripRates.carSeats} to a car, split "
-                    "between whoever goes",
-                "${formatRupees(split.car)} a car",
-              )
-            : row(
-                "Car, shared",
-                "$cars ${cars == 1 ? "car" : "cars"}, fuel and tolls · "
-                    "split $n ways",
-                formatRupees(split.car * cars),
-              ),
+        row(
+          "Car, shared",
+          "$cars ${cars == 1 ? "car" : "cars"}, fuel and tolls · "
+              "split $n ways",
+          formatRupees(split.car * cars),
+        ),
     ];
-
-    final Widget outcome;
-
-    if (!_open) {
-      outcome = Column(
-        children: [
-          row("Each of you", "", formatRupees(split.perPersonFor(n)),
-              strong: true),
-          row("All $n together", "", formatRupees(split.totalFor(n))),
-        ],
-      );
-    } else if (split.isEven) {
-      // Nothing shared: the same for each, however many go.
-      outcome = row(
-        "Each person",
-        "The same however many join",
-        formatRupees(split.perPersonFor(n)),
-        strong: true,
-      );
-    } else {
-      outcome = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            "EACH PAYS, BY HOW MANY GO",
-            style: LookText.caps(color: l.soft),
-          ),
-          const SizedBox(height: 10),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final width = (constraints.maxWidth - 16) / 3;
-
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (var going = 1; going <= n; going++)
-                    Container(
-                      width: width,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 9,
-                      ),
-                      decoration: BoxDecoration(
-                        color: going == n ? l.navy : l.wash,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            going == 1 ? "Just you" : "$going going",
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: going == n ? l.onNavy : l.soft,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              formatRupees(split.perPersonFor(going)),
-                              style: TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w800,
-                                color: going == n ? l.onNavy : l.ink,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
-          if (split.room > 0 && n >= 3) ...[
-            const SizedBox(height: 8),
-            Text(
-              "Two to a room: with an odd number, one room has one person, "
-              "so each pays a little more.",
-              style: TextStyle(fontSize: 12, height: 1.4, color: l.soft),
-            ),
-          ],
-        ],
-      );
-    }
 
     return PlanSection(
       icon: Icons.pie_chart_outline_rounded,
       title: "How it splits",
       subtitle: _open
-          ? "Open to all · up to $n going"
+          ? "Open to all · for $n people"
           : "Between the $n of you",
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -2006,7 +1894,19 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             Divider(height: 8, color: l.rule),
             const SizedBox(height: 10),
           ],
-          outcome,
+          row(
+            _open ? "Each person" : "Each of you",
+            "",
+            formatRupees(split.perPersonFor(n)),
+            strong: true,
+          ),
+          row("All $n together", "", formatRupees(split.totalFor(n))),
+          if (_open)
+            Text(
+              "Once it's posted, the trip shows what each pays with the "
+              "number who have joined.",
+              style: TextStyle(fontSize: 12.5, height: 1.4, color: l.soft),
+            ),
         ],
       ),
     );
@@ -2236,14 +2136,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
       ..writeln()
       ..write("Total: ${formatRupees(_perPerson)} per person");
 
-    if (_open) {
-      final alone = _split.perPersonFor(1);
-
-      buffer.write(" if all $_travellers go");
-      if ((alone - _perPerson).abs() >= 1) {
-        buffer.write(" (${formatRupees(alone)} if it's just one)");
-      }
-    } else if (_travellers > 1) {
+    if (_travellers > 1) {
       buffer.write(
         " (${formatRupees(_perPerson * _travellers)} for all $_travellers)",
       );
@@ -2268,7 +2161,6 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         when: _whenLabel,
         travellers: _travellers,
         open: _open,
-        alone: _open ? _split.perPersonFor(1) : null,
         lines: _lines,
         perPerson: _perPerson,
         dayPlan: _dayPlanLines,

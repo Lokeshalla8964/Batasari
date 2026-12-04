@@ -278,12 +278,12 @@ class _CreateCompanionTripScreenState extends State<CreateCompanionTripScreen> {
         if (split.car > 0) "the car four to a car",
       ].join(", ");
 
+      // For the number who can go, as Plan a trip shows it; the trip
+      // itself shows each figure as people join (his message, 4 Dec).
       comesTo =
-          "${shared[0].toUpperCase()}${shared.substring(1)}"
-          " - split between whoever goes: about "
-          "${formatRupees(split.perPersonFor(2))} each if 2 go"
-          "${full > 2 ? ", ${formatRupees(split.perPersonFor(full))} each if "
-                    "all $full go" : ""}. ";
+          "${shared[0].toUpperCase()}${shared.substring(1)}: about "
+          "${formatRupees(split.perPersonFor(full))} each when all $full "
+          "go. Each person's share updates on the trip as people join. ";
     }
 
     Widget money(TextEditingController c, String label, {String? helper}) {
