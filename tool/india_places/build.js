@@ -55,14 +55,16 @@ const SETTLEMENT = "Q486972";
 // Sights, most specific first: the first kind whose subclass tree holds
 // one of an item's classes names it.
 const KINDS = [
-  ["Q842402", "Temple", 8],
-  ["Q2613100", "Jain temple", 6],
-  ["Q5393308", "Buddhist temple", 6],
-  ["Q180987", "Stupa", 6],
-  ["Q337986", "Gurudwara", 8],
-  ["Q2639699", "Dargah", 8],
-  ["Q32815", "Mosque", 10],
-  ["Q16970", "Church", 10],
+  // Temples people visit, well known or not (Chilkur Balaji, Karmanghat
+  // Hanuman: six or seven Wikipedia editions - 4 Dec 2026).
+  ["Q842402", "Temple", 5],
+  ["Q2613100", "Jain temple", 5],
+  ["Q5393308", "Buddhist temple", 5],
+  ["Q180987", "Stupa", 5],
+  ["Q337986", "Gurudwara", 5],
+  ["Q2639699", "Dargah", 5],
+  ["Q32815", "Mosque", 6],
+  ["Q16970", "Church", 6],
   ["Q1785071", "Fort", 5],
   ["Q23413", "Fort", 5],
   ["Q16560", "Palace", 5],
@@ -93,7 +95,7 @@ const KINDS = [
   ["Q33506", "Museum", 8],
   ["Q839954", "Heritage site", 8],
   ["Q4989906", "Monument", 8],
-  ["Q24398318", "Place of worship", 10],
+  ["Q24398318", "Place of worship", 5],
   ["Q570116", "Attraction", 8],
 ];
 

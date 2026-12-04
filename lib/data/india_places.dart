@@ -642,7 +642,6 @@ String _norm(String s) => s
 /// of their names"): "Tirupathi" and "Tirupati", "Vishakapatnam" and
 /// "Visakhapatnam", "Kanya Kumari" and "Kanyakumari", "LB Nagar" and
 /// "L. B. Nagar" come out the same. Takes a [_norm]ed name.
-@visibleForTesting
 String soundKey(String normalized) {
   var s = normalized.replaceAll(" ", "").replaceAll("ph", "f");
 
@@ -660,6 +659,46 @@ String soundKey(String normalized) {
   // Doubled letters: "Puttaparthi", "Puttaparti".
   return s.replaceAllMapped(RegExp(r"(.)\1+"), (m) => m[1]!);
 }
+
+/// Whether [qs] is how [key] begins, give or take one letter - left
+/// out, added or changed: "svaranagiri" and "svarnagiri" ("Swaranagiri"
+/// typed for Swarnagiri, his message of 4 Dec 2026).
+bool _startsNearly(String key, String qs) {
+  for (final k in [qs.length - 1, qs.length, qs.length + 1]) {
+    if (k < 1 || k > key.length) continue;
+    if (_oneEditApart(key.substring(0, k), qs)) return true;
+  }
+
+  return false;
+}
+
+/// How a name matches [query], searched the same way as the place list:
+/// 0 a word of it starts with the query, 1 a word sounds like it does,
+/// 2 a word starts with it but for one letter; null not at all. For the
+/// app's own lists - a guide's sights, such as Swarnagiri Temple, which
+/// no public list has.
+int? nameMatch(String name, String query) {
+  final t = _norm(name);
+  final q = _norm(query);
+
+  if (t.isEmpty || q.isEmpty) return null;
+  if (t.startsWith(q) || t.contains(" $q")) return 0;
+
+  final qs = soundKey(q);
+  final keys = _soundsOf(t);
+
+  if (qs.length >= 4 && keys.any((k) => k.startsWith(qs))) return 1;
+  if (qs.length >= 6 && keys.any((k) => _startsNearly(k, qs))) return 2;
+  return null;
+}
+
+/// How a [_norm]ed name sounds, whole and word by word - so a later word
+/// can be found by how it sounds too.
+List<String> _soundsOf(String normalized) => {
+  soundKey(normalized),
+  for (final w in normalized.split(" "))
+    if (w.length >= 3) soundKey(w),
+}.toList();
 
 /// Whether [a] and [b] differ by one letter at most - left out, added
 /// or changed: "srisailum" and "srisailam".
@@ -792,12 +831,11 @@ class _Entry {
   /// Its other names, and its other names in [_aliases].
   final List<String> aliases;
 
-  /// How its names sound ([soundKey]) - worked out on first search,
-  /// once [_aliases] have joined [aliases].
-  late final List<String> sounds = [
-    soundKey(name),
-    for (final a in aliases) soundKey(a),
-  ];
+  /// How its names sound ([soundKey]), whole and word by word - worked
+  /// out on first search, once [_aliases] have joined [aliases].
+  late final List<String> sounds = {
+    for (final n in [name, ...aliases]) ..._soundsOf(n),
+  }.toList();
 }
 
 /// Every place search can suggest.
@@ -886,8 +924,9 @@ class IndiaPlaceIndex {
 /// How [e] matches [q], whose [soundKey] is [qs]: 0 its name or another
 /// name is exactly [q], 1 one of them starts with it, 2 a later word of
 /// its name does ("kutch" finds Rann of Kutch, "fort" every fort), 3 one
-/// sounds like it starts with it ("tirupathi" finds Tirupati), 4 one is
-/// a single letter off ("srisailum" finds Srisailam); null not at all.
+/// - or one of its words - sounds like it starts with it ("tirupathi"
+/// finds Tirupati), 4 one starts with it but for a letter ("srisailum"
+/// finds Srisailam); null not at all. An empty [qs] leaves out 3 and 4.
 ///
 /// Never inside a word: "ra" used to list Ananthagiri Hills.
 int? _tier(_Entry e, String q, String qs) {
@@ -895,7 +934,7 @@ int? _tier(_Entry e, String q, String qs) {
   if (e.name.startsWith(q) || e.aliases.any((a) => a.startsWith(q))) return 1;
   if (e.name.contains(" $q")) return 2;
   if (qs.length >= 4 && e.sounds.any((s) => s.startsWith(qs))) return 3;
-  if (qs.length >= 6 && e.sounds.any((s) => _oneEditApart(s, qs))) return 4;
+  if (qs.length >= 6 && e.sounds.any((s) => _startsNearly(s, qs))) return 4;
   return null;
 }
 
@@ -926,13 +965,18 @@ List<IndiaPlace> searchIndiaPlaces(String query, {int limit = 8}) {
 }
 
 /// How many places match [query] in all - for "Show 12 more".
-int countIndiaPlaces(String query) {
+///
+/// With [spelling] false, only places found by their names as written -
+/// whether the list knows a name at all, before asking the server about
+/// a lesser-known temple; a near spelling of another place shouldn't
+/// stop that.
+int countIndiaPlaces(String query, {bool spelling = true}) {
   final q = _norm(query);
 
   if (q.isEmpty) return 0;
 
   var n = 0;
-  final qs = soundKey(q);
+  final qs = spelling ? soundKey(q) : "";
 
   for (final e in IndiaPlaceIndex._entries) {
     if (_tier(e, q, qs) != null) n++;

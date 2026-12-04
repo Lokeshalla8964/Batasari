@@ -10,6 +10,14 @@ import 'network_photo.dart';
 import '../theme/look.dart';
 import 'look_page.dart';
 
+/// A sight from one of Batasari's guides, as a row in the place list.
+typedef GuidePlaceRow = ({
+  String name,
+  String subtitle,
+  IconData icon,
+  VoidCallback onTap,
+});
+
 /// Places in India matching a search, as each letter is typed - from
 /// the app's own list of about 4,000, so they appear at once ("ra":
 /// Rajasthan, Raipur, Ranchi, Rameswaram...). Only when that list knows
@@ -24,11 +32,17 @@ class PlaceSuggestionList extends StatefulWidget {
     required this.query,
     this.padding = EdgeInsets.zero,
     this.otherResults = false,
+    this.guidePlaces = const [],
   });
 
   final String query;
   final EdgeInsets padding;
   final bool otherResults;
+
+  /// Sights from Batasari's own guides that match - places no public
+  /// list has, like Swarnagiri Temple - listed after the others unless
+  /// one of those has the same name.
+  final List<GuidePlaceRow> guidePlaces;
 
   @override
   State<PlaceSuggestionList> createState() => _PlaceSuggestionListState();
@@ -84,7 +98,9 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
 
     final q = widget.query.trim();
 
-    if (q.length < 3 || countIndiaPlaces(q) >= 3) {
+    // Only places found by name count: three near spellings of other
+    // places mustn't stop the server finding the one that was meant.
+    if (q.length < 3 || countIndiaPlaces(q, spelling: false) >= 3) {
       _remoteFor = null;
       _remote = const [];
       _remoteLoading = false;
@@ -160,10 +176,15 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
           ]
         : const <IndiaPlace>[];
     final places = [...local, ...remote];
+    final shownNames = {for (final p in places) p.name.toLowerCase()};
+    final guides = [
+      for (final g in widget.guidePlaces)
+        if (!shownNames.contains(g.name.toLowerCase())) g,
+    ];
     final more = (total < _most ? total : _most) - local.length;
     final looking = _remoteLoading && _remoteFor == q;
 
-    if (places.isEmpty) {
+    if (places.isEmpty && guides.isEmpty) {
       if (looking) {
         return Padding(
           padding: widget.padding,
@@ -231,6 +252,16 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
                       ),
                     _tile(places[i]),
                   ],
+                  for (var i = 0; i < guides.length; i++) ...[
+                    if (places.isNotEmpty || i > 0)
+                      Divider(
+                        height: 1,
+                        indent: 70,
+                        endIndent: 16,
+                        color: context.look.rule,
+                      ),
+                    _guideTile(guides[i]),
+                  ],
                 ],
               ),
             ),
@@ -250,6 +281,34 @@ class _PlaceSuggestionListState extends State<PlaceSuggestionList> {
             ),
         ],
       ),
+    );
+  }
+
+  Widget _guideTile(GuidePlaceRow place) {
+    return ListTile(
+      contentPadding: const EdgeInsets.only(left: 16, right: 12),
+      minVerticalPadding: 10,
+      leading: CircleAvatar(
+        radius: 20,
+        backgroundColor: context.look.wash,
+        child: Icon(place.icon, size: 18, color: context.look.navy),
+      ),
+      title: Text(
+        place.name,
+        style: TextStyle(
+          fontSize: 15.5,
+          fontWeight: FontWeight.w600,
+          color: context.look.ink,
+        ),
+      ),
+      subtitle: Text(
+        place.subtitle,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(fontSize: 13, color: context.look.soft),
+      ),
+      trailing: Icon(Icons.chevron_right_rounded, color: context.look.faint),
+      onTap: place.onTap,
     );
   }
 

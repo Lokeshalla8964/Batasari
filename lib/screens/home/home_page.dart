@@ -561,6 +561,9 @@ class _HomePageState extends State<HomePage> {
     final results = destinations.where((d) => d.matchesQuery(query)).toList();
     final exact = exactIndiaPlace(query);
 
+    // A guide's temples and sights by their own names (4 Dec 2026).
+    final sights = searchGuidePlaces(query);
+
     // Famous places for a place named in full, or for anything once the
     // box is submitted.
     final famous = FamousSearchResults.willSearch(
@@ -576,6 +579,15 @@ class _HomePageState extends State<HomePage> {
         query: query,
         padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
         otherResults: results.isNotEmpty || famous,
+        guidePlaces: [
+          for (final (d, p) in sights)
+            (
+              name: p.name,
+              subtitle: "${p.type} · in the ${d.name} guide",
+              icon: p.icon,
+              onTap: () => _openDestination(d),
+            ),
+        ],
       ),
 
       if (results.isNotEmpty) ...[

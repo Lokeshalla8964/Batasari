@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/destination_model.dart';
 import '../models/nearby_place_model.dart';
+import 'india_places.dart';
 
 // No stock photos (removed 21 Oct 2026): they weren't these places - the
 // Taj Mahal for a Telangana temple, the pyramids for Araku's Tribal
@@ -19,6 +20,37 @@ import '../models/nearby_place_model.dart';
 // `rating` is an editorial figure, not an average of real reviews.
 // Nothing in the app collects ratings yet, so these should be
 // replaced the moment there is real review data to average.
+
+/// The sights in Batasari's guides whose names match [query], best
+/// first - so Home's search shows a temple by its own name, not only the
+/// guide it is in. Swarnagiri Temple is in no public list, and typed as
+/// "swaranagiri" found nothing at all (Lokesh, 4 Dec 2026). A sight in
+/// two guides is listed once.
+List<(Destination, NearbyPlace)> searchGuidePlaces(
+  String query, {
+  int limit = 6,
+}) {
+  // A letter or two is only the start of a name: the place list answers
+  // those, as a guide's sights did before.
+  if (query.trim().length < 3) return const [];
+
+  final hits = <(int, Destination, NearbyPlace)>[];
+  final seen = <String>{};
+
+  for (final d in destinations) {
+    for (final p in d.nearbyPlaces) {
+      final tier = nameMatch(p.name, query);
+
+      if (tier != null && seen.add(p.name.toLowerCase())) {
+        hits.add((tier, d, p));
+      }
+    }
+  }
+
+  hits.sort((a, b) => a.$1.compareTo(b.$1));
+
+  return [for (final (_, d, p) in hits.take(limit)) (d, p)];
+}
 
 final List<Destination> destinations = [
   // -------------------------

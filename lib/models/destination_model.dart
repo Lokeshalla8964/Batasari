@@ -1,4 +1,5 @@
 import 'guide_budget.dart';
+import '../data/india_places.dart';
 import '../services/user_location.dart';
 import 'nearby_place_model.dart';
 
@@ -127,16 +128,19 @@ class Destination {
 
     if (q.isEmpty) return true;
 
-    if (_startsAWord(name, q)) return true;
+    if (nameMatch(name, q) != null) return true;
 
     if (RegExp(r"^\d+$").hasMatch(q)) return budget.contains(q);
 
     if (q.length < 3) return false;
 
+    // Its sights by name the way the place list is searched, near
+    // spellings too: "swaranagiri" finds Bhongir through Swarnagiri
+    // Temple (4 Dec 2026). The words about it, only as written.
     return _startsAWord(description, q) ||
         categories.any((c) => _startsAWord(c, q)) ||
         nearbyPlaces.any(
-          (p) => _startsAWord(p.name, q) || _startsAWord(p.type, q),
+          (p) => nameMatch(p.name, q) != null || _startsAWord(p.type, q),
         );
   }
 
