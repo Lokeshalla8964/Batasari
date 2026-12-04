@@ -68,7 +68,7 @@ mixin PostActions<T extends StatefulWidget> on State<T> {
 
     final results = await Future.wait([
       PostService.likes(ids),
-      PostService.commentSummaries(ids),
+      PostService.commentPreviews(ids),
       PublicProfiles.of(people),
     ]);
 
@@ -645,13 +645,14 @@ mixin PostActions<T extends StatefulWidget> on State<T> {
     final l = context.look;
     final s = commentSummaries[post.id] ?? PostCommentSummary.none;
     final open = !post.commentsOff || isMine(post);
+    final shown = s.shown;
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (s.count > 1)
+          if (s.count > shown.length)
             GestureDetector(
               onTap: () => openPost(post),
               child: Text(
@@ -659,7 +660,8 @@ mixin PostActions<T extends StatefulWidget> on State<T> {
                 style: TextStyle(fontSize: 13, color: l.soft),
               ),
             ),
-          if (s.count > 0 && (s.lastBody ?? "").isNotEmpty)
+          // The newest few, not only the last (his notebook, 4 Dec 2026).
+          for (final c in shown)
             GestureDetector(
               onTap: () => openPost(post),
               child: Padding(
@@ -669,10 +671,10 @@ mixin PostActions<T extends StatefulWidget> on State<T> {
                     style: TextStyle(fontSize: 13.5, height: 1.4, color: l.ink),
                     children: [
                       TextSpan(
-                        text: "${s.lastName ?? "Traveller"}  ",
+                        text: "${c.name}  ",
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      TextSpan(text: s.lastBody),
+                      TextSpan(text: c.body),
                     ],
                   ),
                   maxLines: 2,
@@ -680,28 +682,21 @@ mixin PostActions<T extends StatefulWidget> on State<T> {
                 ),
               ),
             ),
-          if (open)
+          if (open && AuthService.isSignedIn)
+            FeedCommentBox(
+              key: ValueKey("comment-box-${post.id}"),
+              onSend: (text) => _commentFromFeed(post, text),
+            )
+          else if (open)
+            // Signed out: the post opens, and asks them to sign in there.
             GestureDetector(
               onTap: () => openPost(post, focus: true),
               behavior: HitTestBehavior.opaque,
               child: Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Row(
-                  children: [
-                    ValueListenableBuilder<String?>(
-                      valueListenable: AuthService.avatarUrl,
-                      builder: (_, url, _) => LookAvatar(
-                        name: AuthService.displayName,
-                        photo: url,
-                        radius: 13,
-                      ),
-                    ),
-                    const SizedBox(width: 9),
-                    Text(
-                      "Add a comment…",
-                      style: TextStyle(fontSize: 13.5, color: l.faint),
-                    ),
-                  ],
+                child: Text(
+                  "Add a comment…",
+                  style: TextStyle(fontSize: 13.5, color: l.faint),
                 ),
               ),
             )
@@ -716,6 +711,29 @@ mixin PostActions<T extends StatefulWidget> on State<T> {
         ],
       ),
     );
+  }
+
+  /// A comment written under a post in the feed: sent, then shown under
+  /// it at once. Null when it went; otherwise why not, in words.
+  Future<String?> _commentFromFeed(TravelMeme post, String text) async {
+    final problem = await PostService.addComment(post.id, text);
+    if (problem != null || !mounted) return problem;
+
+    final first = AuthService.displayName.trim().split(" ").first;
+
+    setState(() {
+      final s = commentSummaries[post.id] ?? PostCommentSummary.none;
+      commentSummaries[post.id] = s.withNew(
+        PostCommentPreview(
+          id: "",
+          name: first.isEmpty ? "You" : first,
+          body: text,
+          mine: true,
+        ),
+      );
+    });
+
+    return null;
   }
 
   /// ••• on a post: your own - edit, comments on or off, delete; someone
@@ -869,6 +887,120 @@ class InstagramIcon extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The box under a post in the feed to write a comment there and then,
+/// without opening the post (Lokesh's notebook, 4 Dec 2026).
+class FeedCommentBox extends StatefulWidget {
+  const FeedCommentBox({super.key, required this.onSend});
+
+  /// Sends the comment: null when it went, otherwise why not.
+  final Future<String?> Function(String text) onSend;
+
+  @override
+  State<FeedCommentBox> createState() => _FeedCommentBoxState();
+}
+
+class _FeedCommentBoxState extends State<FeedCommentBox> {
+  final _text = TextEditingController();
+  final _focus = FocusNode();
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _text.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _text.text.trim();
+    if (text.isEmpty || _sending) return;
+
+    setState(() => _sending = true);
+    final problem = await widget.onSend(text);
+    if (!mounted) return;
+    setState(() => _sending = false);
+
+    if (problem == null) {
+      _text.clear();
+      _focus.unfocus();
+      return;
+    }
+
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(problem)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.look;
+    final ready = _text.text.trim().isNotEmpty && !_sending;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          ValueListenableBuilder<String?>(
+            valueListenable: AuthService.avatarUrl,
+            builder: (_, url, _) => LookAvatar(
+              name: AuthService.displayName,
+              photo: url,
+              radius: 13,
+            ),
+          ),
+          const SizedBox(width: 9),
+          Expanded(
+            child: TextField(
+              controller: _text,
+              focusNode: _focus,
+              minLines: 1,
+              maxLines: 4,
+              maxLength: 500,
+              textCapitalization: TextCapitalization.sentences,
+              textInputAction: TextInputAction.send,
+              onSubmitted: (_) => _send(),
+              style: TextStyle(fontSize: 13.5, color: l.ink),
+              decoration: InputDecoration(
+                hintText: "Add a comment…",
+                hintStyle: TextStyle(fontSize: 13.5, color: l.faint),
+                isDense: true,
+                counterText: "",
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
+                contentPadding: const EdgeInsets.symmetric(vertical: 8),
+              ),
+            ),
+          ),
+          if (_sending)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              ),
+            )
+          else if (_text.text.trim().isNotEmpty)
+            IconButton(
+              tooltip: "Post comment",
+              onPressed: ready ? _send : null,
+              icon: Icon(Icons.send_rounded, size: 20, color: l.navy),
+            ),
+        ],
       ),
     );
   }

@@ -132,6 +132,37 @@ class PostService {
     }
   }
 
+  /// How many comments each post has, and the newest few - the feed
+  /// shows up to three under each post (Lokesh's notebook, 4 Dec 2026).
+  /// A database without post_comment_previews() yet gets
+  /// [commentSummaries]: the newest one.
+  static Future<Map<String, PostCommentSummary>> commentPreviews(
+    List<String> postIds,
+  ) async {
+    if (postIds.isEmpty) return const {};
+
+    try {
+      final rows = await _client.rpc(
+        "post_comment_previews",
+        params: {"p_posts": postIds, "p_each": PostCommentSummary.shownInFeed},
+      );
+
+      commentsAvailable = true;
+
+      return {
+        for (final r in rows as List)
+          "${r["post_id"]}": PostCommentSummary.fromPreviewRow(
+            Map<String, dynamic>.from(r as Map),
+          ),
+      };
+    } on PostgrestException catch (e) {
+      if (e.code == "PGRST202") return commentSummaries(postIds);
+      return const {};
+    } catch (_) {
+      return const {};
+    }
+  }
+
   /// One post's comments, or null if they couldn't be loaded.
   static Future<PostCommentsPage?> comments(String postId) async {
     try {

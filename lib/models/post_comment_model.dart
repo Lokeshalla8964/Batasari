@@ -126,14 +126,93 @@ class PostCommentsPage {
 }
 
 /// The line under a post in the feed: how many comments, and the newest.
+/// One of the newest comments under a post, as the feed shows it.
+class PostCommentPreview {
+  final String id;
+  final String name;
+  final String body;
+  final bool mine;
+
+  const PostCommentPreview({
+    required this.id,
+    required this.name,
+    required this.body,
+    this.mine = false,
+  });
+
+  factory PostCommentPreview.fromJson(Map<String, dynamic> json) {
+    return PostCommentPreview(
+      id: json["id"]?.toString() ?? "",
+      name: (json["name"]?.toString().trim().isNotEmpty ?? false)
+          ? json["name"].toString().trim()
+          : "Traveller",
+      body: json["body"]?.toString() ?? "",
+      mine: json["mine"] == true,
+    );
+  }
+}
+
 class PostCommentSummary {
   final int count;
   final String? lastName;
   final String? lastBody;
 
-  const PostCommentSummary({required this.count, this.lastName, this.lastBody});
+  /// The newest few, the oldest of them first (post_comment_previews(),
+  /// 4 Dec 2026). Empty from an older server, which sends only
+  /// [lastName] and [lastBody].
+  final List<PostCommentPreview> latest;
+
+  /// How many the feed shows under a post.
+  static const shownInFeed = 3;
+
+  const PostCommentSummary({
+    required this.count,
+    this.lastName,
+    this.lastBody,
+    this.latest = const [],
+  });
 
   static const none = PostCommentSummary(count: 0);
+
+  factory PostCommentSummary.fromPreviewRow(Map<String, dynamic> row) {
+    final n = row["comments"];
+    final latest = [
+      for (final c in (row["latest"] as List? ?? const []))
+        if (c is Map) PostCommentPreview.fromJson(Map<String, dynamic>.from(c)),
+    ];
+
+    return PostCommentSummary(
+      count: n is num ? n.toInt() : int.tryParse("$n") ?? 0,
+      lastName: latest.isEmpty ? null : latest.last.name,
+      lastBody: latest.isEmpty ? null : latest.last.body,
+      latest: latest,
+    );
+  }
+
+  /// What the feed shows under a post: the newest few - or the one an
+  /// older server sends.
+  List<PostCommentPreview> get shown {
+    if (latest.isNotEmpty) return latest;
+
+    final body = lastBody ?? "";
+    if (count == 0 || body.isEmpty) return const [];
+
+    return [PostCommentPreview(id: "", name: lastName ?? "Traveller", body: body)];
+  }
+
+  /// With [comment] just written under the post, shown at once.
+  PostCommentSummary withNew(PostCommentPreview comment) {
+    final all = [...shown, comment];
+
+    return PostCommentSummary(
+      count: count + 1,
+      lastName: comment.name,
+      lastBody: comment.body,
+      latest: all.length > shownInFeed
+          ? all.sublist(all.length - shownInFeed)
+          : all,
+    );
+  }
 
   factory PostCommentSummary.fromRow(Map<String, dynamic> row) {
     final n = row["comments"];
