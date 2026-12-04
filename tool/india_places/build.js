@@ -46,7 +46,8 @@ const REGIONS = [
   ["Q467745", "Union territory", 0],
   ["Q2393184", "Hill station", 4],
   ["Q1149652", "District", 10],
-  ["Q123705", "Neighbourhood", 15],
+  // Areas of a city people start a trip from - Kukatpally, Ameerpet.
+  ["Q123705", "Neighbourhood", 5],
 ];
 
 const SETTLEMENT = "Q486972";
@@ -110,7 +111,35 @@ const WEIGHT = {
 
 // Never a destination, whatever else Wikidata says they are.
 const NOT_A_PLACE =
-  /business district|technology park|\bIT park|software park|special economic zone|industrial (area|estate|park|town)|office (building|complex)|railway station|metro station|bus station|airport|\bschool\b|college|university|hospital|constituency|tehsil|taluk|mandal|community development block|\bblock\b|revenue division|sub-?division|gram panchayat|ward\b|cantonment board|power station|stadium|cricket ground|cemetery|graveyard|prison|\bjail\b|police station|military|air force|naval|army base/i;
+  /business district|technology park|\bIT park|software park|special economic zone|industrial (area|estate|park|town)|office (building|complex)|railway station|metro station|bus station|airport|\bschool\b|college|university|hospital|constituency|cantonment board|power station|stadium|cricket ground|cemetery|graveyard|prison|\bjail\b|police station|military|air force|naval|army base/i;
+
+// An area of government, not a place to go: "mandal in Nalgonda
+// district". Only when the description starts with it - a town is
+// described as "town in Kodad mandal of Suryapet district", and
+// matching the word anywhere left out Miryalaguda, Kodad, Bodhan, Tuni
+// and most other towns in Telangana and Andhra Pradesh (3 Dec 2026).
+const ADMIN_UNIT =
+  /^(an? )?(tehsil|taluka?|mandal(am)?|community development block|c\.? ?d\.? block|block|revenue division|sub-?division|gram panchayat|ward)\b/i;
+
+// Described as a place people live, for an item Wikidata files only as a
+// "municipality" or a local government: Shimoga, a city of three lakh,
+// was left out for it.
+const PLACE_WORDS =
+  /^(an? )?(city|town|census town|nagar panchayat|municipality|municipal corporation|suburb|neighbou?rhood|locality|human settlement)\b/i;
+
+// Towns people start trips from that Wikidata barely covers - too few
+// Wikipedia editions to pass the rules below. Kept whatever their fame.
+const EXTRA = [
+  "Q7460412", // Shadnagar
+  "Q13000630", // Narsampet
+  "Q59902686", // Paderu
+  "Q3413618", // Kollapur
+  "Q61634427", // Madhira
+  "Q59081805", // Sathupalli
+  "Q3413545", // Kodangal
+  "Q6749627", // Manikonda, Hyderabad
+  "Q6428594", // Kompally, Hyderabad
+];
 
 fs.mkdirSync(CACHE, { recursive: true });
 
@@ -152,6 +181,16 @@ async function sparql(query, cacheName) {
 
 const qid = (uri) => String(uri || "").replace(/^.*\//, "");
 
+/// A cache name for a question about these ids: the same ids, the same
+/// name, whatever order they came in. Named by its first id and size, a
+/// later run's batch could be handed another batch's answers - the
+/// tiles answer in a different order each run - and lost 176 places.
+function batchName(prefix, ids) {
+  const hash = crypto.createHash("sha1").update([...ids].sort().join(" ")).digest("hex");
+
+  return `${prefix}_${hash.slice(0, 16)}`;
+}
+
 function tileQuery(lat, lng) {
   return `
 SELECT ?item ?label ?desc ?title ?links ?lat ?lng
@@ -179,6 +218,48 @@ WHERE {
   BIND(geof:longitude(?coord) AS ?lng)
 }
 GROUP BY ?item ?label ?desc ?title ?links ?lat ?lng`;
+}
+
+/// The [EXTRA] places, asked for by id: they have too few sitelinks for
+/// the tiles to return them.
+async function fetchExtras() {
+  const rows = await sparql(
+    `
+SELECT ?item ?label ?desc ?title ?links ?lat ?lng
+  (GROUP_CONCAT(DISTINCT STRAFTER(STR(?cls), "entity/"); separator=" ") AS ?classes)
+  (MAX(?p) AS ?pop)
+WHERE {
+  VALUES ?item { ${EXTRA.map((id) => `wd:${id}`).join(" ")} }
+  ?item wdt:P625 ?coord ; wikibase:sitelinks ?links .
+  OPTIONAL { ?item wdt:P31 ?cls . }
+  OPTIONAL { ?item wdt:P1082 ?p . }
+  OPTIONAL { ?item rdfs:label ?label . FILTER(LANG(?label) = "en") }
+  OPTIONAL { ?item schema:description ?desc . FILTER(LANG(?desc) = "en") }
+  OPTIONAL { ?article schema:about ?item ; schema:isPartOf <https://en.wikipedia.org/> ; schema:name ?title . }
+  BIND(geof:latitude(?coord) AS ?lat)
+  BIND(geof:longitude(?coord) AS ?lng)
+}
+GROUP BY ?item ?label ?desc ?title ?links ?lat ?lng`,
+    batchName("extras", EXTRA)
+  );
+
+  const seen = new Set();
+
+  return rows
+    .filter((r) => !seen.has(qid(r.item)) && seen.add(qid(r.item)))
+    .map((r) => ({
+      id: qid(r.item),
+      label: r.label || "",
+      desc: r.desc || "",
+      title: r.title || "",
+      links: Number(r.links),
+      lat: Number(r.lat),
+      lng: Number(r.lng),
+      pop: r.pop ? Number(r.pop) : null,
+      classes: new Set((r.classes || "").split(" ").filter(Boolean)),
+      status: new Set(),
+      extra: true,
+    }));
 }
 
 async function fetchItems() {
@@ -262,14 +343,23 @@ async function fetchSubclassTrees() {
 function settlement(item) {
   const pop = item.pop || 0;
 
+  const desc = item.desc.toLowerCase();
+
   if (pop >= 100000) return { label: "City", minLinks: 0 };
+
+  // A suburb or locality of a city (Kukatpally, Gachibowli): Wikidata
+  // files them as settlements, not neighbourhoods, with no population.
+  if (/\b(suburb|neighbou?rhood|locality)\b/.test(desc)) {
+    return { label: "Neighbourhood", minLinks: 5 };
+  }
+
   if (pop >= 30000) return { label: "Town", minLinks: 6 };
+  // Mandal and taluk towns people travel from (Sathupalli, Madhira).
+  if (pop >= 10000) return { label: "Town", minLinks: 6 };
 
   if (!item.pop) {
-    const desc = item.desc.toLowerCase();
-
     if (/\b(city|metropolis|capital)\b/.test(desc)) return { label: "City", minLinks: 0 };
-    if (/\btown\b|municipality|nagar panchayat/.test(desc)) return { label: "Town", minLinks: 8 };
+    if (/\btown\b|municipality|nagar panchayat/.test(desc)) return { label: "Town", minLinks: 6 };
     if (/\bvillage\b/.test(desc)) return { label: "Village", minLinks: 25 };
 
     if (item.links >= 40) return { label: "City", minLinks: 0 };
@@ -286,12 +376,18 @@ function classify(item, trees) {
 
   const is = (target) => [...item.classes].some((c) => trees.get(target).has(c));
   const heritage = item.status.has(WORLD_HERITAGE);
+  const settled = is(SETTLEMENT);
+
+  // An area of government - unless Wikidata files it as a town, whatever
+  // its description says ("mandalam in Mahabubnagar district" is
+  // Jadcherla, a census town).
+  if (!settled && ADMIN_UNIT.test(item.desc)) return null;
 
   for (const [target, label, minLinks] of REGIONS) {
     if (is(target)) return { label, minLinks, heritage };
   }
 
-  if (is(SETTLEMENT)) return { ...settlement(item), heritage };
+  if (settled) return { ...settlement(item), heritage };
 
   for (const [target, label, minLinks] of KINDS) {
     // A World Heritage Site is kept whatever its fame, and named for
@@ -304,6 +400,8 @@ function classify(item, trees) {
   // Protected heritage status of any other kind - a Monument of
   // National Importance filed as a "wada" or a "baradari".
   if (item.status.size) return { label: "Heritage site", minLinks: 8 };
+
+  if (PLACE_WORDS.test(item.desc)) return { ...settlement(item), heritage };
 
   return null;
 }
@@ -327,8 +425,10 @@ function displayName(item, label, state) {
 async function fetchStates(ids) {
   const state = new Map();
 
-  for (let i = 0; i < ids.length; i += 250) {
-    const batch = ids.slice(i, i + 250);
+  const sorted = [...ids].sort();
+
+  for (let i = 0; i < sorted.length; i += 250) {
+    const batch = sorted.slice(i, i + 250);
     const rows = await sparql(
       `
 SELECT ?item ?state ?stateLabel WHERE {
@@ -338,7 +438,7 @@ SELECT ?item ?state ?stateLabel WHERE {
   VALUES ?sc { wd:Q12443800 wd:Q467745 }
   SERVICE wikibase:label { bd:serviceParam wikibase:language "en" . }
 }`,
-      `states_${batch[0]}_${batch.length}`
+      batchName("states", batch)
     );
 
     for (const r of rows) {
@@ -385,16 +485,46 @@ function refFromThumb(url) {
   return `${m[1] === "commons" ? "c" : "e"}:${m[2]}/${decodeURIComponent(m[3])}`;
 }
 
+/// The places in the list as it is now, by Wikidata id - empty on a
+/// first build.
+function readPrevious(file) {
+  const rows = new Map();
+
+  if (!fs.existsSync(file)) return rows;
+
+  for (const line of fs.readFileSync(file, "utf8").split("\n")) {
+    if (!line || line.startsWith("#")) continue;
+
+    const [name, state, kind, lat, lng, fame, id, heritage, aliases, photo] = line.split("\t");
+    if (!id) continue;
+
+    rows.set(id, {
+      name,
+      state,
+      kind,
+      lat,
+      lng,
+      fame: Number(fame) || 0,
+      id,
+      heritage: Number(heritage) || 0,
+      aliases: (aliases || "").split("|").filter(Boolean),
+      photo: photo || "",
+    });
+  }
+
+  return rows;
+}
+
 async function addPhotos(rows) {
   // Wikidata's own photo, 300 places a question.
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const ids = rows.map((r) => r.id);
+  const ids = rows.map((r) => r.id).sort();
 
   for (let i = 0; i < ids.length; i += 300) {
     const batch = ids.slice(i, i + 300);
     const found = await sparql(
       `SELECT ?item ?image WHERE { VALUES ?item { ${batch.map((id) => `wd:${id}`).join(" ")} } ?item wdt:P18 ?image . }`,
-      `photos_${batch[0]}_${batch.length}`
+      batchName("photos", batch)
     );
 
     for (const f of found) {
@@ -407,13 +537,13 @@ async function addPhotos(rows) {
 
   // No photo of its own - often a state, whose "photo" is a map: the
   // wide banner Wikivoyage shows for it (P948), a real view.
-  const noPhoto = rows.filter((r) => !r.photo).map((r) => r.id);
+  const noPhoto = rows.filter((r) => !r.photo).map((r) => r.id).sort();
 
   for (let i = 0; i < noPhoto.length; i += 300) {
     const batch = noPhoto.slice(i, i + 300);
     const found = await sparql(
       `SELECT ?item ?banner WHERE { VALUES ?item { ${batch.map((id) => `wd:${id}`).join(" ")} } ?item wdt:P948 ?banner . }`,
-      `banners_${batch[0]}_${batch.length}`
+      batchName("banners", batch)
     );
 
     for (const f of found) {
@@ -430,7 +560,7 @@ async function addPhotos(rows) {
 
   for (let i = 0; i < wanting.length; i += 50) {
     const batch = wanting.slice(i, i + 50);
-    const file = path.join(CACHE, `pageimages_${batch[0].id}_${batch.length}.json`);
+    const file = path.join(CACHE, `${batchName("pageimages", batch.map((r) => r.id))}.json`);
     let json;
 
     if (fs.existsSync(file)) {
@@ -466,6 +596,12 @@ async function addPhotos(rows) {
 (async () => {
   console.log("Fetching places in India from Wikidata...");
   const items = await fetchItems();
+
+  for (const extra of await fetchExtras()) {
+    const old = items.get(extra.id);
+    if (old) old.extra = true;
+    else items.set(extra.id, extra);
+  }
   console.log(`${items.size} items with ${MIN_LINKS}+ sitelinks`);
 
   const trees = await fetchSubclassTrees();
@@ -473,9 +609,9 @@ async function addPhotos(rows) {
   const kept = [];
 
   for (const item of items.values()) {
-    const kind = classify(item, trees);
+    const kind = classify(item, trees) ?? (item.extra ? settlement(item) : null);
 
-    if (!kind || item.links < kind.minLinks) continue;
+    if (!kind || (!item.extra && item.links < kind.minLinks)) continue;
     if (!item.label && !item.title) continue;
 
     kept.push({ ...item, kind: kind.label, heritage: Boolean(kind.heritage) });
@@ -547,6 +683,36 @@ async function addPhotos(rows) {
   console.log("Finding photos...");
   await addPhotos(out);
   console.log(`${out.filter((r) => r.photo).length} of ${out.length} have a photo`);
+
+  // The last build's places, by Wikidata id. A place keeps the names it
+  // was found by before - English Wikipedia renamed Mount Abu "Abu Raj"
+  // in 2026 - and one Wikidata no longer returns stays as it was, so a
+  // rebuild adds places but never loses one people could find.
+  const previous = readPrevious(OUT);
+  const ids = new Set(out.map((r) => r.id));
+  const taken = new Set(out.map((r) => `${r.name.toLowerCase()}|${r.state}`));
+
+  for (const r of out) {
+    const old = previous.get(r.id);
+    if (!old) continue;
+
+    const names = new Set(r.aliases ? r.aliases.split("|") : []);
+    for (const n of [old.name, ...old.aliases]) {
+      if (n && n.toLowerCase() !== r.name.toLowerCase()) names.add(n);
+    }
+    r.aliases = [...names].join("|");
+  }
+
+  let keptOld = 0;
+  for (const old of previous.values()) {
+    if (ids.has(old.id) || taken.has(`${old.name.toLowerCase()}|${old.state}`)) continue;
+
+    out.push({ ...old, aliases: old.aliases.join("|") });
+    keptOld++;
+  }
+  console.log(`${keptOld} places kept from the last build`);
+
+  out.sort((a, b) => b.fame - a.fame || a.name.localeCompare(b.name));
 
   const clean = (s) => String(s).replace(/[\t\r\n]+/g, " ").trim();
 

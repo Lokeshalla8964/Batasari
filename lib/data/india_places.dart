@@ -465,7 +465,9 @@ const List<String> popularInIndia = [
 ];
 
 /// Other names people type for the same place - old names, short
-/// forms and spellings.
+/// forms and spellings. A hand-picked place takes them when it joins the
+/// index ([mergePlaces]); any other place in the list is found by them
+/// in search too (Shivamogga, Berhampur - his notes, 3 Dec 2026).
 const Map<String, String> _aliases = {
   "bangalore": "Bengaluru",
   "mysore": "Mysuru",
@@ -475,7 +477,25 @@ const Map<String, String> _aliases = {
   "gulbarga": "Kalaburagi",
   "vizag": "Visakhapatnam",
   "vishakapatnam": "Visakhapatnam",
+  "vishakhapatnam": "Visakhapatnam",
   "rajamahendravaram": "Rajahmundry",
+  "rajamundry": "Rajahmundry",
+  "bezawada": "Vijayawada",
+  "tirupathi": "Tirupati",
+  "badrachalam": "Bhadrachalam",
+  "srisailum": "Srisailam",
+  "basar": "Basara",
+  "orugallu": "Warangal",
+  "palamuru": "Mahbubnagar",
+  "mahabubnagar": "Mahbubnagar",
+  "samalkot": "Samarlakota",
+  "samalkota": "Samarlakota",
+  "berhampur": "Brahmapur",
+  "cuddapah": "Kadapa",
+  "shivamogga": "Shimoga",
+  "bellary": "Ballari",
+  "davangere": "Davanagere",
+  "kanya kumari": "Kanyakumari",
   "yadadri": "Yadagirigutta",
   "trivandrum": "Thiruvananthapuram",
   "calicut": "Kozhikode",
@@ -483,16 +503,30 @@ const Map<String, String> _aliases = {
   "alappuzha": "Alleppey",
   "pondicherry": "Puducherry",
   "pondy": "Puducherry",
+  "tanjore": "Thanjavur",
+  "tuticorin": "Thoothukudi",
+  "quilon": "Kollam",
+  "trichur": "Thrissur",
+  "palghat": "Palakkad",
+  "cannanore": "Kannur",
   "kodagu": "Coorg",
   "chikkamagaluru": "Chikmagalur",
   "udhagamandalam": "Ooty",
+  "ootacamund": "Ooty",
   "trichy": "Tiruchirappalli",
   "madras": "Chennai",
   "bombay": "Mumbai",
   "calcutta": "Kolkata",
+  "baroda": "Vadodara",
+  "poona": "Pune",
+  "nasik": "Nashik",
+  "simla": "Shimla",
+  "gauhati": "Guwahati",
+  "cawnpore": "Kanpur",
   "gurgaon": "Gurugram",
   "allahabad": "Prayagraj",
   "benares": "Varanasi",
+  "banaras": "Varanasi",
   "kashi": "Varanasi",
   "sambhajinagar": "Aurangabad",
   "mahabalipuram": "Mahabalipuram",
@@ -603,6 +637,49 @@ String _norm(String s) => s
     .replaceAll(RegExp(r"[^\p{L}\p{N}]+", unicode: true), " ")
     .trim();
 
+/// How a name sounds, roughly, across the ways Indian place names are
+/// spelt in English (his notes, 3 Dec 2026: "not showing some locations
+/// of their names"): "Tirupathi" and "Tirupati", "Vishakapatnam" and
+/// "Visakhapatnam", "Kanya Kumari" and "Kanyakumari", "LB Nagar" and
+/// "L. B. Nagar" come out the same. Takes a [_norm]ed name.
+@visibleForTesting
+String soundKey(String normalized) {
+  var s = normalized.replaceAll(" ", "").replaceAll("ph", "f");
+
+  // An h after the first letter: th, dh, bh, kh, sh, ch, "Rajahmundry".
+  if (s.length > 1) s = s[0] + s.substring(1).replaceAll("h", "");
+
+  s = s
+      .replaceAll("ee", "i")
+      .replaceAll("oo", "u")
+      .replaceAll("w", "v")
+      .replaceAll("y", "i")
+      .replaceAll("z", "j")
+      .replaceAll("q", "k");
+
+  // Doubled letters: "Puttaparthi", "Puttaparti".
+  return s.replaceAllMapped(RegExp(r"(.)\1+"), (m) => m[1]!);
+}
+
+/// Whether [a] and [b] differ by one letter at most - left out, added
+/// or changed: "srisailum" and "srisailam".
+bool _oneEditApart(String a, String b) {
+  if ((a.length - b.length).abs() > 1) return false;
+  if (a == b) return true;
+
+  final (short, long) = a.length <= b.length ? (a, b) : (b, a);
+  var i = 0;
+
+  while (i < short.length && short[i] == long[i]) {
+    i++;
+  }
+
+  // The rest must match once one letter is skipped (or changed).
+  return short.length == long.length
+      ? short.substring(i + 1) == long.substring(i + 1)
+      : short.substring(i) == long.substring(i + 1);
+}
+
 /// Fame for a hand-picked place the index has no match for: about a
 /// mid-sized town's, so it is offered ahead of obscure places.
 const int _pickedFame = 30;
@@ -711,7 +788,16 @@ class _Entry {
 
   final IndiaPlace place;
   final String name;
+
+  /// Its other names, and its other names in [_aliases].
   final List<String> aliases;
+
+  /// How its names sound ([soundKey]) - worked out on first search,
+  /// once [_aliases] have joined [aliases].
+  late final List<String> sounds = [
+    soundKey(name),
+    for (final a in aliases) soundKey(a),
+  ];
 }
 
 /// Every place search can suggest.
@@ -731,9 +817,27 @@ class IndiaPlaceIndex {
 
   static Future<void>? _loading;
 
-  static List<_Entry> _entriesFor(List<IndiaPlace> places) => [
-    for (final p in places) _Entry(p),
-  ];
+  static List<_Entry> _entriesFor(List<IndiaPlace> places) {
+    final entries = [for (final p in places) _Entry(p)];
+    final byName = <String, List<_Entry>>{};
+
+    for (final e in entries) {
+      (byName[e.name] ??= []).add(e);
+    }
+
+    for (final MapEntry(key: alias, value: name) in _aliases.entries) {
+      final named = byName[_norm(name)];
+      if (named == null) continue;
+
+      // Two places of one name (Aurangabad in Maharashtra and in Bihar):
+      // the better known.
+      final e = named.reduce((a, b) => b.place.fame > a.place.fame ? b : a);
+      final a = _norm(alias);
+      if (a != e.name && !e.aliases.contains(a)) e.aliases.add(a);
+    }
+
+    return entries;
+  }
 
   /// Reads assets/data/india_places.tsv. Called at start-up; safe to
   /// call again.
@@ -779,15 +883,19 @@ class IndiaPlaceIndex {
   }
 }
 
-/// How [e] matches [q]: 0 its name or another name is exactly [q], 1 one
-/// of them starts with it, 2 a later word of its name does ("kutch"
-/// finds Rann of Kutch, "fort" every fort); null not at all.
+/// How [e] matches [q], whose [soundKey] is [qs]: 0 its name or another
+/// name is exactly [q], 1 one of them starts with it, 2 a later word of
+/// its name does ("kutch" finds Rann of Kutch, "fort" every fort), 3 one
+/// sounds like it starts with it ("tirupathi" finds Tirupati), 4 one is
+/// a single letter off ("srisailum" finds Srisailam); null not at all.
 ///
 /// Never inside a word: "ra" used to list Ananthagiri Hills.
-int? _tier(_Entry e, String q) {
+int? _tier(_Entry e, String q, String qs) {
   if (e.name == q || e.aliases.contains(q)) return 0;
   if (e.name.startsWith(q) || e.aliases.any((a) => a.startsWith(q))) return 1;
   if (e.name.contains(" $q")) return 2;
+  if (qs.length >= 4 && e.sounds.any((s) => s.startsWith(qs))) return 3;
+  if (qs.length >= 6 && e.sounds.any((s) => _oneEditApart(s, qs))) return 4;
   return null;
 }
 
@@ -799,9 +907,10 @@ List<IndiaPlace> searchIndiaPlaces(String query, {int limit = 8}) {
 
   if (q.isEmpty) return const [];
 
+  final qs = soundKey(q);
   final hits = <(int, _Entry)>[
     for (final e in IndiaPlaceIndex._entries)
-      if (_tier(e, q) case final t?) (t, e),
+      if (_tier(e, q, qs) case final t?) (t, e),
   ];
 
   hits.sort((a, b) {
@@ -823,9 +932,10 @@ int countIndiaPlaces(String query) {
   if (q.isEmpty) return 0;
 
   var n = 0;
+  final qs = soundKey(q);
 
   for (final e in IndiaPlaceIndex._entries) {
-    if (_tier(e, q) != null) n++;
+    if (_tier(e, q, qs) != null) n++;
   }
 
   return n;
