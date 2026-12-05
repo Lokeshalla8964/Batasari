@@ -53,10 +53,10 @@ flowchart TD
         l1["Screens<br/>[safety/ · profile/]"]:::screen --> l2["live_location_service<br/>safe_mode_service<br/>launch_service"]:::svc --> l3[("Supabase")]:::db
         l2 --> l4(["Phone: calls, SMS"]):::phone
     end
-    subgraph R13["Help and Dari"]
+    subgraph R13["Help and Laddu"]
         direction LR
         m1["Screens<br/>[support/]"]:::screen --> m2["support_service"]:::svc --> m3[("Supabase")]:::db
-        m2 --> m4["Server: Dari"]:::core
+        m2 --> m4["Server: Laddu"]:::core
     end
     subgraph R14["Home and notifications"]
         direction LR

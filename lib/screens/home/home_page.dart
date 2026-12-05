@@ -13,6 +13,7 @@ import '../../services/auth_service.dart';
 import '../../services/nearby_service.dart';
 import '../../services/notification_service.dart';
 import '../../services/trip_store.dart';
+import '../../widgets/buddy/buddy_spot.dart';
 import '../../widgets/destination_card.dart';
 import '../../widgets/network_photo.dart';
 import '../../widgets/user_avatar.dart';
@@ -342,8 +343,8 @@ class _HomePageState extends State<HomePage> {
     return Container(
       color: context.look.canvas,
       child: ListView(
-        // Room at the end for Dari's floating button, so it never
-        // covers the last row.
+        // Room at the end for Laddu, so it never covers the last
+        // row.
         padding: const EdgeInsets.only(bottom: 96),
         children: [
           _header(),
@@ -830,85 +831,89 @@ class _HomePageState extends State<HomePage> {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
-      child: Material(
-        color: saffron,
-        borderRadius: BorderRadius.circular(24),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _openAndRefresh(const PlanTripScreen()),
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        "What will it cost?",
-                        style: LookText.heading(
-                          25,
-                          color: Colors.white,
-                        ).copyWith(fontStyle: FontStyle.italic),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        "Plan a trip: travel, stay and food, per person - "
-                        "in seconds.",
-                        style: TextStyle(
-                          fontSize: 14,
-                          height: 1.45,
-                          color: Colors.white.withValues(alpha: 0.93),
+      // Laddu hides behind this card now and then, and pops out to ask.
+      child: BuddySpot(
+        line: "Plan a trip with me?",
+        child: Material(
+          color: saffron,
+          borderRadius: BorderRadius.circular(24),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => _openAndRefresh(const PlanTripScreen()),
+            child: Padding(
+              padding: const EdgeInsets.all(20),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          "What will it cost?",
+                          style: LookText.heading(
+                            25,
+                            color: Colors.white,
+                          ).copyWith(fontStyle: FontStyle.italic),
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      Container(
-                        // Grows with big text instead of cutting it.
-                        constraints: const BoxConstraints(minHeight: 38),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 15,
-                          vertical: 6,
+                        const SizedBox(height: 8),
+                        Text(
+                          "Plan a trip: travel, stay and food, per person - "
+                          "in seconds.",
+                          style: TextStyle(
+                            fontSize: 14,
+                            height: 1.45,
+                            color: Colors.white.withValues(alpha: 0.93),
+                          ),
                         ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Flexible(
-                              child: Text(
-                                "Plan a trip",
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                  color: Color(0xFF0E1726),
+                        const SizedBox(height: 14),
+                        Container(
+                          // Grows with big text instead of cutting it.
+                          constraints: const BoxConstraints(minHeight: 38),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 15,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  "Plan a trip",
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF0E1726),
+                                  ),
                                 ),
                               ),
-                            ),
-                            SizedBox(width: 6),
-                            Icon(
-                              Icons.arrow_forward_rounded,
-                              size: 17,
-                              color: Color(0xFF0E1726),
-                            ),
-                          ],
+                              SizedBox(width: 6),
+                              Icon(
+                                Icons.arrow_forward_rounded,
+                                size: 17,
+                                color: Color(0xFF0E1726),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 14),
-                PlaceImage(
-                  place: "Ananthagiri Hills",
-                  width: roomy ? 100 : 72,
-                  height: roomy ? 124 : 96,
-                  radius: 18,
-                  credit: false,
-                ),
-              ],
+                  const SizedBox(width: 14),
+                  PlaceImage(
+                    place: "Ananthagiri Hills",
+                    width: roomy ? 100 : 72,
+                    height: roomy ? 124 : 96,
+                    radius: 18,
+                    credit: false,
+                  ),
+                ],
+              ),
             ),
           ),
         ),

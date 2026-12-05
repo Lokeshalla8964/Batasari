@@ -549,7 +549,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               menuTile(
                 Icons.support_agent,
                 "Help & Support",
-                subtitle: "Ask Dari, raise a ticket, safety and payments",
+                subtitle: "Ask Laddu, raise a ticket, safety and payments",
               ),
               menuTile(
                 Icons.rate_review_outlined,

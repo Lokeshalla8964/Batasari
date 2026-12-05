@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../../services/auth_service.dart';
 import '../../services/premium_gate.dart';
 import '../../services/support_service.dart';
 import '../profile/help_support_screen.dart';
 import '../../theme/look.dart';
+import '../../widgets/buddy/buddy_avatar.dart';
+import '../../widgets/buddy/buddy_painter.dart';
 import '../../widgets/look_page.dart';
 
 class _ChatMessage {
@@ -11,11 +16,11 @@ class _ChatMessage {
   final bool isMe;
   final bool isEscalationNotice;
 
-  /// Dari's opening line - shown, but not sent as history.
+  /// Laddu's opening line - shown, but not sent as history.
   final bool isGreeting;
 
   /// Shows a button to the normal ticket form under the message - how
-  /// a free account reaches the team when Dari cannot help.
+  /// a free account reaches the team when Laddu cannot help.
   final bool linkToTicketForm;
 
   _ChatMessage(
@@ -43,15 +48,29 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
   final List<_ChatMessage> _messages = [
     _ChatMessage(
-      "Hi, I'm Dari. Ask me anything about Batasari - finding people to "
-      "travel with, squads, splitting costs, Premium, payments or "
-      "safety. If I can't answer, I'll pass it to our team.",
+      "Hi${_name()}! I'm $kBuddyName, your Batasari buddy. Ask me anything "
+      "about Batasari - finding people to travel with, squads, splitting "
+      "costs, Premium, payments or safety. If I can't answer, I'll pass "
+      "it to our team.",
       isMe: false,
       isGreeting: true,
     ),
   ];
 
+  /// ", Asha" - from a real name only, never the email fallback.
+  static String _name() {
+    if (!AuthService.hasRealName) return "";
+    final first = AuthService.displayName.trim().split(RegExp(r"\s+")).first;
+    final letters = first.replaceAll(RegExp(r"[^\p{L}]", unicode: true), "");
+    if (letters.length <= 1 || letters.length > 20) return "";
+    return ", ${letters[0].toUpperCase()}${letters.substring(1)}";
+  }
+
   bool _isProcessing = false;
+
+  /// Laddu keeps talking a moment after a reply lands, as if saying it.
+  bool _saying = false;
+  Timer? _sayingTimer;
 
   /// Questions to offer next. The popular ones when the chat opens,
   /// then whatever each reply suggests - so there is always somewhere
@@ -63,7 +82,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     super.initState();
     _loadFaqs();
 
-    // Whether Dari raises tickets itself - a Premium perk.
+    // Whether Laddu raises tickets itself - a Premium perk.
     PremiumGate.refresh();
   }
 
@@ -77,6 +96,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
   @override
   void dispose() {
+    _sayingTimer?.cancel();
     _inputController.dispose();
     super.dispose();
   }
@@ -138,8 +158,14 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
     setState(() {
       _messages.add(_ChatMessage(result["reply"] as String, isMe: false));
       _isProcessing = false;
+      _saying = true;
 
       if (suggestions.isNotEmpty) _suggestions = suggestions;
+    });
+
+    _sayingTimer?.cancel();
+    _sayingTimer = Timer(const Duration(milliseconds: 1400), () {
+      if (mounted) setState(() => _saying = false);
     });
 
     final needsTeam =
@@ -147,7 +173,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
 
     if (!needsTeam) return;
 
-    // Premium: Dari raises the ticket itself. Everyone else raises it
+    // Premium: Laddu raises the ticket itself. Everyone else raises it
     // the normal way, from Help & Support.
     await PremiumGate.refresh();
 
@@ -165,7 +191,7 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
           _ChatMessage(
             "Our team can help with this. Raise a ticket from Help & "
             "Support and they'll reply in My Support Tickets. (Premium "
-            "members get the ticket raised for them by Dari.)",
+            "members get the ticket raised for them by $kBuddyName.)",
             isMe: false,
             isEscalationNotice: true,
             linkToTicketForm: true,
@@ -236,18 +262,13 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
         scrolledUnderElevation: 0,
         title: Row(
           children: [
-            ClipOval(
-              child: Image.asset(
-                "assets/brand/dari_avatar.png",
-                width: 40,
-                height: 40,
-              ),
-            ),
+            // Talking while it works out an answer, and a moment after.
+            BuddyTalker(talking: _isProcessing || _saying, size: 42),
 
-            const SizedBox(width: 11),
+            const SizedBox(width: 10),
 
             // The name, then what it is - someone opening this for the
-            // first time should not have to guess who Dari is. Flexible:
+            // first time should not have to guess who Laddu is. Flexible:
             // on a 320-wide phone at 130% text the line ran past the bar
             // (every_screen_layout_test, 14 Nov 2026).
             Flexible(
@@ -255,10 +276,10 @@ class _SupportChatScreenState extends State<SupportChatScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text("Dari", style: LookText.heading(19, color: l.ink)),
+                  Text(kBuddyName, style: LookText.heading(19, color: l.ink)),
                   const SizedBox(height: 1),
                   Text(
-                    "Batasari's travel assistant",
+                    "Your Batasari buddy",
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     // Its own weight, not the bar title's bold.

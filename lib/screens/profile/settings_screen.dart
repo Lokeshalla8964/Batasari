@@ -8,6 +8,8 @@ import '../../services/squad_service.dart';
 import '../../services/update_notifier.dart';
 import '../../services/appearance.dart';
 import '../../theme/look.dart';
+import '../../widgets/buddy/buddy_painter.dart';
+import '../../widgets/buddy/buddy_prefs.dart';
 import '../../widgets/look_page.dart';
 import '../../widgets/look_widgets.dart';
 
@@ -20,8 +22,9 @@ import '../../widgets/look_widgets.dart';
 /// "Rate Batasari", for an app not yet on the Play Store. Each looked
 /// like a setting and was a promise. They are gone rather than faked.
 /// What is left all works - including Fun reminders (1.0.7), which
-/// UpdateNotifier reads before asking for the weekly fun note, and
-/// Appearance: light, dark, or as the phone is set.
+/// UpdateNotifier reads before asking for the weekly fun note,
+/// Appearance: light, dark, or as the phone is set - and whether Laddu
+/// lives on Home (its own menu can hide it; this brings it back).
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -38,6 +41,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     super.initState();
     _loadUpi();
     _loadFun();
+    BuddyPrefs.load();
   }
 
   Future<void> _loadUpi() async {
@@ -190,6 +194,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           const SizedBox(height: 14),
           const _AppearancePicker(),
+
+          _section(kBuddyName),
+          ValueListenableBuilder<bool>(
+            valueListenable: BuddyPrefs.onHome,
+            builder: (context, on, _) => LookRowGroup(
+              children: [
+                LookRow(
+                  icon: Icons.emoji_emotions_outlined,
+                  title: "$kBuddyName on Home",
+                  subtitle:
+                      "Your buddy above the tab bar. Off keeps Home quiet - "
+                      "Ask $kBuddyName stays in Help & Support.",
+                  trailing: Switch(value: on, onChanged: BuddyPrefs.setOnHome),
+                  onTap: () => BuddyPrefs.setOnHome(!on),
+                ),
+              ],
+            ),
+          ),
 
           _section("Payments"),
           LookRowGroup(

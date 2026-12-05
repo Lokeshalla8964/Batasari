@@ -6,6 +6,8 @@ import '../../services/auth_service.dart';
 import '../../services/support_service.dart';
 import '../support/my_tickets_screen.dart';
 import '../../widgets/app_tour.dart';
+import '../../widgets/buddy/buddy_avatar.dart';
+import '../../widgets/buddy/buddy_painter.dart';
 import '../../theme/look.dart';
 import '../../widgets/look_page.dart';
 import '../../widgets/look_widgets.dart';
@@ -246,7 +248,7 @@ class HelpSupportScreen extends StatelessWidget {
     );
   }
 
-  void _openDari(BuildContext context) {
+  void _openLaddu(BuildContext context) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -276,18 +278,15 @@ class HelpSupportScreen extends StatelessWidget {
 
           const SizedBox(height: 22),
 
-          // Ask Dari: the quickest answer, so the biggest.
+          // Ask Laddu: the quickest answer, so the biggest.
           LookCard(
-            onTap: () => _openDari(context),
+            onTap: () => _openLaddu(context),
             padding: const EdgeInsets.fromLTRB(18, 18, 14, 18),
             child: Row(
               children: [
-                ClipOval(
-                  child: Image.asset(
-                    'assets/brand/dari_avatar.png',
-                    width: 56,
-                    height: 56,
-                  ),
+                const BuddyAvatar(
+                  size: 56,
+                  pose: BuddyPose(face: BuddyFace.grin, rightArm: 1.3),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -295,7 +294,7 @@ class HelpSupportScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Ask Dari',
+                        'Ask $kBuddyName',
                         style: LookText.heading(22, color: l.ink),
                       ),
                       const SizedBox(height: 4),

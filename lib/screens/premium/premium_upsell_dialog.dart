@@ -66,7 +66,7 @@ class PremiumUpsellDialog extends StatelessWidget {
             const _Benefit(text: "Unlimited join requests (free: 5 at a time)"),
             const _Benefit(text: "Squads of up to 100 people (free: 15)"),
             const _Benefit(
-              text: "Support within 4 hours - Dari raises tickets for you",
+              text: "Support within 4 hours - Laddu raises tickets for you",
             ),
             const _Benefit(text: "Verified tick in about a minute - checked automatically"),
             const _Benefit(text: "Premium badge in your squads"),

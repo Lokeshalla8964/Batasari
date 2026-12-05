@@ -128,7 +128,7 @@ final screens = <String, Widget Function()>{
   "Family safety link": () => const SafeLinkScreen(token: "test-token"),
   "Safety": () => const SafetyScreen(),
   "My tickets": () => const MyTicketsScreen(),
-  "Dari": () => const SupportChatScreen(),
+  "Laddu": () => const SupportChatScreen(),
 };
 
 /// Things a person taps or types in.

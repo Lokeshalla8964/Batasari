@@ -39,7 +39,7 @@ class AppRoutes {
   static const String home = "/home";
 
   /// Which main tab is showing - the tabs live in one route, so a route
-  /// observer can't tell them apart. Dari's button shows on Home only.
+  /// observer can't tell them apart. Laddu shows on Home only.
   static final ValueNotifier<String> currentTabPath = ValueNotifier(home);
   static const String explore = "/explore";
   static const String connect = "/connect";

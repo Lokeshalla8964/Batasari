@@ -162,7 +162,7 @@ class SupportService {
   }
 
   /// The signed-in traveller's session, sent with each chat message so
-  /// Dari can use their first name, and count abusive messages against
+  /// Laddu can use their first name, and count abusive messages against
   /// the right account (backend/dari-guard.js checks it with Supabase).
   /// Null when signed out - or before Supabase starts, in tests.
   static String? _accessToken() {

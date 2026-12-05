@@ -11,28 +11,28 @@ import '../routing/route_names.dart';
 import '../screens/support/support_chat_screen.dart';
 import '../services/auth_service.dart';
 import '../theme/look.dart';
+import 'buddy/buddy_avatar.dart';
+import 'buddy/buddy_painter.dart';
+import 'buddy/buddy_prefs.dart';
+import 'buddy/buddy_stage.dart';
+import 'look_page.dart';
 
+/// Laddu on Home - the support assistant's way in (it replaced Dari's
+/// round button on 5 Dec 2026). The character itself is [BuddyStage];
+/// this decides when it shows and what its taps open.
+///
 /// Mounted once in `main.dart`'s `MaterialApp.builder`, above the
-/// Navigator - visible only on the five main tabs (see
-/// `PaymentRouteObserver`), and never before sign-in (splash,
-/// onboarding, login/OTP) - there is no account yet to escalate a
-/// ticket under.
+/// Navigator. It shows on the Home tab only (see
+/// `PaymentRouteObserver`) - never over a screen with its own job,
+/// so never on Find help, SOS or a report - and never before sign-in:
+/// there is no account yet to raise a ticket under. Hidden from its
+/// menu or in Settings, it stays away ([BuddyPrefs.onHome]); Help &
+/// Support still has "Ask Laddu".
 ///
-/// Draggable: it floats over every screen, so wherever it parks it will
-/// eventually cover something (a Post button, a total, a form field).
-/// Letting the user move it is cheaper than trying to pick one safe
-/// corner for every screen in the app. The position is held in state
-/// rather than persisted - it survives navigation (this widget is
-/// mounted above the Navigator and never rebuilt by a route change) but
-/// resets on app restart, which is the behaviour a user expects from a
-/// nudge rather than a setting.
-///
-/// Tapping opens Dari. The assistant itself may be unreachable - the
-/// model provider is not funded at the time of writing - and the chat
-/// screen says so plainly when that happens rather than answering
-/// every question with a shrug. The escalation path behind it works
-/// either way, which is why this is open at all: a question asked here
-/// reaches a person.
+/// The assistant behind it may be unreachable - the model provider is
+/// not always funded - and the chat screen says so plainly when that
+/// happens. The escalation path works either way: a question asked
+/// here reaches a person.
 class SupportChatBubble extends StatefulWidget {
   const SupportChatBubble({super.key});
 
@@ -41,13 +41,6 @@ class SupportChatBubble extends StatefulWidget {
 }
 
 class _SupportChatBubbleState extends State<SupportChatBubble> {
-  static const double _size = 56;
-  static const double _margin = 16;
-
-  /// Null until first laid out, so the bubble can start at its default
-  /// corner without needing the screen size at construction time.
-  Offset? _position;
-
   /// Signing in changes neither the route nor the tab, so it needs its
   /// own nudge.
   late final StreamSubscription<AuthState> _authChanges;
@@ -55,8 +48,11 @@ class _SupportChatBubbleState extends State<SupportChatBubble> {
   @override
   void initState() {
     super.initState();
+    BuddyPrefs.load();
     PaymentRouteObserver.hideBubble.addListener(_changed);
     AppRoutes.currentTabPath.addListener(_changed);
+    BuddyPrefs.onHome.addListener(_changed);
+    AuthService.profileName.addListener(_changed);
     _authChanges = Supabase.instance.client.auth.onAuthStateChange.listen(
       (_) => _changed(),
     );
@@ -66,11 +62,13 @@ class _SupportChatBubbleState extends State<SupportChatBubble> {
   void dispose() {
     PaymentRouteObserver.hideBubble.removeListener(_changed);
     AppRoutes.currentTabPath.removeListener(_changed);
+    BuddyPrefs.onHome.removeListener(_changed);
+    AuthService.profileName.removeListener(_changed);
     _authChanges.cancel();
     super.dispose();
   }
 
-  /// Both notifiers can change in the middle of a frame - a new Home
+  /// The notifiers can change in the middle of a frame - a new Home
   /// screen sets the tab in its initState, the Navigator reports a
   /// route while it builds. A setState then was lost, and after
   /// signing in the bubble stayed hidden until the page was reloaded
@@ -89,28 +87,30 @@ class _SupportChatBubbleState extends State<SupportChatBubble> {
     }
   }
 
-  /// Keeps the bubble on screen after a rotation or a window resize
-  /// (Flutter web is resizable, so this is not hypothetical).
-  Offset _clamp(Offset raw, Size screen, EdgeInsets padding) {
-    final minX = _margin;
-    final maxX = screen.width - _size - _margin;
-    final minY = padding.top + _margin;
-    final maxY = screen.height - _size - padding.bottom - _margin;
-
-    return Offset(
-      raw.dx.clamp(minX, maxX < minX ? minX : maxX),
-      raw.dy.clamp(minY, maxY < minY ? minY : maxY),
-    );
+  /// "Asha" from "Asha Reddy" - only from a real name, never from the
+  /// email address the app falls back to.
+  static String? _firstName() {
+    if (!AuthService.hasRealName) return null;
+    for (final word in AuthService.displayName.trim().split(RegExp(r"\s+"))) {
+      final letters = word.replaceAll(RegExp(r"[^\p{L}]", unicode: true), "");
+      if (letters.length <= 1) continue;
+      if (word.contains(".") && letters.length <= 3) continue;
+      final name = letters.length > 20 ? letters.substring(0, 20) : letters;
+      final shouting = name == name.toUpperCase() && name != name.toLowerCase();
+      final cased = shouting ? name.toLowerCase() : name;
+      return cased[0].toUpperCase() + cased.substring(1);
+    }
+    return null;
   }
 
-  void _openDari() {
+  void _openChat() {
     // Pushed through the app's navigator key, not this widget's
-    // context: the bubble lives in MaterialApp.builder, above the
+    // context: the buddy lives in MaterialApp.builder, above the
     // Navigator, so there is no route to push onto from here.
     //
     // The route name is what PaymentRouteObserver watches to hide the
-    // bubble while the chat is open - without it, Dari's own screen
-    // would have Dari floating on top of it.
+    // buddy while the chat is open - without it, the chat would have
+    // Laddu walking about on top of it.
     appNavigatorKey.currentState?.push(
       MaterialPageRoute<void>(
         builder: (_) => const SupportChatScreen(),
@@ -119,69 +119,105 @@ class _SupportChatBubbleState extends State<SupportChatBubble> {
     );
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Builder(
-      builder: (context) {
-        // Home tab only: on the other tabs it sat on top of cards, lists
-        // and the bottom bar itself. Help & Support has "Ask Dari" too.
-        if (PaymentRouteObserver.hideBubble.value ||
-            AppRoutes.currentTabPath.value != AppRoutes.home ||
-            AuthService.user == null) {
-          return const SizedBox.shrink();
-        }
+  /// Long press: chat, or hide it for a quiet Home.
+  void _menu() {
+    final navContext = appNavigatorKey.currentContext;
+    if (navContext == null) return;
 
-        final media = MediaQuery.of(context);
-        final screen = media.size;
-        final padding = media.padding;
-
-        // Default: bottom-right, above the bottom navigation bar - it
-        // used to sit on top of the bar's Home button. Home has no
-        // floating button of its own there.
-        final current =
-            _position ??
-            Offset(
-              screen.width - _size - _margin,
-              screen.height - _size - padding.bottom - 96,
-            );
-
-        final clamped = _clamp(current, screen, padding);
-
-        return Positioned(
-          left: clamped.dx,
-          top: clamped.dy,
-          child: GestureDetector(
-            // Drag anywhere on screen, not just along one axis.
-            onPanUpdate: (details) {
-              setState(() {
-                _position = _clamp(clamped + details.delta, screen, padding);
-              });
-            },
-            child: SizedBox(
-              width: _size,
-              height: _size,
-              child: FloatingActionButton(
-                heroTag: "support_chat_bubble",
-                backgroundColor: context.look.brand,
-                onPressed: _openDari,
-
-                // Dari's own mark rather than a generic robot icon.
-                // The avatar is already navy-on-navy against the
-                // button, so it is the road and arrow that read here,
-                // not the tile behind them.
-                child: ClipOval(
-                  child: Image.asset(
-                    "assets/brand/dari_avatar.png",
-                    width: _size,
-                    height: _size,
-                    fit: BoxFit.cover,
-                  ),
+    showModalBottomSheet<void>(
+      context: navContext,
+      showDragHandle: true,
+      builder: (sheet) {
+        final l = sheet.look;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const BuddyAvatar(
+                      size: 48,
+                      pose: BuddyPose(face: BuddyFace.grin, rightArm: 1.3),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            kBuddyName,
+                            style: LookText.heading(21, color: l.ink),
+                          ),
+                          Text(
+                            "Your Batasari buddy",
+                            style: TextStyle(fontSize: 13, color: l.soft),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
+                const SizedBox(height: 16),
+                LookRowGroup(
+                  children: [
+                    LookRow(
+                      icon: Icons.chat_bubble_outline_rounded,
+                      title: "Chat with $kBuddyName",
+                      subtitle: "Ask anything about Batasari",
+                      onTap: () {
+                        Navigator.pop(sheet);
+                        _openChat();
+                      },
+                    ),
+                    LookRow(
+                      icon: Icons.visibility_off_outlined,
+                      title: "Hide $kBuddyName",
+                      subtitle: "Bring it back any time in Settings",
+                      onTap: () {
+                        Navigator.pop(sheet);
+                        BuddyPrefs.setOnHome(false);
+                        ScaffoldMessenger.maybeOf(navContext)?.showSnackBar(
+                          const SnackBar(
+                            behavior: SnackBarBehavior.floating,
+                            content: Text(
+                              "$kBuddyName is hidden. Settings brings it "
+                              "back; Help & Support still has Ask "
+                              "$kBuddyName.",
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
         );
       },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Home tab only: on the other tabs it sat on top of cards, lists
+    // and the bottom bar itself. Help & Support has "Ask Laddu" too.
+    if (PaymentRouteObserver.hideBubble.value ||
+        AppRoutes.currentTabPath.value != AppRoutes.home ||
+        AuthService.user == null ||
+        !BuddyPrefs.onHome.value) {
+      return const SizedBox.shrink();
+    }
+
+    return Positioned.fill(
+      child: BuddyStage(
+        onOpenChat: _openChat,
+        onMenu: _menu,
+        firstName: _firstName(),
+      ),
     );
   }
 }

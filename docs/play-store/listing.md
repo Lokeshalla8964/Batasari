@@ -48,7 +48,7 @@ SAFETY FIRST, ALWAYS FREE
 • Your phone number is only shared after both of you agree
 
 HELP WHEN YOU NEED IT
-• Ask Dari, the in-app assistant, any time – and raise a support ticket for anything it can't solve
+• Ask Laddu, your in-app buddy, any time – and raise a support ticket for anything it can't solve
 
 Batasari is free to use.
 

@@ -9,7 +9,7 @@ Route<void> _route(String? name) => MaterialPageRoute<void>(
 );
 
 void main() {
-  test("Dari shows only on the main tabs", () {
+  test("Laddu shows only on the main tabs", () {
     final observer = PaymentRouteObserver();
 
     final splash = _route(AppRoutes.root);

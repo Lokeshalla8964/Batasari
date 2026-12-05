@@ -514,7 +514,7 @@ class _PremiumCheckoutScreenState extends State<PremiumCheckoutScreen> {
               icon: Icons.headset_mic_outlined,
               title: "Priority support",
               subtitle:
-                  "Answered within 4 hours instead of 24 - and when Dari "
+                  "Answered within 4 hours instead of 24 - and when Laddu "
                   "can't solve something, it raises the ticket for you.",
             ),
             const _BenefitRow(

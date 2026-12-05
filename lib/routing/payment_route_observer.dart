@@ -17,11 +17,11 @@ class PaymentRouteObserver extends NavigatorObserver {
   void _recompute() {
     final top = _stack.isEmpty ? null : _stack.last;
 
-    // Dari floats only over the five main tabs. Anything opened on top
+    // Laddu lives only on the main tabs. Anything opened on top
     // of them - terms, forms, trip details, chats, payment, pop-ups -
     // is a screen with its own job, where a floating button only gets
     // in the way (and on legal pages, looks like part of the text).
-    // Help & Support still has its own "Ask Dari" button.
+    // Help & Support still has its own "Ask Laddu" button.
     hideBubble.value = !AppRoutes.tabPaths.contains(top);
   }
 

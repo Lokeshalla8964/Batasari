@@ -34,7 +34,7 @@ Each box is one feature: its screens → the services that do the work → what 
 
 - **The app** (`lib/`) is one Flutter code base. It becomes two things: the **Android app** on Google Play, and the **web app** at app.batasariapp.com for iPhone and computers.
 - **Supabase** is the database, the login and the photo storage. The `supabase/*.sql` files are its rules.
-- **The backend server** (`backend/`) handles anything that needs a secret key or an outside service: payments, places, fares, Dari, and emails.
+- **The backend server** (`backend/`) handles anything that needs a secret key or an outside service: payments, places, fares, Laddu (the assistant), and emails.
 - The **staff console** (`admin/`), **partner portal** (`partner/`) and **website** (`website/` → `marketing-site/`) are plain web pages that talk to the same Supabase and server.
 
 ---
@@ -63,7 +63,7 @@ Each box is one feature: its screens → the services that do the work → what 
 | Get verified (face check) | `screens/profile/get_verified_screen.dart`, `face_check_screen.dart` | `services/face_check/` | server: `backend/verifications.js`; staff approve in `admin/` |
 | Safety: SOS, Safe Mode, family link | `screens/safety/safety_screen.dart`, `safe_link_screen.dart`, `screens/profile/safe_mode_screen.dart` | `services/safe_mode_service.dart`, `live_location_service.dart`, `background_location.dart` | live location in the database |
 | Notifications, fun notes | `screens/notifications/notifications_screen.dart` | `services/notification_service.dart`, `update_notifier.dart`, `notification_router.dart` | `my_nudge()` (v18) |
-| Help and Dari | `screens/support/support_chat_screen.dart` | `services/support_service.dart` | server: `backend/support-bot.js` (Anthropic) |
+| Help and Laddu | `screens/support/support_chat_screen.dart` | `services/support_service.dart` | server: `backend/support-bot.js` (Anthropic) |
 
 ### The other folders in `lib/`
 
@@ -97,7 +97,7 @@ It runs on Vercel, in Mumbai. `server.js` starts it, and each other file adds on
 | `moderation.js` | Staff tools for reports and removing content |
 | `travellers.js` | Find travellers by Batasari ID or by name |
 | `cancellation-policy.js` | Checks private-package cancellation policies |
-| `support-bot.js`, `support-faqs.js`, `dari-guard.js`, `dari-words.js` | Dari, the AI support helper, and what it won't answer |
+| `support-bot.js`, `support-faqs.js`, `dari-guard.js`, `dari-words.js` | Laddu, the AI support helper (named Dari before 1.2.0), and what it won't answer |
 | `support-auto.js` | Closes simple tickets automatically |
 | `staff-assist.js` | AI help for staff replies (on hold until support staff are hired) |
 | `alerts.js` | Emails to the owner when something goes wrong; staff checks |
