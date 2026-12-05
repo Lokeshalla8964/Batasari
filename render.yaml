@@ -1,0 +1,16 @@
+# Render Blueprint for the games site (games-site/): one Node web service that
+# serves the pages and the live Socket.IO rooms.
+# On render.com: New > Blueprint, choose this repository, then Apply.
+services:
+  - type: web
+    name: play-with-friends
+    runtime: node
+    rootDir: games-site
+    plan: free
+    buildCommand: npm ci --omit=dev
+    startCommand: node server.js
+    healthCheckPath: /health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

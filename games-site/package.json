@@ -1,0 +1,22 @@
+{
+  "name": "games-site",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Multiplayer party games website: private rooms, teams, live play",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "socket.io": "^4.8.1",
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}

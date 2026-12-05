@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b2018">
+  <title>Play with Friends · Online party games</title>
+  <meta name="description" content="Free multiplayer games to play with friends online. Make a private room, share the code, play together on any phone or computer.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
+  <link rel="stylesheet" href="/shared/site.css">
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="/">🎲 Play with <b>Friends</b></a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Game night, <span>online</span>.</h1>
+      <p class="muted">Make a private room, send the link to your friends and play together from any phone or computer. Free, nothing to install.</p>
+      <div class="steps">
+        <span class="step"><b>1</b>Create a room</span>
+        <span class="step"><b>2</b>Share the link</span>
+        <span class="step"><b>3</b>Play live</span>
+      </div>
+    </section>
+
+    <div id="games" class="game-grid"></div>
+    <p class="foot">More games are on the way.</p>
+  </main>
+
+  <script>
+    const ART = { cricket: '🏏' };
+    const grid = document.getElementById('games');
+    function card(tag, cls, art, title, players, blurb, go) {
+      const el = document.createElement(tag);
+      el.className = 'card game-card ' + cls;
+      el.innerHTML = '<div class="art"></div><div class="body"><div class="gp"></div><div class="gt"></div><div class="muted small gb"></div><div class="go"></div></div>';
+      el.querySelector('.art').textContent = art;
+      el.querySelector('.gt').textContent = title;
+      el.querySelector('.gp').textContent = players;
+      el.querySelector('.gb').textContent = blurb;
+      el.querySelector('.go').textContent = go;
+      return el;
+    }
+    fetch('/api/games')
+      .then((r) => r.json())
+      .then((games) => {
+        for (const g of games) {
+          const a = card('a', '', ART[g.id] || '🎮', g.title, g.players, g.blurb, 'Play now →');
+          a.href = g.url;
+          grid.appendChild(a);
+        }
+        grid.appendChild(card('div', 'soon', '✨', 'Coming soon', 'New games', 'More games for your group will appear here.', ''));
+      })
+      .catch(() => { grid.innerHTML = '<div class="card">Could not load the games. Refresh to try again.</div>'; });
+  </script>
+</body>
+</html>

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0b2018">
+  <title>Cricket · Play with Friends</title>
+  <meta name="description" content="3D cricket with your friends online. Draft India cricketers, choose your deliveries, time your shots.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏏</text></svg>">
+  <link rel="stylesheet" href="/shared/site.css">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">{ "imports": { "three": "/vendor/three/three.module.min.js" } }</script>
+  <link rel="modulepreload" href="/vendor/three/three.module.min.js">
+  <link rel="modulepreload" href="scene.js">
+</head>
+<body>
+  <header class="top" id="topbar">
+    <a class="logo" href="/">🎲 Play with <b>Friends</b></a>
+    <span class="spacer"></span>
+    <span id="conn" class="conn" hidden>Reconnecting…</span>
+    <button id="muteBtn" class="icon-btn ghost" aria-label="Sound"></button>
+  </header>
+
+  <main id="pageMain">
+    <!-- Start -->
+    <section id="home" class="view" hidden>
+      <div class="card narrow">
+        <div class="badge">🏏</div>
+        <h1 class="center">Cricket</h1>
+        <p class="muted center sub">Draft your India XI, from Sachin to Bumrah. Choose your deliveries, time your shots. Live in 3D with your friends.</p>
+        <label>Your name
+          <input id="name" maxlength="20" autocomplete="nickname" placeholder="e.g. Ravi" enterkeyhint="go">
+        </label>
+        <button id="createBtn" class="primary wide">Create a room</button>
+        <div class="or"><span>or join a friend</span></div>
+        <div class="row">
+          <input id="codeInput" maxlength="5" placeholder="CODE" class="code-input" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="go">
+          <button id="joinBtn">Join</button>
+        </div>
+        <p id="homeErr" class="error center" role="alert"></p>
+      </div>
+    </section>
+
+    <!-- Lobby -->
+    <section id="lobby" class="view" hidden>
+      <div class="card room-banner">
+        <div>
+          <div class="eyebrow">Room code</div>
+          <button id="roomCode" class="big-code" title="Copy invite link"></button>
+        </div>
+        <div class="row">
+          <button id="copyLink" class="primary">Invite friends</button>
+          <button id="leaveBtn" class="ghost">Leave</button>
+        </div>
+      </div>
+
+      <div class="card host-only">
+        <h3>How do you want to play?</h3>
+        <div class="modes">
+          <button class="mode" data-mode="captains">
+            <span class="mode-ico">🧢</span>
+            <b>Captains &amp; draft</b>
+            <span>Each side drafts a team, and its captain controls everyone in it. Friends on the same side take an over each. Works with just two people — or even one, against the computer.</span>
+          </button>
+          <button class="mode" data-mode="solo">
+            <span class="mode-ico">🙋</span>
+            <b>One cricketer each</b>
+            <span>Every friend chooses one cricketer and plays only them: bat when they are in, bowl their overs.</span>
+          </button>
+        </div>
+      </div>
+      <div class="card guest-only mode-note" id="modeNote"></div>
+
+      <div class="teams">
+        <div class="team" data-team="A">
+          <div class="team-head">
+            <input class="team-name" data-team="A" maxlength="20" aria-label="Team A name">
+            <span class="count" data-count="A"></span>
+          </div>
+          <ul class="plist" data-list="A"></ul>
+          <button class="join-team" data-team="A">Join team</button>
+        </div>
+        <div class="team" data-team="B">
+          <div class="team-head">
+            <input class="team-name" data-team="B" maxlength="20" aria-label="Team B name">
+            <span class="count" data-count="B"></span>
+          </div>
+          <ul class="plist" data-list="B"></ul>
+          <button class="join-team" data-team="B">Join team</button>
+        </div>
+      </div>
+
+      <div class="card" id="benchCard">
+        <h3>Not on a team (watching)</h3>
+        <ul class="plist bench" data-list="none"></ul>
+      </div>
+
+      <div class="card" id="pickCard" hidden>
+        <div class="row between">
+          <h3>Choose your cricketer</h3>
+          <span id="myPick" class="muted small"></span>
+        </div>
+        <div class="filters" data-for="soloGrid"></div>
+        <div class="roster" id="soloGrid"></div>
+      </div>
+
+      <div class="card host-only">
+        <h3>Match settings</h3>
+        <div class="setting"><span>Overs per side</span><div class="chips" data-setting="overs"></div></div>
+        <div class="setting captains-only"><span>Players per team</span><div class="chips" data-setting="teamSize"></div></div>
+        <div class="setting"><span>Time to choose</span><div class="chips" data-setting="timer"></div></div>
+        <div class="row settings-actions">
+          <button id="shuffleBtn">🔀 Shuffle teams</button>
+          <button id="startBtn" class="primary grow">Start</button>
+        </div>
+        <p id="startHint" class="muted small center"></p>
+      </div>
+      <div class="card guest-only center waiting">
+        <div class="dots"><i></i><i></i><i></i></div>
+        <div>Waiting for the host to start</div>
+        <div id="settingsSummary" class="muted small"></div>
+      </div>
+      <p id="lobbyErr" class="error center" role="alert"></p>
+    </section>
+
+    <!-- Draft -->
+    <section id="draft" class="view" hidden>
+      <div class="card draft-head">
+        <div>
+          <div class="eyebrow">Draft · pick <span id="draftNo"></span></div>
+          <h2 id="draftTitle"></h2>
+        </div>
+        <div class="draft-clock"><span id="draftClock"></span></div>
+      </div>
+      <div class="draft-teams">
+        <div class="dteam" data-team="A"><div class="dteam-name" data-dname="A"></div><div class="dpicks" data-picks="A"></div></div>
+        <div class="dteam" data-team="B"><div class="dteam-name" data-dname="B"></div><div class="dpicks" data-picks="B"></div></div>
+      </div>
+      <div class="card">
+        <div class="filters" data-for="draftGrid"></div>
+        <div class="roster" id="draftGrid"></div>
+      </div>
+      <p id="draftErr" class="error center" role="alert"></p>
+    </section>
+  </main>
+
+  <!-- Match: the 3D ground with the controls on top -->
+  <section id="match" class="match" hidden>
+    <canvas id="stage"></canvas>
+
+    <div class="scorebug" id="scorebug">
+      <div class="sb-main">
+        <span class="sb-team" id="sbTeam"></span>
+        <span class="sb-score" id="sbScore"></span>
+        <span class="sb-overs" id="sbOvers"></span>
+      </div>
+      <div class="sb-chase" id="sbChase"></div>
+      <div class="sb-row">
+        <span id="sbStriker"></span>
+        <span id="sbNon"></span>
+      </div>
+      <div class="sb-row">
+        <span id="sbBowler"></span>
+        <span class="this-over" id="sbOver"></span>
+      </div>
+    </div>
+
+    <div class="corner">
+      <button id="cardBtn" class="icon-btn" title="Scorecard">📋</button>
+      <button id="muteBtn2" class="icon-btn" aria-label="Sound"></button>
+    </div>
+
+    <div class="speed" id="speed" hidden></div>
+    <div class="banner" id="banner" hidden></div>
+    <div class="feedback" id="feedback" hidden></div>
+
+    <div class="dock">
+      <div class="status" id="status"></div>
+      <div class="timebar" id="timebar" hidden><i id="timefill"></i></div>
+
+      <div id="bowlerPick" class="panel" hidden>
+        <div class="panel-title">Choose who bowls this over</div>
+        <div class="bowlers" id="bowlerList"></div>
+      </div>
+
+      <div id="bowlPanel" class="panel" hidden>
+        <div class="panel-title">Line</div>
+        <div class="seg" id="lineSeg">
+          <button data-line="leg">Leg</button><button data-line="stumps" class="on">Stumps</button><button data-line="off">Off</button>
+        </div>
+        <div class="panel-title">Tap a delivery to bowl it</div>
+        <div class="deliveries" id="deliveryList"></div>
+      </div>
+
+      <div id="batPanel" class="panel bat" hidden>
+        <div class="shots">
+          <button class="shot" data-shot="defend"><b>Defend</b><span>Safe, few runs</span></button>
+          <button class="shot" data-shot="drive"><b>Drive</b><span>Along the ground</span></button>
+          <button class="shot" data-shot="loft"><b>Loft</b><span>Big hit, risky</span></button>
+        </div>
+        <div class="bat-hint" id="batHint">Tap a shot just as the ball reaches the bat. Early goes leg side, late goes off side.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Innings break / result / scorecard -->
+  <div id="overlay" class="overlay" hidden>
+    <div class="card sheet">
+      <button id="closeSheet" class="icon-btn ghost close" aria-label="Close">✕</button>
+      <div id="breakArea" hidden>
+        <div class="sheet-icon">🔁</div>
+        <h2>Innings break</h2>
+        <p id="breakText" class="big-text"></p>
+        <p id="breakCountdown" class="muted"></p>
+        <button id="secondBtn" class="primary wide host-only">Start the chase now</button>
+      </div>
+      <div id="endArea" hidden>
+        <div class="sheet-icon">🏆</div>
+        <h2 id="resultText"></h2>
+        <button id="againBtn" class="primary wide host-only">Play again</button>
+        <p class="muted guest-only small">The host can start another game.</p>
+      </div>
+      <div id="scorecard"></div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/fx.js"></script>
+  <script src="/shared/room.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
