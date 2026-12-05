@@ -20,7 +20,7 @@ function report(waiting = {}, done = {}) {
     },
     people: { newPeople: 4, newVerified: 2 },
     aiUse: [
-      { label: "Dari answers", rupees: 0.07, cap: 15, used: 10 },
+      { label: "Laddu answers", rupees: 0.07, cap: 15, used: 10 },
       { label: "ticket checks", rupees: 0.1, cap: 5, used: 2 },
       { label: "women's face checks", rupees: 1, cap: 3, used: 1 },
     ],

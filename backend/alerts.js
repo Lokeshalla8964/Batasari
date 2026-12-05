@@ -9,7 +9,8 @@
 //
 // source: 'staff'   - Report a problem, in the staff portal
 //         'backend' - this server noticed something
-//         'dari'    - the assistant spotted a bug in a conversation
+//         'dari'    - the assistant (Laddu; the id is from when it was
+//                     Dari) spotted a bug in a conversation
 //
 // Email needs RESEND_API_KEY; without it alerts still land in the
 // Problems tab. The same summary is emailed at most once per 30
@@ -201,7 +202,7 @@ async function alertOwner({
       cleanSource === "staff"
         ? "A staff member reported a problem."
         : cleanSource === "dari"
-          ? "Dari noticed a problem in a conversation."
+          ? "Laddu noticed a problem in a conversation."
           : "The Batasari server noticed a problem.";
 
     await sendEmail(

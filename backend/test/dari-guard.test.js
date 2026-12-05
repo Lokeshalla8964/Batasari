@@ -1,6 +1,6 @@
 // node --test test/
 //
-// Dari's guard (dari-guard.js): what gets a warning or a polite no, and
+// Laddu's guard (dari-guard.js): what gets a warning or a polite no, and
 // - just as important - what must NOT, because telling off a traveller
 // who did nothing wrong is worse than missing a swear word.
 

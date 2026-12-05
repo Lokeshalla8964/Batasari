@@ -1,5 +1,5 @@
 // ============================================================
-// THE WORDS DARI WON'T ANSWER
+// THE WORDS LADDU WON'T ANSWER
 // ============================================================
 //
 // Used by dari-guard.js (Lokesh's list, items 13 and 16, 2026-10-14).

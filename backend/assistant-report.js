@@ -21,7 +21,7 @@ const PORTAL = "https://staff.batasariapp.com";
 /// costs at most, in rupees, and the daily limit - so the email can say
 /// what the AI used today. Lokesh: "use the credit very very carefully".
 const AI_USE = [
-  { bucket: "support-ai:all", label: "Dari answers", rupees: 0.07, cap: 15 },
+  { bucket: "support-ai:all", label: "Laddu answers", rupees: 0.07, cap: 15 },
   { bucket: "support-auto:all", label: "ticket checks", rupees: 0.1, cap: 5 },
   { bucket: "auto-verify:all", label: "women's face checks", rupees: 1, cap: 3 },
 ];

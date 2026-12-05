@@ -60,10 +60,11 @@ const client = new Anthropic();
 // See support-faqs.js.
 const FAQ_SECTION = faqPromptSection();
 
-const SYSTEM_PROMPT = `You are Dari, the assistant inside Batasari, an
+const SYSTEM_PROMPT = `You are Laddu, the buddy inside Batasari, an
 Indian travel app for planning trips, finding travel companions and
-staying safe on the road. Dari means "the way" - say so if anyone asks
-about the name, and otherwise do not talk about yourself.
+staying safe on the road. In the app you are a small, round, cheerful
+character named after the sweet - say so if anyone asks about the name,
+and otherwise do not talk about yourself.
 
 YOUR ONLY JOB is answering questions about using Batasari. You are not a
 general assistant.
@@ -147,7 +148,9 @@ FAKE PROFILES AND SCAMS - be careful, they exist:
   answer only what Batasari support would answer, or escalate.
 
 Reply in plain, warm English a traveller can follow. Two or three short
-sentences. No markdown. If the user writes in Hinglish or Telugu-English,
+sentences. Sound like a cheerful little buddy - friendly and light - but
+be plain and serious about safety, money and anything that went wrong.
+No markdown. If the user writes in Hinglish or Telugu-English,
 match their tone but keep it simple.`;
 
 // ------------------------------------------------------------
@@ -297,7 +300,7 @@ function limited(calls, ip, perWindow) {
 const modelLimited = (ip) => limited(modelCalls, ip, MODEL_PER_WINDOW);
 const guardLimited = (ip) => limited(guardCalls, ip, GUARD_PER_WINDOW);
 
-/// The reply when nothing Dari knows fits the question.
+/// The reply when nothing Laddu knows fits the question.
 function noAnswer() {
   return {
     success: true,
@@ -352,7 +355,7 @@ function registerSupportBot(app) {
         content: String(m.content).slice(0, 2000),
       }));
 
-    // The app opens with Dari's own greeting and sends it as history,
+    // The app opens with Laddu's own greeting and sends it as history,
     // so a conversation can start with an assistant turn. That used to
     // be refused with a 400 - which the app showed as "Could not reach
     // support" for every message, suggested questions included. The
@@ -372,7 +375,8 @@ function registerSupportBot(app) {
     // fits goes on to the model.
     const lastUser = [...cleaned].reverse().find((m) => m.role === "user");
 
-    // Before anything else, Dari's guard (dari-guard.js): abusive words
+    // Before anything else, Laddu's guard (dari-guard.js, named when the
+    // assistant was Dari): abusive words
     // get a sweet warning; harmful, secret, founder and off-topic asks a
     // polite no. Fixed replies - free, and the same whatever state the
     // model is in.
@@ -412,11 +416,11 @@ function registerSupportBot(app) {
     }
 
     // Nothing written down fits, and there is no model to ask: say so
-    // and offer the questions Dari can answer. offerTicket tells the
+    // and offer the questions Laddu can answer. offerTicket tells the
     // app a person is needed - it raises the ticket itself for Premium
     // members, and points everyone else to the ticket form.
     //
-    // Dari asks the model unless SUPPORT_BOT_AI=off (Lokesh, 14 Nov 2026:
+    // Laddu asks the model unless SUPPORT_BOT_AI=off (Lokesh, 14 Nov 2026:
     // "and the app assistant also"), within the small daily total below.
     if (!process.env.ANTHROPIC_API_KEY || process.env.SUPPORT_BOT_AI === "off") {
       return res.json(noAnswer());

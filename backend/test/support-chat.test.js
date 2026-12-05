@@ -1,6 +1,6 @@
 // node --test test/
 //
-// The /api/support/chat route: Dari's guard answers first, then the
+// The /api/support/chat route: Laddu's guard answers first, then the
 // written answers - with no model and no database involved.
 
 const test = require("node:test");
@@ -65,6 +65,6 @@ test("harmful, secret, founder and off-topic asks get a polite no", async () => 
 
 test("ordinary questions still get their written answers", async () => {
   assert.match((await ask("How do I report or block someone?")).reply, /⋮ menu/);
-  assert.match((await ask("hi")).reply, /I'm Dari/);
+  assert.match((await ask("hi")).reply, /I'm Laddu/);
   assert.match((await ask("How do I delete my account?")).reply, /Delete my account/);
 });

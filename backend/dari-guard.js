@@ -1,8 +1,9 @@
 // ============================================================
-// DARI'S GUARD
+// LADDU'S GUARD (the file keeps the name it had when the assistant
+// was Dari)
 // ============================================================
 //
-// Checked before anything else Dari does (Lokesh's list, items 13 and
+// Checked before anything else Laddu does (Lokesh's list, items 13 and
 // 16, 2026-10-14). The replies are fixed, so they cost nothing, work
 // while the model is unfunded, and can't be argued out of:
 //
@@ -68,7 +69,7 @@ const wholeWords = (list) =>
 const STRONG_RE = wholeWords(STRONG);
 const MILD_RE = wholeWords(MILD);
 
-// Someone telling Dari what another person said or did. Quoting the
+// Someone telling Laddu what another person said or did. Quoting the
 // words in a report must never get the reporter told off.
 const REPORTING = new RegExp(
   "\\b(" +
@@ -164,7 +165,7 @@ function classify(message) {
 }
 
 // ------------------------------------------------------------
-// WHAT DARI SAYS
+// WHAT LADDU SAYS
 // ------------------------------------------------------------
 
 /// "Asha" from "Asha Reddy", "K. Lokesh" or "ASHA": the first word that

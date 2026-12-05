@@ -2,7 +2,7 @@
 // FREQUENTLY ASKED QUESTIONS
 // ============================================================
 //
-// What Dari, the support assistant, knows - and, while the model is
+// What Laddu, the support assistant, knows - and, while the model is
 // unfunded, everything it can answer. One file feeds three things:
 //
 //   - the suggestion chips in the app's chat (entries with chip: true)
@@ -1008,7 +1008,8 @@ function faqMatch(message) {
   if (GREETING.test(text)) {
     return {
       reply:
-        "Hi! I'm Dari. Ask me anything about Batasari - finding people " +
+        "Hi! I'm Laddu, your Batasari buddy. Ask me anything about " +
+        "Batasari - finding people " +
         "to travel with, squads, splitting costs, Premium, payments or " +
         "safety.",
       faqId: "greeting",

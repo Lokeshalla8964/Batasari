@@ -1319,11 +1319,11 @@ async function loadDashboard(){
 // ============================================================
 
 const NOTE_KIND = {
-  dari_abuse: "Abusive words to Dari",
+  dari_abuse: "Abusive words to Laddu",
   face_check_fails: "Face check failed 3 times",
 };
 
-/// Safety reports (tickets), Dari's and the face check's notes, and who
+/// Safety reports (tickets), Laddu's and the face check's notes, and who
 /// tapped "I understand" on the note about travelling with women - all
 /// in one place for the Safety team.
 async function loadSafety(){
@@ -1377,7 +1377,7 @@ async function loadSafety(){
         <button class="small" data-person="${x.user_id}">Open their account</button>
         ${x.status === "new" ? `<button class="small" data-handle="${x.id}">Mark handled</button>` : ""}
       </div>
-    </div>`).join("") || '<div class="card small muted">No notes. Dari adds one when someone is abusive three times in a day, and the face check when it fails three times.</div>';
+    </div>`).join("") || '<div class="card small muted">No notes. Laddu adds one when someone is abusive three times in a day, and the face check when it fails three times.</div>';
 
   const ackRows = acks.map((a) => `<div class="small mt-6">${esc(a.full_name || "No name set")} ·
       ${esc(a.group_name || "a squad")} · ${when(a.acked_at)}
@@ -2886,7 +2886,7 @@ const PROBLEM_STATUS = [
 
 /// Everything that went wrong, in one list: problems staff reported,
 /// failures the server noticed itself (payments, crashes, the contact
-/// form), and bugs Dari spotted. Each one was also emailed to the
+/// form), and bugs Laddu spotted. Each one was also emailed to the
 /// admins when it arrived. bug_reports is admin-only in the database.
 async function loadProblems(){
   show("view-list");
@@ -2908,7 +2908,7 @@ async function loadProblems(){
   const rank = { new:0, investigating:1, fixed:2, wontfix:3 };
   rows.sort((a, b) => (rank[a.status] ?? 9) - (rank[b.status] ?? 9));
 
-  const from = { staff: "Reported by staff", backend: "Noticed by the server", dari: "Noticed by Dari" };
+  const from = { staff: "Reported by staff", backend: "Noticed by the server", dari: "Noticed by Laddu" };
 
   $("list").innerHTML = rows.map(r => {
     const [label, fg, bg] = PROBLEM_SEVERITY[r.severity] ?? PROBLEM_SEVERITY.normal;
