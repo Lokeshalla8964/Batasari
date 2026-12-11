@@ -2623,11 +2623,14 @@ async function loadFreePremium(){
   const admin = myRole === "admin";
 
   const head = `<div class="card mb-12">
-      <div class="subject">Free Premium for new travellers</div>
-      <div class="meta">Free month (codes for Instagram tags): ${onOff(offer.tag_on)}
-        · Friend codes (5 days; 15 once for the one who shared): ${onOff(offer.friends_on)}</div>
+      <div class="subject">Free Premium</div>
+      <div class="meta">Free month for getting verified (30 days, once, automatic): ${onOff(offer.verified_on)}
+        · ${data.verified_given ?? 0} given
+        · Instagram free month (codes): ${onOff(offer.tag_on)}
+        · Friend codes (14 days; 15 once for the one who shared): ${onOff(offer.friends_on)}</div>
       ${admin ? `<div class="pills" style="margin-top:10px">
-        <button class="small" data-offer="tag">${offer.tag_on ? "End the free month" : "Turn the free month on"}</button>
+        <button class="small" data-offer="verified">${offer.verified_on ? "End the verified month" : "Turn the verified month on"}</button>
+        <button class="small" data-offer="tag">${offer.tag_on ? "End the Instagram month" : "Turn the Instagram month on"}</button>
         <button class="small" data-offer="friends">${offer.friends_on ? "End friend codes" : "Turn friend codes on"}</button>
       </div>` : ""}
     </div>
@@ -2734,7 +2737,8 @@ async function loadFreePremium(){
       `Profile → Have a code? and type it before ${short(made.use_by)}.\n` +
       `You get 1 month of Premium, free.\n\n` +
       `Your friends can type your Batasari ID (Profile → Invite friends) in Have a code? ` +
-      `and get 5 days free. When one of them gets verified, you get 15 days more.\n\n` +
+      `and get 14 days free. When one of them gets verified, you get 15 days more.\n` +
+      `And when you get verified yourself (Profile → Not verified yet), you get another month free.\n\n` +
       `Batasari on Android: ${PLAY_LINK}\n` +
       `On iPhone or a computer: https://app.batasariapp.com\n\n` +
       `We never ask for money, OTP or passwords.`;
@@ -2774,9 +2778,26 @@ async function loadFreePremium(){
 
   [...$("list").querySelectorAll("button[data-offer]")].forEach(b => {
     b.onclick = async () => {
+      // The free month for getting verified (verified_free_month.sql,
+      // 11 Dec 2026) has its own switch.
+      if (b.dataset.offer === "verified") {
+        const on = !offer.verified_on;
+        if (!confirm(on
+          ? "Turn the free month for getting verified back on? Face checks approved while it was off don't get it."
+          : "End the free month for getting verified? Face checks approved while it's off get nothing, " +
+            "even if you turn it back on later.")) return;
+        const { error } = await db.rpc("staff_set_verified_month", { p_on: on });
+        if (error) {
+          alert(error.message);
+          return;
+        }
+        loadFreePremium();
+        return;
+      }
+
       const tag = b.dataset.offer === "tag";
       const turningOn = tag ? !offer.tag_on : !offer.friends_on;
-      const what = tag ? "the free month" : "friend codes";
+      const what = tag ? "the Instagram free month" : "friend codes";
       if (!confirm(turningOn
         ? `Turn ${what} back on?`
         : `End ${what}? Codes already sent keep working until their date, ` +

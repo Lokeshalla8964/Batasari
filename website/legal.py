@@ -17,7 +17,7 @@ import re
 ROOT = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(ROOT)
 
-UPDATED = "November 2026"
+UPDATED = "December 2026"
 
 TERMS = [
     ("About these terms",
@@ -81,19 +81,23 @@ TERMS = [
      "until the same date one or three months later, plus 2 days to renew "
      "before the account returns to the free plan."),
 
-    ("Free Premium codes",
-     "Sometimes Batasari gives Premium free: a code we send by Instagram "
+    ("Free Premium",
+     "Sometimes Batasari gives Premium free. When your face check is "
+     "approved, you get 1 month (30 days) of Premium, once per person, for "
+     "face checks approved from 9 December 2026. We also give codes: a "
+     "code we send by Instagram "
      "message to someone new who follows @batasariapp and sends us their "
      "Batasari ID - it works only on that account - or a friend's Batasari "
      "ID used as a code. Codes work only on an account made in the last 30 "
      "days, each person gets each gift once, and a code we send works once, "
-     "within 14 days. A friend's ID gives 5 days, and the friend who shared "
+     "within 14 days. A friend's ID gives 14 days, and the friend who shared "
      "it gets 15 days, once, when a new friend's face check is approved. Free days are "
      "added to any Premium you already have. Codes have no cash value and "
      "can't be sold. We can refuse or take back free Premium given to fake "
-     "accounts or got by tricks, and we can end the offer at any time - "
-     "codes already sent still work until their date. The offer isn't run "
-     "or sponsored by Instagram. Full rules: "
+     "accounts or got by tricks, suspended accounts don't get it, and we "
+     "can end these offers at any time - "
+     "codes already sent still work until their date. The Instagram offer "
+     "isn't run or sponsored by Instagram. Full rules: "
      "batasariapp.com/free-premium.html"),
 
     ("Refunds",
@@ -175,12 +179,16 @@ PRIVACY = [
      "the secret places you share; where you're going next, if you add it "
      "in Connect, and who you connect with; when you last had the app open "
      "(for Online now); your live location on a trip, if you share it "
-     "(only the latest place); if you're a man in a chat with women "
+     "(only the latest place); your rider help requests and the messages "
+     "in them, and your latest position while you're on a ride; your "
+     "phone's push token (from Google's Firebase), so alerts reach your "
+     "phone - deleted when you sign out; if you're a man in a chat with women "
      "travellers, when you tapped I understand on our note about respect; "
      "your UPI ID if you add one for Split costs; two photos from the app's face "
      "check (the front of your face and one side), if you ask to be verified; "
      "your Premium payments (handled by Razorpay - we never "
-     "see your card or UPI PIN); the free Premium codes you use, and whose "
+     "see your card or UPI PIN); the free Premium you're given (for getting "
+     "verified or with a code); the free Premium codes you use, and whose "
      "Batasari ID you used as one (they see only how many friends joined, "
      "never who); your Instagram username, if you message us there for a "
      "code - kept with it while the offer runs and for 3 months after; and any feedback or "
@@ -209,7 +217,18 @@ PRIVACY = [
      "the days of a trip you're on, while Batasari is open, your phone "
      "checks whether you have reached its destination; only that you "
      "reached it, and when, is saved, to count the trip in your Trips "
-     "completed - never your position."),
+     "completed - never your position. Rider help: if you choose to help "
+     "other riders, then while you're on a ride your phone sends where you "
+     "are every few minutes - with Batasari closed too, while a "
+     "notification shows - until you stop the ride or 12 hours pass. We "
+     "keep only your latest position, and use it only to work out who is "
+     "within 10 km of a rider who asks for help; nobody sees it, and it's "
+     "deleted when the ride stops. When you ask riders for help, your spot "
+     "is kept up to date while you wait. Riders who are alerted see what's "
+     "wrong, about how far away you are and in which direction - only the "
+     "rider who says they'll come sees your spot, your first name and "
+     "photo, until it's sorted. A request's spot is deleted a day after it "
+     "ends, and the request itself after 30 days."),
 
     ("How we use it",
      "To run Batasari: to show your profile and trips to other travellers, "
@@ -255,7 +274,8 @@ PRIVACY = [
     ("Who we share it with",
      "Batasari does not sell your personal information. It is shared only "
      "with services that run the app for us (such as hosting, email, "
-     "payments and the automatic face-check photo check), when the law "
+     "payments, push notifications and the automatic face-check photo "
+     "check), when the law "
      "requires it, or when you choose to share it. "
      "When you book a private package, the tour operator receives your name, "
      "phone number and email, how many are travelling and your start date, to "

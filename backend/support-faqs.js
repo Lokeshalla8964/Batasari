@@ -247,6 +247,29 @@ const FAQS = [
     ],
   },
   {
+    // supabase/verified_free_month.sql (live 11 Dec 2026) and the
+    // website's free-premium.html. A friend's code is 14 days, not 5.
+    id: "free-premium",
+    question: "Can I get Premium free?",
+    answer:
+      "Yes. Get verified: when your face check is approved, you get 1 " +
+      "month of Premium free, once. New to Batasari? Follow @batasariapp " +
+      "on Instagram and send us PREMIUM with your Batasari ID for a code " +
+      "for a month more. A friend's Batasari ID, typed in Profile -> " +
+      "Have a code?, gives a new account 14 days, and the friend who " +
+      "shared it gets 15 days when you get verified. Free days are added " +
+      "to any Premium you already have. All the rules: " +
+      "batasariapp.com/free-premium.html",
+    keywords: [
+      "free premium", "premium free", "premium for free", "for free",
+      "free month", "free trial", "trial", "referral", "refer",
+      "referral code", "invite code", "friend code", "friend's code",
+      "promo code", "coupon", "have a code", "invite friends",
+      ["free", "premium"], ["free", "month"], ["invite", "friend"],
+      ["premium", "code"], ["verified", "free"], ["verify", "free"],
+    ],
+  },
+  {
     id: "premium-renew",
     question: "Does Premium renew automatically?",
     answer:
@@ -727,7 +750,8 @@ const FAQS = [
       "automatically within a minute, otherwise by a person on our team, " +
       "usually within a day - and the tick appears on its own. No ID " +
       "documents are needed, and your photos are deleted once they're " +
-      "checked.",
+      "checked. When your face check is approved, you get 1 month of " +
+      "Premium free - once for each person.",
     keywords: [
       "verified", "verify", "verification", "blue tick", "tick", "badge",
       "face check", "blink", "selfie",
