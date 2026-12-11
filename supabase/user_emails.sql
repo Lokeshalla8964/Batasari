@@ -42,6 +42,11 @@ alter table public.email_opt_outs enable row level security;
 revoke all on public.user_emails from anon, authenticated;
 revoke all on public.email_opt_outs from anon, authenticated;
 revoke all on sequence public.user_emails_id_seq from anon, authenticated;
+-- New tables here aren't given to service_role by default: without these
+-- the backend got 403 (found turning this on, 12 Dec 2026).
+grant select, insert, delete on public.user_emails to service_role;
+grant usage, select on sequence public.user_emails_id_seq to service_role;
+grant select, insert, update on public.email_opt_outs to service_role;
 
 -- Who gets the welcome now: joined since p_since (the day this went
 -- live) and in the last 3 days, signed in at least 10 minutes ago so
