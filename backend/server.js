@@ -177,12 +177,10 @@ async function resolveUser(accessToken) {
 
 // How many people have ever held a membership.
 //
-// Drives founding-member pricing (see pricing.js): the first
-// INTRO_MEMBER_LIMIT pay the intro rate, everyone after pays
-// standard. Counts every subscription row, not just currently-active
-// ones - a founding seat is used up once someone takes it, whether or
-// not they later lapse, otherwise the intro price would come back
-// every time a member churned.
+// It used to decide the founding price (the first 200 paid the intro
+// rate). Since 12 Dec 2026 the founding price is on until Lokesh ends
+// it (FOUNDING_PRICE_ON in pricing.js), so this count no longer
+// changes any price; it's only passed along.
 //
 // Cached briefly because this runs on every quote and order: the
 // count changes rarely (only on a real purchase) and a stale read for
@@ -402,6 +400,10 @@ registerAutoVerify(app);
 // what is waiting for a person. See assistant-report.js.
 const { registerAssistantReport } = require("./assistant-report.js");
 registerAssistantReport(app);
+
+// Welcome and Premium emails to travellers, and their unsubscribe page.
+const { registerUserEmails } = require("./user-emails.js");
+registerUserEmails(app);
 
 // Find a traveller by the Batasari ID on their profile. See travellers.js.
 const { registerTravellers } = require("./travellers.js");

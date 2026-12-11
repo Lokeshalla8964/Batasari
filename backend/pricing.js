@@ -13,11 +13,14 @@
 // MEMBERSHIP PRICING
 // ============================================================
 //
-// Founding-member pricing: while fewer than INTRO_MEMBER_LIMIT people
-// have ever subscribed, the price is the intro rate; after that it is
-// the standard rate. The switch is automatic - the server counts real
-// subscriptions (see membershipPricing below) rather than anyone
-// flipping a flag by hand.
+// Founding-member pricing: Rs 9 for 1 month and Rs 24 for 3 months,
+// until Lokesh decides to end it - then set FOUNDING_PRICE_ON to false
+// and everyone pays the standard rate.
+//
+// It used to end by itself once 200 people had ever had Premium, and
+// free months (getting verified, friend codes) counted towards the 200.
+// Lokesh, 12 Dec 2026: "not 200, I will tell you when to change it -
+// up to then Rs 9 only is the offer", and the 3 months too.
 //
 // The app says "for early members" and shows no count. It never shows
 // a number of spots, real or otherwise: a made-up count is false
@@ -28,7 +31,12 @@
 const MEMBERSHIP_INTRO_PRICE = 9;
 const MEMBERSHIP_STANDARD_PRICE = 29;
 
-const INTRO_MEMBER_LIMIT = 200;
+/// The founding price is on. Only Lokesh turns it off.
+const FOUNDING_PRICE_ON = true;
+
+/// No longer ends the founding price (see above); kept so the API's
+/// shape doesn't change.
+const INTRO_MEMBER_LIMIT = null;
 
 // Kept as the old name so existing callers that just want "the
 // current headline monthly price" keep working.
@@ -55,16 +63,15 @@ const MEMBERSHIP_PLANS = [
   { id: "3m", months: 3, label: "3 months", discountPercent: 10 },
 ];
 
-/// Works out the current monthly rate and which plans are on offer,
-/// given how many members already exist.
+/// Works out the current monthly rate and which plans are on offer.
 ///
-/// memberCount must come from the database, never from the client -
-/// a client-supplied count would let anyone buy at the intro rate
-/// forever.
-function membershipPricing(memberCount) {
+/// memberCount is only reported back now: the founding price is on or
+/// off by FOUNDING_PRICE_ON, not by how many members there are. It
+/// still never comes from the client.
+function membershipPricing(memberCount, foundingOn = FOUNDING_PRICE_ON) {
   const count = Number.isFinite(Number(memberCount)) ? Number(memberCount) : 0;
 
-  const isIntro = count < INTRO_MEMBER_LIMIT;
+  const isIntro = foundingOn === true;
 
   const monthlyPrice = isIntro ? MEMBERSHIP_INTRO_PRICE : MEMBERSHIP_STANDARD_PRICE;
 
@@ -100,7 +107,8 @@ function membershipPricing(memberCount) {
     monthlyPrice,
     memberCount: count,
     introLimit: INTRO_MEMBER_LIMIT,
-    introSeatsLeft: isIntro ? INTRO_MEMBER_LIMIT - count : 0,
+    // No count of places: the offer doesn't end at a number any more.
+    introSeatsLeft: 0,
     standardPrice: MEMBERSHIP_STANDARD_PRICE,
     plans,
   };
@@ -380,6 +388,7 @@ module.exports = {
   MEMBERSHIP_INTRO_PRICE,
   MEMBERSHIP_STANDARD_PRICE,
   INTRO_MEMBER_LIMIT,
+  FOUNDING_PRICE_ON,
   MEMBERSHIP_PLANS,
   SERVICE_FEE_FREE_PERCENT,
   SERVICE_FEE_PREMIUM_PERCENT,

@@ -531,6 +531,8 @@ module.exports = {
   PERSON_DECIDES,
   SYSTEM_PROMPT,
   fromDatabase,
+  // For the unsubscribe links of user-emails.js.
+  databaseSecret,
   _decide: decide,
   _answers: answers,
   _phoneSigns: phoneSigns,
