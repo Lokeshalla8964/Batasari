@@ -859,27 +859,49 @@ async function fulfillPayment(razorpay_order_id, razorpay_payment_id) {
           .select("id, reference")
           .single();
 
-        if (insertErr) throw insertErr;
+        // The app's verify call and Razorpay's webhook often arrive
+        // together: both find no row above, both insert, and the
+        // second hits the unique payment id. The payment IS recorded -
+        // by the other call, which also files any package booking - so
+        // use its reference. This raised false "could not be saved"
+        // alerts (Oct 2026, and pay_UAplNKZnLWUtxS on 11 Dec 2026).
+        const raced = insertErr?.code === "23505";
+        let other = null;
 
-        bookingReference = inserted.reference;
+        if (raced) {
+          ({ data: other } = await supabaseAdmin
+            .from("bookings")
+            .select("reference")
+            .eq("provider_payment_id", razorpay_payment_id)
+            .maybeSingle());
+        }
 
-        console.log("BOOKING RECORDED", bookingReference, razorpay_payment_id);
+        if (insertErr && !other) throw insertErr;
 
-        // A package booking, if this order was one. Razorpay has
-        // already moved the operator's share by now - the transfer
-        // was declared when the order was created - so this only
-        // records what happened and unlocks the contact details the
-        // traveller paid for.
-        //
-        // Inside the same try/catch deliberately: the money has
-        // moved, and a failure to file must never be reported as a
-        // failed payment.
-        await recordPackageBooking({
-          db: supabaseAdmin,
-          order,
-          paymentId: razorpay_payment_id,
-          bookingRowId: inserted.id,
-        });
+        if (other) {
+          bookingReference = other.reference;
+          console.log("BOOKING ALREADY RECORDED by the other call", bookingReference, razorpay_payment_id);
+        } else {
+          bookingReference = inserted.reference;
+
+          console.log("BOOKING RECORDED", bookingReference, razorpay_payment_id);
+
+          // A package booking, if this order was one. Razorpay has
+          // already moved the operator's share by now - the transfer
+          // was declared when the order was created - so this only
+          // records what happened and unlocks the contact details the
+          // traveller paid for.
+          //
+          // Inside the same try/catch deliberately: the money has
+          // moved, and a failure to file must never be reported as a
+          // failed payment.
+          await recordPackageBooking({
+            db: supabaseAdmin,
+            order,
+            paymentId: razorpay_payment_id,
+            bookingRowId: inserted.id,
+          });
+        }
       }
     }
   } catch (bookingErr) {
