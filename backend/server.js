@@ -344,6 +344,10 @@ registerSupportAuto(app);
 const { registerPackages, recordPackageBooking } = require("./packages.js");
 registerPackages(app, { razorpay });
 
+// Guides (12 Dec 2026): booked for a full or half day, paid in the app,
+// the guide's share held until the day after the trip. See guides.js.
+const { registerGuides, recordGuideBooking } = require("./guides.js");
+
 // Outbound booking links for what Batasari does not sell itself -
 // hotels, trains, routes with no operator. /go/:slug, see affiliate.js.
 const { registerAffiliate } = require("./affiliate.js");
@@ -374,6 +378,9 @@ registerContact(app);
 // Problems reach the owner: saved for the staff portal's Problems tab
 // and emailed to the admins (see alerts.js).
 const { alertOwner, registerProblemReports } = require("./alerts.js");
+
+// After alertOwner, which it uses when a refund fails.
+registerGuides(app, { razorpay, alertOwner });
 registerProblemReports(app);
 
 // A signed staff agreement, emailed to the person who signed it, with
@@ -900,6 +907,18 @@ async function fulfillPayment(razorpay_order_id, razorpay_payment_id) {
             order,
             paymentId: razorpay_payment_id,
             bookingRowId: inserted.id,
+          });
+
+          // A guide booking, if this order was one: the held slot becomes
+          // the traveller's (or, if it was lost while they paid, they are
+          // refunded in full at once).
+          await recordGuideBooking({
+            db: supabaseAdmin,
+            razorpay,
+            order,
+            paymentId: razorpay_payment_id,
+            bookingRowId: inserted.id,
+            alertOwner,
           });
         }
       }
