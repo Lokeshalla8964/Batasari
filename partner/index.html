@@ -532,6 +532,78 @@
       </div>
     </div>
 
+    <!-- Guides (12 Dec 2026): a single guide's own profile, or a trek
+         company's guides. Everything goes through supabase/guides.sql;
+         a cancellation goes through the server, which refunds. -->
+    <div class="card hide" id="d-guides">
+      <div class="row">
+        <h2 class="grow" style="margin:0" id="g-heading">Your guide profile</h2>
+        <button class="primary" id="g-add">Add a guide</button>
+      </div>
+      <div class="small muted mt-14" style="line-height:1.55">
+        Travellers book a guide for a full day or half a day, for one price
+        for the whole group, and pay in the Batasari app. They see the
+        first name, photo, experience and prices - your phone number only
+        after they pay. Batasari keeps the commission shown; your share
+        reaches your bank through Razorpay the day after each trip.
+        Travellers may cancel for a full refund up to 24 hours before; if
+        you cancel, they always get a full refund.
+      </div>
+      <div class="small mt-14" id="g-payout" style="line-height:1.55"></div>
+      <div id="g-list" class="mt-14"></div>
+
+      <div id="g-form" class="hide mt-14">
+        <h2 id="g-form-title" style="margin:6px 0 10px">Guide profile</h2>
+        <div class="field"><label for="g-name">Full name (as on Aadhaar)</label>
+          <input id="g-name" maxlength="80" placeholder="e.g. Ravi Kumar"></div>
+        <div class="field"><label for="g-photo">A clear photo of the face</label>
+          <div class="row" style="gap:12px;align-items:center">
+            <img id="g-photo-img" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;background:var(--bg)" class="hide">
+            <input id="g-photo" type="file" accept="image/jpeg,image/png,image/webp">
+          </div>
+          <div class="small muted" id="g-photo-msg">JPG or PNG, up to 3 MB. Travellers see this.</div></div>
+        <div class="field"><label for="g-about">About (no phone numbers or links)</label>
+          <textarea id="g-about" rows="4" maxlength="1000" placeholder="I have guided treks around Araku for 8 years. I know the forest trails, the tribal villages and the best viewpoints."></textarea></div>
+        <div class="field"><label for="g-places">Places you guide (separate with commas)</label>
+          <input id="g-places" placeholder="Araku Valley, Borra Caves, Ananthagiri Hills"></div>
+        <div class="row2">
+          <div class="field"><label for="g-langs">Languages (commas)</label>
+            <input id="g-langs" placeholder="Telugu, Hindi, English"></div>
+          <div class="field"><label for="g-spec">What you guide (commas)</label>
+            <input id="g-spec" placeholder="Treks, waterfalls, village walks"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="g-years">Years of guiding</label>
+            <input id="g-years" type="number" min="0" max="60" placeholder="8"></div>
+          <div class="field"><label for="g-max">Most people in one group</label>
+            <input id="g-max" type="number" min="1" max="50" placeholder="10"></div>
+        </div>
+        <div class="row2">
+          <div class="field"><label for="g-full">Full day price for the group (₹)</label>
+            <input id="g-full" type="number" min="1" max="100000" step="1" placeholder="2000"></div>
+          <div class="field"><label for="g-half">Half day price (₹, leave empty for full days only)</label>
+            <input id="g-half" type="number" min="1" max="100000" step="1" placeholder="1200"></div>
+        </div>
+        <div class="field"><label for="g-phone">Phone number travellers call after booking</label>
+          <input id="g-phone" type="tel" maxlength="16" placeholder="98765 43210"></div>
+        <div id="g-docs" class="hide"></div>
+        <div class="row mt-14">
+          <button class="primary" id="g-save">Save</button>
+          <button id="g-cancel">Close</button>
+        </div>
+        <div id="g-msg" class="small"></div>
+      </div>
+    </div>
+
+    <div class="card hide" id="d-guide-bookings">
+      <h2>Guide bookings</h2>
+      <div class="small muted">
+        Paid bookings. Call the traveller a day or two before to agree
+        where and when to meet.
+      </div>
+      <div id="gb-list" class="mt-14"></div>
+    </div>
+
     <div class="card hide" id="d-bookings">
       <h2>Bookings</h2>
       <div class="small muted">
@@ -643,6 +715,13 @@ const CATEGORIES = [
     what: "You run something to do - guided treks, tours, boating, " +
           "adventure sports and other experiences.",
   },
+  {
+    key: "guide",
+    title: "Guide",
+    applyAs: "Apply as a guide",
+    what: "You guide travellers yourself - treks, city walks, temples, " +
+          "nature trails. Travellers book you for a full or half day.",
+  },
 ];
 
 // What each kind of business is asked, beyond the details every
@@ -672,6 +751,17 @@ function runsGuidedTreks(details) {
 }
 
 const FIELDS = {
+  guide: [
+    { id: "guide_places", label: "Where do you guide?",
+      type: "text", placeholder: "e.g. Araku Valley, Borra Caves, Vizag city" },
+    { id: "guide_languages", label: "Which languages do you speak with travellers?",
+      type: "text", placeholder: "e.g. Telugu, Hindi, English" },
+    { id: "guide_years", label: "How many years have you been guiding?",
+      type: "number", placeholder: "e.g. 6" },
+    { id: "guide_kind", label: "What do you guide most?", type: "select",
+      options: ["Treks and hikes", "City and heritage walks", "Temples and pilgrimages",
+                "Nature and wildlife", "Other"] },
+  ],
   transport: [
     { id: "fleet_size", label: "How many buses do you operate?",
       type: "number", placeholder: "e.g. 4" },
@@ -800,6 +890,18 @@ function treksChosen() {
   return chosenCategory === "activity" && runsGuidedTreks();
 }
 
+// A single guide uploads his own papers: no company, no other guides.
+const GUIDE_SELF_DOCS = [
+  ["aadhaar", "Aadhaar card (front and back)"],
+  ["pan", "PAN card"],
+  ["guide_certificate", "Guide certificate or licence"],
+  ["first_aid_certificate", "First-aid certificate"],
+];
+
+function guideChosen() {
+  return chosenCategory === "guide";
+}
+
 function guideCount() {
   const n = parseInt(($("x-trek_guides") || {}).value, 10);
   return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_GUIDES) : 0;
@@ -818,7 +920,7 @@ function drawTrekUploads() {
   const box = $("trek-uploads");
   if (!box) return;
 
-  const on = treksChosen();
+  const on = treksChosen() || guideChosen();
   box.classList.toggle("hide", !on);
 
   // Keep guide names already typed when the sections are redrawn.
@@ -826,6 +928,18 @@ function drawTrekUploads() {
   box.querySelectorAll("input[data-guide-name]").forEach((i) => { names[i.dataset.guideName] = i.value; });
 
   if (!on) { box.innerHTML = ""; return; }
+
+  if (guideChosen()) {
+    box.innerHTML =
+      '<h2 style="margin-top:22px">Upload your documents</h2>' +
+      '<div class="small muted" style="margin-bottom:14px">' +
+      "Needed before you can submit. Only Batasari's partner team can open these " +
+      "files, and we use them only to check you." +
+      "</div>" +
+      GUIDE_SELF_DOCS.map(([t, text]) => uploadRow("owner-" + t, text)).join("");
+    box.querySelectorAll('input[type="file"]').forEach((inp) => { inp.onchange = () => uploadTrekFile(inp); });
+    return;
+  }
 
   const n = guideCount();
 
@@ -896,6 +1010,16 @@ async function uploadTrekFile(inp) {
 
 /// The documents to attach, or the first thing still missing.
 function trekDocsToAttach() {
+  if (guideChosen()) {
+    const docs = [];
+    for (const [t, text] of GUIDE_SELF_DOCS) {
+      const path = trekUploads["owner-" + t];
+      if (!path) return { error: "your " + text };
+      docs.push({ doc_type: t, storage_path: path });
+    }
+    return { docs };
+  }
+
   if (!treksChosen()) return { docs: [] };
 
   const docs = [];
@@ -1266,12 +1390,37 @@ const DOCS = {
     "Valid vehicle insurance",
     "Rental agreement template you issue to customers",
   ],
+  // A single guide is a person, not a business: his own papers only.
+  guide: [
+    "Aadhaar card (front and back)",
+    "PAN card",
+    "Guide certificate or licence - from state tourism, a mountaineering institute or the Ministry of Tourism",
+    "First-aid certificate",
+    "A bank account in your name, for payouts",
+  ],
   other: [],
 };
 
+// A guide applies as a person: his name as on Aadhaar, no company.
+function relabelApplyForm(){
+  const guide = chosenCategory === "guide";
+  const lab = (id) => document.querySelector('label[for="' + id + '"]');
+
+  lab("a-legal").textContent = guide ? "Your full name (as on Aadhaar)" : "Registered business name";
+  $("a-legal").placeholder = guide ? "e.g. Ravi Kumar" : "As it appears on your GST or PAN";
+  lab("a-display").innerHTML = guide
+    ? 'Name travellers see <span class="muted">(optional)</span>'
+    : 'Trading name <span class="muted">(optional)</span>';
+  $("a-display").placeholder = guide ? "e.g. Ravi" : "What travellers will see";
+  if (guide) $("a-entity").value = "proprietorship";
+  $("a-entity").closest(".field").classList.toggle("hide", guide);
+}
+
 function drawDocChecklist(){
   const category = $("a-category").value || chosenCategory;
-  const list = [...DOCS.common, ...(DOCS[category] ?? [])];
+  const list = category === "guide"
+    ? DOCS.guide
+    : [...DOCS.common, ...(DOCS[category] ?? [])];
 
   $("a-docs").innerHTML = list.map(d =>
     '<div class="req"><div class="dot"></div><div>' + esc(d) + "</div></div>"
@@ -1737,6 +1886,7 @@ async function start(known){
 
     drawCategoryFields();
     drawDocChecklist();
+    relabelApplyForm();
     show("view-apply");
     return;
   }
@@ -1776,6 +1926,18 @@ async function start(known){
   if (sellsPackages) {
     await drawPackages();
     await drawBookings();
+  }
+
+  // Guides: a single guide, or a trek company that runs guided treks.
+  const listsGuides = partner.category === "guide"
+    || (partner.category === "activity" && runsGuidedTreks(partner.details));
+  $("d-guides").classList.toggle("hide", !listsGuides);
+  $("d-guide-bookings").classList.toggle("hide", !listsGuides);
+
+  if (listsGuides) {
+    $("d-inventory").classList.add("hide");
+    await drawGuides();
+    await drawGuideBookings();
   }
 
   show("view-dash");
@@ -1977,6 +2139,382 @@ async function drawBookings(){
       +   '<div class="small muted">Your share ' + rupees(b.operator_amount) + "</div></td>"
       + "</tr>").join("")
     + "</table>";
+}
+
+// ============================================================
+// GUIDES
+// ============================================================
+
+const API_BASE = "https://backend-nine-eta-47.vercel.app";
+
+const GUIDE_STATUS = {
+  draft:    ["Draft",            "#475569", "#F1F5F9"],
+  review:   ["With our team",    "#1D4ED8", "#EFF6FF"],
+  live:     ["Live",             "#166534", "#ECFDF5"],
+  paused:   ["Paused",           "#92400E", "#FFFBEB"],
+  rejected: ["Needs changes",    "#B91C1C", "#FEF2F2"],
+};
+
+const SLOT_TEXT = { full: "Full day", morning: "Half day, morning", afternoon: "Half day, afternoon" };
+
+const GUIDE_DOCS = [
+  ["aadhaar", "Aadhaar card (front and back)"],
+  ["guide_certificate", "Guide certificate or licence"],
+  ["first_aid_certificate", "First-aid certificate"],
+];
+
+let myGuides = [];
+let editingGuide = null;
+let guidePhotoPath = null;
+
+const photoUrl = (path) => path ? db.storage.from("guide-photos").getPublicUrl(path).data.publicUrl : "";
+const commaList = (text) => String(text ?? "").split(",").map((t) => t.trim()).filter(Boolean);
+const dayText = (d) => d ? new Date(d + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "-";
+
+async function drawGuides(){
+  const single = partner.category === "guide";
+  const edit = canEditPackages();
+
+  $("g-heading").textContent = single ? "Your guide profile" : "Your guides";
+
+  const { data: rows, error } = await db.rpc("partner_guides");
+
+  if (error) {
+    $("g-list").innerHTML = '<div class="err">Could not load guides: ' + esc(error.message) + "</div>";
+    return;
+  }
+
+  myGuides = rows ?? [];
+  $("g-add").textContent = single ? "Make your profile" : "Add a guide";
+  $("g-add").classList.toggle("hide", !edit || (single && myGuides.length > 0));
+
+  const { data: ready } = await db.rpc("partner_guide_payout_ready");
+  $("g-payout").innerHTML = ready
+    ? '<span style="color:var(--ok);font-weight:700">Payouts are set up.</span>'
+    : '<span style="color:#92400E;font-weight:700">Payouts are not set up yet.</span> '
+      + "Before travellers can book, our team links your bank account through "
+      + "Razorpay (they check your KYC). Write to partners@batasari.com to start.";
+
+  if (myGuides.length === 0) {
+    $("g-list").innerHTML = '<div class="small muted">' + (single
+      ? "Make your profile: photo, places, languages and prices. Our team checks it, then travellers can book you."
+      : "No guides yet. Add each guide with his photo, places and prices.") + "</div>";
+    return;
+  }
+
+  $("g-list").innerHTML = myGuides.map((g) => {
+    const [text, fg, bg] = GUIDE_STATUS[g.status] ?? ["?", "#475569", "#F1F5F9"];
+    const prices = rupees(g.price_full_day) + " full day"
+      + (g.price_half_day != null ? " · " + rupees(g.price_half_day) + " half day" : " · full days only");
+    let actions = "";
+
+    if (edit) {
+      actions += '<button data-gact="edit" data-id="' + g.id + '">Edit</button>';
+      if (!g.approved && ["draft", "rejected"].includes(g.status)) {
+        actions += ' <button class="primary" data-gact="review" data-id="' + g.id + '">Send to our team</button>';
+      }
+      if (g.approved && g.status !== "live") {
+        actions += ' <button class="primary" data-gact="live" data-id="' + g.id + '">Put live</button>';
+      }
+      if (g.status === "live") {
+        actions += ' <button data-gact="paused" data-id="' + g.id + '">Pause</button>';
+      }
+      actions += ' <button data-gact="days" data-id="' + g.id + '">Days not free</button>';
+    }
+
+    return '<div class="req" style="align-items:flex-start">'
+      + (g.photo_path ? '<img src="' + esc(photoUrl(g.photo_path)) + '" alt="" style="width:52px;height:52px;border-radius:50%;object-fit:cover;flex:none">' : "")
+      + '<div class="grow">'
+      +   '<div style="font-weight:800">' + esc(g.full_name) + "</div>"
+      +   '<div class="small muted">' + esc((g.places ?? []).join(", ") || "No places yet") + "</div>"
+      +   '<div class="small muted">' + prices + " · up to " + g.max_group + " people · "
+      +     g.experience_years + " years · Batasari commission " + Number(g.commission_percent) + "%"
+      +     " · " + g.upcoming_bookings + " upcoming " + (Number(g.upcoming_bookings) === 1 ? "booking" : "bookings") + "</div>"
+      +   (g.status === "rejected" && g.review_note
+          ? '<div class="small err">Our team: ' + esc(g.review_note) + "</div>" : "")
+      +   (g.status === "review"
+          ? '<div class="small muted">Our team is checking the documents. You get an email when it is done.</div>' : "")
+      +   (!g.has_documents && partner.category === "activity"
+          ? '<div class="small" style="color:#92400E">Papers needed: open Edit to upload his Aadhaar, guide certificate and first-aid certificate.</div>' : "")
+      +   '<div class="row mt-14" style="gap:8px">' + actions + "</div>"
+      +   '<div id="gd-' + g.id + '" class="hide mt-14"></div>'
+      + "</div>"
+      + '<span class="pill" style="color:' + fg + ";background:" + bg + '">' + text + "</span>"
+      + "</div>";
+  }).join("");
+
+  $("g-list").querySelectorAll("button[data-gact]").forEach((b) => {
+    const g = myGuides.find((x) => x.id === b.dataset.id);
+    b.onclick = () => {
+      if (b.dataset.gact === "edit") return openGuideForm(g);
+      if (b.dataset.gact === "days") return toggleDaysOff(g);
+      return setGuideStatus(g.id, b.dataset.gact, b);
+    };
+  });
+}
+
+function openGuideForm(g){
+  editingGuide = g ?? null;
+  guidePhotoPath = g?.photo_path ?? null;
+
+  $("g-form-title").textContent = g ? "Edit " + g.full_name : (partner.category === "guide" ? "Your guide profile" : "Add a guide");
+  $("g-name").value = g?.full_name ?? (partner.category === "guide" ? partner.legal_name : "");
+  $("g-about").value = g?.about ?? "";
+  $("g-places").value = (g?.places ?? (partner.details?.guide_places ? commaList(partner.details.guide_places) : [])).join(", ");
+  $("g-langs").value = (g?.languages ?? (partner.details?.guide_languages ? commaList(partner.details.guide_languages) : [])).join(", ");
+  $("g-spec").value = (g?.specialities ?? []).join(", ");
+  $("g-years").value = g?.experience_years ?? (partner.details?.guide_years ?? "");
+  $("g-max").value = g?.max_group ?? "";
+  $("g-full").value = g?.price_full_day != null ? Number(g.price_full_day) : "";
+  $("g-half").value = g?.price_half_day != null ? Number(g.price_half_day) : "";
+  $("g-phone").value = g?.phone ?? "";
+  $("g-photo").value = "";
+  $("g-photo-img").src = photoUrl(guidePhotoPath);
+  $("g-photo-img").classList.toggle("hide", !guidePhotoPath);
+  $("g-photo-msg").className = "small muted";
+  $("g-photo-msg").textContent = "JPG or PNG, up to 3 MB. Travellers see this.";
+  $("g-msg").textContent = "";
+  $("g-msg").className = "small";
+  drawGuideDocUploads();
+  $("g-form").classList.remove("hide");
+  $("g-name").focus();
+}
+
+// A trek company uploads each guide's papers once the profile exists.
+function drawGuideDocUploads(){
+  const box = $("g-docs");
+  const g = editingGuide;
+  const needed = partner.category === "activity" && g && !g.has_documents;
+
+  box.classList.toggle("hide", !needed);
+  if (!needed) { box.innerHTML = ""; return; }
+
+  box.innerHTML = '<div style="font-weight:700;margin:14px 0 8px">His documents</div>'
+    + '<div class="small muted" style="margin-bottom:10px">Only Batasari\'s partner team can open these.</div>'
+    + GUIDE_DOCS.map(([t, text]) =>
+        '<div class="field"><label for="gu-' + t + '">' + esc(text) + "</label>"
+        + '<input type="file" id="gu-' + t + '" data-doc="' + t + '" accept="image/jpeg,image/png,image/webp,application/pdf">'
+        + '<div class="small muted" id="gus-' + t + '">PDF or photo, up to ' + MAX_FILE_MB + " MB</div></div>").join("");
+
+  box.querySelectorAll('input[type="file"]').forEach((inp) => { inp.onchange = () => uploadGuideDoc(inp); });
+}
+
+async function uploadGuideDoc(inp){
+  const t = inp.dataset.doc;
+  const file = inp.files && inp.files[0];
+  const status = $("gus-" + t);
+  if (!file || !editingGuide) return;
+
+  if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type) || file.size > MAX_FILE_MB * 1024 * 1024) {
+    status.className = "small err";
+    status.textContent = "Use a PDF, JPG or PNG under " + MAX_FILE_MB + " MB.";
+    inp.value = "";
+    return;
+  }
+
+  status.className = "small muted"; status.textContent = "Uploading…";
+  const ext = file.type === "application/pdf" ? "pdf" : file.type.split("/")[1].replace("jpeg", "jpg");
+  const path = me.id + "/guide-" + editingGuide.id.slice(0, 8) + "-" + t + "-" + Date.now() + "." + ext;
+
+  const { error: upErr } = await db.storage.from("partner-documents").upload(path, file, { contentType: file.type, upsert: false });
+  if (upErr) { status.className = "small err"; status.textContent = "Upload failed: " + upErr.message; return; }
+
+  const { error } = await db.rpc("partner_add_documents", {
+    p_docs: [{ doc_type: t, storage_path: path, guide_id: editingGuide.id }],
+  });
+  if (error) { status.className = "small err"; status.textContent = error.message; return; }
+
+  status.className = "small"; status.textContent = "Uploaded ✓ " + file.name;
+}
+
+$("g-photo").onchange = async () => {
+  const file = $("g-photo").files && $("g-photo").files[0];
+  const msg = $("g-photo-msg");
+  if (!file) return;
+
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 3 * 1024 * 1024) {
+    msg.className = "small err";
+    msg.textContent = "Use a JPG or PNG photo under 3 MB.";
+    $("g-photo").value = "";
+    return;
+  }
+
+  msg.className = "small muted"; msg.textContent = "Uploading…";
+  const ext = file.type.split("/")[1].replace("jpeg", "jpg");
+  const path = me.id + "/guide-" + Date.now() + "." + ext;
+  const { error } = await db.storage.from("guide-photos").upload(path, file, { contentType: file.type, upsert: false });
+
+  if (error) { msg.className = "small err"; msg.textContent = "Upload failed: " + error.message; return; }
+
+  guidePhotoPath = path;
+  $("g-photo-img").src = photoUrl(path);
+  $("g-photo-img").classList.remove("hide");
+  msg.className = "small"; msg.textContent = "Photo ready ✓ - press Save.";
+};
+
+async function saveGuide(){
+  const msg = $("g-msg");
+  const button = $("g-save");
+  const wasNew = !editingGuide;
+
+  button.disabled = true;
+  msg.className = "small";
+  msg.textContent = "Saving…";
+
+  const { data: id, error } = await db.rpc("partner_guide_save", {
+    p_id: editingGuide?.id ?? null,
+    p_full_name: $("g-name").value,
+    p_photo_path: guidePhotoPath,
+    p_about: $("g-about").value,
+    p_places: commaList($("g-places").value),
+    p_languages: commaList($("g-langs").value),
+    p_specialities: commaList($("g-spec").value),
+    p_experience_years: numberOrNull($("g-years").value),
+    p_max_group: numberOrNull($("g-max").value),
+    p_price_full_day: numberOrNull($("g-full").value),
+    p_price_half_day: numberOrNull($("g-half").value),
+    p_phone: $("g-phone").value,
+  });
+
+  button.disabled = false;
+
+  if (error) {
+    msg.className = "err";
+    msg.textContent = error.message.replace(/^.*?violates check constraint.*$/, "Check the details: a price, the group size or the phone number is not right.");
+    return;
+  }
+
+  await drawGuides();
+  const saved = myGuides.find((g) => g.id === id);
+
+  // A trek company's new guide: stay open for his papers.
+  if (wasNew && partner.category === "activity" && saved && !saved.has_documents) {
+    openGuideForm(saved);
+    $("g-msg").className = "ok";
+    $("g-msg").textContent = "Saved. Now upload his documents below, then send him to our team.";
+    return;
+  }
+
+  $("g-form").classList.add("hide");
+  editingGuide = null;
+}
+
+async function setGuideStatus(id, status, button){
+  button.disabled = true;
+  const { error } = await db.rpc("partner_guide_set_status", { p_id: id, p_status: status });
+  button.disabled = false;
+
+  if (error) { alert(error.message); return; }
+  await drawGuides();
+}
+
+async function toggleDaysOff(g){
+  const box = $("gd-" + g.id);
+  if (!box.classList.contains("hide")) { box.classList.add("hide"); return; }
+
+  const { data: days, error } = await db.rpc("partner_guide_days_off", { p_guide_id: g.id });
+  const list = error ? [] : (days ?? []).map((d) => typeof d === "string" ? d : d.partner_guide_days_off);
+
+  box.innerHTML = '<div class="small muted">Travellers can\'t book these days.</div>'
+    + '<div class="row mt-14" style="gap:8px"><input type="date" id="gdo-' + g.id + '" style="max-width:190px">'
+    + '<button data-off="1">Mark not free</button></div>'
+    + '<div class="small err" id="gdm-' + g.id + '"></div>'
+    + (list.length
+        ? list.map((d) => '<div class="row" style="gap:8px;margin-top:6px"><div class="grow small">' + esc(dayText(d)) + "</div>"
+            + '<button data-free="' + esc(d) + '">Free again</button></div>').join("")
+        : '<div class="small muted mt-14">No days marked.</div>');
+  box.classList.remove("hide");
+
+  const set = async (day, off) => {
+    const { error: e } = await db.rpc("partner_guide_day_off", { p_guide_id: g.id, p_day: day, p_off: off });
+    if (e) { $("gdm-" + g.id).textContent = e.message; return; }
+    box.classList.add("hide");
+    toggleDaysOff(g);
+  };
+
+  box.querySelector("button[data-off]").onclick = () => {
+    const day = $("gdo-" + g.id).value;
+    if (!day) { $("gdm-" + g.id).textContent = "Choose a day."; return; }
+    set(day, true);
+  };
+  box.querySelectorAll("button[data-free]").forEach((b) => { b.onclick = () => set(b.dataset.free, false); });
+}
+
+$("g-add").onclick = () => openGuideForm(null);
+$("g-save").onclick = saveGuide;
+$("g-cancel").onclick = () => { editingGuide = null; $("g-form").classList.add("hide"); };
+
+async function drawGuideBookings(){
+  const { data: rows, error } = await db.rpc("partner_guide_bookings");
+
+  if (error) {
+    $("gb-list").innerHTML = '<div class="err">Could not load bookings: ' + esc(error.message) + "</div>";
+    return;
+  }
+
+  if (!rows || rows.length === 0) {
+    $("gb-list").innerHTML = '<div class="small muted">No bookings yet.</div>';
+    return;
+  }
+
+  const edit = canEditPackages();
+  const STATE = { paid: "Booked", completed: "Done", cancelled: "Cancelled", refunded: "Refunded" };
+
+  $("gb-list").innerHTML = '<table><tr><th>Day</th><th>Traveller</th><th>Paid</th></tr>'
+    + rows.map((b) =>
+      "<tr>"
+      + '<td><div style="font-weight:700">' + esc(dayText(b.day)) + "</div>"
+      +   '<div class="small muted">' + esc(SLOT_TEXT[b.slot] ?? b.slot) + " · " + b.group_size
+      +   (b.group_size === 1 ? " person" : " people")
+      +   (partner.category === "activity" ? " · " + esc(b.guide_name) : "") + "</div>"
+      +   '<div class="small muted">' + esc(STATE[b.status] ?? b.status)
+      +   (b.status === "refunded" && b.cancelled_by ? " (cancelled by the " + esc(b.cancelled_by === "system" ? "system" : b.cancelled_by) + ")" : "") + "</div></td>"
+      + '<td><div style="font-weight:700">' + esc(b.traveller_name) + "</div>"
+      +   (b.traveller_phone ? '<div class="small"><a href="tel:' + esc(b.traveller_phone) + '">' + esc(b.traveller_phone) + "</a></div>" : "")
+      +   (b.traveller_email ? '<div class="small"><a href="mailto:' + esc(b.traveller_email) + '">' + esc(b.traveller_email) + "</a></div>" : "")
+      + "</td>"
+      + "<td>" + rupees(b.total_amount)
+      +   '<div class="small muted">Your share ' + rupees(b.operator_amount) + "</div>"
+      +   (edit && b.status === "paid" ? '<button class="mt-14" data-cancel="' + b.id + '" data-amount="' + b.total_amount + '">Cancel and refund</button>' : "")
+      + "</td></tr>").join("")
+    + "</table>";
+
+  $("gb-list").querySelectorAll("button[data-cancel]").forEach((b) => {
+    b.onclick = () => cancelGuideBooking(b.dataset.cancel, b.dataset.amount, b);
+  });
+}
+
+async function cancelGuideBooking(id, amount, button){
+  if (!confirm("Cancel this booking? The traveller gets a full refund of " + rupees(amount) + ", and you are not paid for it.")) return;
+
+  const reason = prompt("Tell the traveller why (optional):", "") ?? "";
+  button.disabled = true;
+  button.textContent = "Cancelling…";
+
+  try {
+    const { data: { session } } = await db.auth.getSession();
+    const r = await fetch(API_BASE + "/api/guides/cancel", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessToken: session?.access_token, bookingId: id, reason }),
+    });
+    const body = await r.json().catch(() => ({}));
+
+    if (!r.ok || !body.success) {
+      alert(body.message || "Could not cancel. Please try again.");
+      button.disabled = false;
+      button.textContent = "Cancel and refund";
+      return;
+    }
+  } catch {
+    alert("Could not reach Batasari. Check the connection and try again.");
+    button.disabled = false;
+    button.textContent = "Cancel and refund";
+    return;
+  }
+
+  await drawGuideBookings();
+  await drawGuides();
 }
 
 function drawStatus(){

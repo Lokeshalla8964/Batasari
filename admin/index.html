@@ -1639,16 +1639,27 @@ async function loadPartners(){
     // goes, and its packages with Batasari's commission on each.
     const sellsPackages = p.category === "package" && p.status === "approved";
 
+    // Guides (12 Dec 2026): a single guide, or a trek company's guides.
+    // Each profile is checked here before travellers see it.
+    const listsGuides = ["guide", "activity"].includes(p.category) && p.status === "approved";
+
     actions.push(`<button class="small" data-docs="${p.id}">Documents</button>`);
 
-    if (sellsPackages) {
+    if (sellsPackages || listsGuides) {
       actions.push(`<button class="small" data-pay="${p.id}">Set payout account</button>`);
+    }
+
+    if (sellsPackages) {
       actions.push(`<button class="small" data-pkgs="${p.id}">Packages</button>`);
     }
 
-    const payout = !sellsPackages ? "" : p.razorpay_account_id
+    if (listsGuides) {
+      actions.push(`<button class="small" data-guides="${p.id}">Guides</button>`);
+    }
+
+    const payout = !(sellsPackages || listsGuides) ? "" : p.razorpay_account_id
       ? `<div class="meta">Payout account (Razorpay): <b>${esc(p.razorpay_account_id)}</b></div>`
-      : `<div class="meta" style="color:#92400E">No payout account yet - its packages can't go live.
+      : `<div class="meta" style="color:#92400E">No payout account yet - its ${listsGuides ? "guides" : "packages"} can't go live.
            Link it once Razorpay has checked them (Razorpay dashboard, Route, Accounts).</div>`;
 
     return `<div class="card mb-8">
@@ -1670,8 +1681,26 @@ async function loadPartners(){
       <div class="pills" style="margin-top:10px">${actions.join("")}</div>
       <div id="dc-${p.id}"></div>
       <div id="pk-${p.id}"></div>
+      <div id="gu-${p.id}"></div>
     </div>`;
   }).join("");
+
+  // Guide profiles waiting for a check, at the top: nobody else can
+  // put them in front of travellers.
+  const { data: guides } = await db.rpc("staff_guides", { p_partner_id: null });
+  const waiting = (guides ?? []).filter(g => g.status === "review");
+
+  if (waiting.length) {
+    $("list").insertAdjacentHTML("afterbegin", `<div class="card mb-8" style="border-color:#93C5FD;background:#EFF6FF">
+      <div class="subject">${waiting.length} guide ${waiting.length === 1 ? "profile" : "profiles"} waiting for a check</div>
+      <div class="meta">${waiting.map(g => esc(g.full_name) + " (" + esc(g.partner_name) + ")").join(", ")}
+        - open Guides on the partner below.</div>
+    </div>`);
+  }
+
+  [...$("list").querySelectorAll("button[data-guides]")].forEach(b => {
+    b.onclick = () => showPartnerGuides(b.dataset.guides);
+  });
 
   [...$("list").querySelectorAll("button[data-docs]")].forEach(b => {
     b.onclick = () => showPartnerDocuments(b.dataset.docs);
@@ -1831,6 +1860,94 @@ async function showPartnerDocuments(partnerId){
 
       if (error) alert("Could not save: " + error.message);
       showPartnerDocuments(partnerId);
+    };
+  });
+}
+
+const GUIDE_STATE = {
+  draft: "Draft", review: "Waiting for a check", live: "Live", paused: "Paused", rejected: "Sent back",
+};
+
+async function showPartnerGuides(partnerId){
+  const box = $("gu-" + partnerId);
+
+  box.innerHTML = '<div class="meta" style="margin-top:10px">Loading guides…</div>';
+
+  const { data: rows, error } = await db.rpc("staff_guides", { p_partner_id: partnerId });
+
+  if (error) {
+    box.innerHTML = `<div class="meta">Could not load guides: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  if (!rows || !rows.length) {
+    box.innerHTML = '<div class="meta" style="margin-top:10px">No guide profiles yet.</div>';
+    return;
+  }
+
+  const photo = (path) => path ? db.storage.from("guide-photos").getPublicUrl(path).data.publicUrl : "";
+  const money = (n) => "₹" + Number(n).toLocaleString("en-IN");
+
+  box.innerHTML = rows.map(g => `<div class="rowline" style="margin-top:10px;border-top:1px solid #E5E7EB;padding-top:10px;align-items:flex-start">
+      ${g.photo_path ? `<a href="${esc(photo(g.photo_path))}" target="_blank" rel="noopener"><img src="${esc(photo(g.photo_path))}" alt="" style="width:64px;height:64px;border-radius:50%;object-fit:cover;margin-right:12px"></a>` : ""}
+      <div class="grow-1">
+        <div class="subject" style="font-size:14px">${esc(g.full_name)} <span class="meta">· ${esc(GUIDE_STATE[g.status] ?? g.status)}</span></div>
+        <div class="meta">${esc((g.places ?? []).join(", "))}</div>
+        <div class="meta">${esc((g.languages ?? []).join(", "))} · ${g.experience_years} years · up to ${g.max_group} people
+          · ${money(g.price_full_day)} full day${g.price_half_day != null ? " · " + money(g.price_half_day) + " half day" : ""}
+          · phone ${esc(g.phone ?? "-")} · commission <b>${Number(g.commission_percent)}%</b> · ${g.paid_bookings} paid</div>
+        ${g.about ? `<div class="meta" style="margin-top:4px">${esc(g.about)}</div>` : ""}
+        <div class="meta" style="margin-top:4px;color:${g.has_documents ? "#166534" : "#B91C1C"}">
+          ${g.has_documents
+            ? "Aadhaar, guide certificate and first-aid certificate are on file - check them under Documents."
+            : "His Aadhaar, guide certificate or first-aid certificate is missing."}</div>
+        ${!g.payout_ready ? '<div class="meta" style="color:#92400E">No payout account yet: approving keeps him paused until it is linked.</div>' : ""}
+        ${g.review_note ? `<div class="meta">Sent back: ${esc(g.review_note)}</div>` : ""}
+      </div>
+      <div class="pills">
+        ${!g.approved_at ? `<button class="small" data-gdecide="approve" data-g="${g.id}">Approve</button>` : ""}
+        ${g.status !== "rejected" ? `<button class="small danger" data-gdecide="reject" data-g="${g.id}">Send back</button>` : ""}
+        ${g.approved_at && g.status === "live" ? `<button class="small danger" data-gdecide="pause" data-g="${g.id}">Pause</button>` : ""}
+        ${g.approved_at && g.status !== "live" ? `<button class="small" data-gdecide="live" data-g="${g.id}">Put live</button>` : ""}
+        <button class="small" data-gcommission="${g.id}" data-now="${Number(g.commission_percent)}">Commission</button>
+      </div>
+    </div>`).join("");
+
+  [...box.querySelectorAll("button[data-gdecide]")].forEach(b => {
+    b.onclick = async () => {
+      let note = null;
+
+      if (b.dataset.gdecide === "approve"
+          && !confirm("Approve this guide? Check his photo matches his Aadhaar, and his certificates, under Documents first.")) return;
+
+      if (b.dataset.gdecide === "reject") {
+        note = prompt("What does the guide need to fix? (The partner sees this.)", "");
+        if (note === null) return;
+      }
+
+      const { error } = await db.rpc("staff_guide_decide", {
+        p_id: b.dataset.g,
+        p_decision: b.dataset.gdecide,
+        p_note: note,
+      });
+
+      if (error) alert("Could not save: " + error.message);
+      showPartnerGuides(partnerId);
+    };
+  });
+
+  [...box.querySelectorAll("button[data-gcommission]")].forEach(b => {
+    b.onclick = async () => {
+      const percent = prompt("Batasari's commission on this guide (0 to 30%):", b.dataset.now);
+      if (percent === null) return;
+
+      const { error } = await db.rpc("staff_guide_set_commission", {
+        p_id: b.dataset.gcommission,
+        p_percent: Number(percent),
+      });
+
+      if (error) alert("Could not save: " + error.message);
+      showPartnerGuides(partnerId);
     };
   });
 }

@@ -891,6 +891,21 @@ as $$
   limit 300;
 $$;
 
+-- Whether staff have linked the partner's payout account yet.
+create or replace function public.partner_guide_payout_ready()
+returns boolean
+language sql
+stable
+security definer
+set search_path to ''
+as $$
+  select coalesce((
+    select p.razorpay_account_id is not null
+    from public.partners p
+    where p.id = public.my_guide_partner_id()
+  ), false);
+$$;
+
 -- ============================================================
 -- STAFF (the staff portal)
 -- ============================================================
@@ -1293,6 +1308,7 @@ revoke all on function public.partner_guide_set_status(uuid, text) from public, 
 revoke all on function public.partner_guide_day_off(uuid, date, boolean) from public, anon;
 revoke all on function public.partner_guide_days_off(uuid) from public, anon;
 revoke all on function public.partner_guide_bookings() from public, anon;
+revoke all on function public.partner_guide_payout_ready() from public, anon;
 revoke all on function public.staff_guides(uuid) from public, anon;
 revoke all on function public.staff_guide_decide(uuid, text, text) from public, anon;
 revoke all on function public.staff_guide_set_commission(uuid, numeric) from public, anon;
@@ -1314,6 +1330,7 @@ grant execute on function public.partner_guide_set_status(uuid, text) to authent
 grant execute on function public.partner_guide_day_off(uuid, date, boolean) to authenticated;
 grant execute on function public.partner_guide_days_off(uuid) to authenticated;
 grant execute on function public.partner_guide_bookings() to authenticated;
+grant execute on function public.partner_guide_payout_ready() to authenticated;
 grant execute on function public.staff_guides(uuid) to authenticated;
 grant execute on function public.staff_guide_decide(uuid, text, text) to authenticated;
 grant execute on function public.staff_guide_set_commission(uuid, numeric) to authenticated;
