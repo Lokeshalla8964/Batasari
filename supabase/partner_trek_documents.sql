@@ -1,8 +1,16 @@
--- Guided-trek partners upload documents before they can submit.
+-- Every partner uploads its documents before it can submit. The list
+-- depends on the kind of partner (the partner portal's docsFor):
 --
---   The person applying: Aadhaar, PAN, route permission, emergency plan,
---                        trekker accident insurance, risk waiver.
---   Each guide:          Aadhaar, guide certificate, first-aid certificate.
+--   Every business: Aadhaar, PAN, GST certificate, bank proof, address proof.
+--   Packages:       tour operator registration, guest insurance, tie-ups,
+--                   and vehicle papers if they use their own vehicles.
+--   Buses:          vehicle RC, permit, insurance, driver licences.
+--   Hotels:         trade licence, fire NOC, FSSAI, tourism registration.
+--   Activities:     insurance, safety certificate, licences; for guided
+--                   treks also route permission, emergency plan, trekker
+--                   accident insurance, risk waiver, and for each guide
+--                   Aadhaar, guide certificate, first-aid certificate.
+--   A single guide: Aadhaar, PAN, guide and first-aid certificates, bank proof.
 --
 -- Files go to a private bucket, in a folder named after the uploader's
 -- user id. Once the application exists, partner_add_documents() links
@@ -20,7 +28,8 @@ alter table public.partner_documents
     'vehicle_permit', 'vehicle_insurance', 'driver_licence',
     'liability_insurance', 'safety_certificate', 'other',
     'aadhaar', 'guide_certificate', 'first_aid_certificate',
-    'route_permission', 'emergency_plan', 'accident_insurance', 'risk_waiver'
+    'route_permission', 'emergency_plan', 'accident_insurance', 'risk_waiver',
+    'bank_proof', 'operator_registration', 'tie_ups', 'vehicle_rc', 'activity_licence'
   ));
 
 alter table public.partner_documents add column if not exists guide_name text;

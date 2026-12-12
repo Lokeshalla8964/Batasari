@@ -370,14 +370,6 @@
       <div id="a-err" class="err"></div>
     </div>
 
-    <div class="card">
-      <h2>What we will ask for next</h2>
-      <div class="small muted">
-        Have these ready. We ask for them after the application is
-        accepted for review, not before.
-      </div>
-      <div id="a-docs"></div>
-    </div>
   </div>
 
   <!-- ======================================================
@@ -442,14 +434,10 @@
     <div class="card">
       <h2>Verification documents</h2>
       <div class="small muted">
-        What our team has on file for this business.
+        What our team has on file for this business. If one is rejected,
+        upload it again here.
       </div>
       <div id="d-docs"></div>
-      <div class="small muted mt-14">
-        Uploading from this page is not wired up yet - the document
-        store has not been created. Send them to
-        partners@batasari.com and our team records them here.
-      </div>
     </div>
 
     <div class="card" id="d-inventory">
@@ -815,18 +803,15 @@ const FIELDS = {
 function drawCategoryFields() {
   const list = FIELDS[chosenCategory] ?? [];
 
-  if (!list.length) {
-    $("a-extra").innerHTML = "";
-    return;
-  }
-
   $("a-extra").innerHTML =
     '<div class="card" style="background:var(--bg);border-style:dashed">' +
-    "<h2>About your " + esc(label(chosenCategory).toLowerCase().replace(" partner", "")) +
-    " business</h2>" +
-    '<div class="small muted" style="margin-bottom:14px">' +
-    "These decide how quickly we can verify you, so all of them are required." +
-    "</div>" +
+    (list.length
+      ? "<h2>About your " + esc(label(chosenCategory).toLowerCase().replace(" partner", "")) +
+        " business</h2>" +
+        '<div class="small muted" style="margin-bottom:14px">' +
+        "These decide how quickly we can verify you, so all of them are required." +
+        "</div>"
+      : "") +
     list.map((f) => {
       const input = f.type === "select"
         ? '<select id="x-' + f.id + '">' +
@@ -840,63 +825,130 @@ function drawCategoryFields() {
       return '<div class="field' + (f.showIf ? " hide" : "") + '" id="xf-' + f.id + '">' +
         '<label for="x-' + f.id + '">' + esc(f.label) + "</label>" + input + "</div>";
     }).join("") +
-    '<div id="trek-uploads" class="hide"></div>' +
+    '<div id="trek-uploads"></div>' +
     "</div>";
 
-  // Show or hide the dependent questions, and the documents that go
-  // with them, whenever the answer they hang on changes.
-  for (const id of new Set(list.filter((f) => f.showIf).map((f) => f.showIf.id))) {
-    $("x-" + id).onchange = () => {
-      for (const f of list) {
-        if (f.showIf) $("xf-" + f.id).classList.toggle("hide", !fieldShown(f));
+  // Any answer can change what has to be uploaded (own vehicles, food,
+  // guided treks), so each one redraws the dependent questions and the
+  // documents.
+  for (const f of list) {
+    if (f.type !== "select") continue;
+    $("x-" + f.id).onchange = () => {
+      for (const g of list) {
+        if (g.showIf) $("xf-" + g.id).classList.toggle("hide", !fieldShown(g));
       }
-      drawDocChecklist();
-      drawTrekUploads();
+      drawUploads();
     };
   }
 
   // One upload section per guide, so it follows the number of guides.
-  if ($("x-trek_guides")) $("x-trek_guides").oninput = drawTrekUploads;
+  if ($("x-trek_guides")) $("x-trek_guides").oninput = drawUploads;
 
-  drawTrekUploads();
+  drawUploads();
 }
 
-// ---- Guided treks: documents uploaded before the application is sent ----
+// ---- Documents: every partner uploads its papers before applying ----
 //
-// Files go to the private partner-documents bucket, in a folder named
-// after this user, as soon as they are picked. Submitting the
-// application then links them to it (partner_add_documents).
-const TREK_OWNER_DOCS = [
-  ["aadhaar", "Aadhaar card (front and back)"],
-  ["pan", "PAN card"],
-  ["route_permission", "Forest department or local authority permission for your trek routes"],
-  ["emergency_plan", "Emergency plan: nearest hospital, rescue contacts and how you reach help"],
-  ["accident_insurance", "Accident insurance that covers trekkers"],
-  ["risk_waiver", "The risk waiver or declaration trekkers sign before a trek"],
-];
-
-const TREK_GUIDE_DOCS = [
-  ["aadhaar", "Aadhaar card (front and back)"],
-  ["guide_certificate", "Trek guide certificate"],
-  ["first_aid_certificate", "First-aid certificate"],
-];
-
+// Each kind of partner has its own list (docsFor). Files go to the
+// private partner-documents bucket, in a folder named after this user,
+// as soon as they are picked. Submitting the application then links
+// them to it (partner_add_documents). Only Batasari's partner team can
+// open them.
 const MAX_GUIDES = 20;
 const MAX_FILE_MB = 5;
-const trekUploads = {};   // slot, e.g. "owner-pan" or "g2-aadhaar" -> storage path
+const MAX_FILES = 10;      // for "each vehicle" kinds of document
+const trekUploads = {};    // slot, e.g. "owner-pan" or "g2-aadhaar" -> [storage paths]
+const skips = new Set();   // slots ticked "not needed", e.g. no GST
 let appliedWithoutDocs = false;
+
+// Every business: who owns it and where the money goes.
+const OWNER_DOCS = [
+  { t: "aadhaar", text: "Aadhaar card of the owner (front and back)" },
+  { t: "pan", text: "PAN card of the business, or of the owner" },
+  { t: "gst_certificate", text: "GST certificate", skip: "We are not GST registered" },
+  { t: "bank_proof", text: "Cancelled cheque or bank statement of the account we pay into" },
+  { t: "address_proof", text: "Office address proof: rent agreement, electricity bill or trade licence" },
+];
+
+// Buses, and package operators who use their own vehicles.
+const VEHICLE_DOCS = [
+  { t: "vehicle_rc", text: "Registration certificate (RC) of each vehicle", many: true },
+  { t: "vehicle_permit", text: "Tourist or contract-carriage permit of each vehicle", many: true },
+  { t: "vehicle_insurance", text: "Insurance of each vehicle", many: true },
+  { t: "driver_licence", text: "Driving licence and badge of each driver", many: true },
+];
+
+// Added for an activity business that runs guided treks.
+const TREK_OWNER_DOCS = [
+  { t: "route_permission", text: "Forest department or local authority permission for your trek routes" },
+  { t: "emergency_plan", text: "Emergency plan: nearest hospital, rescue contacts and how you reach help" },
+  { t: "accident_insurance", text: "Accident insurance that covers trekkers" },
+  { t: "risk_waiver", text: "The risk waiver or declaration trekkers sign before a trek" },
+];
+
+// Each of a trek business's guides.
+const TREK_GUIDE_DOCS = [
+  { t: "aadhaar", text: "Aadhaar card (front and back)" },
+  { t: "guide_certificate", text: "Trek guide certificate" },
+  { t: "first_aid_certificate", text: "First-aid certificate" },
+];
+
+// A single guide is a person, not a business: his own papers.
+const GUIDE_SELF_DOCS = [
+  { t: "aadhaar", text: "Aadhaar card (front and back)" },
+  { t: "pan", text: "PAN card" },
+  { t: "guide_certificate", text: "Guide certificate or licence" },
+  { t: "first_aid_certificate", text: "First-aid certificate" },
+  { t: "bank_proof", text: "Cancelled cheque or bank statement of the account we pay into" },
+];
+
+/// The documents [category] uploads, from its answers: [answers] is the
+/// saved details, or the form when left out.
+///
+/// UNVERIFIED - these lists are from general knowledge of Indian
+/// travel-trade requirements, not checked against the statutory position
+/// in each state. Known open questions: whether fire NOC and FSSAI apply
+/// below a size threshold, which states require tourism registration for
+/// stays, and whether a tour operator needs registration when reselling
+/// someone else's transport.
+function docsFor(category, answers) {
+  const a = (id) => answers ? answers[id] : ($("x-" + id) || {}).value;
+
+  if (category === "guide") return GUIDE_SELF_DOCS;
+
+  const owns = a("owns_transport");
+
+  const own = {
+    transport: VEHICLE_DOCS,
+    package: [
+      { t: "operator_registration",
+        text: "Tour operator or travel agency registration (state tourism or Ministry of Tourism)" },
+      { t: "liability_insurance", text: "Insurance that covers travellers on your trips" },
+      { t: "tie_ups", text: "Tie-up letters or agreements with the hotels and vehicles in your packages",
+        many: true },
+      ...(owns && owns !== "No, we hire them" ? VEHICLE_DOCS : []),
+    ],
+    hotel: [
+      { t: "trade_licence", text: "Trade licence or municipal registration of the property" },
+      { t: "fire_noc", text: "Fire safety NOC" },
+      ...(a("meals") === "Yes" ? [{ t: "fssai", text: "FSSAI food licence" }] : []),
+      { t: "tourism_registration", text: "State tourism registration", skip: "My state does not require it" },
+    ],
+    activity: [
+      { t: "liability_insurance", text: "Insurance that covers your guests" },
+      { t: "safety_certificate", text: "Safety certificate for your activity" },
+      { t: "activity_licence",
+        text: "Licences or permissions your activity needs, such as a boating licence", many: true },
+      ...(a("guided_treks") === "Yes" ? TREK_OWNER_DOCS : []),
+    ],
+  }[category] ?? [];
+
+  return [...OWNER_DOCS, ...own];
+}
 
 function treksChosen() {
   return chosenCategory === "activity" && runsGuidedTreks();
 }
-
-// A single guide uploads his own papers: no company, no other guides.
-const GUIDE_SELF_DOCS = [
-  ["aadhaar", "Aadhaar card (front and back)"],
-  ["pan", "PAN card"],
-  ["guide_certificate", "Guide certificate or licence"],
-  ["first_aid_certificate", "First-aid certificate"],
-];
 
 function guideChosen() {
   return chosenCategory === "guide";
@@ -907,128 +959,143 @@ function guideCount() {
   return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_GUIDES) : 0;
 }
 
-function uploadRow(slot, text) {
-  const done = trekUploads[slot];
-  return '<div class="field"><label for="u-' + slot + '">' + esc(text) + "</label>" +
-    '<input type="file" id="u-' + slot + '" data-slot="' + slot + '"' +
-    ' accept="image/jpeg,image/png,image/webp,application/pdf">' +
-    '<div class="small ' + (done ? "" : "muted") + '" id="us-' + slot + '">' +
-    (done ? "Uploaded ✓" : "PDF or photo, up to " + MAX_FILE_MB + " MB") + "</div></div>";
+function uploadRow(slot, doc) {
+  const done = trekUploads[slot] || [];
+  const skipped = skips.has(slot);
+  const hint = doc.many
+    ? "PDFs or photos, up to " + MAX_FILES + " files, " + MAX_FILE_MB + " MB each"
+    : "PDF or photo, up to " + MAX_FILE_MB + " MB";
+
+  return '<div class="field"><label for="u-' + slot + '">' + esc(doc.text) + "</label>" +
+    (skipped ? "" :
+      '<input type="file" id="u-' + slot + '" data-slot="' + slot + '"' + (doc.many ? " multiple" : "") +
+      ' accept="image/jpeg,image/png,image/webp,application/pdf">') +
+    '<div class="small ' + (done.length && !skipped ? "" : "muted") + '" id="us-' + slot + '">' +
+    (skipped ? "Not needed" :
+      done.length ? "Uploaded ✓" + (done.length > 1 ? " " + done.length + " files" : "") : hint) +
+    "</div>" +
+    (doc.skip
+      ? '<label class="small" style="display:flex;gap:8px;align-items:center;margin-top:6px;font-weight:400">' +
+        '<input type="checkbox" data-skip="' + slot + '" style="width:auto;margin:0"' +
+        (skipped ? " checked" : "") + "> " + esc(doc.skip) + "</label>"
+      : "") +
+    "</div>";
 }
 
-function drawTrekUploads() {
+function drawUploads() {
   const box = $("trek-uploads");
   if (!box) return;
-
-  const on = treksChosen() || guideChosen();
-  box.classList.toggle("hide", !on);
 
   // Keep guide names already typed when the sections are redrawn.
   const names = {};
   box.querySelectorAll("input[data-guide-name]").forEach((i) => { names[i.dataset.guideName] = i.value; });
 
-  if (!on) { box.innerHTML = ""; return; }
+  const treks = treksChosen();
 
-  if (guideChosen()) {
-    box.innerHTML =
-      '<h2 style="margin-top:22px">Upload your documents</h2>' +
-      '<div class="small muted" style="margin-bottom:14px">' +
-      "Needed before you can submit. Only Batasari's partner team can open these " +
-      "files, and we use them only to check you." +
-      "</div>" +
-      GUIDE_SELF_DOCS.map(([t, text]) => uploadRow("owner-" + t, text)).join("");
-    box.querySelectorAll('input[type="file"]').forEach((inp) => { inp.onchange = () => uploadTrekFile(inp); });
-    return;
-  }
-
-  const n = guideCount();
-
+  box.classList.remove("hide");
   box.innerHTML =
     '<h2 style="margin-top:22px">Upload your documents</h2>' +
     '<div class="small muted" style="margin-bottom:14px">' +
-    "Needed before you can submit. Only Batasari's partner team can open these " +
-    "files, and we use them only to check you and your guides." +
+    "All of these are needed before you can submit. Only Batasari's partner team can open " +
+    "these files, and we use them only to check you" + (treks ? " and your guides" : "") + "." +
     "</div>" +
-    '<div style="font-weight:700;margin:6px 0 10px">You, the person applying</div>' +
-    TREK_OWNER_DOCS.map(([t, text]) => uploadRow("owner-" + t, text)).join("") +
-    (n === 0
+    (treks ? '<div style="font-weight:700;margin:6px 0 10px">You, the person applying</div>' : "") +
+    docsFor(chosenCategory).map((d) => uploadRow("owner-" + d.t, d)).join("") +
+    (!treks ? "" : guideCount() === 0
       ? '<div class="small muted">Enter how many trained trek guides you have, and a ' +
         "section for each guide appears here. If you guide treks yourself, count yourself too.</div>"
-      : Array.from({ length: n }, (_, i) => {
+      : Array.from({ length: guideCount() }, (_, i) => {
           const g = i + 1;
           return '<div style="font-weight:700;margin:18px 0 10px">Guide ' + g + "</div>" +
             '<div class="field"><label for="gn-' + g + '">Guide\'s full name</label>' +
             '<input id="gn-' + g + '" data-guide-name="' + g + '" value="' + esc(names[g] || "") + '"></div>' +
-            TREK_GUIDE_DOCS.map(([t, text]) => uploadRow("g" + g + "-" + t, text)).join("");
+            TREK_GUIDE_DOCS.map((d) => uploadRow("g" + g + "-" + d.t, d)).join("");
         }).join("") +
         (parseInt($("x-trek_guides").value, 10) > MAX_GUIDES
           ? '<div class="small muted">We take up to ' + MAX_GUIDES + " guides here. " +
             "Our team will ask for the rest during review.</div>"
           : ""));
 
-  box.querySelectorAll('input[type="file"]').forEach((inp) => { inp.onchange = () => uploadTrekFile(inp); });
+  wireUploads(box);
 }
 
-async function uploadTrekFile(inp) {
+function wireUploads(box, onDone) {
+  box.querySelectorAll('input[type="file"]').forEach((inp) => { inp.onchange = () => uploadFiles(inp, onDone); });
+  box.querySelectorAll("input[data-skip]").forEach((c) => {
+    c.onchange = () => {
+      if (c.checked) skips.add(c.dataset.skip); else skips.delete(c.dataset.skip);
+      drawUploads();
+    };
+  });
+}
+
+/// Uploads what was picked for one slot. Picking again replaces it.
+async function uploadFiles(inp, onDone) {
   const slot = inp.dataset.slot;
-  const file = inp.files && inp.files[0];
+  const files = [...(inp.files || [])];
   const status = $("us-" + slot);
 
-  if (!file) return;
+  if (!files.length) return;
 
-  if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type)) {
-    status.className = "small err"; status.textContent = "Use a PDF, JPG or PNG file.";
-    inp.value = ""; return;
+  const bad = (text) => { status.className = "small err"; status.textContent = text; inp.value = ""; };
+
+  if (files.length > MAX_FILES) return bad("Choose up to " + MAX_FILES + " files.");
+
+  for (const file of files) {
+    if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type)) {
+      return bad(file.name + ": use a PDF, JPG or PNG file.");
+    }
+    if (file.size > MAX_FILE_MB * 1024 * 1024) {
+      return bad(file.name + " is over " + MAX_FILE_MB + " MB. Use a smaller photo or PDF.");
+    }
   }
 
-  if (file.size > MAX_FILE_MB * 1024 * 1024) {
-    status.className = "small err";
-    status.textContent = "That file is over " + MAX_FILE_MB + " MB. Use a smaller photo or PDF.";
-    inp.value = ""; return;
+  status.className = "small muted";
+  status.textContent = files.length > 1 ? "Uploading " + files.length + " files…" : "Uploading…";
+
+  const paths = [];
+
+  for (const [i, file] of files.entries()) {
+    const ext = file.type === "application/pdf" ? "pdf" : file.type.split("/")[1].replace("jpeg", "jpg");
+    const path = me.id + "/" + slot + "-" + Date.now() + "-" + i + "." + ext;
+
+    const { error } = await db.storage.from("partner-documents")
+      .upload(path, file, { contentType: file.type, upsert: false });
+
+    if (error) {
+      if (paths.length) db.storage.from("partner-documents").remove(paths);
+      status.className = "small err"; status.textContent = "Upload failed: " + error.message;
+      return;
+    }
+
+    paths.push(path);
   }
 
-  status.className = "small muted"; status.textContent = "Uploading…";
+  if (onDone) return onDone(slot, paths, status);
 
-  const ext = file.type === "application/pdf" ? "pdf" : file.type.split("/")[1].replace("jpeg", "jpg");
-  const path = me.id + "/" + slot + "-" + Date.now() + "." + ext;
-
-  const { error } = await db.storage.from("partner-documents")
-    .upload(path, file, { contentType: file.type, upsert: false });
-
-  if (error) {
-    status.className = "small err"; status.textContent = "Upload failed: " + error.message;
-    return;
-  }
-
-  // A second file for the same slot replaces the first.
   const old = trekUploads[slot];
-  trekUploads[slot] = path;
-  if (old) db.storage.from("partner-documents").remove([old]);
+  trekUploads[slot] = paths;
+  if (old && old.length) db.storage.from("partner-documents").remove(old);
 
-  status.className = "small"; status.textContent = "Uploaded ✓ " + file.name;
+  status.className = "small";
+  status.textContent = "Uploaded ✓ " + (files.length > 1 ? files.length + " files" : files[0].name);
 }
 
 /// The documents to attach, or the first thing still missing.
-function trekDocsToAttach() {
-  if (guideChosen()) {
-    const docs = [];
-    for (const [t, text] of GUIDE_SELF_DOCS) {
-      const path = trekUploads["owner-" + t];
-      if (!path) return { error: "your " + text };
-      docs.push({ doc_type: t, storage_path: path });
-    }
-    return { docs };
-  }
-
-  if (!treksChosen()) return { docs: [] };
-
+function docsToAttach() {
   const docs = [];
 
-  for (const [t, text] of TREK_OWNER_DOCS) {
-    const path = trekUploads["owner-" + t];
-    if (!path) return { error: "your " + text };
-    docs.push({ doc_type: t, storage_path: path });
+  for (const d of docsFor(chosenCategory)) {
+    const slot = "owner-" + d.t;
+    if (d.skip && skips.has(slot)) continue;
+
+    const paths = trekUploads[slot] || [];
+    if (!paths.length) return { error: d.text };
+
+    for (const p of paths) docs.push({ doc_type: d.t, storage_path: p });
   }
+
+  if (!treksChosen()) return { docs };
 
   const n = guideCount();
   if (n === 0) return { error: "How many trained trek guides do you have?" };
@@ -1037,14 +1104,23 @@ function trekDocsToAttach() {
     const name = String($("gn-" + g).value || "").trim();
     if (!name) { $("gn-" + g).focus(); return { error: "Guide " + g + "'s full name" }; }
 
-    for (const [t, text] of TREK_GUIDE_DOCS) {
-      const path = trekUploads["g" + g + "-" + t];
-      if (!path) return { error: "Guide " + g + " (" + name + "): " + text };
-      docs.push({ doc_type: t, storage_path: path, guide_name: name });
+    for (const d of TREK_GUIDE_DOCS) {
+      const paths = trekUploads["g" + g + "-" + d.t] || [];
+      if (!paths.length) return { error: "Guide " + g + " (" + name + "): " + d.text };
+      for (const p of paths) docs.push({ doc_type: d.t, storage_path: p, guide_name: name });
     }
   }
 
   return { docs };
+}
+
+/// "GST certificate: We are not GST registered" for each box ticked, so
+/// the reviewer sees why a document is missing.
+function notNeededLine() {
+  return docsFor(chosenCategory)
+    .filter((d) => d.skip && skips.has("owner-" + d.t))
+    .map((d) => d.text + ": " + d.skip)
+    .join("; ");
 }
 
 /// Returns the answers, or an error naming the first one left blank.
@@ -1329,77 +1405,6 @@ const STATUS_PILL = {
   suspended:    ["Suspended",    "#B91C1C", "#FEE2E2"],
 };
 
-// What each kind of business is asked for. Shown on the application
-// screen so nobody is surprised later.
-//
-// UNVERIFIED - these lists are from general knowledge of Indian
-// travel-trade requirements, not checked against the actual statutory
-// position or against what an aggregator demands. Before this portal
-// is given to real partners, confirm each line against the current
-// rules for the relevant state, because a requirements list that is
-// wrong in either direction is expensive: too little and applications
-// arrive unverifiable, too much and businesses that qualify give up at
-// the first screen.
-//
-// Known open questions: whether fire NOC and FSSAI apply below a size
-// threshold, which states require tourism registration for stays, and
-// whether a tour operator needs registration at all when reselling
-// someone else's transport.
-const DOCS = {
-  common: [
-    "PAN of the business or proprietor",
-    "GST certificate, if registered",
-    "Proof of registered address",
-    "Bank account for payouts, in the business name",
-    "Photo ID of the authorised signatory",
-  ],
-  hotel: [
-    "Trade licence or municipal registration",
-    "Fire safety NOC",
-    "FSSAI licence, if you serve food",
-    "State tourism registration, where your state requires it",
-  ],
-  transport: [
-    "Vehicle registration certificates",
-    "National or state permits",
-    "Valid vehicle insurance",
-    "Driver licences and PSV badges",
-  ],
-  package: [
-    "Travel agency or tour operator registration",
-    "Public liability insurance covering your guests",
-    "Ministry of Tourism or state tourism recognition, if you hold it",
-    "Written tie-ups with the hotels and transport you resell",
-  ],
-  activity: [
-    "Public liability insurance covering your guests",
-    "Safety certification for the activity",
-    "Licences or permissions your activity needs, such as a boating licence",
-  ],
-  // Added to "activity" when the business runs guided treks.
-  trek: [
-    "Trek guide certificate for each guide, from a mountaineering institute or state tourism training",
-    "First-aid certificate for each guide",
-    "Forest department or local authority permission for your trek routes",
-    "Emergency plan: nearest hospital, rescue contacts and how you reach help",
-    "Accident insurance that covers trekkers",
-    "The risk waiver or declaration trekkers sign before a trek",
-  ],
-  rental: [
-    "Vehicle registration certificates",
-    "Valid vehicle insurance",
-    "Rental agreement template you issue to customers",
-  ],
-  // A single guide is a person, not a business: his own papers only.
-  guide: [
-    "Aadhaar card (front and back)",
-    "PAN card",
-    "Guide certificate or licence - from state tourism, a mountaineering institute or the Ministry of Tourism",
-    "First-aid certificate",
-    "A bank account in your name, for payouts",
-  ],
-  other: [],
-};
 
 // A guide applies as a person: his name as on Aadhaar, no company.
 function relabelApplyForm(){
@@ -1416,18 +1421,6 @@ function relabelApplyForm(){
   $("a-entity").closest(".field").classList.toggle("hide", guide);
 }
 
-function drawDocChecklist(){
-  const category = $("a-category").value || chosenCategory;
-  const list = category === "guide"
-    ? DOCS.guide
-    : [...DOCS.common, ...(DOCS[category] ?? [])];
-
-  $("a-docs").innerHTML = list.map(d =>
-    '<div class="req"><div class="dot"></div><div>' + esc(d) + "</div></div>"
-  ).join("");
-}
-
-$("a-category").onchange = drawDocChecklist;
 
 // ============================================================
 // SIGN IN
@@ -1696,12 +1689,15 @@ $("a-submit").onclick = async () => {
     return;
   }
 
-  const trek = trekDocsToAttach();
+  const trek = docsToAttach();
 
   if (trek.error) {
     $("a-err").textContent = "Still needed: " + trek.error;
     return;
   }
+
+  const notNeeded = notNeededLine();
+  if (notNeeded) extra.details.documents_not_needed = notNeeded;
 
   $("a-submit").disabled = true;
   $("a-err").textContent = "";
@@ -1829,20 +1825,55 @@ $("d-invite").onclick = async () => {
 async function drawDocs(){
   const { data: docs } = await db
     .from("partner_documents")
-    .select("doc_type, status, note")
-    .eq("partner_id", partner.id);
+    .select("doc_type, status, note, guide_name, created_at")
+    .eq("partner_id", partner.id)
+    .order("created_at", { ascending: false });
 
-  const have = new Set((docs ?? []).filter(d => d.status === "verified")
-    .map(d => d.doc_type));
+  const details = partner.details || {};
+  const notNeeded = String(details.documents_not_needed || "");
+  const list = docsFor(partner.category, details)
+    .filter((d) => !(d.skip && notNeeded.includes(d.text + ":")));
 
-  const needed = [...DOCS.common, ...(DOCS[partner.category] ?? []),
-    ...(partner.category === "activity" && runsGuidedTreks(partner.details || {}) ? DOCS.trek : [])];
+  // The business's own papers; a trek business's guides are in Guides.
+  const mine = (docs ?? []).filter((d) => !d.guide_name);
 
-  $("d-docs").innerHTML = needed.map((label, i) => {
-    const done = have.size > i;
-    return '<div class="req"><div class="dot' + (done ? " done" : "")
-      + '"></div><div>' + esc(label) + "</div></div>";
+  $("d-docs").innerHTML = list.map((d) => {
+    const of = mine.filter((x) => x.doc_type === d.t);
+    const verified = of.some((x) => x.status === "verified");
+    const checking = !verified && of.some((x) => x.status === "pending");
+    const rejected = !verified && !checking && of.find((x) => x.status === "rejected");
+
+    const state = verified ? "Verified"
+      : checking ? "Being checked"
+      : rejected ? "Rejected" + (rejected.note ? ": " + rejected.note : "") + ". Upload it again."
+      : "Missing. Upload it here.";
+
+    const slot = "dash-" + d.t;
+
+    return '<div class="req"><div class="dot' + (verified ? " done" : "") + '"></div><div style="flex:1">' +
+      "<div>" + esc(d.text) + "</div>" +
+      '<div class="small ' + (rejected ? "err" : "muted") + '">' + esc(state) + "</div>" +
+      (verified || checking ? "" :
+        '<input type="file" data-slot="' + slot + '"' + (d.many ? " multiple" : "") +
+        ' accept="image/jpeg,image/png,image/webp,application/pdf" style="margin-top:6px">' +
+        '<div class="small muted" id="us-' + slot + '"></div>') +
+      "</div></div>";
   }).join("");
+
+  wireUploads($("d-docs"), async (slot, paths, status) => {
+    const type = slot.replace(/^dash-/, "");
+    const { error } = await db.rpc("partner_add_documents", {
+      p_docs: paths.map((p) => ({ doc_type: type, storage_path: p })),
+    });
+
+    if (error) {
+      status.className = "small err";
+      status.textContent = "Uploaded, but it did not attach: " + error.message;
+      return;
+    }
+
+    drawDocs();
+  });
 }
 
 // ============================================================
@@ -1860,7 +1891,6 @@ async function start(known){
     $("signout").classList.add("hide");
     drawTiles();
     drawMode();
-    drawDocChecklist();
     show("view-pick");
     return;
   }
@@ -1885,7 +1915,6 @@ async function start(known){
       '<option value="' + chosenCategory + '">' + esc(label(chosenCategory)) + "</option>";
 
     drawCategoryFields();
-    drawDocChecklist();
     relabelApplyForm();
     show("view-apply");
     return;
