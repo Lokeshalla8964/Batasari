@@ -1511,11 +1511,13 @@ async function start(known){
   // sees a prompt rather than a wall of permission errors.
   if (!(await passedTwoFactor())) return;
 
-  const [label, fg, bg] = STATUS_PILL[partner.status];
+  // Not "label": that name inside start() would hide the label() function
+  // for the whole function, and the apply screen above calls label().
+  const [statusText, fg, bg] = STATUS_PILL[partner.status];
 
   $("d-name").textContent = partner.display_name || partner.legal_name;
   $("d-sub").textContent = partner.category;
-  $("d-status").textContent = label;
+  $("d-status").textContent = statusText;
   $("d-status").style.color = fg;
   $("d-status").style.background = bg;
 
