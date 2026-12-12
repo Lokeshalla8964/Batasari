@@ -27,6 +27,7 @@ const { z } = require("zod");
 const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 const { serviceClient, serverError } = require("./alerts.js");
 const { overSharedLimit } = require("./rate-limit.js");
+const { tellOwner, noticeOnce, indiaDay } = require("./owner-notify.js");
 
 const MODEL = process.env.AGENTS_MODEL || "claude-haiku-5-5";
 const DAILY_CAP = Number(process.env.AGENT_DOCUMENTS_DAILY_CAP) || 20;
@@ -36,7 +37,7 @@ const BATCH = 3;
 // document is started after START_BY_MS, and a check gets at most
 // MODEL_TIMEOUT_MS. A document cut off mid-check has no note yet, so
 // it is simply checked on the next run.
-const START_BY_MS = 8_000;
+const START_BY_MS = 6_000;
 const MODEL_TIMEOUT_MS = 18_000;
 const BUCKET = "partner-documents";
 
@@ -198,8 +199,8 @@ function judge(docType, c, now = new Date()) {
 // ONE RUN
 // ------------------------------------------------------------
 
-async function runDocumentsAgent(db, ask = askModel, now = new Date()) {
-  const out = { done: [], left: [] };
+async function runDocumentsAgent(db, ask = askModel, now = new Date(), tell = tellOwner) {
+  const out = { done: [], left: [], told: 0 };
 
   const { data: docs, error } = await db
     .from("partner_documents")
@@ -235,15 +236,14 @@ async function runDocumentsAgent(db, ask = askModel, now = new Date()) {
     const p = partners.get(d.partner_id);
 
     const { data: blob, error: dlErr } = await db.storage.from(BUCKET).download(d.storage_path);
-    if (dlErr || !blob) {
-      out.left.push({ id: d.id, why: "file unreadable" });
-      continue;
-    }
-
-    const media = mediaType(d.storage_path, blob.type);
+    const media = blob ? mediaType(d.storage_path, blob.type) : null;
     let verdict;
 
-    if (!media) {
+    if (dlErr || !blob) {
+      // Noted, not skipped: otherwise this partner would never be ready
+      // for Lokesh to check.
+      verdict = { result: "check", note: "The assistant couldn't open this file: please look at it yourself." };
+    } else if (!media) {
       verdict = { result: "check", note: "The assistant can't open this kind of file: please look at it yourself." };
     } else {
       if (await overSharedLimit(db, "agent-documents:all", DAILY_CAP, 24 * 60 * 60)) {
@@ -286,8 +286,84 @@ async function runDocumentsAgent(db, ask = askModel, now = new Date()) {
     out.done.push({ id: d.id, result: verdict.result });
   }
 
-  console.log(`DOCUMENTS AGENT: ${out.done.length} checked, ${out.left.length} left`);
+  try {
+    await noticeReady(db, out, tell);
+  } catch (e) {
+    // The notes are saved; the notice goes out on the next run.
+    console.error("[documents-agent] notice failed:", e.message);
+  }
+
+  console.log(`DOCUMENTS AGENT: ${out.done.length} checked, ${out.left.length} left, ${out.told} told`);
   return out;
+}
+
+// ------------------------------------------------------------
+// TELLING LOKESH
+// ------------------------------------------------------------
+// When every document a partner is waiting on has a note, the partner
+// is ready for Lokesh to Verify or Reject: he is told once, by email
+// and phone (owner-notify.js). Told again only if the partner uploads
+// something new. No identity numbers in it: only names and counts.
+
+async function noticeReady(db, out, tell) {
+  const { data: docs, error } = await db
+    .from("partner_documents")
+    .select("id, partner_id")
+    .eq("status", "pending")
+    .order("created_at", { ascending: true })
+    .limit(300);
+  if (error) throw new Error(error.message);
+  if (!docs?.length && !out.left.some((l) => l.why === "daily limit reached")) return;
+
+  const ids = (docs ?? []).map((d) => d.id);
+  const { data: checks, error: chkErr } = ids.length
+    ? await db.from("partner_document_checks").select("document_id, result").in("document_id", ids)
+    : { data: [], error: null };
+  if (chkErr) throw new Error(chkErr.message);
+  const resultOf = new Map((checks ?? []).map((c) => [c.document_id, c.result]));
+
+  const byPartner = new Map();
+  for (const d of docs ?? []) {
+    if (!byPartner.has(d.partner_id)) byPartner.set(d.partner_id, []);
+    byPartner.get(d.partner_id).push(d.id);
+  }
+
+  const items = [];
+  for (const [partnerId, docIds] of byPartner) {
+    if (!docIds.every((id) => resultOf.has(id))) continue; // still being looked at
+
+    const { data: p } = await db
+      .from("partners").select("legal_name, display_name").eq("id", partnerId).maybeSingle();
+    const name = String(p?.display_name || p?.legal_name || "A partner").trim();
+
+    const count = (r) => docIds.filter((id) => resultOf.get(id) === r).length;
+    const parts = [
+      count("ok") && `${count("ok")} look right`,
+      count("check") && `${count("check")} to check`,
+      count("problem") && `${count("problem")} with a problem`,
+    ].filter(Boolean).join(", ");
+
+    items.push({
+      keys: docIds.map((id) => `doc:${id}`),
+      text: `${name}: ${docIds.length} document${docIds.length === 1 ? "" : "s"} ready for you to Verify or Reject.\n` +
+        `   The AI's notes: ${parts}.`,
+    });
+  }
+
+  if (out.left.some((l) => l.why === "daily limit reached")) {
+    items.push({
+      key: `limit:documents:${indiaDay()}`,
+      text: `The documents agent reached today's limit of ${DAILY_CAP} documents. ` +
+        "The rest are looked at tomorrow, or you can check them yourself in the staff portal.",
+    });
+  }
+
+  out.told = await noticeOnce(db, {
+    items,
+    subject: "Batasari: partner documents to check",
+    intro: "The AI documents agent has looked at these. They need you:",
+    tag: "agent-documents",
+  }, tell);
 }
 
 function enabled() {

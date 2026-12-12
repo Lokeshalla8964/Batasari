@@ -40,6 +40,7 @@ const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 const { serviceClient, serverError } = require("./alerts.js");
 const { faqPromptSection } = require("./support-faqs.js");
 const { overSharedLimit } = require("./rate-limit.js");
+const { tellOwner, noticeOnce, indiaDay } = require("./owner-notify.js");
 
 const MODEL = process.env.AGENTS_MODEL || "claude-haiku-5-5";
 const DAILY_CAP = Number(process.env.AGENT_MESSAGES_DAILY_CAP) || 30;
@@ -48,7 +49,7 @@ const BATCH = 10;
 // The backend stops a request at 30 seconds (vercel.json): no new
 // message is started after this many, and a model call gets at most
 // MODEL_TIMEOUT_MS.
-const START_BY_MS = 15_000;
+const START_BY_MS = 12_000;
 const MODEL_TIMEOUT_MS = 12_000;
 // A message claimed this long ago without an outcome was cut off
 // mid-run: it is picked up again (the email's idempotency key stops a
@@ -501,13 +502,101 @@ async function handlePartnerCallbacks(db, send, out, deadline) {
   }
 }
 
-/// One run. [ask] is the model and [send] the email (tests put fakes in).
-async function runMessagesAgent(db, ask = askModel, send = sendEmail) {
-  const out = { done: [], left: [] };
+// ------------------------------------------------------------
+// TELLING LOKESH
+// ------------------------------------------------------------
+// Everything the agent leaves for a person, told at once by email and
+// phone (owner-notify.js): money, safety, complaints and legal
+// messages, account deletions, business call-backs to make, and the
+// day's limit being reached. Looked for on every run, so a notice that
+// didn't go out (a cut-off run, an email failure) goes out on the next.
+
+const TOPIC = {
+  general: "General", account: "Account", payments: "Payments",
+  safety: "Safety", partner: "Partners", press: "Press", other: "Other",
+};
+
+function snippet(text, max = 300) {
+  const t = String(text ?? "").replace(/\s+/g, " ").trim();
+  return t.length > max ? `${t.slice(0, max - 1)}…` : t;
+}
+
+async function noticeNeeds(db, out, tell) {
+  const items = [];
+
+  const { data: msgs, error } = await db
+    .from("contact_messages")
+    .select("id, name, email, topic, message, agent_kind, agent_note")
+    .eq("handled", false)
+    .in("agent_kind", ["person", "deletion"])
+    .order("created_at", { ascending: true })
+    .limit(20);
+  if (error) throw new Error(error.message);
+
+  for (const m of msgs ?? []) {
+    const who = `${String(m.name || "Someone").trim()} (${m.email})`;
+    const what = m.agent_kind === "deletion"
+      ? `Account deletion request from ${who}.\n` +
+        "   They were told: within 7 days. An admin deletes the account."
+      : `Website message from ${who}, topic: ${TOPIC[m.topic] ?? m.topic ?? "General"}.\n` +
+        `   Why it's for you: ${snippet(m.agent_note, 200) || "it needs a person"}\n` +
+        "   They were told: our team will reply within 24 hours.";
+    items.push({ key: `message:${m.id}`, text: `${what}\n   Message: "${snippet(m.message)}"` });
+  }
+
+  const since = new Date(Date.now() - 14 * 24 * 60 * 60 * 1000).toISOString();
+  const { data: calls, error: callErr } = await db
+    .from("support_tickets")
+    .select("id, body")
+    .eq("category", "partner")
+    .eq("status", "open")
+    .gte("created_at", since)
+    .order("created_at", { ascending: true })
+    .limit(20);
+  if (callErr) throw new Error(callErr.message);
+
+  for (const t of calls ?? []) {
+    const name = field(t.body, "Name") || "A business";
+    const phone = field(t.body, "Phone");
+    const interest = field(t.body, "Interested in");
+    items.push({
+      key: `callback:${t.id}`,
+      text: `${name} asked for a call back${interest ? ` about joining as ${interest}` : ""}.\n` +
+        `   Phone: ${phone || "not given"}. The messages agent emails them the partner link; ` +
+        "please call them, then close the ticket.",
+    });
+  }
+
+  if (out.left.some((l) => l.why === "daily limit reached")) {
+    items.push({
+      key: `limit:messages:${indiaDay()}`,
+      text: `The messages agent reached today's limit of ${DAILY_CAP} messages. ` +
+        "The rest wait until tomorrow, or you can answer them in the staff portal.",
+    });
+  }
+
+  out.told = await noticeOnce(db, {
+    items,
+    subject: (n) => (n === 1 ? "Batasari: 1 message needs you" : `Batasari: ${n} messages need you`),
+    intro: "The AI messages agent answered what it could. These need you:",
+    tag: "agent-messages",
+  }, tell);
+}
+
+/// One run. [ask] is the model, [send] the email and [tell] the notice
+/// to Lokesh (tests put fakes in).
+async function runMessagesAgent(db, ask = askModel, send = sendEmail, tell = tellOwner) {
+  const out = { done: [], left: [], told: 0 };
   const deadline = Date.now() + START_BY_MS;
   await handleWebsiteMessages(db, ask, send, out, deadline);
   await handlePartnerCallbacks(db, send, out, deadline);
-  console.log(`MESSAGES AGENT: ${out.done.length} done, ${out.left.length} left`);
+  try {
+    await noticeNeeds(db, out, tell);
+  } catch (e) {
+    // The work is done and saved; the notice goes out on the next run.
+    console.error("[messages-agent] notice failed:", e.message);
+  }
+  console.log(`MESSAGES AGENT: ${out.done.length} done, ${out.left.length} left, ${out.told} told`);
   return out;
 }
 

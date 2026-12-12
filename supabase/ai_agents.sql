@@ -12,6 +12,9 @@
 --  2. Documents agent (backend/documents-agent.js): looks at each
 --     partner document once and leaves a note for the person who
 --     verifies it. It never verifies or rejects anything itself.
+--  3. "If any that I want to check, notify me": whatever the agents
+--     leave for a person is emailed to the admins at once, with a push
+--     to their phones (backend/owner-notify.js), and told only once.
 --
 -- Run it after backend/messages-agent.js and documents-agent.js are
 -- live. To stop them:
@@ -70,8 +73,24 @@ revoke all on public.partner_document_checks from anon;
 grant select on public.partner_document_checks to authenticated;
 
 -- ------------------------------------------------------------
+-- 2b. What Lokesh was already told about
+-- ------------------------------------------------------------
+-- One row per thing a notice went out for ('message:<id>',
+-- 'callback:<ticket id>', 'doc:<document id>', 'limit:messages:<day>'),
+-- so nothing is told twice. Only the backend reads it: no policies.
+
+create table if not exists public.agent_notices (
+  key text primary key,
+  sent_at timestamptz not null default now()
+);
+
+alter table public.agent_notices enable row level security;
+revoke all on public.agent_notices from anon, authenticated;
+
+-- ------------------------------------------------------------
 -- 3. Run only when there is work (so an idle 15 minutes costs nothing)
 -- ------------------------------------------------------------
+-- Work includes a notice that didn't go out yet.
 
 create or replace function public.agent_messages_due()
 returns boolean
@@ -91,6 +110,19 @@ as $$
       where t.category = 'partner'
         and t.status = 'open'
         and not exists (select 1 from public.ticket_messages m where m.ticket_id = t.id)
+    )
+    or exists (
+      select 1 from public.contact_messages c
+      where c.handled = false
+        and c.agent_kind in ('person', 'deletion')
+        and not exists (select 1 from public.agent_notices n where n.key = 'message:' || c.id::text)
+    )
+    or exists (
+      select 1 from public.support_tickets t
+      where t.category = 'partner'
+        and t.status = 'open'
+        and t.created_at > now() - interval '14 days'
+        and not exists (select 1 from public.agent_notices n where n.key = 'callback:' || t.id::text)
     );
 $$;
 
@@ -102,10 +134,16 @@ security definer
 set search_path to ''
 as $$
   select exists (
-    select 1 from public.partner_documents d
-    where d.status = 'pending'
-      and not exists (select 1 from public.partner_document_checks k where k.document_id = d.id)
-  );
+      select 1 from public.partner_documents d
+      where d.status = 'pending'
+        and not exists (select 1 from public.partner_document_checks k where k.document_id = d.id)
+    )
+    or exists (
+      select 1 from public.partner_documents d
+      join public.partner_document_checks k on k.document_id = d.id
+      where d.status = 'pending'
+        and not exists (select 1 from public.agent_notices n where n.key = 'doc:' || d.id::text)
+    );
 $$;
 
 revoke all on function public.agent_messages_due() from public, anon, authenticated;
@@ -175,4 +213,6 @@ select cron.schedule(
 -- Check: the two new jobs and the new table.
 select jobname, schedule, active from cron.job where jobname like 'agent-%'
 union all
-select 'table partner_document_checks', to_regclass('public.partner_document_checks')::text, true;
+select 'table partner_document_checks', to_regclass('public.partner_document_checks')::text, true
+union all
+select 'table agent_notices', to_regclass('public.agent_notices')::text, true;

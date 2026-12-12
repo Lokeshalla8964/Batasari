@@ -45,7 +45,11 @@ function fakeDb(tables = {}, { capReached = false, files = {} } = {}) {
       maybeSingle() { single = true; return q; },
       update(fields) { op = "update"; patch = fields; return q; },
       insert(row) { data[table].push({ ...row }); log.push(["insert", table, row]); return Promise.resolve({ error: null }); },
-      upsert(row) { data[table].push({ ...row }); log.push(["upsert", table, row]); return Promise.resolve({ error: null }); },
+      upsert(rows) {
+        for (const row of [].concat(rows)) data[table].push({ ...row });
+        log.push(["upsert", table, rows]);
+        return Promise.resolve({ error: null });
+      },
       then(resolve) {
         const rows = data[table].filter((r) => tests.every((t) => t(r)));
         if (op === "update") {
@@ -348,3 +352,145 @@ test("documents run: checks each pending document once and leaves verifying to a
   const again = await _runDocumentsAgent(db, () => { throw new Error("not called"); }, NOW);
   assert.equal(again.done.length, 0);
 });
+
+// ------------------------------------------------------------
+// Telling Lokesh: whatever needs him, at once, and only once
+// ------------------------------------------------------------
+
+function owner({ works = true } = {}) {
+  const told = [];
+  const tell = async (_db, notice) => { told.push(notice); return typeof works === "function" ? works(told.length) : works; };
+  return { told, tell };
+}
+
+const recent = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+
+test("notify: a message that needs a person is told to Lokesh once", async () => {
+  const db = fakeDb({
+    contact_messages: [contact("n1", "I was charged twice, refund please", { name: "Meena" })],
+    support_tickets: [],
+  });
+  const mail = inbox();
+  const me = owner();
+
+  const out = await _runMessagesAgent(db, says("question", "Refunds take 5 days."), mail.send, me.tell);
+  assert.equal(out.told, 1);
+  assert.equal(me.told.length, 1);
+  assert.equal(me.told[0].subject, "Batasari: 1 message needs you");
+  assert.equal(me.told[0].count, 1);
+  assert.match(me.told[0].text, /Meena \(n1@example.com\)/);
+  assert.match(me.told[0].text, /refund please/);
+  assert.match(me.told[0].text, /within 24 hours/);
+  assert.match(me.told[0].text, /staff\.batasariapp\.com/);
+
+  // The next run doesn't tell it again.
+  await _runMessagesAgent(db, () => { throw new Error("not called"); }, mail.send, me.tell);
+  assert.equal(me.told.length, 1);
+});
+
+test("notify: answered questions, offers and spam are not told", async () => {
+  const db = fakeDb({
+    contact_messages: [
+      contact("q9", "How do I post a trip?"),
+      contact("o9", "Free listing for your business, reply yes"),
+      contact("s9", "buy followers now"),
+    ],
+    support_tickets: [],
+  });
+  const asks = { q9: says("question", "Tap Post a trip and fill in where and when you go."), o9: says("offer"), s9: says("spam") };
+  const me = owner();
+  const out = await _runMessagesAgent(db, (m) => asks[m.id](), inbox().send, me.tell);
+  assert.equal(out.done.length, 3);
+  assert.equal(me.told.length, 0);
+});
+
+test("notify: a notice that didn't go out is tried again on the next run", async () => {
+  const db = fakeDb({
+    contact_messages: [contact("r1", "A man on my trip is harassing me")],
+    support_tickets: [],
+  });
+  const me = owner({ works: (n) => n > 1 }); // the first email fails
+  const first = await _runMessagesAgent(db, says("person"), inbox().send, me.tell);
+  assert.equal(first.told, 0);
+  const second = await _runMessagesAgent(db, () => { throw new Error("not called"); }, inbox().send, me.tell);
+  assert.equal(second.told, 1);
+  assert.equal(me.told.length, 2);
+  assert.match(me.told[1].text, /harassing/);
+});
+
+test("notify: a business call-back is told with the phone number to call", async () => {
+  const db = fakeDb({
+    contact_messages: [],
+    support_tickets: [{
+      id: "t7", category: "partner", status: "open", created_at: recent,
+      body: "Name: Ravi Kumar\nPhone: 9000000000\nEmail: ravi@example.com\nInterested in: Guide",
+    }],
+    ticket_messages: [],
+  });
+  const me = owner();
+  await _runMessagesAgent(db, () => { throw new Error("not called"); }, inbox().send, me.tell);
+  assert.equal(me.told.length, 1);
+  assert.match(me.told[0].text, /Ravi Kumar asked for a call back about joining as Guide/);
+  assert.match(me.told[0].text, /Phone: 9000000000/);
+  await _runMessagesAgent(db, () => { throw new Error("not called"); }, inbox().send, me.tell);
+  assert.equal(me.told.length, 1);
+});
+
+test("notify: account deletions are told, with what the person was promised", async () => {
+  const db = fakeDb({
+    contact_messages: [contact("del1", "Please delete my account and all my data", { topic: "account" })],
+    support_tickets: [],
+  });
+  const me = owner();
+  await _runMessagesAgent(db, () => { throw new Error("not called"); }, inbox().send, me.tell);
+  assert.equal(me.told.length, 1);
+  assert.match(me.told[0].text, /Account deletion request/);
+  assert.match(me.told[0].text, /within 7 days/);
+});
+
+test("notify: the messages limit is told once a day", async () => {
+  const db = fakeDb({ contact_messages: [contact("l1", "How do I post a trip?")], support_tickets: [] }, { capReached: true });
+  const me = owner();
+  await _runMessagesAgent(db, () => { throw new Error("not called"); }, inbox().send, me.tell);
+  await _runMessagesAgent(db, () => { throw new Error("not called"); }, inbox().send, me.tell);
+  assert.equal(me.told.length, 1);
+  assert.match(me.told[0].text, /reached today's limit/);
+});
+
+test("notify: a partner is told once every document has a note, and again after a new upload", async () => {
+  const db = fakeDb({
+    partner_documents: [
+      { id: "e1", partner_id: "pb", doc_type: "pan", storage_path: "pb/pan.jpg", guide_name: null, status: "pending" },
+      { id: "e2", partner_id: "pb", doc_type: "aadhaar", storage_path: "pb/a.jpg", guide_name: null, status: "pending" },
+      { id: "e3", partner_id: "pb", doc_type: "bank_proof", storage_path: "pb/missing.jpg", guide_name: null, status: "pending" },
+      { id: "e4", partner_id: "pb", doc_type: "gst_certificate", storage_path: "pb/g.jpg", guide_name: null, status: "pending" },
+    ],
+    partner_document_checks: [],
+    partners: [{ id: "pb", legal_name: "Hill Stays Pvt Ltd", display_name: "Hill Stays", pan: "ABCDE1234F", gstin: null }],
+  }, { files: { "pb/pan.jpg": { type: "image/jpeg" }, "pb/a.jpg": { type: "image/jpeg" }, "pb/g.jpg": { type: "image/jpeg" } } });
+  const me = owner();
+  const ask = async () => good;
+
+  // 3 a run: the fourth document is still waiting, so nothing is told yet.
+  await _runDocumentsAgent(db, ask, NOW, me.tell);
+  assert.equal(me.told.length, 0);
+
+  // Now all four have a note (the missing file is noted for a person to look at).
+  await _runDocumentsAgent(db, ask, NOW, me.tell);
+  assert.equal(me.told.length, 1);
+  assert.equal(me.told[0].subject, "Batasari: partner documents to check");
+  assert.match(me.told[0].text, /Hill Stays: 4 documents ready for you to Verify or Reject/);
+  assert.match(me.told[0].text, /couldn't open|to check/);
+  assert.doesNotMatch(me.told[0].text, /ABCDE1234F/);
+
+  // Not told again...
+  await _runDocumentsAgent(db, () => { throw new Error("not called"); }, NOW, me.tell);
+  assert.equal(me.told.length, 1);
+
+  // ...until they upload something new and it has its note.
+  db.data.partner_documents.push({ id: "e5", partner_id: "pb", doc_type: "pan", storage_path: "pb/pan.jpg", guide_name: null, status: "pending" });
+  await _runDocumentsAgent(db, ask, NOW, me.tell);
+  assert.equal(me.told.length, 2);
+  assert.match(me.told[1].text, /Hill Stays: 5 documents/);
+});
+
