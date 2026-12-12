@@ -24,6 +24,8 @@ const AI_USE = [
   { bucket: "support-ai:all", label: "Laddu answers", rupees: 0.07, cap: 15 },
   { bucket: "support-auto:all", label: "ticket checks", rupees: 0.1, cap: 5 },
   { bucket: "auto-verify:all", label: "women's face checks", rupees: 1, cap: 3 },
+  { bucket: "agent-messages:all", label: "website messages read by the messages agent", rupees: 0.1, cap: 30 },
+  { bucket: "agent-documents:all", label: "partner documents checked by the documents agent", rupees: 0.5, cap: 20 },
 ];
 
 /// How many rows match - 0 when the count can't be read, so one broken
@@ -56,7 +58,7 @@ async function gather(db, now = new Date()) {
     menWaiting, womenWaiting, otherWaiting,
     ticketsOpen, ticketsOverdue, safetyOpen,
     safetyNotes, website, feedback, photoChecks, problems,
-    newPeople, newVerified,
+    newPeople, newVerified, partnerDocs,
   ] = await Promise.all([
     autoChecks("approved"),
     autoChecks("rejected"),
@@ -77,7 +79,32 @@ async function gather(db, now = new Date()) {
     count(db.from("bug_reports").select("id", head).eq("status", "new")),
     count(db.from("profiles").select("id", head).gte("created_at", since)),
     count(db.from("verification_requests").select("id", head).eq("status", "approved").gte("reviewed_at", since)),
+    count(db.from("partner_documents").select("id", head).eq("status", "pending")),
   ]);
+
+  // What the two AI agents did (messages-agent.js, documents-agent.js).
+  const tally = (rows, key) => (rows ?? []).reduce((t, r) => {
+    t[r[key]] = (t[r[key]] ?? 0) + 1;
+    return t;
+  }, {});
+  let agentMessages = null;
+  let agentDocuments = null;
+  try {
+    const { data, error } = await db.from("contact_messages")
+      .select("agent_kind").gte("agent_at", since).not("agent_kind", "is", null).limit(500);
+    if (error) throw new Error(error.message);
+    agentMessages = tally(data, "agent_kind");
+  } catch (e) {
+    console.error("[daily-report] messages agent failed:", e.message);
+  }
+  try {
+    const { data, error } = await db.from("partner_document_checks")
+      .select("result").gte("checked_at", since).limit(500);
+    if (error) throw new Error(error.message);
+    agentDocuments = tally(data, "result");
+  } catch (e) {
+    console.error("[daily-report] documents agent failed:", e.message);
+  }
 
   // What the AI used today. The totals count from midnight UTC (5:30 AM
   // in India), like the limits themselves.
@@ -113,10 +140,10 @@ async function gather(db, now = new Date()) {
   }
 
   return {
-    done: { autoApproved, autoRejected, autoWaiting, answered },
+    done: { autoApproved, autoRejected, autoWaiting, answered, agentMessages, agentDocuments },
     waiting: {
       menWaiting, womenWaiting, otherWaiting, ticketsOpen, ticketsOverdue, safetyOpen,
-      safetyNotes, website, feedback, photoChecks, problems,
+      safetyNotes, website, feedback, photoChecks, problems, partnerDocs,
     },
     people: { newPeople, newVerified },
     aiUse,
@@ -152,10 +179,24 @@ function compose(r, now = new Date()) {
     [w.website, "website messages"],
     [w.feedback, "app feedback"],
     [w.problems, "problems reported"],
-  ].filter(([v]) => v !== 0);
+    [w.partnerDocs, "partner documents to verify"],
+  ].filter(([v]) => v !== 0 && v !== undefined);
 
   const totalWaiting = waitingLines.reduce((s, [v]) => s + (Number(v) || 0), 0);
-  const doneCount = (Number(d.autoApproved) || 0) + (Number(d.autoRejected) || 0) + d.answered.length;
+  const sum = (t) => Object.values(t ?? {}).reduce((s, v) => s + v, 0);
+  const msgDone = sum(d.agentMessages) - ((d.agentMessages ?? {}).person ?? 0) - ((d.agentMessages ?? {}).deletion ?? 0);
+  const doneCount = (Number(d.autoApproved) || 0) + (Number(d.autoRejected) || 0) + d.answered.length +
+    Math.max(0, msgDone) + sum(d.agentDocuments);
+  const m = d.agentMessages ?? {};
+  const k = d.agentDocuments ?? {};
+  const agentLines = [
+    d.agentMessages === undefined ? null : d.agentMessages === null
+      ? "- Website messages: couldn't be read"
+      : `- Website messages answered by the messages agent: ${m.question ?? 0} questions, ${m.partner ?? 0} businesses sent the partner link, ${m.offer ?? 0} sales offers, ${m.spam ?? 0} spam; ${(m.person ?? 0) + (m.deletion ?? 0)} left for you`,
+    d.agentDocuments === undefined ? null : d.agentDocuments === null
+      ? "- Partner documents: couldn't be read"
+      : `- Partner documents checked by the documents agent: ${k.ok ?? 0} look right, ${k.check ?? 0} to check, ${k.problem ?? 0} with a problem`,
+  ].filter(Boolean);
 
   const lines = [
     `Batasari - ${day}`,
@@ -164,6 +205,7 @@ function compose(r, now = new Date()) {
     `- Women's face checks: ${n(d.autoApproved)} approved, ${n(d.autoRejected)} rejected, ${n(d.autoWaiting)} left for a person`,
     `- Support tickets answered: ${d.answered.length}`,
     ...d.answered.map((s) => `    · ${s}`),
+    ...agentLines,
     "",
     "WAITING FOR YOU",
     ...(waitingLines.length

@@ -337,6 +337,15 @@ registerStaffAssist(app);
 const { registerSupportAuto } = require("./support-auto.js");
 registerSupportAuto(app);
 
+// The AI agents (12 Dec 2026): website messages and partner call-back
+// requests answered by email, and partner documents checked before a
+// person verifies them. Both run from the database every 15 minutes
+// (supabase/ai_agents.sql).
+const { registerMessagesAgent } = require("./messages-agent.js");
+registerMessagesAgent(app);
+const { registerDocumentsAgent } = require("./documents-agent.js");
+registerDocumentsAgent(app);
+
 // Private packages from approved tour operators (v17, 1 Nov 2026): the
 // order route prices from the packages table and splits the payment to
 // the operator through Razorpay Route; fulfillPayment files the booking.

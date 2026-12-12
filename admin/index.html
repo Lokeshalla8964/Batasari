@@ -1867,6 +1867,13 @@ const DOC_NAMES = {
   other: "Other document",
 };
 
+// The AI documents agent's verdict: background and text colour.
+const AI_CHECK = {
+  ok: ["#ECFDF5", "#166534"],
+  check: ["#FEF3C7", "#92400E"],
+  problem: ["#FEE2E2", "#B91C1C"],
+};
+
 const DOC_STATUS = {
   pending: ["Not checked", "#92400E"],
   verified: ["Verified", "#166534"],
@@ -1893,6 +1900,13 @@ async function showPartnerDocuments(partnerId){
     return;
   }
 
+  // The AI documents agent's notes (documents-agent.js). Missing means
+  // it hasn't looked yet; it never verifies or rejects anything itself.
+  const { data: checks } = await db.from("partner_document_checks")
+    .select("document_id, result, note")
+    .in("document_id", docs.map(d => d.id));
+  const checkOf = new Map((checks ?? []).map(c => [c.document_id, c]));
+
   // The applicant's own first, then one group per guide.
   const groups = new Map();
   for (const d of docs) {
@@ -1912,6 +1926,12 @@ async function showPartnerDocuments(partnerId){
             <div>${esc(DOC_NAMES[d.doc_type] ?? d.doc_type)}
               · <b style="color:${colour}">${esc(word)}</b></div>
             ${d.note ? `<div class="meta">Note: ${esc(d.note)}</div>` : ""}
+            ${(() => {
+              const c = checkOf.get(d.id);
+              if (!c) return d.status === "pending" ? '<div class="meta">AI check: not looked at yet</div>' : "";
+              const [bg, fg] = AI_CHECK[c.result] ?? AI_CHECK.check;
+              return `<div class="small" style="margin-top:4px;padding:4px 8px;border-radius:6px;background:${bg};color:${fg}">AI check: ${esc(c.note)}</div>`;
+            })()}
           </div>
           <div class="pills">
             <button class="small" data-docview="${esc(d.storage_path)}">View</button>
@@ -2574,6 +2594,17 @@ const TOPIC_LABEL = {
   partnership: "Business",
 };
 
+/// What the AI messages agent (backend/messages-agent.js) did with a
+/// website message: the words shown, and the box's colour.
+const AGENT_KIND = {
+  question: ["answered the question by email", "#ECFDF5"],
+  partner: ["sent the partner portal link and document list", "#ECFDF5"],
+  offer: ["sales offer - replied politely, agreed to nothing", "#F1F5F9"],
+  spam: ["spam - no reply sent", "#F1F5F9"],
+  person: ["needs you - told them our team replies within 24 hours", "#FEF3C7"],
+  deletion: ["account deletion - told them within 7 days; delete it below", "#FEF3C7"],
+};
+
 /// Messages from the website's contact and delete-account pages.
 ///
 /// These arrive by email address only - the sender may not have an
@@ -2604,6 +2635,7 @@ async function loadWebsiteMessages(){
   rows.sort((a, b) => Number(a.handled) - Number(b.handled));
 
   $("list").innerHTML = rows.map(m => {
+    const agent = AGENT_KIND[m.agent_kind];
     const subject = "Re: your message to Batasari";
     const mailto = `mailto:${encodeURIComponent(m.email)}?subject=${encodeURIComponent(subject)}`;
     // Deleting accounts is the admin's alone.
@@ -2622,6 +2654,11 @@ async function loadWebsiteMessages(){
         </div>
       </div>
       <div style="margin-top:8px;white-space:pre-wrap">${esc(m.message)}</div>
+      ${agent ? `<div class="small" style="margin-top:8px;padding:8px 10px;border-radius:8px;background:${agent[1]}">
+          <b>AI messages agent:</b> ${esc(agent[0])}${m.agent_note ? ` · <span class="muted">${esc(m.agent_note)}</span>` : ""}
+          ${m.agent_reply ? `<details style="margin-top:6px"><summary>The email it sent</summary>
+            <div style="white-space:pre-wrap;margin-top:6px">${esc(m.agent_reply)}</div></details>` : ""}
+        </div>` : ""}
       <div class="pills" style="margin-top:10px">
         <a class="small" href="${mailto}">Reply by email</a>
         ${wantsDeletion

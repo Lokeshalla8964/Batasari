@@ -269,13 +269,27 @@ PRIVACY = [
      "ask to connect with you or see when you're online. Chats are private to the people in them; if someone "
      "in a chat reports another member, our safety team can read that chat "
      "for 90 days to look into the report, and every such review is "
-     "recorded."),
+     "recorded. Messages sent through the contact form on our website may be "
+     "read and answered by the same AI service; anything about money, safety, "
+     "a complaint or deleting an account is passed to a person."),
+
+    ("If you join as a partner",
+     "If you apply to work with Batasari as a partner - a bus operator, tour "
+     "company, hotel, activity company or guide - we collect your business "
+     "and contact details and the documents you upload, such as the owner's "
+     "Aadhaar and PAN, your GST certificate, licences, insurance, bank proof "
+     "and, for guides, your certificates. They're stored privately: only you "
+     "and our partner team can open them. Before a person on our team checks "
+     "them, an AI service (Claude, by Anthropic) looks at each document and "
+     "notes whether it seems to be the right one, readable and in date; it "
+     "doesn't use them to train its AI, and our team always makes the "
+     "decision. Your bank details are used only to pay you."),
 
     ("Who we share it with",
      "Batasari does not sell your personal information. It is shared only "
      "with services that run the app for us (such as hosting, email, "
-     "payments, push notifications and the automatic face-check photo "
-     "check), when the law "
+     "payments, push notifications, and the AI checks of face-check photos, "
+     "partner documents and website messages), when the law "
      "requires it, or when you choose to share it. "
      "When you book a private package, the tour operator receives your name, "
      "phone number and email, how many are travelling and your start date, to "
