@@ -750,6 +750,7 @@ function drawCategoryFields() {
       return '<div class="field' + (f.showIf ? " hide" : "") + '" id="xf-' + f.id + '">' +
         '<label for="x-' + f.id + '">' + esc(f.label) + "</label>" + input + "</div>";
     }).join("") +
+    '<div id="trek-uploads" class="hide"></div>' +
     "</div>";
 
   // Show or hide the dependent questions, and the documents that go
@@ -760,8 +761,166 @@ function drawCategoryFields() {
         if (f.showIf) $("xf-" + f.id).classList.toggle("hide", !fieldShown(f));
       }
       drawDocChecklist();
+      drawTrekUploads();
     };
   }
+
+  // One upload section per guide, so it follows the number of guides.
+  if ($("x-trek_guides")) $("x-trek_guides").oninput = drawTrekUploads;
+
+  drawTrekUploads();
+}
+
+// ---- Guided treks: documents uploaded before the application is sent ----
+//
+// Files go to the private partner-documents bucket, in a folder named
+// after this user, as soon as they are picked. Submitting the
+// application then links them to it (partner_add_documents).
+const TREK_OWNER_DOCS = [
+  ["aadhaar", "Aadhaar card (front and back)"],
+  ["pan", "PAN card"],
+  ["route_permission", "Forest department or local authority permission for your trek routes"],
+  ["emergency_plan", "Emergency plan: nearest hospital, rescue contacts and how you reach help"],
+  ["accident_insurance", "Accident insurance that covers trekkers"],
+  ["risk_waiver", "The risk waiver or declaration trekkers sign before a trek"],
+];
+
+const TREK_GUIDE_DOCS = [
+  ["aadhaar", "Aadhaar card (front and back)"],
+  ["guide_certificate", "Trek guide certificate"],
+  ["first_aid_certificate", "First-aid certificate"],
+];
+
+const MAX_GUIDES = 20;
+const MAX_FILE_MB = 5;
+const trekUploads = {};   // slot, e.g. "owner-pan" or "g2-aadhaar" -> storage path
+let appliedWithoutDocs = false;
+
+function treksChosen() {
+  return chosenCategory === "activity" && runsGuidedTreks();
+}
+
+function guideCount() {
+  const n = parseInt(($("x-trek_guides") || {}).value, 10);
+  return Number.isFinite(n) && n > 0 ? Math.min(n, MAX_GUIDES) : 0;
+}
+
+function uploadRow(slot, text) {
+  const done = trekUploads[slot];
+  return '<div class="field"><label for="u-' + slot + '">' + esc(text) + "</label>" +
+    '<input type="file" id="u-' + slot + '" data-slot="' + slot + '"' +
+    ' accept="image/jpeg,image/png,image/webp,application/pdf">' +
+    '<div class="small ' + (done ? "" : "muted") + '" id="us-' + slot + '">' +
+    (done ? "Uploaded ✓" : "PDF or photo, up to " + MAX_FILE_MB + " MB") + "</div></div>";
+}
+
+function drawTrekUploads() {
+  const box = $("trek-uploads");
+  if (!box) return;
+
+  const on = treksChosen();
+  box.classList.toggle("hide", !on);
+
+  // Keep guide names already typed when the sections are redrawn.
+  const names = {};
+  box.querySelectorAll("input[data-guide-name]").forEach((i) => { names[i.dataset.guideName] = i.value; });
+
+  if (!on) { box.innerHTML = ""; return; }
+
+  const n = guideCount();
+
+  box.innerHTML =
+    '<h2 style="margin-top:22px">Upload your documents</h2>' +
+    '<div class="small muted" style="margin-bottom:14px">' +
+    "Needed before you can submit. Only Batasari's partner team can open these " +
+    "files, and we use them only to check you and your guides." +
+    "</div>" +
+    '<div style="font-weight:700;margin:6px 0 10px">You, the person applying</div>' +
+    TREK_OWNER_DOCS.map(([t, text]) => uploadRow("owner-" + t, text)).join("") +
+    (n === 0
+      ? '<div class="small muted">Enter how many trained trek guides you have, and a ' +
+        "section for each guide appears here. If you guide treks yourself, count yourself too.</div>"
+      : Array.from({ length: n }, (_, i) => {
+          const g = i + 1;
+          return '<div style="font-weight:700;margin:18px 0 10px">Guide ' + g + "</div>" +
+            '<div class="field"><label for="gn-' + g + '">Guide\'s full name</label>' +
+            '<input id="gn-' + g + '" data-guide-name="' + g + '" value="' + esc(names[g] || "") + '"></div>' +
+            TREK_GUIDE_DOCS.map(([t, text]) => uploadRow("g" + g + "-" + t, text)).join("");
+        }).join("") +
+        (parseInt($("x-trek_guides").value, 10) > MAX_GUIDES
+          ? '<div class="small muted">We take up to ' + MAX_GUIDES + " guides here. " +
+            "Our team will ask for the rest during review.</div>"
+          : ""));
+
+  box.querySelectorAll('input[type="file"]').forEach((inp) => { inp.onchange = () => uploadTrekFile(inp); });
+}
+
+async function uploadTrekFile(inp) {
+  const slot = inp.dataset.slot;
+  const file = inp.files && inp.files[0];
+  const status = $("us-" + slot);
+
+  if (!file) return;
+
+  if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(file.type)) {
+    status.className = "small err"; status.textContent = "Use a PDF, JPG or PNG file.";
+    inp.value = ""; return;
+  }
+
+  if (file.size > MAX_FILE_MB * 1024 * 1024) {
+    status.className = "small err";
+    status.textContent = "That file is over " + MAX_FILE_MB + " MB. Use a smaller photo or PDF.";
+    inp.value = ""; return;
+  }
+
+  status.className = "small muted"; status.textContent = "Uploading…";
+
+  const ext = file.type === "application/pdf" ? "pdf" : file.type.split("/")[1].replace("jpeg", "jpg");
+  const path = me.id + "/" + slot + "-" + Date.now() + "." + ext;
+
+  const { error } = await db.storage.from("partner-documents")
+    .upload(path, file, { contentType: file.type, upsert: false });
+
+  if (error) {
+    status.className = "small err"; status.textContent = "Upload failed: " + error.message;
+    return;
+  }
+
+  // A second file for the same slot replaces the first.
+  const old = trekUploads[slot];
+  trekUploads[slot] = path;
+  if (old) db.storage.from("partner-documents").remove([old]);
+
+  status.className = "small"; status.textContent = "Uploaded ✓ " + file.name;
+}
+
+/// The documents to attach, or the first thing still missing.
+function trekDocsToAttach() {
+  if (!treksChosen()) return { docs: [] };
+
+  const docs = [];
+
+  for (const [t, text] of TREK_OWNER_DOCS) {
+    const path = trekUploads["owner-" + t];
+    if (!path) return { error: "your " + text };
+    docs.push({ doc_type: t, storage_path: path });
+  }
+
+  const n = guideCount();
+  if (n === 0) return { error: "How many trained trek guides do you have?" };
+
+  for (let g = 1; g <= n; g++) {
+    const name = String($("gn-" + g).value || "").trim();
+    if (!name) { $("gn-" + g).focus(); return { error: "Guide " + g + "'s full name" }; }
+
+    for (const [t, text] of TREK_GUIDE_DOCS) {
+      const path = trekUploads["g" + g + "-" + t];
+      if (!path) return { error: "Guide " + g + " (" + name + "): " + text };
+      docs.push({ doc_type: t, storage_path: path, guide_name: name });
+    }
+  }
+
+  return { docs };
 }
 
 /// Returns the answers, or an error naming the first one left blank.
@@ -1112,8 +1271,7 @@ const DOCS = {
 
 function drawDocChecklist(){
   const category = $("a-category").value || chosenCategory;
-  const list = [...DOCS.common, ...(DOCS[category] ?? []),
-    ...(category === "activity" && runsGuidedTreks() ? DOCS.trek : [])];
+  const list = [...DOCS.common, ...(DOCS[category] ?? [])];
 
   $("a-docs").innerHTML = list.map(d =>
     '<div class="req"><div class="dot"></div><div>' + esc(d) + "</div></div>"
@@ -1389,31 +1547,57 @@ $("a-submit").onclick = async () => {
     return;
   }
 
+  const trek = trekDocsToAttach();
+
+  if (trek.error) {
+    $("a-err").textContent = "Still needed: " + trek.error;
+    return;
+  }
+
   $("a-submit").disabled = true;
   $("a-err").textContent = "";
 
-  // partner_apply is a SECURITY DEFINER function, not an insert: it
-  // hardcodes status 'pending' so the client cannot choose one.
-  const { error } = await db.rpc("partner_apply", {
-    p_legal_name:    legal,
-    p_entity_type:   $("a-entity").value,
-    p_category:      $("a-category").value,
-    p_contact_email: me.email,
-    p_contact_phone: $("a-phone").value.trim() || null,
-    p_display_name:  $("a-display").value.trim() || null,
-    p_gstin:         $("a-gstin").value.trim().toUpperCase() || null,
-    p_pan:           $("a-pan").value.trim().toUpperCase() || null,
-    p_address_line:  $("a-address").value.trim() || null,
-    p_city:          $("a-city").value.trim() || null,
-    p_state:         $("a-state").value.trim() || null,
-    p_pincode:       $("a-pincode").value.trim() || null,
-    p_details:       extra.details,
-  });
+  if (!appliedWithoutDocs) {
+    // partner_apply is a SECURITY DEFINER function, not an insert: it
+    // hardcodes status 'pending' so the client cannot choose one.
+    const { error } = await db.rpc("partner_apply", {
+      p_legal_name:    legal,
+      p_entity_type:   $("a-entity").value,
+      p_category:      $("a-category").value,
+      p_contact_email: me.email,
+      p_contact_phone: $("a-phone").value.trim() || null,
+      p_display_name:  $("a-display").value.trim() || null,
+      p_gstin:         $("a-gstin").value.trim().toUpperCase() || null,
+      p_pan:           $("a-pan").value.trim().toUpperCase() || null,
+      p_address_line:  $("a-address").value.trim() || null,
+      p_city:          $("a-city").value.trim() || null,
+      p_state:         $("a-state").value.trim() || null,
+      p_pincode:       $("a-pincode").value.trim() || null,
+      p_details:       extra.details,
+    });
+
+    if (error) {
+      $("a-submit").disabled = false;
+      $("a-err").textContent = error.message;
+      return;
+    }
+  }
+
+  if (trek.docs.length) {
+    const { error: attachErr } = await db.rpc("partner_add_documents", { p_docs: trek.docs });
+
+    if (attachErr) {
+      // The application exists now; only the linking is retried.
+      appliedWithoutDocs = true;
+      $("a-submit").disabled = false;
+      $("a-submit").textContent = "Attach documents";
+      $("a-err").textContent = "Your application is saved, but the documents did not attach ("
+        + attachErr.message + "). Press Attach documents to try again.";
+      return;
+    }
+  }
 
   $("a-submit").disabled = false;
-
-  if (error) { $("a-err").textContent = error.message; return; }
-
   await start();
 };
 

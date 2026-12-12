@@ -1639,6 +1639,8 @@ async function loadPartners(){
     // goes, and its packages with Batasari's commission on each.
     const sellsPackages = p.category === "package" && p.status === "approved";
 
+    actions.push(`<button class="small" data-docs="${p.id}">Documents</button>`);
+
     if (sellsPackages) {
       actions.push(`<button class="small" data-pay="${p.id}">Set payout account</button>`);
       actions.push(`<button class="small" data-pkgs="${p.id}">Packages</button>`);
@@ -1666,9 +1668,14 @@ async function loadPartners(){
         </div>
       </div>
       <div class="pills" style="margin-top:10px">${actions.join("")}</div>
+      <div id="dc-${p.id}"></div>
       <div id="pk-${p.id}"></div>
     </div>`;
   }).join("");
+
+  [...$("list").querySelectorAll("button[data-docs]")].forEach(b => {
+    b.onclick = () => showPartnerDocuments(b.dataset.docs);
+  });
 
   [...$("list").querySelectorAll("button[data-act]")].forEach(b => {
     b.onclick = () => setPartnerStatus(b.dataset.id, b.dataset.act);
@@ -1703,6 +1710,129 @@ async function setPayoutAccount(p){
   }
 
   loadPartners();
+}
+
+// What a partner uploaded (guided-trek partners upload before applying).
+const DOC_NAMES = {
+  aadhaar: "Aadhaar",
+  pan: "PAN card",
+  guide_certificate: "Trek guide certificate",
+  first_aid_certificate: "First-aid certificate",
+  route_permission: "Route permission (forest dept / local authority)",
+  emergency_plan: "Emergency plan",
+  accident_insurance: "Trekker accident insurance",
+  risk_waiver: "Risk waiver trekkers sign",
+  gst_certificate: "GST certificate",
+  address_proof: "Address proof",
+  trade_licence: "Trade licence",
+  fire_noc: "Fire NOC",
+  fssai: "FSSAI licence",
+  tourism_registration: "Tourism registration",
+  vehicle_permit: "Vehicle permit",
+  vehicle_insurance: "Vehicle insurance",
+  driver_licence: "Driver licence",
+  liability_insurance: "Public liability insurance",
+  safety_certificate: "Safety certificate",
+  other: "Other document",
+};
+
+const DOC_STATUS = {
+  pending: ["Not checked", "#92400E"],
+  verified: ["Verified", "#166534"],
+  rejected: ["Rejected", "#B91C1C"],
+};
+
+async function showPartnerDocuments(partnerId){
+  const box = $("dc-" + partnerId);
+
+  box.innerHTML = '<div class="meta" style="margin-top:10px">Loading documents…</div>';
+
+  const { data: docs, error } = await db.from("partner_documents")
+    .select("id, doc_type, guide_name, storage_path, status, note, created_at")
+    .eq("partner_id", partnerId)
+    .order("created_at", { ascending: true });
+
+  if (error) {
+    box.innerHTML = `<div class="meta">Could not load documents: ${esc(error.message)}</div>`;
+    return;
+  }
+
+  if (!docs || !docs.length) {
+    box.innerHTML = '<div class="meta" style="margin-top:10px">No documents uploaded.</div>';
+    return;
+  }
+
+  // The applicant's own first, then one group per guide.
+  const groups = new Map();
+  for (const d of docs) {
+    const key = d.guide_name ? "Guide: " + d.guide_name : "Applicant";
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(d);
+  }
+  const order = ["Applicant", ...[...groups.keys()].filter(k => k !== "Applicant")];
+
+  box.innerHTML = order.filter(k => groups.has(k)).map(k => `
+    <div style="margin-top:12px;border-top:1px solid #E5E7EB;padding-top:10px">
+      <div class="subject" style="font-size:14px">${esc(k)}</div>
+      ${groups.get(k).map(d => {
+        const [word, colour] = DOC_STATUS[d.status] ?? [d.status, "#475569"];
+        return `<div class="rowline" style="margin-top:6px">
+          <div class="grow-1">
+            <div>${esc(DOC_NAMES[d.doc_type] ?? d.doc_type)}
+              · <b style="color:${colour}">${esc(word)}</b></div>
+            ${d.note ? `<div class="meta">Note: ${esc(d.note)}</div>` : ""}
+          </div>
+          <div class="pills">
+            <button class="small" data-docview="${esc(d.storage_path)}">View</button>
+            ${d.status !== "verified" ? `<button class="small" data-docset="verified" data-doc="${d.id}">Verify</button>` : ""}
+            ${d.status !== "rejected" ? `<button class="small danger" data-docset="rejected" data-doc="${d.id}">Reject</button>` : ""}
+          </div>
+        </div>`;
+      }).join("")}
+    </div>`).join("");
+
+  [...box.querySelectorAll("button[data-docview]")].forEach(b => {
+    b.onclick = async () => {
+      // Opened first, filled after: a window opened once the link has
+      // come back is no longer a click, and browsers block it.
+      const w = window.open("about:blank", "_blank");
+      const { data, error } = await db.storage.from("partner-documents")
+        .createSignedUrl(b.dataset.docview, 300);
+
+      if (error || !data) {
+        if (w) w.close();
+        alert("Could not open it: " + (error ? error.message : "no link"));
+        return;
+      }
+
+      if (w) { w.opener = null; w.location.href = data.signedUrl; }
+      else window.location.href = data.signedUrl;
+    };
+  });
+
+  [...box.querySelectorAll("button[data-docset]")].forEach(b => {
+    b.onclick = async () => {
+      const status = b.dataset.docset;
+      let note = null;
+
+      if (status === "rejected") {
+        note = prompt("Why is this document not good enough? The partner may see this.");
+        if (note === null) return;
+      }
+
+      const { error } = await db.from("partner_documents")
+        .update({
+          status,
+          note,
+          verified_by: status === "verified" ? me.id : null,
+          verified_at: status === "verified" ? new Date().toISOString() : null,
+        })
+        .eq("id", b.dataset.doc);
+
+      if (error) alert("Could not save: " + error.message);
+      showPartnerDocuments(partnerId);
+    };
+  });
 }
 
 async function showPartnerPackages(partnerId){
