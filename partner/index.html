@@ -618,26 +618,30 @@ const CATEGORIES = [
   {
     key: "transport",
     title: "Bus partner",
+    applyAs: "Apply as a bus partner",
     what: "You run buses, or sell seats on them. Routes, timings, " +
           "fares and seat availability.",
   },
   {
     key: "package",
     title: "Private packages",
+    applyAs: "Apply to sell private packages",
     what: "You sell a finished trip - travel, stay and sightseeing " +
           "priced as one thing, not a seat or a room.",
   },
   {
     key: "hotel",
     title: "Hotels partner",
+    applyAs: "Apply as a hotel partner",
     what: "You have rooms to sell. Hotels, lodges, homestays and " +
           "guest houses.",
   },
   {
     key: "activity",
-    title: "Activities and rentals",
-    what: "You sell something to do or something to ride - treks, " +
-          "guided tours, bike and cab rentals.",
+    title: "Activities",
+    applyAs: "Apply as an activity partner",
+    what: "You run something to do - guided treks, tours, boating, " +
+          "adventure sports and other experiences.",
   },
 ];
 
@@ -654,6 +658,19 @@ const CATEGORIES = [
 // database stores these as jsonb precisely so the shape can change
 // without a migration, and a constraint violation would reach the
 // applicant as a Postgres error they cannot act on.
+// A field with showIf appears only while another answer has that value.
+const TREKS = { id: "guided_treks", value: "Yes" };
+
+function fieldShown(f) {
+  if (!f.showIf) return true;
+  const el = $("x-" + f.showIf.id);
+  return !!el && el.value === f.showIf.value;
+}
+
+function runsGuidedTreks(details) {
+  return (details ? details.guided_treks : ($("x-guided_treks") || {}).value) === "Yes";
+}
+
 const FIELDS = {
   transport: [
     { id: "fleet_size", label: "How many buses do you operate?",
@@ -682,9 +699,26 @@ const FIELDS = {
   ],
   activity: [
     { id: "offering", label: "What do you offer?",
-      type: "text", placeholder: "e.g. guided treks, bike rental, boating" },
-    { id: "capacity", label: "How many people or vehicles can you take at once?",
+      type: "text", placeholder: "e.g. guided treks, boating, rock climbing, village tours" },
+    { id: "capacity", label: "How many people can you take at once?",
       type: "number", placeholder: "e.g. 20" },
+    { id: "guided_treks", label: "Do you run guided treks?",
+      type: "select", options: ["Yes", "No"] },
+
+    // Guided treks only. A trek takes people away from roads and
+    // phone signal, so the reviewer needs the guides, the group size
+    // and the routes - not asked of a boating or village-tour operator.
+    { id: "trek_routes", label: "Which trek routes do you run?", showIf: TREKS,
+      type: "text", placeholder: "e.g. Ananthagiri Hills, Horsley Hills, Talakona" },
+    { id: "trek_guides", label: "How many trained trek guides do you have?", showIf: TREKS,
+      type: "number", placeholder: "e.g. 3" },
+    { id: "max_trek_group", label: "Largest group you take on one trek", showIf: TREKS,
+      type: "number", placeholder: "e.g. 15" },
+    { id: "guides_first_aid", label: "Are your guides trained in first aid?", showIf: TREKS,
+      type: "select", options: ["All of them", "Some of them", "Not yet"] },
+    { id: "trek_difficulty", label: "Hardest trek you run", showIf: TREKS,
+      type: "select",
+      options: ["Easy", "Moderate", "Difficult", "High altitude (above 3,000 m)"] },
   ],
 };
 
@@ -713,10 +747,21 @@ function drawCategoryFields() {
           (f.placeholder ? ' placeholder="' + esc(f.placeholder) + '"' : "") +
           (f.type === "number" ? ' min="1"' : "") + ">";
 
-      return '<div class="field"><label for="x-' + f.id + '">' +
-        esc(f.label) + "</label>" + input + "</div>";
+      return '<div class="field' + (f.showIf ? " hide" : "") + '" id="xf-' + f.id + '">' +
+        '<label for="x-' + f.id + '">' + esc(f.label) + "</label>" + input + "</div>";
     }).join("") +
     "</div>";
+
+  // Show or hide the dependent questions, and the documents that go
+  // with them, whenever the answer they hang on changes.
+  for (const id of new Set(list.filter((f) => f.showIf).map((f) => f.showIf.id))) {
+    $("x-" + id).onchange = () => {
+      for (const f of list) {
+        if (f.showIf) $("xf-" + f.id).classList.toggle("hide", !fieldShown(f));
+      }
+      drawDocChecklist();
+    };
+  }
 }
 
 /// Returns the answers, or an error naming the first one left blank.
@@ -728,6 +773,8 @@ function readCategoryFields() {
   const details = {};
 
   for (const f of list) {
+    if (!fieldShown(f)) continue;
+
     const value = String($("x-" + f.id).value ?? "").trim();
 
     if (!value) {
@@ -739,6 +786,11 @@ function readCategoryFields() {
   }
 
   return { details };
+}
+
+function applyHeading(key) {
+  const found = CATEGORIES.find((c) => c.key === key);
+  return found && found.applyAs ? found.applyAs : "Apply as a partner";
 }
 
 function label(key) {
@@ -1036,15 +1088,19 @@ const DOCS = {
     "Ministry of Tourism or state tourism recognition, if you hold it",
     "Written tie-ups with the hotels and transport you resell",
   ],
-  // The tile covering these two says "activities and rentals", so the
-  // list has to cover both - a requirements list that stops short of
-  // what the tile promised sends people into review missing documents.
   activity: [
-    "Public liability insurance",
+    "Public liability insurance covering your guests",
     "Safety certification for the activity",
-    "Guide licences, for adventure activities",
-    "Vehicle registration certificates, if you rent vehicles",
-    "Valid vehicle insurance, if you rent vehicles",
+    "Licences or permissions your activity needs, such as a boating licence",
+  ],
+  // Added to "activity" when the business runs guided treks.
+  trek: [
+    "Trek guide certificate for each guide, from a mountaineering institute or state tourism training",
+    "First-aid certificate for each guide",
+    "Forest department or local authority permission for your trek routes",
+    "Emergency plan: nearest hospital, rescue contacts and how you reach help",
+    "Accident insurance that covers trekkers",
+    "The risk waiver or declaration trekkers sign before a trek",
   ],
   rental: [
     "Vehicle registration certificates",
@@ -1056,7 +1112,8 @@ const DOCS = {
 
 function drawDocChecklist(){
   const category = $("a-category").value || chosenCategory;
-  const list = [...DOCS.common, ...(DOCS[category] ?? [])];
+  const list = [...DOCS.common, ...(DOCS[category] ?? []),
+    ...(category === "activity" && runsGuidedTreks() ? DOCS.trek : [])];
 
   $("a-docs").innerHTML = list.map(d =>
     '<div class="req"><div class="dot"></div><div>' + esc(d) + "</div></div>"
@@ -1071,7 +1128,7 @@ $("a-category").onchange = drawDocChecklist;
 
 function drawMode(){
   $("signin-title").textContent = applying
-    ? "Apply as a " + label(chosenCategory).toLowerCase()
+    ? applyHeading(chosenCategory)
     : "Partner sign in";
 
   $("signin-sub").textContent = applying
@@ -1445,7 +1502,8 @@ async function drawDocs(){
   const have = new Set((docs ?? []).filter(d => d.status === "verified")
     .map(d => d.doc_type));
 
-  const needed = [...DOCS.common, ...(DOCS[partner.category] ?? [])];
+  const needed = [...DOCS.common, ...(DOCS[partner.category] ?? []),
+    ...(partner.category === "activity" && runsGuidedTreks(partner.details || {}) ? DOCS.trek : [])];
 
   $("d-docs").innerHTML = needed.map((label, i) => {
     const done = have.size > i;
