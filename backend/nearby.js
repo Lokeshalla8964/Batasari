@@ -131,8 +131,103 @@ function restKindOf(t) {
   return null;
 }
 
+/// What stopping at a rest stop costs (Lokesh, 13 Dec 2026: "very cheap
+/// and best ... in ascending order"), or null when it isn't known - never
+/// guessed. From the map where it says (charge, fee), otherwise only what
+/// is free for everyone: a petrol pump must give free toilets and
+/// drinking water (the oil companies' rules for their dealers), a highway
+/// rest area is free to stop at, and a gurudwara's langar is free to all.
+/// { amount: rupees, label: the pin's few characters, detail: the line
+/// under the name }.
+function restPriceOf(tags, kind) {
+  const t = tags || {};
+  const charge = String(t.charge || "").trim();
+  const rupees = chargeRupees(charge);
+
+  if (rupees === 0) return { amount: 0, label: "Free", detail: "Free" };
+
+  if (rupees !== null) {
+    const per = /night/i.test(charge) ? " a night"
+      : /(hour|hr)/i.test(charge) ? " an hour"
+      : /(person|head|bed)/i.test(charge) ? " a person"
+      : /day/i.test(charge) ? " a day"
+      : "";
+    return { amount: rupees, label: `\u20b9${rupees}`, detail: `\u20b9${rupees}${per}` };
+  }
+
+  // Paid, with no amount on the map.
+  if (/^yes$/i.test(String(t.fee || "").trim())) return null;
+  if (/^no$/i.test(String(t.fee || "").trim())) return { amount: 0, label: "Free", detail: "Free" };
+
+  if (t.amenity === "fuel") return { amount: 0, label: "Free", detail: "Free toilet and drinking water" };
+  if (t.highway === "rest_area") return { amount: 0, label: "Free", detail: "Free to stop and rest" };
+  if (kind === "Gurudwara") return { amount: 0, label: "Free", detail: "Free langar (food) for everyone" };
+
+  return null;
+}
+
+/// Rupees from a map's charge tag ("100 INR", "INR 150/night", "Rs. 50",
+/// "free"), or null: another currency, or no number.
+function chargeRupees(text) {
+  const s = String(text || "").trim().toLowerCase();
+
+  if (!s) return null;
+  if (/^(0|free|none|no charge)$/.test(s)) return 0;
+  if (/(usd|eur|gbp|\$|\u20ac|\u00a3)/.test(s)) return null;
+
+  const m = s.match(/\d{1,5}/);
+  if (!m) return null;
+
+  const n = Number(m[0]);
+  return n <= 20000 ? n : null;
+}
+
+// "Hostel" on India's map is mostly a student, PG or working women's
+// hostel, not somewhere a rider can stay: near Shamshabad on 13 Dec
+// 2026, nearly all of the 150 within 25 km were ("boys hostel", "TISS
+// Girls Hostel"), and they crowded the rest stops out of the list. Only
+// travellers' hostels count: the chains, and names that say so.
+const TRAVELLER_HOSTELS = "zostel|go ?stops|hosteller|moustache|madpackers|backpack|nomad|bunk|travell?ers";
+
+// A named "Highway services" is a rest stop only when its name says so:
+// in India the tag is often put on shops and service centres instead -
+// near Shamshabad on 13 Dec 2026, "Kun hyundai service", "Voda phone
+// store", "MEESEVA center", "Wasim bike point". Unnamed, it's kept.
+const REST_SERVICE_NAMES = /plaza|food|\brest\b|resting|wayside|amenit|dhaba|restaurant|motel|highway|toll|nhai|truck|halt|lay-?by|service area|pit ?stop|petrol|fuel|indian oil|bharat petroleum|\bhp\b|hpcl|iocl|bpcl|nayara|reliance|jio-bp|shell/i;
+
+// A gurudwara's free langar is promised only where the name says it's
+// one: a "saibaba temple" near Shamshabad was mapped as Sikh. Spellings
+// on the map vary - Gurudwara, Gurdwara, Grudwara, ... Sahib.
+const GURUDWARA_NAMES = /\bg[ua]?r?u?d+w?a?ra\b|\bsahib\b|singh sabha|khalsa|nanak/i;
+
+/// A rest stop a rider can use: not a student hostel, not a garage. From
+/// any source - the map, Geoapify, or a list kept from before.
+function isRestStop(p) {
+  const name = String(p.name || "");
+
+  if (p.kind === "Hostel" && !new RegExp(TRAVELLER_HOSTELS, "i").test(name)) return false;
+  if (p.kind === "Highway services" && name !== "Highway services" && !REST_SERVICE_NAMES.test(name)) {
+    return false;
+  }
+  if (p.kind === "Gurudwara" && !GURUDWARA_NAMES.test(name)) return false;
+  return true;
+}
+
+/// Rest stops keep the three nearest petrol pumps: a free stop for
+/// toilets and water, not every pump within 8 km.
+function fewPumps(places) {
+  let pumps = 0;
+
+  return [...places]
+    .sort((a, b) => a.distanceM - b.distanceM)
+    .filter((p) => p.kind !== "Petrol pump" || ++pumps <= 3);
+}
+
 const MAX_RADIUS = 30000;
 const MAX_FUN_RADIUS = 40000;
+// Rest stops are sparse on a highway: "Search 50 km" when none are
+// within 25.
+const MAX_REST_RADIUS = 50000;
 
 // Results live six hours. Places do not move; a museum's opening hours
 // changing within the afternoon is not a risk worth another query to a
@@ -344,21 +439,39 @@ function queryFor(category, lat, lng, radius, { more = false } = {}) {
     ],
     // Somewhere to stop and rest on a ride. Rest areas named or not (see
     // roadside()); the rest only with a name.
+    //
+    // Each kind is its own exact tag, never "~^(a|b)$": the map server
+    // finds an exact tag from its index, but has to look through every
+    // value for a pattern. On 13 Dec 2026, a busy day, highway rest
+    // areas came back in under 2 seconds asked exactly and not within 60
+    // as a pattern.
     rest: [
-      `nwr["highway"~"^(rest_area|services)$"]${around};`,
-      `nwr["tourism"~"^(hostel|motel)$"]["name"]${around};`,
-      `nwr["tourism"~"^(guest_house|hotel)$"]["name"~"${REST_NAMES}",i]${around};`,
+      `nwr["highway"="rest_area"]${around};`,
+      `nwr["highway"="services"]${around};`,
+      // Travellers' hostels only (TRAVELLER_HOSTELS), asked by name so
+      // the student hostels never take the list's places.
+      `nwr["tourism"="hostel"]["name"~"${TRAVELLER_HOSTELS}",i]${around};`,
+      `nwr["tourism"="motel"]["name"]${around};`,
+      `nwr["tourism"="guest_house"]["name"~"${REST_NAMES}",i]${around};`,
+      `nwr["tourism"="hotel"]["name"~"${REST_NAMES}",i]${around};`,
       // Only these few kinds of place are searched by name: searching every
       // amenity by name made the query take over 40 seconds.
-      `nwr["amenity"~"^(shelter|social_facility|community_centre)$"]["name"~"${REST_NAMES}",i]${around};`,
+      `nwr["amenity"="shelter"]["name"~"${REST_NAMES}",i]${around};`,
+      `nwr["amenity"="social_facility"]["name"~"${REST_NAMES}",i]${around};`,
+      `nwr["amenity"="community_centre"]["name"~"${REST_NAMES}",i]${around};`,
       `node["amenity"="restaurant"]["name"~"dhaba",i]${around};`,
+      // A petrol pump: free toilets and drinking water by the oil
+      // companies' rules - the nearest few (fewPumps), within 8 km.
+      `nwr["amenity"="fuel"](around:${Math.min(radius, 8000)},${lat},${lng});`,
+      // A gurudwara: langar is free to everyone, and many have rooms.
+      `nwr["amenity"="place_of_worship"]["religion"="sikh"]["name"]${around};`,
     ],
   };
 
   // 80 places are plenty for a list; asking for fewer is what keeps a
   // busy city centre's food query quick. A city has hundreds of temples:
   // 150 of them, the famous ones added on top (mergeTemples).
-  const most = category === "temples" ? 150 : 80;
+  const most = category === "temples" || category === "rest" ? 150 : 80;
 
   return `[out:json][timeout:12];(${(parts[category] || parts.sights).join("")});out center tags ${most};`;
 }
@@ -739,6 +852,9 @@ function shape(elements, lat, lng, limit = 60) {
       website: normalWebsite(tags.website || tags["contact:website"]),
       whatsapp: whatsappOf(tags),
     };
+
+    const price = restPriceOf(tags, place.kind);
+    if (price) place.price = price;
 
     // The same place is often mapped twice - a node and the building
     // around it. Keep whichever is closer. Two petrol pumps of one brand
@@ -1614,7 +1730,7 @@ function registerNearby(app) {
     }
 
     const radius = Math.min(
-      category === "fun" ? MAX_FUN_RADIUS : MAX_RADIUS,
+      category === "fun" ? MAX_FUN_RADIUS : category === "rest" ? MAX_REST_RADIUS : MAX_RADIUS,
       Math.max(500, Number(req.query.radius) || DEFAULT_RADIUS[category])
     );
 
@@ -1667,6 +1783,8 @@ function registerNearby(app) {
 
         places = [...added, ...places];
       }
+
+      if (category === "rest") places = fewPumps(places.filter(isRestStop));
 
       return { ...body, places: withBooking(places) };
     };
@@ -2097,6 +2215,9 @@ module.exports = {
   whatsappOf,
   overpass,
   _shape: shape,
+  _restPriceOf: restPriceOf,
+  _fewPumps: fewPumps,
+  _isRestStop: isRestStop,
   _shapeGeoapify: shapeGeoapify,
   _queryFor: queryFor,
   _whatsappOf: whatsappOf,

@@ -1305,8 +1305,14 @@ test("rest stops for riders: highway rest areas, dhabas, dorm beds and rest hous
   assert.equal(nearby.DEFAULT_RADIUS.rest, 25000);
 
   const q = nearby._queryFor("rest", 17.2, 78.6, 25000);
-  assert.match(q, /nwr\["highway"~"\^\(rest_area\|services\)\$"\]\(around:25000,17\.2,78\.6\)/);
-  assert.match(q, /nwr\["tourism"~"\^\(hostel\|motel\)\$"\]\["name"\]/);
+  assert.match(q, /nwr\["highway"="rest_area"\]\(around:25000,17\.2,78\.6\)/);
+  assert.match(q, /nwr\["highway"="services"\]\(around:25000,17\.2,78\.6\)/);
+  // Exact tags only: a pattern on a tag's value is slow on the map server.
+  assert.doesNotMatch(q, /\["(highway|tourism|amenity)"~/);
+  // Travellers' hostels only, by name: not the student hostels.
+  assert.match(q, /nwr\["tourism"="hostel"\]\["name"~"zostel\|[^"]*",i\]/);
+  assert.match(q, /nwr\["tourism"="motel"\]\["name"\]/);
+  assert.match(q, /nwr\["amenity"="shelter"\]\["name"~"[^"]*rest \?house/);
   assert.match(q, /\["name"~"[^"]*rest \?house[^"]*",i\]/);
   assert.match(q, /node\["amenity"="restaurant"\]\["name"~"dhaba",i\]/);
   // Searching every amenity by name took over 40 seconds: only a few kinds are.
@@ -1328,4 +1334,84 @@ test("rest stops for riders: highway rest areas, dhabas, dorm beds and rest hous
   assert.ok(kinds.includes("R&B Rest House | Rest house"), kinds.join("\n"));
   assert.ok(kinds.includes("Saarthi Aaram Kendra | Driver rest stop"), kinds.join("\n"));
   assert.ok(kinds.includes("Station Dormitory | Dorm beds"), kinds.join("\n"));
+});
+
+test("rest stops: no student hostels or car service centres, from any source", () => {
+  const keep = (name, kind) => nearby._isRestStop({ name, kind });
+
+  // Near Shamshabad on 13 Dec 2026 nearly every "hostel" was one of these.
+  assert.equal(keep("TISS Girls Hostel", "Hostel"), false);
+  assert.equal(keep("Kalpana women's hostel", "Hostel"), false);
+  assert.equal(keep("sri sai hostel", "Hostel"), false);
+  assert.equal(keep("Zostel Hyderabad", "Hostel"), true);
+  assert.equal(keep("goSTOPS Hyderabad", "Hostel"), true);
+  assert.equal(keep("The Hosteller Hampi", "Hostel"), true);
+
+  assert.equal(keep("Nexa Service Center", "Highway services"), false);
+  assert.equal(keep("exide battery", "Highway services"), false);
+  assert.equal(keep("Kun hyundai service", "Highway services"), false);
+  assert.equal(keep("Voda phone store", "Highway services"), false);
+  assert.equal(keep("MEESEVA center", "Highway services"), false);
+  // Unnamed on the map, or named for what a rider stops for: kept.
+  assert.equal(keep("Highway services", "Highway services"), true);
+  assert.equal(keep("Food Plaza", "Highway services"), true);
+  assert.equal(keep("NH44 Wayside Amenities", "Highway services"), true);
+  assert.equal(keep("Indian Oil", "Highway services"), true);
+
+  // Free langar only at a real gurudwara, however it's spelled.
+  assert.equal(keep("saibaba temple", "Gurudwara"), false);
+  assert.equal(keep("Gurudwara Sahib", "Gurudwara"), true);
+  assert.equal(keep("Grudwara", "Gurudwara"), true);
+  assert.equal(keep("Gurdwara Singh Sabha", "Gurudwara"), true);
+  assert.equal(keep("Sri Guru Nanak Darbar", "Gurudwara"), true);
+
+  assert.equal(keep("Hotel Punjabi Dhaba", "Dhaba"), true);
+  assert.equal(keep("R&B Rest House", "Rest house"), true);
+});
+
+test("rest stops: what each costs, free ones known, the rest never guessed; three nearest pumps", () => {
+  const price = (tags, kind = null) => nearby._restPriceOf(tags, kind);
+
+  // From the map where it says.
+  assert.deepEqual(price({ charge: "150 INR/night" }), { amount: 150, label: "\u20b9150", detail: "\u20b9150 a night" });
+  assert.deepEqual(price({ charge: "Rs. 50 per hour" }), { amount: 50, label: "\u20b950", detail: "\u20b950 an hour" });
+  assert.equal(price({ charge: "free" }).amount, 0);
+  assert.equal(price({ fee: "no" }).label, "Free");
+  // Another currency, or paid with no amount: not known.
+  assert.equal(price({ charge: "10 USD" }), null);
+  assert.equal(price({ fee: "yes", amenity: "fuel" }), null);
+
+  // Free for everyone.
+  assert.equal(price({ amenity: "fuel" }).detail, "Free toilet and drinking water");
+  assert.equal(price({ highway: "rest_area" }).amount, 0);
+  assert.equal(price({ amenity: "place_of_worship", religion: "sikh" }, "Gurudwara").detail, "Free langar (food) for everyone");
+
+  // Anything else: not guessed.
+  assert.equal(price({ tourism: "guest_house" }, "Rest house"), null);
+  assert.equal(price({ amenity: "restaurant" }, "Dhaba"), null);
+
+  // The map's places carry it.
+  const places = nearby._shape([
+    { type: "node", id: 1, lat: 17.21, lon: 78.61, tags: { amenity: "fuel", brand: "Indian Oil" } },
+    { type: "node", id: 2, lat: 17.22, lon: 78.62, tags: { name: "Gurudwara Sahib", amenity: "place_of_worship", religion: "sikh" } },
+    { type: "node", id: 3, lat: 17.23, lon: 78.63, tags: { name: "Station Dormitory", tourism: "hostel", charge: "200 INR" } },
+    { type: "node", id: 4, lat: 17.24, lon: 78.64, tags: { name: "Hotel Punjabi Dhaba", amenity: "restaurant" } },
+  ], 17.2, 78.6);
+  const by = Object.fromEntries(places.map((p) => [p.name, p]));
+  assert.equal(by["Indian Oil"].price.label, "Free");
+  assert.equal(by["Gurudwara Sahib"].kind, "Gurudwara");
+  assert.equal(by["Gurudwara Sahib"].price.amount, 0);
+  assert.equal(by["Station Dormitory"].price.label, "\u20b9200");
+  assert.equal(by["Hotel Punjabi Dhaba"].price, undefined);
+
+  // The query asks for pumps within 8 km and named gurudwaras.
+  const q = nearby._queryFor("rest", 17.2, 78.6, 25000);
+  assert.match(q, /nwr\["amenity"="fuel"\]\(around:8000,17\.2,78\.6\)/);
+  assert.match(q, /\["religion"="sikh"\]\["name"\]\(around:25000/);
+  assert.match(q, /out center tags 150;$/);
+
+  // Five pumps and a rest house: the three nearest pumps stay.
+  const pump = (n, d) => ({ name: `Pump ${n}`, kind: "Petrol pump", distanceM: d });
+  const kept = nearby._fewPumps([pump(1, 900), pump(2, 300), { name: "Rest house", kind: "Rest house", distanceM: 5000 }, pump(3, 100), pump(4, 2000), pump(5, 700)]);
+  assert.deepEqual(kept.map((p) => p.name), ["Pump 3", "Pump 2", "Pump 5", "Rest house"]);
 });
