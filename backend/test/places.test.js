@@ -1300,3 +1300,32 @@ test("nearby: the map is asked for pumps and repair shops by their tags", () => 
   assert.match(repair, /"craft"="mechanic"/);
 });
 
+
+test("rest stops for riders: highway rest areas, dhabas, dorm beds and rest houses within 25 km", () => {
+  assert.equal(nearby.DEFAULT_RADIUS.rest, 25000);
+
+  const q = nearby._queryFor("rest", 17.2, 78.6, 25000);
+  assert.match(q, /nwr\["highway"~"\^\(rest_area\|services\)\$"\]\(around:25000,17\.2,78\.6\)/);
+  assert.match(q, /nwr\["tourism"~"\^\(hostel\|motel\)\$"\]\["name"\]/);
+  assert.match(q, /\["name"~"[^"]*rest \?house[^"]*",i\]/);
+  assert.match(q, /node\["amenity"="restaurant"\]\["name"~"dhaba",i\]/);
+  // Searching every amenity by name took over 40 seconds: only a few kinds are.
+  assert.doesNotMatch(q, /nwr\["amenity"\]\["name"/);
+
+  const places = nearby._shape([
+    { type: "way", id: 1, center: { lat: 17.21, lon: 78.61 }, tags: { highway: "rest_area" } },
+    { type: "way", id: 2, center: { lat: 17.3, lon: 78.7 }, tags: { highway: "rest_area" } },
+    { type: "node", id: 3, lat: 17.22, lon: 78.62, tags: { name: "Hotel Punjabi Dhaba", amenity: "restaurant" } },
+    { type: "node", id: 4, lat: 17.23, lon: 78.63, tags: { name: "R&B Rest House", tourism: "guest_house" } },
+    { type: "node", id: 5, lat: 17.24, lon: 78.64, tags: { name: "Saarthi Aaram Kendra", amenity: "shelter" } },
+    { type: "node", id: 6, lat: 17.25, lon: 78.65, tags: { name: "Station Dormitory", tourism: "hostel" } },
+  ], 17.2, 78.6);
+  const kinds = places.map((p) => `${p.name} | ${p.kind}`);
+
+  // Two unnamed rest areas are two places, not one.
+  assert.equal(places.filter((p) => p.name === "Highway rest area").length, 2);
+  assert.ok(kinds.includes("Hotel Punjabi Dhaba | Dhaba"), kinds.join("\n"));
+  assert.ok(kinds.includes("R&B Rest House | Rest house"), kinds.join("\n"));
+  assert.ok(kinds.includes("Saarthi Aaram Kendra | Driver rest stop"), kinds.join("\n"));
+  assert.ok(kinds.includes("Station Dormitory | Dorm beds"), kinds.join("\n"));
+});

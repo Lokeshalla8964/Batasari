@@ -90,6 +90,11 @@ const DEFAULT_RADIUS = {
   // highway the next one can be well out of town.
   fuel: 15000,
   repair: 15000,
+  // Rest stops (Lokesh, 13 Dec 2026: "rest house ... power nap ... show
+  // them all near by the riders location"): highway rest areas, driver
+  // rest stops, dhabas, dorm beds and rest houses - sparse on a highway,
+  // so further than petrol.
+  rest: 25000,
 };
 
 // Petrol pumps and repair shops are worth knowing about without a name
@@ -100,7 +105,30 @@ const REPAIR_SHOPS = /^(motorcycle_repair|motorcycle|car_repair|tyres)$/;
 function roadside(tags) {
   const t = tags || {};
 
-  return t.amenity === "fuel" || REPAIR_SHOPS.test(t.shop || "") || t.craft === "mechanic";
+  return t.amenity === "fuel" || REPAIR_SHOPS.test(t.shop || "") || t.craft === "mechanic" ||
+    // A highway rest area is worth stopping at with no name on the map.
+    t.highway === "rest_area" || t.highway === "services";
+}
+
+// Rest stops by name: government rest houses and bungalows, the driver
+// rest stops on highways (Indian Oil and Tata's Saarthi Aaram Kendra,
+// the government's Apna Ghar, Nindra Daan Kendra between Jaipur and
+// Ajmer), sleeping pods and railway retiring rooms.
+const REST_NAMES = "rest ?house|inspection bungalow|travell?ers'? bungalow|dak bungalow|circuit house|" +
+  "dormitory|sleeping pod|capsule hotel|capsule pod|retiring room|aa?ram kendra|apna ghar|nin?dra daan";
+
+/// What kind of rest stop a place is, from its tags and name, or null.
+function restKindOf(t) {
+  const name = String(t.name || "").toLowerCase();
+
+  if (t.highway === "rest_area") return "Highway rest area";
+  if (t.highway === "services") return "Highway services";
+  if (/aa?ram kendra|apna ghar|nin?dra daan/.test(name)) return "Driver rest stop";
+  if (/sleeping pod|capsule (hotel|pod)/.test(name)) return "Sleeping pods";
+  if (/dormitory|retiring room/.test(name)) return "Dorm beds";
+  if (/rest ?house|bungalow|circuit house/.test(name)) return "Rest house";
+  if (t.amenity === "restaurant" && /dhaba/.test(name)) return "Dhaba";
+  return null;
 }
 
 const MAX_RADIUS = 30000;
@@ -314,6 +342,17 @@ function queryFor(category, lat, lng, radius, { more = false } = {}) {
       `nwr["shop"~"^(motorcycle_repair|motorcycle|car_repair|tyres)$"]${around};`,
       `nwr["craft"="mechanic"]${around};`,
     ],
+    // Somewhere to stop and rest on a ride. Rest areas named or not (see
+    // roadside()); the rest only with a name.
+    rest: [
+      `nwr["highway"~"^(rest_area|services)$"]${around};`,
+      `nwr["tourism"~"^(hostel|motel)$"]["name"]${around};`,
+      `nwr["tourism"~"^(guest_house|hotel)$"]["name"~"${REST_NAMES}",i]${around};`,
+      // Only these few kinds of place are searched by name: searching every
+      // amenity by name made the query take over 40 seconds.
+      `nwr["amenity"~"^(shelter|social_facility|community_centre)$"]["name"~"${REST_NAMES}",i]${around};`,
+      `node["amenity"="restaurant"]["name"~"dhaba",i]${around};`,
+    ],
   };
 
   // 80 places are plenty for a list; asking for fewer is what keeps a
@@ -348,6 +387,9 @@ function smallPlacesQuery(lat, lng, radius) {
 
 function kindOf(tags) {
   const t = tags || {};
+
+  const rest = restKindOf(t);
+  if (rest) return rest;
 
   // A go-kart track is mapped as a race track, or a sports centre, with
   // the sport saying what is raced.
@@ -934,6 +976,7 @@ const GEOAPIFY_CATEGORIES = {
   emergency: "healthcare.hospital,healthcare.clinic_or_praxis,healthcare.pharmacy,service.police,service.fire_station",
   fuel: "service.vehicle.fuel",
   repair: "service.vehicle.repair",
+  rest: "accommodation.hostel,accommodation.motel",
 };
 
 const GEOAPIFY_KINDS = [
@@ -1063,6 +1106,7 @@ const PHOTON_TAGS = {
   temples: ["amenity:place_of_worship"],
   fuel: ["amenity:fuel"],
   repair: ["shop:motorcycle_repair", "shop:motorcycle", "shop:car_repair", "shop:tyres", "craft:mechanic"],
+  rest: ["highway:rest_area", "highway:services", "tourism:hostel", "tourism:motel"],
 };
 
 const OSM_TYPES = { N: "node", W: "way", R: "relation" };
