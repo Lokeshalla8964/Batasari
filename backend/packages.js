@@ -19,6 +19,16 @@
 // licenses; Razorpay is licensed and Batasari is not, so the split
 // belongs to Razorpay at settlement rather than to a payout job here.
 //
+// THE OPERATOR'S SHARE IS HELD UNTIL 2 DAYS AFTER THE TRIP
+// --------------------------------------------------------
+// Lokesh, 13 Dec 2026: an operator could take the money and not run the
+// trip. So Razorpay holds the operator's share (on_hold_until) until
+// noon, India time, 2 days after the trip's last day, and releases it on
+// its own - still no payout step here. A traveller who reports a problem
+// before then keeps it held until the team has heard both sides and
+// decided (package-problems.js). The money stays with Razorpay
+// throughout, never in a Batasari account.
+//
 // WHAT THE CLIENT IS NOT TRUSTED WITH
 // -----------------------------------
 // The price, the commission and therefore the amount charged are all
@@ -112,6 +122,16 @@ function travelDateProblem(travelDate, pkg, now = new Date()) {
   return null;
 }
 
+/// When Razorpay releases the operator's share: noon, India time, 2 days
+/// after the trip's last day. A trip of [days] days starting on
+/// [travelDate] ends on travelDate + days - 1.
+function payoutAt(travelDate, days) {
+  const d = new Date(`${travelDate}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + Math.max(1, Number(days) || 1) + 1);
+  const day = d.toISOString().slice(0, 10);
+  return Math.floor(new Date(`${day}T12:00:00+05:30`).getTime() / 1000);
+}
+
 function registerPackages(app, { razorpay }) {
   // Each order is a Razorpay call; 20 in ten minutes is more than anyone
   // booking a trip needs.
@@ -177,7 +197,7 @@ function registerPackages(app, { razorpay }) {
     const { data: pkg, error: pkgErr } = await db
       .from("packages")
       .select(
-        "id, title, destination, price, commission_percent, status, max_travellers, " +
+        "id, title, destination, price, commission_percent, status, max_travellers, days, " +
           "available_from, available_to, public_at, " +
           "partner_id, partners!inner(status, category, razorpay_account_id)"
       )
@@ -264,17 +284,17 @@ function registerPackages(app, { razorpay }) {
 
         // Razorpay Route. The operator's share is moved to their own
         // linked account when this payment is captured - automatically,
-        // with no payout step on our side.
+        // with no payout step on our side - and held there until 2 days
+        // after the trip (see the top of this file).
         transfers: [
           {
             account: operatorAccount,
             amount: split.operator * 100,
             currency: "INR",
             notes: { packageId: String(pkg.id), travellers: String(count) },
-            // Released with the settlement rather than held. A hold
-            // would be Batasari deciding when an operator gets paid,
-            // which is the arrangement Route exists to avoid.
-            on_hold: false,
+            // Released by Razorpay on its own, 2 days after the trip.
+            on_hold: true,
+            on_hold_until: payoutAt(travelDate, pkg.days),
           },
         ],
 
@@ -384,6 +404,7 @@ async function recordPackageBooking({ db, order, paymentId, bookingRowId }) {
 
 module.exports = {
   registerPackages,
+  payoutAt,
   recordPackageBooking,
   splitFor,
   travelDateProblem,

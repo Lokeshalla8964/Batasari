@@ -353,6 +353,11 @@ registerDocumentsAgent(app);
 const { registerPackages, recordPackageBooking } = require("./packages.js");
 registerPackages(app, { razorpay });
 
+// A traveller reports a problem with a package; the operator gives
+// their side; an admin decides (13 Dec 2026).
+const { registerPackageProblems } = require("./package-problems.js");
+registerPackageProblems(app, { razorpay });
+
 // Guides (12 Dec 2026): booked for a full or half day, paid in the app,
 // the guide's share held until the day after the trip. See guides.js.
 const { registerGuides, recordGuideBooking } = require("./guides.js");

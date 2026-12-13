@@ -14,6 +14,7 @@ const {
   travelDateProblem,
   indiaToday,
   recordPackageBooking,
+  payoutAt,
 } = require("../packages.js");
 
 test("the commission comes out of the price and the two always add up", () => {
@@ -117,6 +118,7 @@ const live = (over = {}) => ({
   available_from: null,
   available_to: null,
   partner_id: "p1",
+  days: 3,
   partners: { status: "approved", category: "package", razorpay_account_id: "acc_ABCDEFGHIJ1234" },
   ...over,
 });
@@ -206,7 +208,20 @@ test("a good order: priced from the table, split to the operator's account", asy
     assert.equal(orders[0].notes.travelDate, day(7));
     assert.equal(orders[0].notes.commission, "1400");
     assert.equal(orders[0].notes.userId, "u1");
+
+    // The operator's share is held until noon 2 days after the 3-day trip.
+    assert.equal(orders[0].transfers[0].on_hold, true);
+    assert.equal(orders[0].transfers[0].on_hold_until, payoutAt(day(7), 3));
   });
+});
+
+test("the operator is paid at noon, India time, 2 days after the trip's last day", () => {
+  // A 3-day trip from 10 Jan ends 12 Jan: paid 14 Jan, 12:00 IST.
+  assert.equal(payoutAt("2027-01-10", 3), Date.parse("2027-01-14T12:00:00+05:30") / 1000);
+  // A day trip on 31 Jan: paid 2 Feb.
+  assert.equal(payoutAt("2027-01-31", 1), Date.parse("2027-02-02T12:00:00+05:30") / 1000);
+  // No length on file counts as one day.
+  assert.equal(payoutAt("2027-01-31", null), payoutAt("2027-01-31", 1));
 });
 
 test("a Premium member's order: 2% less, the operator's transfer the same", async () => {

@@ -594,11 +594,22 @@
       <div id="gb-list" class="mt-14"></div>
     </div>
 
+    <div class="card hide" id="d-problems">
+      <h2>Problems reported</h2>
+      <div class="small muted">
+        A traveller told us something went wrong with a trip. Your share of
+        that booking waits until our team has heard you both. Give your side
+        within 3 days.
+      </div>
+      <div id="pp-list" class="mt-14"></div>
+    </div>
+
     <div class="card hide" id="d-bookings">
       <h2>Bookings</h2>
       <div class="small muted">
         Paid bookings of your packages. Call or email the traveller to
-        plan the trip.
+        plan the trip. Your share is paid to your bank 2 days after the
+        trip ends.
       </div>
       <div id="b-list" class="mt-14"></div>
     </div>
@@ -2053,6 +2064,7 @@ async function start(known){
     await drawPackages();
     await drawBookings();
   }
+  await drawProblems(sellsPackages);
 
   // Guides: a single guide, or a trek company that runs guided treks.
   const listsGuides = partner.category === "guide"
@@ -2096,7 +2108,8 @@ async function drawPackages(){
 
   $("p-payout").innerHTML = ready
     ? '<span style="color:var(--ok);font-weight:700">Payouts are set up.</span> '
-      + "You can put packages live."
+      + "You can put packages live. Your share of each booking is paid 2 days "
+      + "after the trip ends, so a traveller can tell us if something went wrong."
     : '<span style="color:#92400E;font-weight:700">Payouts are not set up yet.</span> '
       + "Before anything goes on sale, our team links your bank account "
       + "through Razorpay (they check your KYC). Until then you can save "
@@ -2265,6 +2278,123 @@ async function drawBookings(){
       +   '<div class="small muted">Your share ' + rupees(b.operator_amount) + "</div></td>"
       + "</tr>").join("")
     + "</table>";
+}
+
+// ============================================================
+// PROBLEMS A TRAVELLER REPORTED
+// ============================================================
+// The traveller's report, the operator's side (once), and what our team
+// decided. The operator's share waits until then. A suspended operator
+// still sees this card: they can still give their side.
+
+const PROBLEM_REASONS = {
+  no_response: "The operator doesn't answer",
+  not_run: "The trip didn't happen",
+  different: "The trip was very different from what was promised",
+  safety: "Something unsafe happened",
+  other: "Something else",
+};
+
+function problemOutcome(p){
+  if (p.status === "open") return ["Waiting for our team", "#92400E", "#FFFBEB"];
+  if (p.status === "paid_operator") return ["Decided: you are paid", "#166534", "#ECFDF5"];
+  if (p.status === "refunded_full") return ["Decided: full refund to the traveller", "#B91C1C", "#FEF2F2"];
+  return ["Decided: " + rupees(p.refund_amount) + " refunded to the traveller", "#B91C1C", "#FEF2F2"];
+}
+
+async function drawProblems(sellsPackages){
+  const { data: rows, error } = await db.rpc("partner_package_problems");
+  const card = $("d-problems");
+
+  // Shown to package operators, and to anyone with a case (a former one).
+  if (error || (!sellsPackages && (!rows || rows.length === 0))) {
+    card.classList.add("hide");
+    return;
+  }
+  card.classList.remove("hide");
+
+  if (!rows || rows.length === 0) {
+    $("pp-list").innerHTML = '<div class="small muted">No problems reported. Good.</div>';
+    return;
+  }
+
+  const day = (d) => d ? new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "-";
+  const stamp = (t) => new Date(t).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+
+  $("pp-list").innerHTML = rows.map((p) => {
+    const [label, fg, bg] = problemOutcome(p);
+    const side = p.operator_side
+      ? '<div class="small" style="margin-top:8px"><b>Your side</b> (' + esc(stamp(p.operator_side_at)) + '):<br>'
+        + esc(p.operator_side).replace(/\n/g, "<br>") + "</div>"
+      : (p.status === "open"
+        ? '<div class="mt-14"><label class="small" style="font-weight:700" for="pp-side-' + esc(p.id) + '">Your side</label>'
+          + '<textarea id="pp-side-' + esc(p.id) + '" rows="4" maxlength="2000" '
+          + 'placeholder="What happened, from your side. Add anything that helps: messages, times, photos you can send by email."></textarea>'
+          + '<div class="row" style="margin-top:8px"><button class="primary" data-side="' + esc(p.id) + '">Send my side</button>'
+          + '<span class="small muted">You can send it once.</span></div>'
+          + '<div id="pp-msg-' + esc(p.id) + '"></div></div>'
+        : "");
+    const decided = p.status !== "open" && p.decision_note
+      ? '<div class="small" style="margin-top:8px"><b>Why:</b> ' + esc(p.decision_note) + "</div>"
+      : "";
+
+    return '<div style="border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:10px">'
+      + '<div class="row" style="justify-content:space-between;align-items:flex-start">'
+      +   '<div><div style="font-weight:700">' + esc(p.package_title) + "</div>"
+      +   '<div class="small muted">Trip ' + esc(day(p.travel_date)) + " · reported "
+      +   esc(stamp(p.reported_at)) + "</div></div>"
+      +   '<span class="pill" style="color:' + fg + ";background:" + bg + '">' + esc(label) + "</span>"
+      + "</div>"
+      + '<div class="small" style="margin-top:8px"><b>' + esc(PROBLEM_REASONS[p.reason] || "A problem") + "</b><br>"
+      +   esc(p.details).replace(/\n/g, "<br>") + "</div>"
+      + side + decided
+      + "</div>";
+  }).join("");
+
+  for (const button of document.querySelectorAll("[data-side]")) {
+    button.onclick = () => sendProblemSide(button.dataset.side, button);
+  }
+}
+
+async function sendProblemSide(id, button){
+  const box = $("pp-side-" + id);
+  const msg = $("pp-msg-" + id);
+  const side = box.value.trim();
+
+  if (side.length < 10) {
+    msg.className = "err";
+    msg.textContent = "Please write at least a sentence.";
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Sending…";
+
+  try {
+    const { data: { session } } = await db.auth.getSession();
+    const r = await fetch(API_BASE + "/api/partners/package-problem-side", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ accessToken: session?.access_token, problemId: id, side }),
+    });
+    const body = await r.json().catch(() => ({}));
+
+    if (!r.ok || !body.success) {
+      msg.className = "err";
+      msg.textContent = body.message || "Could not send it. Please try again.";
+      button.disabled = false;
+      button.textContent = "Send my side";
+      return;
+    }
+  } catch {
+    msg.className = "err";
+    msg.textContent = "Could not reach Batasari. Check the connection and try again.";
+    button.disabled = false;
+    button.textContent = "Send my side";
+    return;
+  }
+
+  await drawProblems(partner?.category === "package");
 }
 
 // ============================================================

@@ -1677,6 +1677,128 @@ function detailLines(details){
     `${esc(k.replace(/_/g, " "))}: <b>${esc(v)}</b>`).join(" &middot; ")}</div>`;
 }
 
+// ============================================================
+// PACKAGE PROBLEMS - a traveller reported a trip; both sides heard
+// ============================================================
+// The operator's share stays on hold until an admin decides here:
+// pay the operator, refund in full, or refund part (taken from the
+// operator's share). Money moves, so only admins see the buttons.
+
+const PACKAGE_PROBLEM_REASONS = {
+  no_response: "The operator doesn't answer",
+  not_run: "The trip didn't happen",
+  different: "The trip was very different from what was promised",
+  safety: "Something unsafe happened",
+  other: "Something else",
+};
+
+const PACKAGE_PROBLEM_STATUS = {
+  open:          ["Waiting for a decision", "#92400E", "#FFFBEB"],
+  paid_operator: ["Operator paid",          "#166534", "#ECFDF5"],
+  refunded_full: ["Refunded in full",       "#B91C1C", "#FEF2F2"],
+  refunded_part: ["Refunded in part",       "#B91C1C", "#FEF2F2"],
+};
+
+function rupeesText(n){
+  return "₹" + Number(n ?? 0).toLocaleString("en-IN", { maximumFractionDigits: 2 });
+}
+
+async function drawPackageProblems(){
+  const { data: rows, error } = await db.rpc("staff_package_problems");
+  if (error || !rows || !rows.length) return;
+
+  const open = rows.filter(r => r.status === "open");
+  const decided = rows.filter(r => r.status !== "open").slice(0, 10);
+  const admin = myRole === "admin";
+  const day = (d) => d ? new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "-";
+  const lines = (t) => esc(t ?? "").replace(/\n/g, "<br>");
+
+  const card = (r) => {
+    const [label, fg, bg] = PACKAGE_PROBLEM_STATUS[r.status] ?? ["?", "#475569", "#F1F5F9"];
+    const decideBox = r.status === "open" && admin ? `
+      <div class="mt-8">
+        <textarea id="ppn-${r.id}" rows="2" maxlength="600" style="width:100%"
+          placeholder="Why you decided this. Both sides get it by email."></textarea>
+        <div class="pills" style="margin-top:8px">
+          <button class="small" data-ppd="pay" data-id="${r.id}">Pay the operator</button>
+          <button class="small danger" data-ppd="refund_full" data-id="${r.id}">Refund in full (${rupeesText(r.total_amount)})</button>
+          <input id="ppa-${r.id}" type="number" min="1" max="${Number(r.operator_amount)}" step="1"
+            placeholder="₹" style="width:110px">
+          <button class="small danger" data-ppd="refund_part" data-id="${r.id}">Refund part</button>
+        </div>
+        <div class="meta">A part refund comes out of the operator's share (up to ${rupeesText(r.operator_amount)}); the rest is paid to them.</div>
+        <div id="ppm-${r.id}" class="meta"></div>
+      </div>` : (r.status === "open"
+        ? `<div class="meta mt-8">An admin decides this.</div>` : "");
+
+    return `<div class="card mb-8" style="${r.status === "open" ? "border-color:#FCD34D;background:#FFFBEB" : ""}">
+      <div class="rowline">
+        <div class="grow-1">
+          <div class="subject">${esc(r.package_title)} · ${esc(r.reference || "")}</div>
+          <div class="meta">Trip ${esc(day(r.travel_date))} · ${Number(r.days) || 1} ${Number(r.days) === 1 ? "day" : "days"}
+            · ${r.travellers} ${r.travellers === 1 ? "traveller" : "travellers"} · reported ${when(r.reported_at)}</div>
+          <div class="meta">Paid ${rupeesText(r.total_amount)} · Batasari ${rupeesText(r.commission_amount)}
+            · operator ${rupeesText(r.operator_amount)} ${r.payout_held ? "(on hold)" : "(already paid out to them)"}</div>
+        </div>
+        <div class="right"><span class="pill" style="color:${fg};background:${bg}">${label}</span></div>
+      </div>
+      <div class="mt-8"><b>Traveller</b>: ${esc(r.traveller_name || "Traveller")}
+        ${r.traveller_phone ? " · " + esc(r.traveller_phone) : ""}${r.traveller_email ? " · " + esc(r.traveller_email) : ""}</div>
+      <div class="meta"><b>${esc(PACKAGE_PROBLEM_REASONS[r.reason] || r.reason)}</b><br>${lines(r.details)}</div>
+      <div class="mt-8"><b>Operator</b>: ${esc(r.operator_name || "")}
+        ${r.operator_phone ? " · " + esc(r.operator_phone) : ""}${r.operator_email ? " · " + esc(r.operator_email) : ""}</div>
+      <div class="meta">${r.operator_side
+        ? "<b>Their side</b> (" + when(r.operator_side_at) + "):<br>" + lines(r.operator_side)
+        : "No reply from the operator yet. They were asked to reply within 3 days."}</div>
+      ${r.status !== "open" && r.decision_note ? `<div class="meta mt-8"><b>Decided</b> ${when(r.decided_at)}${Number(r.refund_amount) ? " · refunded " + rupeesText(r.refund_amount) : ""}: ${esc(r.decision_note)}</div>` : ""}
+      ${decideBox}
+    </div>`;
+  };
+
+  $("list").insertAdjacentHTML("afterbegin",
+    (open.length ? `<div class="subject mb-8">${open.length} package ${open.length === 1 ? "problem" : "problems"} to decide</div>` + open.map(card).join("") : "")
+    + (decided.length ? `<details class="mb-12"><summary class="meta">Decided package problems (${decided.length})</summary>${decided.map(card).join("")}</details>` : ""));
+
+  [...$("list").querySelectorAll("button[data-ppd]")].forEach(b => {
+    b.onclick = () => decidePackageProblem(rows.find(r => r.id === b.dataset.id), b.dataset.ppd, b);
+  });
+}
+
+async function decidePackageProblem(r, decision, button){
+  const msg = $("ppm-" + r.id);
+  const note = $("ppn-" + r.id).value.trim();
+  const amount = Number($("ppa-" + r.id).value);
+
+  if (note.length < 5) { msg.textContent = "Write why first: both sides get it."; msg.className = "meta danger"; return; }
+  if (decision === "refund_part" && !(amount >= 1 && amount <= Number(r.operator_amount))) {
+    msg.textContent = "Enter an amount between ₹1 and " + rupeesText(r.operator_amount) + ".";
+    msg.className = "meta danger";
+    return;
+  }
+
+  const what = decision === "pay" ? "Pay the operator " + rupeesText(r.operator_amount) + "? The traveller gets no refund."
+    : decision === "refund_full" ? "Refund the traveller " + rupeesText(r.total_amount) + " in full? The operator is not paid."
+    : "Refund the traveller " + rupeesText(amount) + " from the operator's share, and pay the operator the rest?";
+  if (!confirm(what + " This can't be undone.")) return;
+
+  button.disabled = true;
+  msg.textContent = "Working…";
+  msg.className = "meta";
+
+  const body = await staffPost("/api/staff/package-problems/decide", {
+    problemId: r.id, decision, note, ...(decision === "refund_part" ? { amount } : {}),
+  });
+
+  if (!body || !body.success) {
+    msg.textContent = body?.message || "Could not do it. Check Razorpay before trying again.";
+    msg.className = "meta danger";
+    button.disabled = false;
+    return;
+  }
+
+  load();
+}
+
 async function loadPartners(){
   show("view-list");
   showLoading();
@@ -1794,6 +1916,8 @@ async function loadPartners(){
         - open Guides on the partner below.</div>
     </div>`);
   }
+
+  await drawPackageProblems();
 
   [...$("list").querySelectorAll("button[data-guides]")].forEach(b => {
     b.onclick = () => showPartnerGuides(b.dataset.guides);
