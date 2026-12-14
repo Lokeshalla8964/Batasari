@@ -49,7 +49,11 @@
 // the same way, whatever the gender, and isn't held back by the day's
 // shared total; it is never a tick without the check.
 //
-// Approved only when every item is clearly yes. Rejected only for a clear
+// Approved only when every item is clearly yes - with one exception
+// (Lokesh, 14 Dec 2026: "yes if the age was 18+ approve it"): a woman
+// whose only doubt is "adult: unsure" is approved when the date of birth
+// on her profile says 18 or older; the reason is saved for staff. A clear
+// no on age, or no date of birth, still waits. Rejected only for a clear
 // no on face, same or live - never for gender or age, which wait for a
 // person. Unclear, declined, an error, no credit, the older one-photo app,
 // or more than DAILY_LIMIT checks for one person in a day: it waits for
@@ -122,6 +126,21 @@ async function isPremium(db, userId) {
     return !error && data === "premium";
   } catch {
     return false;
+  }
+}
+
+/// The date of birth on their profile, or null. Unknown counts as none:
+/// an age doubt then waits for a person, as before.
+async function statedBirthDate(db, userId) {
+  try {
+    const { data, error } = await db
+      .from("profiles")
+      .select("date_of_birth")
+      .eq("id", userId)
+      .maybeSingle();
+    return !error && data?.date_of_birth ? String(data.date_of_birth) : null;
+  } catch {
+    return null;
   }
 }
 
@@ -222,10 +241,27 @@ function phoneSigns(request) {
   return { ok: missing.length === 0, missing };
 }
 
+/// Age in whole years on [now]'s date in India, from a "YYYY-MM-DD" date
+/// of birth; null when there is none or it doesn't read as a date.
+function ageFrom(birthDate, now = new Date()) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(birthDate ?? ""));
+  if (!m) return null;
+  const [by, bm, bd] = [Number(m[1]), Number(m[2]), Number(m[3])];
+  const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
+  const [y, mo, d] = [ist.getUTCFullYear(), ist.getUTCMonth() + 1, ist.getUTCDate()];
+  const age = y - by - (mo < bm || (mo === bm && d < bd) ? 1 : 0);
+  return Number.isFinite(age) && age >= 0 && age < 130 ? age : null;
+}
+
+/// The age a woman's date of birth must show for a photo-only doubt
+/// about age not to hold her up.
+const ADULT_AGE = 18;
+
 /// The decision, from the phone's signs and Claude's answers (or none):
 /// { outcome: "approved" | "rejected" | "waiting", why: [...], note? }.
+/// [birthDate] is the date of birth on their profile, if any.
 /// A pure function, so the rules are easy to read and test.
-function decide(request, verdict) {
+function decide(request, verdict, birthDate = null, now = new Date()) {
   const phone = phoneSigns(request);
   const stated = statedGender(request.gender);
 
@@ -246,6 +282,21 @@ function decide(request, verdict) {
 
   const notYes = needed.filter((k) => verdict[k] !== "yes").map((k) => `${k}: ${verdict[k]}`);
   const why = [...phone.missing, ...notYes];
+
+  // Lokesh, 14 Dec 2026: "yes if the age was 18+ approve it". From a
+  // photo Claude often can't tell 18 from 17, so a woman whose only doubt
+  // is her age is approved when her date of birth says 18 or older. A
+  // clear "no" on age, or any other doubt, still waits for a person.
+  const age = ageFrom(birthDate, now);
+  if (
+    stated === "woman" &&
+    why.length === 1 &&
+    why[0] === "adult: unsure" &&
+    age !== null &&
+    age >= ADULT_AGE
+  ) {
+    return { outcome: "approved", why: [`18 or older: not sure from the photo - date of birth says ${age}`] };
+  }
 
   return why.length ? { outcome: "waiting", why } : { outcome: "approved", why: [] };
 }
@@ -345,6 +396,7 @@ async function checkRequest(db, requestId, ask = askClaude) {
   if (state !== "ok") return { outcome: state === "decided" ? "already decided" : "already checked", why: [] };
 
   let request = null;
+  let birthDate = null;
   let verdict = null;
   let failure = null;
   let retry = false;
@@ -359,6 +411,7 @@ async function checkRequest(db, requestId, ask = askClaude) {
     if (!data) return { outcome: "already decided", why: [] };
     request = data;
 
+    birthDate = await statedBirthDate(db, request.user_id);
     const premium = await isPremium(db, request.user_id);
 
     if (!premium && !AUTO_GENDERS.includes(statedGender(request.gender))) {
@@ -387,7 +440,7 @@ async function checkRequest(db, requestId, ask = askClaude) {
   }
 
   // The request couldn't even be read: only that reason.
-  const decision = request ? decide(request, verdict) : { outcome: "waiting", why: [] };
+  const decision = request ? decide(request, verdict, birthDate) : { outcome: "waiting", why: [] };
   if (failure && !decision.why.includes(failure)) decision.why.push(failure);
 
   const approved = decision.outcome === "approved";
@@ -534,6 +587,7 @@ module.exports = {
   // For the unsubscribe links of user-emails.js.
   databaseSecret,
   _decide: decide,
+  _ageFrom: ageFrom,
   _answers: answers,
   _phoneSigns: phoneSigns,
   _checkRequest: checkRequest,

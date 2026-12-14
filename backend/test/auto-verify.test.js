@@ -11,7 +11,7 @@ const assert = require("node:assert/strict");
 process.env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || "test-key-not-real";
 
 const {
-  registerAutoVerify, _decide, _answers, _phoneSigns, _checkRequest, _fromDatabase,
+  registerAutoVerify, _decide, _ageFrom, _answers, _phoneSigns, _checkRequest, _fromDatabase,
   _forgetSecret, _useClient, _useClaude, DAILY_LIMIT, AUTO_GENDERS, PERSON_DECIDES,
 } = require("../auto-verify.js");
 
@@ -37,7 +37,7 @@ function request(over = {}) {
 /// A fake Supabase client: one request, the RPCs of supabase v21, the
 /// private bucket, and a record of every call.
 function fakeDb({ claim = "ok", req = request(), finish = true, profileUrl = null, openCheck = false,
-  secret = SECRET, kept = [], tier = "free" } = {}) {
+  secret = SECRET, kept = [], tier = "free", dob = null } = {}) {
   const calls = [];
 
   const table = (name) => {
@@ -50,7 +50,7 @@ function fakeDb({ claim = "ok", req = request(), finish = true, profileUrl = nul
       update(fields) { calls.push(["update", name, fields]); return this; },
       async maybeSingle() {
         if (name === "verification_requests") return { data: req, error: null };
-        if (name === "profiles") return { data: { profile_image_url: profileUrl }, error: null };
+        if (name === "profiles") return { data: { profile_image_url: profileUrl, date_of_birth: dob }, error: null };
         return { data: null, error: null };
       },
       async insert(row) {
@@ -118,6 +118,47 @@ test("rules: gender or age unclear, or a gender no - waits for a person, never r
     assert.equal(d.outcome, "waiting", `${k}: ${v}`);
     assert.deepEqual(d.why, [`${k}: ${v}`]);
   }
+});
+
+// Lokesh, 14 Dec 2026: "yes if the age was 18+ approve it".
+const DEC14 = new Date("2026-12-14T10:00:00Z");
+
+test("age: whole years on India's date, from the date of birth", () => {
+  assert.equal(_ageFrom("2006-12-14", DEC14), 20);
+  assert.equal(_ageFrom("2008-12-14", DEC14), 18); // 18 today
+  assert.equal(_ageFrom("2008-12-15", DEC14), 17); // 18 tomorrow
+  // 14 Dec 20:00 UTC is already 15 Dec in India.
+  assert.equal(_ageFrom("2008-12-15", new Date("2026-12-14T20:00:00Z")), 18);
+  for (const bad of [null, "", "soon", "15/12/2008"]) assert.equal(_ageFrom(bad, DEC14), null);
+});
+
+test("rules: a woman whose only doubt is her age - approved when her date of birth says 18+", () => {
+  const d = _decide(request(), { ...ALL_YES, adult: "unsure" }, "2006-03-02", DEC14);
+  assert.equal(d.outcome, "approved");
+  assert.deepEqual(d.why, ["18 or older: not sure from the photo - date of birth says 20"]);
+
+  // 18 today counts; a day short doesn't.
+  assert.equal(_decide(request(), { ...ALL_YES, adult: "unsure" }, "2008-12-14", DEC14).outcome, "approved");
+  assert.equal(_decide(request(), { ...ALL_YES, adult: "unsure" }, "2008-12-15", DEC14).outcome, "waiting");
+});
+
+test("rules: the date of birth never overrides anything else", () => {
+  const adult = "2000-01-01";
+  // No date of birth - waits, as before.
+  assert.equal(_decide(request(), { ...ALL_YES, adult: "unsure" }, null, DEC14).outcome, "waiting");
+  // Claude clearly says under 18 - waits for a person.
+  assert.equal(_decide(request(), { ...ALL_YES, adult: "no" }, adult, DEC14).outcome, "waiting");
+  // Another doubt as well - waits.
+  for (const k of ["gender", "clear", "turned"]) {
+    const d = _decide(request(), { ...ALL_YES, adult: "unsure", [k]: "unsure" }, adult, DEC14);
+    assert.equal(d.outcome, "waiting", k);
+  }
+  // The phone missed the head turn - waits.
+  const phone = request({ checks: { ...PHONE_OK, turn: "right" } });
+  assert.equal(_decide(phone, { ...ALL_YES, adult: "unsure" }, adult, DEC14).outcome, "waiting");
+  // Only women: a Premium man's age doubt still waits for a person.
+  assert.equal(_decide(request({ gender: "man" }), { ...ALL_YES, adult: "unsure" }, adult, DEC14).outcome, "waiting");
+  assert.equal(_decide(request({ gender: null }), { ...ALL_YES, adult: "unsure" }, adult, DEC14).outcome, "waiting");
 });
 
 test("rules: a clear no on face, same or live - rejected, with what to fix", () => {
@@ -195,6 +236,28 @@ test("check: approved - saved with the gender they chose and the whole checklist
   // Decided: the photos go, and the request no longer points at them.
   assert.deepEqual(db.calls.find((c) => c[0] === "update"), ["update", "verification_requests", { selfie_path: null, side_path: null }]);
   assert.deepEqual(db.calls.find((c) => c[0] === "remove"), ["remove", [`${USER}/1-front.jpg`, `${USER}/1-side.jpg`]]);
+});
+
+test("check: a woman Claude can't age, with a date of birth of 18+ - approved, the reason saved", async () => {
+  const db = fakeDb({ dob: "2004-05-06" });
+  const result = await _checkRequest(db, REQUEST, asked({ ...ALL_YES, adult: "unsure" }));
+
+  assert.equal(result.outcome, "approved");
+  const finish = rpcArgs(db, "finish_auto_check");
+  assert.equal(finish.p_outcome, "approved");
+  assert.match(finish.p_why[0], /^18 or older: not sure from the photo - date of birth says \d+$/);
+  assert.equal(finish.p_verdict.adult, "unsure");
+  assert.ok(finish.p_checklist);
+});
+
+test("check: a woman Claude can't age, with no date of birth or one under 18 - waits", async () => {
+  for (const dob of [null, `${new Date().getUTCFullYear() - 16}-01-01`]) {
+    const db = fakeDb({ dob });
+    const result = await _checkRequest(db, REQUEST, asked({ ...ALL_YES, adult: "unsure" }));
+    assert.equal(result.outcome, "waiting", String(dob));
+    assert.deepEqual(result.why, ["adult: unsure"]);
+    assert.equal(rpcArgs(db, "finish_auto_check").p_checklist, null);
+  }
 });
 
 test("check: approved with no profile photo, or one already queued - nothing queued", async () => {
