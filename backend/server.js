@@ -417,6 +417,9 @@ registerVerifications(app);
 const { registerAutoVerify } = require("./auto-verify.js");
 registerAutoVerify(app);
 
+const { registerOwnerNotify } = require("./owner-notify.js");
+registerOwnerNotify(app);
+
 // The assistant's 9 PM email: what was done automatically today, and
 // what is waiting for a person. See assistant-report.js.
 const { registerAssistantReport } = require("./assistant-report.js");

@@ -130,10 +130,24 @@ function stringValues(data) {
 /// [private]: the lock screen shows that there is one, not what it says
 /// (chat messages).
 function messageFor(phoneToken, { title, body, data, tag, quiet = false, private: hidden = false, channel = "rider_help" }) {
+  const link = data && typeof data.link === "string" && data.link.startsWith("https://") ? data.link : null;
   return {
     token: phoneToken,
     notification: { title: String(title || ""), body: String(body || "") },
     data: stringValues(data),
+    // The website app on a phone (iPhone: added to the Home Screen) -
+    // Lokesh, 14 Dec 2026. Its service worker (web/firebase-messaging-
+    // sw.js) shows it, and a tap opens [data.link] or the app.
+    webpush: {
+      headers: { Urgency: quiet ? "normal" : "high", TTL: "1800" },
+      notification: {
+        title: String(title || ""),
+        body: String(body || ""),
+        icon: "https://app.batasariapp.com/icons/Icon-192.png",
+        ...(tag ? { tag: String(tag) } : {}),
+      },
+      ...(link ? { fcm_options: { link } } : {}),
+    },
     android: {
       priority: quiet ? "NORMAL" : "HIGH",
       ttl: "1800s",

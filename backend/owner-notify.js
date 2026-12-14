@@ -12,8 +12,9 @@
 // that fails is tried again on the next run. Never throws: a failed
 // notice must not stop an agent's work.
 
-const { adminEmails, sendEmail } = require("./alerts.js");
+const { adminEmails, sendEmail, serviceClient, serverError } = require("./alerts.js");
 const push = require("./push.js");
+const { overSharedLimit } = require("./rate-limit.js");
 
 const PORTAL = "https://staff.batasariapp.com";
 const PHONES = 5;
@@ -70,7 +71,8 @@ async function tellOwner(db, { subject, text, count, tag, body, phoneOnly = fals
         body: body || "The AI agents left it for you. Details are in your email and the staff portal.",
         tag,
         private: true,
-        data: { type: "staff_check" },
+        // A tap on the website app's notification opens the portal.
+        data: { type: "staff_check", link: PORTAL },
       })));
       pushed = results.includes("sent");
     }
@@ -118,4 +120,60 @@ async function noticeOnce(db, { items, subject, intro, tag, body, phoneOnly }, t
   }
 }
 
-module.exports = { tellOwner, noticeOnce, indiaDay, PORTAL };
+// POST /api/staff/test-push   { accessToken }
+// An admin checks that alerts reach their own phones (website app:
+// Settings -> Staff alerts on this phone -> Send a test). Only the
+// caller's own phones, five tests an hour. The app's ordinary sign-in
+// is enough: it sends nothing but this fixed note to the caller.
+let clientFor = serviceClient;
+
+function registerOwnerNotify(app) {
+  app.post("/api/staff/test-push", async (req, res) => {
+    try {
+      const { accessToken } = req.body ?? {};
+      if (!accessToken) return res.status(400).json({ success: false, message: "accessToken is required." });
+
+      const db = clientFor();
+      if (!db) return res.status(500).json({ success: false, message: "Server not configured." });
+
+      const { data: who, error } = await db.auth.getUser(String(accessToken));
+      const uid = who?.user?.id;
+      if (error || !uid) return res.status(401).json({ success: false, message: "Please sign in again." });
+
+      const { data: role } = await db.from("user_roles").select("role").eq("user_id", uid).maybeSingle();
+      if (role?.role !== "admin") return res.status(403).json({ success: false, message: "Only admins can do this." });
+
+      if (await overSharedLimit(db, `test-push:${uid}`, 5, 60 * 60)) {
+        return res.status(429).json({ success: false, message: "That's enough tests for now - try again in an hour." });
+      }
+
+      if (!push.enabled()) return res.json({ success: true, phones: 0, sent: 0 });
+
+      const { data: rows } = await db.from("push_tokens").select("token").eq("user_id", uid);
+      const phones = [...new Set((rows ?? []).map((r) => r.token).filter(Boolean))].slice(0, PHONES);
+
+      const results = await Promise.all(phones.map((phone) => push.send(phone, {
+        title: "Batasari: alerts are on",
+        body: "This phone will tell you when a face check is waiting for you.",
+        tag: "test-push",
+        private: true,
+        data: { type: "staff_check", link: PORTAL },
+      })));
+
+      res.json({ success: true, phones: phones.length, sent: results.filter((r) => r === "sent").length });
+    } catch (e) {
+      return serverError(res, "test-push", e);
+    }
+  });
+}
+
+module.exports = {
+  tellOwner,
+  noticeOnce,
+  indiaDay,
+  PORTAL,
+  registerOwnerNotify,
+  _useClient: (factory) => {
+    clientFor = factory;
+  },
+};
