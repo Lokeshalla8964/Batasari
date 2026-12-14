@@ -285,7 +285,10 @@ test("notice: a request left for a person - the admins are told once, with who a
   assert.match(n.text, /Meera K \(Batasari ID 11111111\), says a woman\./);
   assert.match(n.text, /Why it waits: 18 or older: not sure\./);
   assert.match(n.text, /staff\.batasariapp\.com/);
-  // The phone sees only a count, never who.
+  // Only the phone, no email (Lokesh, 14 Dec 2026) - and the phone sees
+  // only that one is waiting, never who.
+  assert.equal(n.phoneOnly, true);
+  assert.equal(n.body, "A face check is waiting for you in the staff portal.");
   assert.doesNotMatch(n.body, /Meera/);
   assert.deepEqual(db.calls.find((c) => c[0] === "upsert")[2].map((r) => r.key), [`verify:${REQUEST}`]);
 });

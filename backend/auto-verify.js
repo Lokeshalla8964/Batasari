@@ -147,9 +147,11 @@ async function statedBirthDate(db, userId) {
 
 // ---------- telling Lokesh ----------
 // Lokesh, 14 Dec 2026: "if any messages appears get notified ... for
-// verification". A request left for a person - any doubt, a man's
-// request, an error - emails the admins and pings their phones once
-// (owner-notify.js; agent_notices keeps it to one notice a request).
+// verification" and "only phone notification i need it no email". A
+// request left for a person - any doubt, a man's request, an error -
+// pings the admins' phones once (owner-notify.js, phoneOnly; no email;
+// agent_notices keeps it to one notice a request). The push never says
+// who: it shows on a locked phone. The staff portal has the details.
 
 /// One reason, in words: "adult: unsure" - "18 or older: not sure".
 const REASON_WORDS = {
@@ -186,7 +188,8 @@ async function tellWaiting(db, request, why) {
       subject: "Batasari: a face check needs you",
       intro: "A Get verified request is waiting for you to approve or reject (staff portal → Verifications):",
       tag: "verify-waiting",
-      body: "A face check is waiting for you. Details are in your email and the staff portal.",
+      body: "A face check is waiting for you in the staff portal.",
+      phoneOnly: true,
     }, tellFn);
   } catch (e) {
     // Never stops the check: the request is still in the staff portal.

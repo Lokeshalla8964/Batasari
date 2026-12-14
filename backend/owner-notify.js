@@ -47,15 +47,19 @@ async function adminPhones(db) {
   return [...new Set((tokens ?? []).map((t) => t.token).filter(Boolean))].slice(0, PHONES);
 }
 
-/// The real notice: email + push. True if either reached someone.
-async function tellOwner(db, { subject, text, count, tag, body }) {
+/// The real notice: email + push, or only the push when [phoneOnly]
+/// (face checks - Lokesh, 14 Dec 2026: "only phone notification i need
+/// it no email"). True if either reached someone.
+async function tellOwner(db, { subject, text, count, tag, body, phoneOnly = false }) {
   let emailed = false;
   let pushed = false;
 
-  try {
-    emailed = await sendEmail(await adminEmails(db), subject, text);
-  } catch (e) {
-    console.error("[notify] email failed:", e.message);
+  if (!phoneOnly) {
+    try {
+      emailed = await sendEmail(await adminEmails(db), subject, text);
+    } catch (e) {
+      console.error("[notify] email failed:", e.message);
+    }
   }
 
   try {
@@ -80,7 +84,7 @@ async function tellOwner(db, { subject, text, count, tag, body }) {
 /// Sends one notice about [items] ({ key or keys, text }) not told yet,
 /// then remembers them. [tell] is the real notice unless a test puts a
 /// fake in. Returns how many were told.
-async function noticeOnce(db, { items, subject, intro, tag, body }, tell = tellOwner) {
+async function noticeOnce(db, { items, subject, intro, tag, body, phoneOnly }, tell = tellOwner) {
   try {
     const keysOf = (i) => i.keys ?? [i.key];
     const told = await alreadyTold(db, items.flatMap(keysOf));
@@ -102,6 +106,7 @@ async function noticeOnce(db, { items, subject, intro, tag, body }, tell = tellO
       count: fresh.length,
       tag,
       body,
+      phoneOnly,
     });
     if (!ok) return 0;
 
