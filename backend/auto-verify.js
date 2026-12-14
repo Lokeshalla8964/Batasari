@@ -76,6 +76,7 @@ const { zodOutputFormat } = require("@anthropic-ai/sdk/helpers/zod");
 const { verifyStaff, logStaff, serviceClient, serverError } = require("./alerts.js");
 const { CHECKLIST, deletePhotos, keptPhotos } = require("./verifications.js");
 const { overSharedLimit } = require("./rate-limit.js");
+const { noticeOnce, tellOwner } = require("./owner-notify.js");
 
 const MODEL = process.env.AUTO_VERIFY_MODEL || "claude-sonnet-5-5";
 const BUCKET = "verifications";
@@ -141,6 +142,55 @@ async function statedBirthDate(db, userId) {
     return !error && data?.date_of_birth ? String(data.date_of_birth) : null;
   } catch {
     return null;
+  }
+}
+
+// ---------- telling Lokesh ----------
+// Lokesh, 14 Dec 2026: "if any messages appears get notified ... for
+// verification". A request left for a person - any doubt, a man's
+// request, an error - emails the admins and pings their phones once
+// (owner-notify.js; agent_notices keeps it to one notice a request).
+
+/// One reason, in words: "adult: unsure" - "18 or older: not sure".
+const REASON_WORDS = {
+  face: "Clear face", same: "Same person in both photos", live: "Live photo",
+  turned: "Head turned", adult: "18 or older", gender: "Gender matches", clear: "Sharp and bright",
+};
+
+function reasonInWords(w) {
+  if (String(w ?? "").startsWith("a person decides")) {
+    return "only women and Premium members are approved automatically";
+  }
+  const m = /^(\w+): (yes|no|unsure)$/.exec(String(w ?? ""));
+  if (m && REASON_WORDS[m[1]]) return `${REASON_WORDS[m[1]]}: ${m[2] === "unsure" ? "not sure" : m[2]}`;
+  return String(w ?? "");
+}
+
+// The notice; tests put a fake in.
+let tellFn = tellOwner;
+
+async function tellWaiting(db, request, why) {
+  try {
+    const { data: who } = await db
+      .from("profiles")
+      .select("full_name")
+      .eq("id", request.user_id)
+      .maybeSingle();
+    const name = String(who?.full_name ?? "").trim() || "No name set";
+    const id = String(request.user_id).slice(0, 8).toUpperCase();
+    const says = { woman: "a woman", man: "a man" }[request.gender] ?? "gender not stated";
+    const reasons = (why ?? []).map(reasonInWords).filter(Boolean).join("; ") || "the check couldn't decide";
+
+    await noticeOnce(db, {
+      items: [{ key: `verify:${request.id}`, text: `${name} (Batasari ID ${id}), says ${says}.\nWhy it waits: ${reasons}.` }],
+      subject: "Batasari: a face check needs you",
+      intro: "A Get verified request is waiting for you to approve or reject (staff portal → Verifications):",
+      tag: "verify-waiting",
+      body: "A face check is waiting for you. Details are in your email and the staff portal.",
+    }, tellFn);
+  } catch (e) {
+    // Never stops the check: the request is still in the staff portal.
+    console.error("[auto-verify] notice failed:", e.message);
   }
 }
 
@@ -470,6 +520,10 @@ async function checkRequest(db, requestId, ask = askClaude) {
     await queueProfilePhotoCheck(db, request.user_id);
   }
 
+  if (decision.outcome === "waiting" && request) {
+    await tellWaiting(db, request, decision.why);
+  }
+
   // Decided: the photos go now, approved or rejected (verifications.js).
   if (approved || rejected) {
     try {
@@ -600,5 +654,8 @@ module.exports = {
   },
   _useClaude: (fake) => {
     claudeClient = fake;
+  },
+  _useTell: (fake) => {
+    tellFn = fake ?? tellOwner;
   },
 };

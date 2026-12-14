@@ -12,7 +12,7 @@ process.env.ANTHROPIC_API_KEY = process.env.ANTHROPIC_API_KEY || "test-key-not-r
 
 const {
   registerAutoVerify, _decide, _ageFrom, _answers, _phoneSigns, _checkRequest, _fromDatabase,
-  _forgetSecret, _useClient, _useClaude, DAILY_LIMIT, AUTO_GENDERS, PERSON_DECIDES,
+  _forgetSecret, _useClient, _useClaude, _useTell, DAILY_LIMIT, AUTO_GENDERS, PERSON_DECIDES,
 } = require("../auto-verify.js");
 
 const USER = "11111111-2222-4333-8444-555555555555";
@@ -37,7 +37,7 @@ function request(over = {}) {
 /// A fake Supabase client: one request, the RPCs of supabase v21, the
 /// private bucket, and a record of every call.
 function fakeDb({ claim = "ok", req = request(), finish = true, profileUrl = null, openCheck = false,
-  secret = SECRET, kept = [], tier = "free", dob = null } = {}) {
+  secret = SECRET, kept = [], tier = "free", dob = null, who = "Meera K", told = [] } = {}) {
   const calls = [];
 
   const table = (name) => {
@@ -50,17 +50,22 @@ function fakeDb({ claim = "ok", req = request(), finish = true, profileUrl = nul
       update(fields) { calls.push(["update", name, fields]); return this; },
       async maybeSingle() {
         if (name === "verification_requests") return { data: req, error: null };
-        if (name === "profiles") return { data: { profile_image_url: profileUrl, date_of_birth: dob }, error: null };
+        if (name === "profiles") return { data: { profile_image_url: profileUrl, date_of_birth: dob, full_name: who }, error: null };
         return { data: null, error: null };
       },
       async insert(row) {
         calls.push(["insert", name, row]);
         return { error: null };
       },
+      async upsert(rows) {
+        calls.push(["upsert", name, rows]);
+        return { error: null };
+      },
       then(resolve) {
         // An awaited select: the photos still kept, or open photo checks.
         if (name === "verification_requests") resolve({ data: kept, error: null });
         else if (name === "profile_photo_checks") resolve({ data: openCheck ? [{ id: "c1" }] : [], error: null });
+        else if (name === "agent_notices") resolve({ data: told.map((key) => ({ key })), error: null });
         else resolve({ data: [], error: null });
       },
     };
@@ -102,6 +107,14 @@ function fakeDb({ claim = "ok", req = request(), finish = true, profileUrl = nul
     },
   };
 }
+
+// Every notice to the admins, instead of a real email and push.
+const notices = [];
+_useTell(async (db, notice) => {
+  notices.push(notice);
+  return true;
+});
+const lastNotice = () => notices[notices.length - 1];
 
 const rpcArgs = (db, name) => db.calls.find((c) => c[0] === "rpc" && c[1] === name)?.[2];
 const asked = (verdict) => async () => ({ verdict, failure: null });
@@ -258,6 +271,38 @@ test("check: a woman Claude can't age, with no date of birth or one under 18 - w
     assert.deepEqual(result.why, ["adult: unsure"]);
     assert.equal(rpcArgs(db, "finish_auto_check").p_checklist, null);
   }
+});
+
+test("notice: a request left for a person - the admins are told once, with who and why", async () => {
+  const before = notices.length;
+  const db = fakeDb();
+  await _checkRequest(db, REQUEST, asked({ ...ALL_YES, adult: "unsure" }));
+
+  assert.equal(notices.length, before + 1);
+  const n = lastNotice();
+  assert.equal(n.subject, "Batasari: a face check needs you");
+  assert.equal(n.count, 1);
+  assert.match(n.text, /Meera K \(Batasari ID 11111111\), says a woman\./);
+  assert.match(n.text, /Why it waits: 18 or older: not sure\./);
+  assert.match(n.text, /staff\.batasariapp\.com/);
+  // The phone sees only a count, never who.
+  assert.doesNotMatch(n.body, /Meera/);
+  assert.deepEqual(db.calls.find((c) => c[0] === "upsert")[2].map((r) => r.key), [`verify:${REQUEST}`]);
+});
+
+test("notice: a man's request - told, with why it waits for a person", async () => {
+  const db = fakeDb({ req: request({ gender: "man" }), who: null });
+  await _checkRequest(db, REQUEST, asked(ALL_YES));
+  assert.match(lastNotice().text, /No name set \(Batasari ID 11111111\), says a man\./);
+  assert.match(lastNotice().text, /only women and Premium members are approved automatically/);
+});
+
+test("notice: told already, approved or rejected - no notice", async () => {
+  const before = notices.length;
+  await _checkRequest(fakeDb({ told: [`verify:${REQUEST}`] }), REQUEST, asked({ ...ALL_YES, adult: "unsure" }));
+  await _checkRequest(fakeDb(), REQUEST, asked(ALL_YES));
+  await _checkRequest(fakeDb(), REQUEST, asked({ ...ALL_YES, live: "no" }));
+  assert.equal(notices.length, before);
 });
 
 test("check: approved with no profile photo, or one already queued - nothing queued", async () => {

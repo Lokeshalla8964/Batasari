@@ -48,7 +48,7 @@ async function adminPhones(db) {
 }
 
 /// The real notice: email + push. True if either reached someone.
-async function tellOwner(db, { subject, text, count, tag }) {
+async function tellOwner(db, { subject, text, count, tag, body }) {
   let emailed = false;
   let pushed = false;
 
@@ -63,7 +63,7 @@ async function tellOwner(db, { subject, text, count, tag }) {
       const phones = await adminPhones(db);
       const results = await Promise.all(phones.map((phone) => push.send(phone, {
         title: count === 1 ? "Batasari: 1 thing needs you" : `Batasari: ${count} things need you`,
-        body: "The AI agents left it for you. Details are in your email and the staff portal.",
+        body: body || "The AI agents left it for you. Details are in your email and the staff portal.",
         tag,
         private: true,
         data: { type: "staff_check" },
@@ -80,7 +80,7 @@ async function tellOwner(db, { subject, text, count, tag }) {
 /// Sends one notice about [items] ({ key or keys, text }) not told yet,
 /// then remembers them. [tell] is the real notice unless a test puts a
 /// fake in. Returns how many were told.
-async function noticeOnce(db, { items, subject, intro, tag }, tell = tellOwner) {
+async function noticeOnce(db, { items, subject, intro, tag, body }, tell = tellOwner) {
   try {
     const keysOf = (i) => i.keys ?? [i.key];
     const told = await alreadyTold(db, items.flatMap(keysOf));
@@ -101,6 +101,7 @@ async function noticeOnce(db, { items, subject, intro, tag }, tell = tellOwner) 
       text,
       count: fresh.length,
       tag,
+      body,
     });
     if (!ok) return 0;
 
