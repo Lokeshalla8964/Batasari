@@ -42,12 +42,12 @@
 // staff keep Claude's answers and the reasons, never the photos.
 //
 // Only women's requests decide themselves (AUTO_GENDERS, his call on
-// 14 Nov): men's, and those that don't state a gender, wait for staff
-// with the phone's hints, and Claude never sees their photos - unless
-// they have Premium (his notebook, 4 Dec 2026: "while taking the premium
-// will get the instant approval for verification"). Premium is checked
-// the same way, whatever the gender, and isn't held back by the day's
-// shared total; it is never a tick without the check.
+// 14 Nov, again on 14 Dec 2026: "men not auto approval"): men's, and
+// those that don't state a gender, wait for staff with the phone's
+// hints, and Claude never sees their photos - Premium or not. (From
+// 4 Dec to 14 Dec Premium men were checked too; he stopped that.) A
+// Premium woman isn't held back by the day's shared total; it is never
+// a tick without the check.
 //
 // Approved only when every item is clearly yes - with one exception
 // (Lokesh, 14 Dec 2026: "yes if the age was 18+ approve it"): a woman
@@ -116,7 +116,7 @@ const GENDER_WORDS = { woman: "women", man: "men", unspecified: "people who didn
 /// decide" and keeps them out of its list of automatic checks.
 const PERSON_DECIDES =
   "a person decides: automatic approval is only for " +
-  [...AUTO_GENDERS.map((g) => GENDER_WORDS[g]), "Premium members"].join(" and ");
+  AUTO_GENDERS.map((g) => GENDER_WORDS[g]).join(" and ");
 
 /// Whether [userId] has Premium now - the database's own answer
 /// (user_tier(), with its two days' grace after a lapse). Unsure counts
@@ -159,7 +159,7 @@ const REASON_WORDS = {
 
 function reasonInWords(w) {
   if (String(w ?? "").startsWith("a person decides")) {
-    return "only women and Premium members are approved automatically";
+    return "only women are approved automatically";
   }
   const m = /^(\w+): (yes|no|unsure)$/.exec(String(w ?? ""));
   if (m && REASON_WORDS[m[1]]) return `${REASON_WORDS[m[1]]}: ${m[2] === "unsure" ? "not sure" : m[2]}`;
@@ -464,7 +464,7 @@ async function checkRequest(db, requestId, ask = askClaude) {
     birthDate = await statedBirthDate(db, request.user_id);
     const premium = await isPremium(db, request.user_id);
 
-    if (!premium && !AUTO_GENDERS.includes(statedGender(request.gender))) {
+    if (!AUTO_GENDERS.includes(statedGender(request.gender))) {
       failure = PERSON_DECIDES;
     } else if (!request.selfie_path || !request.side_path) {
       failure = "older app: front photo only";

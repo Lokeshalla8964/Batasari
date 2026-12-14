@@ -294,7 +294,7 @@ test("notice: a man's request - told, with why it waits for a person", async () 
   const db = fakeDb({ req: request({ gender: "man" }), who: null });
   await _checkRequest(db, REQUEST, asked(ALL_YES));
   assert.match(lastNotice().text, /No name set \(Batasari ID 11111111\), says a man\./);
-  assert.match(lastNotice().text, /only women and Premium members are approved automatically/);
+  assert.match(lastNotice().text, /only women are approved automatically/);
 });
 
 test("notice: told already, approved or rejected - no notice", async () => {
@@ -374,22 +374,21 @@ test("check: men's requests, and those that don't state a gender, wait for staff
     assert.equal(finish.p_retry, false, "not tried again");
     assert.ok(finish.p_why.includes(PERSON_DECIDES));
   }
-  assert.match(PERSON_DECIDES, /^a person decides: automatic approval is only for women and Premium members$/);
+  assert.match(PERSON_DECIDES, /^a person decides: automatic approval is only for women$/);
 });
 
-test("check: Premium - checked whatever the gender, and outside the day's total", async () => {
-  // His notebook, 4 Dec 2026: Premium gets the instant check. Still the
-  // full check - Claude looks at both photos - never a tick for paying.
-  for (const gender of ["man", "unspecified", null, "woman"]) {
-    const db = fakeDb({ req: request({ gender }), tier: "premium" });
+test("check: a Premium woman - checked outside the day's total", async () => {
+  // Still the full check - Claude looks at both photos - never a tick for paying.
+  {
+    const db = fakeDb({ req: request({ gender: "woman" }), tier: "premium" });
     let called = false;
     const result = await _checkRequest(db, REQUEST, async (...args) => {
       called = true;
       return asked(ALL_YES)(...args);
     });
 
-    assert.equal(called, true, String(gender));
-    assert.equal(result.outcome, "approved", String(gender));
+    assert.equal(called, true);
+    assert.equal(result.outcome, "approved");
     assert.equal(
       db.calls.some((c) => c[0] === "rpc" && c[1] === "rate_limit_hit"),
       false,
@@ -400,15 +399,15 @@ test("check: Premium - checked whatever the gender, and outside the day's total"
   }
 });
 
-test("check: Premium - a clear no is still a no", async () => {
-  const db = fakeDb({ req: request({ gender: "man" }), tier: "premium" });
+test("check: a Premium woman - a clear no is still a no", async () => {
+  const db = fakeDb({ req: request({ gender: "woman" }), tier: "premium" });
   const result = await _checkRequest(db, REQUEST, asked({ ...ALL_YES, same: "no" }));
 
   assert.equal(result.outcome, "rejected");
 });
 
-test("check: not Premium, or unsure - a man's request waits for a person", async () => {
-  for (const tier of ["free", null]) {
+test("check: a man's request waits for a person - Premium or not (Lokesh, 14 Dec 2026)", async () => {
+  for (const tier of ["free", null, "premium"]) {
     const db = fakeDb({ req: request({ gender: "man" }), tier });
     let called = false;
     const result = await _checkRequest(db, REQUEST, async () => { called = true; });
