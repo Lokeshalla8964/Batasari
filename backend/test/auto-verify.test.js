@@ -291,6 +291,21 @@ test("notice: a request left for a person - the admins are told once, with who a
   assert.equal(n.body, "A face check is waiting for you in the staff portal.");
   assert.doesNotMatch(n.body, /Meera/);
   assert.deepEqual(db.calls.find((c) => c[0] === "upsert")[2].map((r) => r.key), [`verify:${REQUEST}`]);
+  // Its own notification: a second request doesn't replace it.
+  assert.equal(n.tag, `verify-${REQUEST}`);
+});
+
+test("notice: too many tries today - it waits in the portal, so the admins are told", async () => {
+  const before = notices.length;
+  await _checkRequest(fakeDb({ claim: "limit" }), REQUEST, async () => {});
+  assert.equal(notices.length, before + 1);
+  assert.match(lastNotice().text, /Why it waits: more than 3 automatic checks in a day\./);
+  assert.equal(lastNotice().phoneOnly, true);
+
+  // Decided in the meantime, or already checking: nothing.
+  await _checkRequest(fakeDb({ claim: "limit", req: request({ status: "approved" }) }), REQUEST, async () => {});
+  await _checkRequest(fakeDb({ claim: "busy" }), REQUEST, async () => {});
+  assert.equal(notices.length, before + 1);
 });
 
 test("notice: a man's request - told, with why it waits for a person", async () => {

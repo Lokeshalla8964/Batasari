@@ -187,12 +187,31 @@ async function tellWaiting(db, request, why) {
       items: [{ key: `verify:${request.id}`, text: `${name} (Batasari ID ${id}), says ${says}.\nWhy it waits: ${reasons}.` }],
       subject: "Batasari: a face check needs you",
       intro: "A Get verified request is waiting for you to approve or reject (staff portal → Verifications):",
-      tag: "verify-waiting",
+      // One notification per request: a second request waiting
+      // doesn't replace the first on the phone.
+      tag: `verify-${request.id}`,
       body: "A face check is waiting for you in the staff portal.",
       phoneOnly: true,
     }, tellFn);
   } catch (e) {
     // Never stops the check: the request is still in the staff portal.
+    console.error("[auto-verify] notice failed:", e.message);
+  }
+}
+
+/// The notice for a request held back by the daily limit, which is
+/// stopped before the request is read.
+async function tellLimited(db, requestId, why) {
+  try {
+    const { data } = await db
+      .from("verification_requests")
+      .select("id, user_id, status, gender")
+      .eq("id", requestId)
+      .maybeSingle();
+    if (data && !["approved", "rejected"].includes(String(data.status))) {
+      await tellWaiting(db, data, why);
+    }
+  } catch (e) {
     console.error("[auto-verify] notice failed:", e.message);
   }
 }
@@ -445,7 +464,13 @@ async function checkRequest(db, requestId, ask = askClaude) {
     p_daily_limit: DAILY_LIMIT,
   });
   if (claimErr) return { outcome: "error", why: [claimErr.message] };
-  if (state === "limit") return { outcome: "waiting", why: [`more than ${DAILY_LIMIT} automatic checks in a day`] };
+  if (state === "limit") {
+    // Too many tries today: it waits in the staff portal, so the admins
+    // hear about it like any other request left for a person.
+    const why = [`more than ${DAILY_LIMIT} automatic checks in a day`];
+    await tellLimited(db, requestId, why);
+    return { outcome: "waiting", why };
+  }
   if (state !== "ok") return { outcome: state === "decided" ? "already decided" : "already checked", why: [] };
 
   let request = null;
