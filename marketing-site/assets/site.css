@@ -1081,6 +1081,14 @@ a.card { display: block; text-decoration: none; color: inherit; }
 .reveal.in { opacity: 1; transform: none; }
 .no-js .reveal { opacity: 1; transform: none; }
 
+/* Phones and tablets: no fade-in (Lokesh, 16 Dec 2026 - the home page
+   glitched on his iPhone when scrolling down). A flick on a touch screen
+   carries the page past sections before they fade in, so it looks blank
+   and then pops. There the content is simply already in place. */
+@media (hover: none) and (pointer: coarse) {
+  .reveal { opacity: 1; transform: none; transition: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }

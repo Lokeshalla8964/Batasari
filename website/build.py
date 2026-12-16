@@ -11,6 +11,7 @@ the folder the batasari-site project on Vercel serves as-is.
 Edit the pages or this layout, run the script, commit both.
 """
 
+import hashlib
 import html as htmllib
 import io
 import json
@@ -122,7 +123,7 @@ HEAD = """<!doctype html>
   <meta name="theme-color" content="#0b0f17" media="(prefers-color-scheme: dark)">
   <link rel="preload" href="/assets/fonts/general-sans-400.woff" as="font" type="font/woff" crossorigin>
   <link rel="preload" href="/assets/fonts/display-700.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="/assets/site.css">
+  <link rel="stylesheet" href="/assets/site.css?v={css_v}">
 {jsonld}</head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -201,7 +202,7 @@ FOOT = """</main>
   </div>
 </footer>
 
-<script src="/assets/site.js" defer></script>
+<script src="/assets/site.js?v={js_v}" defer></script>
 </body>
 </html>
 """
@@ -223,6 +224,23 @@ TRAVELPAYOUTS = """  <script nowprocket data-noptimize="1" data-cfasync="false" 
 """
 
 TRAVELPAYOUTS_PAGES = {"index.html"}
+
+# The home page's big heading has slanted words in the display italic.
+# Loaded early, the heading doesn't re-flow and push the pictures down a
+# moment after the page opens (16 Dec 2026, the iPhone glitch).
+ITALIC_PRELOAD = """  <link rel="preload" href="/assets/fonts/display-700-italic.woff" as="font" type="font/woff" crossorigin>
+"""
+
+ITALIC_PAGES = {"index.html"}
+
+
+def asset_version(rel):
+    """A short fingerprint of a file in marketing-site/assets, put in its
+    address. Phones keep /assets/ files for 7 days (marketing-site/
+    vercel.json), so a changed style or script gets a new address and is
+    fetched at once, while an unchanged one stays cached."""
+    with open(os.path.join(OUT, "assets", rel), "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()[:10]
 
 
 def render(name, raw):
@@ -270,6 +288,8 @@ def render(name, raw):
 
     if name in TRAVELPAYOUTS_PAGES:
         jsonld += TRAVELPAYOUTS
+    if name in ITALIC_PAGES:
+        jsonld = ITALIC_PRELOAD + jsonld
 
     mobile = "\n    ".join(
         f'<a href="{href}">{label}</a>' for _, label, href in NAV
@@ -286,8 +306,9 @@ def render(name, raw):
         arrow=icon("arrow"),
         menu=icon("menu"),
         jsonld=jsonld,
+        css_v=asset_version("site.css"),
     )
-    foot = FOOT.format(app=APP, globe=icon("globe"), android=icon("android"))
+    foot = FOOT.format(app=APP, globe=icon("globe"), android=icon("android"), js_v=asset_version("site.js"))
 
     html = head + body.strip() + "\n" + foot
     html = re.sub(r"\{\{icon:([a-z-]+)\}\}", lambda x: icon(x.group(1)), html)
