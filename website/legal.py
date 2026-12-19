@@ -34,7 +34,9 @@ TERMS = [
      "Batasari helps travellers find each other, plan trips, chat in squads, "
      "split costs and stay safe. We don't organise trips or act as a travel "
      "agent: the private packages in the app are run by independent tour "
-     "operators (see Private packages). Who you meet or travel with is your "
+     "operators (see Private packages), and the local guides you can book "
+     "work for themselves or for a trek company (see Local guides). Who you "
+     "meet or travel with is your "
      "own decision. We can't check everyone: the Verified tick means two live "
      "photos from the app's face check were checked - automatically or by a "
      "person on our team - not that a person is safe or honest."),
@@ -68,6 +70,32 @@ TERMS = [
      "the decision and why. Premium members pay 2% less on private packages - it "
      "comes out of Batasari's commission, never the operator's share - and "
      "see a new package a day before everyone else."),
+
+    ("Local guides",
+     "Local guides are guides our team has checked and approved, with their "
+     "documents, who work for themselves or for a trek company. The guide "
+     "runs the outing and is responsible for it; Batasari is where you find "
+     "and pay for them. You can book a guide for half a day (morning or "
+     "afternoon) or for 1, 2 or 3 days in a row, from tomorrow up to six "
+     "months ahead. Half a day costs the guide's half-day price and each "
+     "full day their full-day price, for your whole group, up to the group "
+     "size the guide shows. You pay "
+     "in the app, through Razorpay: Batasari keeps a commission from it, so "
+     "nothing is added to the price you see, and the guide is paid their "
+     "share the day after your last day. A 3-day booking costs up to ₹50 "
+     "less, or up to ₹100 less for Premium members, and Premium members pay "
+     "2% less on every guide booking; the app shows the exact amount before "
+     "you pay, and both come out of Batasari's commission, never the guide's "
+     "share. You can add a tip of up to ₹5,000 when you book: all of it goes "
+     "to the guide with their share, and Batasari keeps none of it. The "
+     "guide's full name and phone number appear once your payment is "
+     "confirmed, and the guide (and their trek company, if they work for "
+     "one) receives your name, phone number and email for that booking. You "
+     "can cancel for a full refund, tip included, up to 24 hours before the "
+     "start (8 AM for a morning or a full day, 2 PM for an afternoon); after "
+     "that there's no refund. If the guide cancels, you get everything back. "
+     "If the guide doesn't come, tell us from Profile, Help & Support straight "
+     "away, before the guide is paid."),
 
     ("Payments between travellers",
      "Batasari doesn't hold or move money between travellers. Split costs and "
@@ -113,7 +141,9 @@ TERMS = [
      "private package, the operator's cancellation policy, shown before you "
      "pay, decides what is refunded; if you report a problem with the trip, "
      "our team may refund all or part of it after hearing you and the "
-     "operator. Full policy: batasariapp.com/refund.html"),
+     "operator. For a local guide, you get everything back, tip included, if "
+     "you cancel up to 24 hours before the start or if the guide cancels. "
+     "Full policy: batasariapp.com/refund.html"),
 
     ("Your posts and messages",
      "You own what you post - trips, photos, posts, comments and messages. You let "
@@ -301,7 +331,10 @@ PRIVACY = [
      "requires it, or when you choose to share it. "
      "When you book a private package, the tour operator receives your name, "
      "phone number and email, how many are travelling and your start date, to "
-     "run the trip; you receive the operator's phone number and email."),
+     "run the trip; you receive the operator's phone number and email. "
+     "When you book a local guide, the guide (and their trek company, if "
+     "they work for one) receives your name, phone number and email for "
+     "that booking; you receive the guide's full name and phone number."),
 
     ("Keeping it safe",
      "We use industry-standard security to protect your information. No "

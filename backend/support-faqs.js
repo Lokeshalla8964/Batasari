@@ -30,6 +30,9 @@
 //   squads 15 / 100           create_group_screen.dart, squad limits
 //   support 24h / 4h          set_ticket_sla (database)
 //   phone number rule         get_accepted_companion_contact()
+//   guides: up to 3 days,     backend/guides.js MAX_DAYS, THREE_DAY_OFF*,
+//     Rs 50 / 100 off 3 days,   MAX_TIP, START_HOUR, freeCancelUntil
+//     tip up to Rs 5,000, 24h
 //
 // If one of those changes, this file is wrong until it is changed too.
 
@@ -355,6 +358,47 @@ const FAQS = [
       ["cancel", "ticket"], ["cancel", "booking"], ["cancel", "bus"],
       ["cancel", "train"], ["cancel", "flight"], ["refund", "ticket"],
       ["refund", "booking"], ["refund", "bus"], ["refund", "train"],
+    ],
+  },
+  {
+    id: "local-guides",
+    question: "Can I book a local guide?",
+    answer:
+      "Yes. Explore -> Local guides shows guides our team has checked, " +
+      "with their documents. Open one and pick half a day (morning or " +
+      "afternoon) or 1, 2 or 3 days in a row, then the first day and how " +
+      "many are in your group, and pay in the app. The price is for your " +
+      "whole group. A 3-day booking costs up to ₹50 less (up to ₹100 for " +
+      "Premium members), and Premium members pay 2% less on every guide. " +
+      "You can add a tip, up to ₹5,000 - all of it goes to the guide. The " +
+      "guide's full name and phone number appear once you've paid, and " +
+      "your bookings are in Profile -> Guide Bookings.",
+    keywords: [
+      "local guide", "local guides", "book a guide", "hire a guide",
+      "guide booking", "guide bookings", "tour guide", "trek guide",
+      "trekking guide", "guided trek", "guided treks",
+      ["book", "guide"], ["hire", "guide"], ["guide", "price"],
+      ["guide", "cost"], ["guide", "days"], ["guide", "tip"],
+    ],
+  },
+  {
+    id: "guide-cancel",
+    question: "How do I cancel a guide booking?",
+    ticket: "Payment Issue",
+    answer:
+      "Profile -> Guide Bookings, open the booking and tap Cancel booking. " +
+      "Up to 24 hours before the start (8 AM for a morning or a full day, " +
+      "2 PM for an afternoon) you get everything back, tip included, to " +
+      "the way you paid. After that it can't be refunded - call the guide " +
+      "if your plans change. If the guide cancels, you get everything " +
+      "back. If the guide doesn't come, raise a ticket in Help & Support " +
+      "straight away.",
+    keywords: [
+      "cancel guide", "guide refund", "guide cancelled", "guide didnt come",
+      "guide booking", "guide bookings",
+      "guide did not come", "guide not come", "guide no show",
+      ["cancel", "guide"], ["refund", "guide"], ["guide", "cancelled"],
+      ["guide", "didnt", "come"], ["guide", "not", "come"],
     ],
   },
   {
@@ -830,6 +874,25 @@ const FAQS = [
       "destinations", "destination", "places", "where to go", "cities",
       "city", "telangana", "andhra", "weekend", "getaway", "tourist",
       "visit", "explore", "suggest a place", "recommend",
+    ],
+  },
+  {
+    id: "tirumala-live",
+    question: "Does Batasari show Tirumala darshan updates?",
+    answer:
+      "Yes. Explore -> Tirupati -> Tirumala live shows, straight from " +
+      "TTD's website: SSD token slots, the free darshan wait, yesterday's " +
+      "totals, today's darshan and seva timings, and TTD news - TTD's " +
+      "newest notices about tickets, tokens, quotas, sevas and closures, " +
+      "moving across like a TV news ticker. Tap it to see them all, each " +
+      "linked to TTD's own page. Darshan and seva tickets are booked on " +
+      "TTD's official website; Batasari doesn't sell them.",
+    keywords: [
+      "tirumala", "ttd", "darshan", "ssd", "seva", "sevas", "srivari",
+      "venkateswara", "balaji", "ttd news", "sarva darshan",
+      "tirumala news", "darshan tickets", "ssd tokens",
+      ["tirumala", "news"], ["tirumala", "update"], ["tirumala", "updates"],
+      ["darshan", "wait"], ["darshan", "time"], ["tirupati", "darshan"],
     ],
   },
   {
