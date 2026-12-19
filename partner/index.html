@@ -1466,14 +1466,36 @@ $("mode-toggle").onclick = () => { applying = !applying; drawMode(); };
 $("back-to-pick").onclick = () => { show("view-pick"); };
 
 // ---- Sign-in codes: at most 3 emails a day per address on this portal ----
-// The count is kept in the database (portal_code_request), so a reload or
-// another browser doesn't reset it. Supabase refuses a second code to the
-// same address within 60 seconds, so the resend button waits that long
-// rather than spending one of the 3 on a refusal.
+// The count is kept in the database (portal_code_request), for this browser
+// (security check, 19 Dec 2026): someone else asking for codes to your
+// email uses up their own 3, never yours. Supabase refuses a second code
+// to the same address within 60 seconds, so the resend button waits that
+// long rather than spending one of the 3 on a refusal.
 const CODE_PORTAL = "partners";
 const RESEND_WAIT_S = 60;
 const lastCodeAt = {};
 let resendTimer = null;
+
+// A random id for this browser, kept between visits; the 3 codes a day are
+// counted against it. If the browser won't keep it, a fresh one per visit.
+let deviceId = null;
+function portalDeviceId() {
+  if (deviceId) return deviceId;
+  const KEY = "batasari_portal_device";
+  const fresh = () => (crypto.randomUUID ? crypto.randomUUID()
+    : Array.from(crypto.getRandomValues(new Uint8Array(16)),
+        b => b.toString(16).padStart(2, "0")).join(""));
+  try {
+    deviceId = localStorage.getItem(KEY);
+    if (!deviceId || !/^[A-Za-z0-9-]{16,64}$/.test(deviceId)) {
+      deviceId = fresh();
+      localStorage.setItem(KEY, deviceId);
+    }
+  } catch (e) {
+    deviceId = deviceId || fresh();
+  }
+  return deviceId;
+}
 
 async function sendSignInCode(address, createUser) {
   const key = address.toLowerCase();
@@ -1485,7 +1507,7 @@ async function sendSignInCode(address, createUser) {
   }
 
   const { data: gate, error: gateErr } = await db.rpc("portal_code_request",
-    { p_email: address, p_portal: CODE_PORTAL });
+    { p_email: address, p_portal: CODE_PORTAL, p_device: portalDeviceId() });
 
   if (gateErr) return { error: gateErr };
 
