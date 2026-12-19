@@ -1265,6 +1265,21 @@ test("nearby stays: nearest first, famous or not; repeats from the rings dropped
   assert.equal(usual[0].name, "Grand Palace Hotel");
 });
 
+test("nearby stays: one place mapped twice under nearly one name is listed once", () => {
+  const lat = 13.6276;
+  const lng = 79.4192;
+  const stays = nearby._shape([
+    // Tirupati station, 20 Dec 2026: the same guest house, 49 m apart.
+    { type: "node", id: 1, lat: 13.6305, lon: 79.4192, tags: { name: "Vishnu Nivasam(TTD)", tourism: "guest_house" } },
+    { type: "way", id: 2, center: { lat: 13.6309, lon: 79.4194 }, tags: { name: "Vishnu Nivasam", tourism: "guest_house" } },
+    // A chain's other hotel across town is another place.
+    { type: "node", id: 3, lat: 13.6300, lon: 79.4192, tags: { name: "Hotel Mayura", tourism: "hotel" } },
+    { type: "node", id: 4, lat: 13.6500, lon: 79.4192, tags: { name: "Hotel Mayura (Annexe)", tourism: "hotel" } },
+  ], lat, lng, 60, { nearestFirst: true });
+
+  assert.deepEqual(stays.map((p) => p.name), ["Hotel Mayura", "Vishnu Nivasam(TTD)", "Hotel Mayura (Annexe)"]);
+});
+
 test("ref links: a map place's own website (if it opens) and WhatsApp", async () => {
   await withNearby(
     async (url, opts) => {

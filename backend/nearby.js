@@ -915,13 +915,35 @@ function shape(elements, lat, lng, limit = 60, { nearestFirst = false } = {}) {
   // Notable first, then nearest: the fort people travel for belongs
   // above the café that happens to be a hundred metres closer. A place
   // to sleep is the other way round: the nearest, famous or not.
-  return [...byName.values()]
-    .sort((a, b) =>
-      !nearestFirst && a.notable !== b.notable
-        ? (a.notable ? -1 : 1)
-        : a.distanceM - b.distanceM
-    )
-    .slice(0, limit);
+  const sorted = [...byName.values()].sort((a, b) =>
+    !nearestFirst && a.notable !== b.notable
+      ? (a.notable ? -1 : 1)
+      : a.distanceM - b.distanceM
+  );
+
+  return (nearestFirst ? withoutNearTwins(sorted) : sorted).slice(0, limit);
+}
+
+/// A place mapped twice under nearly one name - "Vishnu Nivasam(TTD)"
+/// and "Vishnu Nivasam" 49 m apart at Tirupati station, 20 Dec 2026 -
+/// is one place: the same name once brackets, spaces and marks are set
+/// aside, within 250 m. The first (nearer) is kept. Two of a chain
+/// across a city are two places, and stay.
+function withoutNearTwins(places) {
+  const core = (name) =>
+    String(name).toLowerCase().replace(/\([^)]*\)/g, " ").replace(/[^\p{L}\p{N}]+/gu, "");
+  const kept = [];
+
+  for (const p of places) {
+    const c = core(p.name);
+    const twin = c.length >= 3 && kept.some((k) =>
+      core(k.name) === c && metresBetween(k.lat, k.lng, p.lat, p.lng) <= 250
+    );
+
+    if (!twin) kept.push(p);
+  }
+
+  return kept;
 }
 
 // The whole lookup shares one 15-second budget. Past that a traveller
