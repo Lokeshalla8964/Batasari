@@ -266,6 +266,100 @@ test("the newest bulletin is picked, other news is skipped", () => {
 // THE ROUTE, WITH TTD STUBBED OUT
 // ------------------------------------------------------------
 
+// ---- TTD news (Lokesh, 14 Dec 2026): TTD's own headlines, as posted on
+// news.tirumala.org between 27 Nov and 13 Dec 2026.
+const ttdPost = (id, date, title) => ({
+  id,
+  date_gmt: date,
+  link: `https://news.tirumala.org/post-${id}/`,
+  title: { rendered: title },
+});
+const NEWS = [
+  ttdPost(1, "2026-12-13T15:08:00", "SRI PADMAVATHI AMMAVARU BLESSES DEVOTEES ON ASWA VAHANAM _ అశ్వవాహనంపై వీరలక్ష్మి అలంకారంలో శ్రీ పద్మావతి అమ్మవారి దివ్యదర్శనం"),
+  ttdPost(2, "2026-12-13T11:56:00", "SV MUSEUM TO REMAIN CLOSED ON DECEMBER 15 _ డిసెంబర్ 15న ఎస్వీ మ్యూజియం సందర్శన తాత్కాలికంగా నిలిపివేత"),
+  ttdPost(3, "2026-12-13T03:35:00", "Total pilgrims who had darshan on 12.12.2026: 82,868"),
+  ttdPost(4, "2026-12-12T10:13:00", "MARCH 2027 DARSHAN AND ACCOMMODATION QUOTA DETAILS _ మార్చి నెల దర్శన మరియు వసతి కోటా విడుదల వివరాలు"),
+  ttdPost(5, "2026-12-11T16:41:00", "HCL CHAIRPERSON DONATES RS.5 CRORE TO TTD _ టీటీడీకి రూ.5 కోట్లు విరాళం"),
+  ttdPost(6, "2026-12-11T12:22:00", "KARTHIKA MASA PUJAS PERFORMED TO AKKAGARLU TEMPLE ON FIRST GHAT ROAD _ కనుమ రహదారిలో వైభవంగా అక్కగార్లకు కార్తీకమాస పూజలు"),
+  ttdPost(7, "2026-12-11T09:30:00", "ELABORATE SECURITY ARRANGEMENTS FOR VAIKUNTHA DWARA DARSHAN &#8211; TTD ADDITIONAL EO _ వైకుంఠ ద్వార దర్శనాలకు పగడ్భందీగా భద్రతా ఏర్పాట్లు"),
+  ttdPost(8, "2026-12-11T05:17:00", "డిసెంబరు 16 నుండి జనవరి 14వ తేదీ వరకు ధనుర్మాసం _ DHANURMASAM TO COMMENCE FROM DECEMBER 16"),
+  ttdPost(9, "2026-12-07T10:00:00", "KOIL ALWAR TIRUMANJANAM TO BE PERFORMED AT SRIVARI TEMPLE ON DECEMBER 15"),
+  ttdPost(10, "2026-12-01T10:00:00", "KOIL ALWAR TIRUMANJANAM HELD AT TIRUCHANUR: KARTHIKA BRAHMOTSAVAMS FROM DECEMBER 6"),
+  ttdPost(11, "2026-11-29T10:00:00", "KOIL ALWAR TIRUMANJANAM AT SRI PADMAVATHI AMMAVARI TEMPLE ON DECEMBER 1"),
+  ttdPost(12, "2026-11-28T10:00:00", "ENSURE SALE OF QUALITY TURMERIC AND VERMILION AT FOOTPATH ROUTES"),
+  ttdPost(13, "2026-11-27T10:00:00", "VAIKUNTHA DWARA DARSHAN TICKETS AND TOKENS RELEASE SCHEDULE"),
+  // The same notice posted twice.
+  ttdPost(14, "2026-11-27T09:00:00", "VAIKUNTHA DWARA DARSHAN TICKETS AND TOKENS RELEASE SCHEDULE"),
+  // A Telugu-only post: one about tickets, one about a procession.
+  ttdPost(15, "2026-11-26T10:00:00", "శ్రీవాణి టికెట్ల కోటా విడుదల"),
+  ttdPost(16, "2026-11-26T09:00:00", "సుగంధ పరిమళాల నడుమ సిరులతల్లికి వైభవంగా స్నపన తిరుమంజనం"),
+  // Older than 30 days on 14 Dec.
+  ttdPost(17, "2026-10-20T10:00:00", "NO RECOMMENDATION LETTERS WILL BE ACCEPTED DURING MODEL CODE OF CONDUCT"),
+];
+const DEC_14 = Date.parse("2026-12-14T06:00:00Z");
+
+test("TTD news keeps the notices that change a pilgrim's plans, newest first", () => {
+  const news = live.pickNews(NEWS, DEC_14);
+
+  assert.deepEqual(
+    news.map((n) => n.title),
+    [
+      "SV Museum to Remain Closed on December 15",
+      "March 2027 Darshan and Accommodation Quota Details",
+      "Dhanurmasam to Commence from December 16",
+      "Koil Alwar Tirumanjanam to Be Performed at Srivari Temple on December 15",
+      "Vaikuntha Dwara Darshan Tickets and Tokens Release Schedule",
+      "శ్రీవాణి టికెట్ల కోటా విడుదల",
+    ],
+  );
+  assert.equal(news[0].titleTe, "డిసెంబర్ 15న ఎస్వీ మ్యూజియం సందర్శన తాత్కాలికంగా నిలిపివేత");
+  assert.equal(news[0].postedAt, "2026-12-13T11:56:00.000Z");
+  assert.equal(news[0].link, "https://news.tirumala.org/post-2/");
+  assert.equal(news[5].titleTe, null);
+});
+
+test("TTD news: other notices a pilgrim needs are kept too", () => {
+  const kept = (title) => live.pickNews([ttdPost(1, "2026-12-13T10:00:00", title)], DEC_14).length === 1;
+
+  for (const title of [
+    "ARJITHA SEVAS CANCELLED ON DECEMBER 30",
+    "SRINIVASA DIVYA ANUGRAHA HOMAM TO BE TEMPORARILY SUSPENDED FROM DECEMBER 20 TO 29",
+    "VIP BREAK DARSHAN CANCELLED ON JANUARY 1",
+    "SSD TOKENS ISSUANCE SUSPENDED TILL JANUARY 2",
+    "ANGAPRADAKSHINAM TOKENS FOR FEBRUARY ON DECEMBER 22",
+    "SECOND GHAT ROAD CLOSED FOR REPAIRS ON DECEMBER 18",
+    "HEAVY RUSH IN TIRUMALA",
+    "NO RECOMMENDATION LETTERS WILL BE ACCEPTED DURING MODEL CODE OF CONDUCT",
+    "IMPORTANT RELIGIOUS EVENTS IN TIRUMALA DURING DECEMBER",
+  ]) {
+    assert.ok(kept(title), title);
+  }
+  for (const title of [
+    "TTD RELEASES FOUR BOOKS ON SPIRITUALITY AND KNOWLEDGE",
+    "UNION MINISTER OFFERS PRAYERS TO GODDESS PADMAVATHI",
+    "TTD ONLINE E-AUCTION OF SILK SAREES FROM NOVEMBER 23 TO 25",
+    "SRIVARI LADDU AND VADA DISTRIBUTION TO RETIRED TTD EMPLOYEES FROM NOVEMBER 7 TO 20",
+    "KOIL ALWAR TIRUMANJANAM PERFORMED AT SRI KODANDARAMA SWAMY TEMPLE",
+  ]) {
+    assert.ok(!kept(title), title);
+  }
+});
+
+test("TTD's capitals become an easy headline; ordinary case is left alone", () => {
+  assert.equal(live.headlineCase("SV MUSEUM TO REMAIN CLOSED ON DECEMBER 15"), "SV Museum to Remain Closed on December 15");
+  assert.equal(live.headlineCase("TTD EO'S MESSAGE TO NRI DEVOTEES"), "TTD EO's Message to NRI Devotees");
+  assert.equal(live.headlineCase("Rs.10 LAKH DONATION TO SV GO SAMRAKSHANA SHALA"), "Rs.10 Lakh Donation to SV Go Samrakshana Shala");
+  assert.equal(live.headlineCase("Total pilgrims who had darshan on 12.12.2026"), "Total pilgrims who had darshan on 12.12.2026");
+});
+
+test("TTD news: nothing usable gives an empty list, never an error", () => {
+  assert.deepEqual(live.pickNews(null, DEC_14), []);
+  assert.deepEqual(live.pickNews([{}, { title: {} }, ttdPost(1, "not a date", "VIP BREAK DARSHAN CANCELLED")], DEC_14), []);
+  // A link that isn't TTD's is not passed on.
+  const odd = { ...ttdPost(2, "2026-12-13T10:00:00", "VIP BREAK DARSHAN CANCELLED"), link: "https://elsewhere.example/x" };
+  assert.equal(live.pickNews([odd], DEC_14)[0].link, "https://news.tirumala.org/");
+});
+
 function route() {
   const routes = {};
   live.registerTirumalaLive({ get: (path, handler) => (routes[path] = handler) });
@@ -310,6 +404,10 @@ test("the route gives SSD, queue and yesterday, and reads TTD once", async (t) =
   const asked = stubFetch((url) =>
     url === live.SSD_URL ? ok(`<html>${SSD_BOX}${SCHEDULE_BOX}</html>`)
       : url === live.QUOTA_API ? ok(JSON.stringify([NOV_9, JAN_QUOTA]))
+      : url === live.NEWS_API ? ok(JSON.stringify(NEWS.map((p) => ({ ...p, date_gmt: new Date(Date.now() - 3600e3).toISOString().slice(0, 19) }))))
+      // The page before: one older notice, five days old.
+      : url === live.NEWS_OLDER
+        ? ok(JSON.stringify([{ ...ttdPost(99, "2026-12-01T06:00:00", "Vaikuntha Dwara Darshan Tokens From December 30"), date_gmt: new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 19) }]))
       : ok(JSON.stringify([NOV_9, NOV_8])),
   );
 
@@ -330,11 +428,16 @@ test("the route gives SSD, queue and yesterday, and reads TTD once", async (t) =
   assert.match(first.headers["Cache-Control"], /s-maxage=30/);
   assert.equal(first.body.quota.forMonth, "2027-01");
   assert.equal(first.body.quota.sed300, "2026-10-24T10:00:00+05:30");
-  assert.equal(asked.length, 3);
+  assert.equal(first.body.news[0].title, "SV Museum to Remain Closed on December 15");
+  assert.equal(first.body.news.length, 8, "every notice, now an hour old, and the older page's one; the procession and donation left out");
+  assert.equal(first.body.news.at(-1).title, "Vaikuntha Dwara Darshan Tokens From December 30");
+  assert.ok(first.body.newsReadAt);
+  assert.equal(first.body.sources.news, "https://news.tirumala.org/");
+  assert.equal(asked.length, 5);
 
   // Asked again at once: served from memory, TTD is not asked again.
   await call(handler);
-  assert.equal(asked.length, 3);
+  assert.equal(asked.length, 5);
 });
 
 test("TTD down: an empty answer, never an error", async (t) => {
@@ -360,7 +463,9 @@ test("TTD down: an empty answer, never an error", async (t) => {
     yesterday: null,
     schedule: null,
     quota: null,
-    sources: { ssd: live.SSD_URL, bulletin: "https://news.tirumala.org/" },
+    news: [],
+    newsReadAt: null,
+    sources: { ssd: live.SSD_URL, bulletin: "https://news.tirumala.org/", news: "https://news.tirumala.org/" },
   });
 });
 

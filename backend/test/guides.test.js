@@ -18,6 +18,8 @@ const {
   travellerMayCancel,
   payoutAt,
   recordGuideBooking,
+  guideSplit,
+  lastDayOf,
 } = require("../guides.js");
 
 const day = (n) => {
@@ -267,4 +269,126 @@ test("a confirm that finds no booking is raised, not swallowed", async () => {
     recordGuideBooking({ db: fakeDb("missing"), razorpay: {}, order: { id: "order_9", notes: { kind: "guide" } }, paymentId: "p", bookingRowId: "r" }),
     /missing/
   );
+});
+
+// ---- 14 Dec 2026: half a day to 3 days, ₹50 off 3 days (₹100 for Premium), tips (Lokesh)
+
+test("days are full days at the full-day price; 3 days take ₹50 (Premium ₹100) off Batasari's commission, never the guide's share", () => {
+  const one = guideSplit({ price: 2000, days: 1, commissionPercent: 10 });
+  assert.deepEqual(
+    [one.total, one.commission, one.operator, one.tip, one.discount],
+    [2000, 200, 1800, 0, 0]
+  );
+
+  const two = guideSplit({ price: 2000, days: 2, commissionPercent: 10 });
+  assert.deepEqual([two.total, two.commission, two.operator, two.daysDiscount], [4000, 400, 3600, 0]);
+
+  const three = guideSplit({ price: 2000, days: 3, commissionPercent: 10 });
+  assert.deepEqual(
+    [three.gross, three.daysDiscount, three.total, three.commission, three.operator],
+    [6000, 50, 5950, 550, 5400]
+  );
+
+  // A member on 3 days: 2% (120) and ₹100 both off Batasari's 600.
+  const member = guideSplit({ price: 2000, days: 3, commissionPercent: 10, member: true });
+  assert.deepEqual(
+    [member.memberDiscount, member.daysDiscount, member.discount, member.total, member.commission, member.operator],
+    [120, 100, 220, 5780, 380, 5400]
+  );
+});
+
+test("the 3-day saving is never more than Batasari's commission, so the guide is never paid less", () => {
+  // ₹300 a day: Batasari earns ₹90 on 3 days. Everyone's ₹50 fits; a
+  // member's ₹100 is cut to the ₹72 left after his 2% (₹18).
+  const low = guideSplit({ price: 300, days: 3, commissionPercent: 10 });
+  assert.deepEqual([low.daysDiscount, low.commission, low.operator, low.total], [50, 40, 810, 850]);
+
+  const lowMember = guideSplit({ price: 300, days: 3, commissionPercent: 10, member: true });
+  assert.deepEqual([lowMember.memberDiscount, lowMember.daysDiscount, lowMember.commission, lowMember.operator], [18, 72, 0, 810]);
+
+  // ₹100 a day: Batasari earns ₹30, so even the ₹50 is cut to ₹30.
+  const cheap = guideSplit({ price: 100, days: 3, commissionPercent: 10 });
+  assert.deepEqual([cheap.daysDiscount, cheap.commission, cheap.operator, cheap.total], [30, 0, 270, 270]);
+
+  const none = guideSplit({ price: 2000, days: 3, commissionPercent: 0 });
+  assert.deepEqual([none.daysDiscount, none.total, none.operator], [0, 6000, 6000]);
+});
+
+test("a tip is added on top and is all the guide's", () => {
+  const t = guideSplit({ price: 1500, days: 2, commissionPercent: 10, tip: 200 });
+  assert.deepEqual([t.total, t.commission, t.operator, t.tip], [3200, 300, 2700, 200]);
+});
+
+test("the money always adds up: commission + guide's share + tip = what the traveller pays", () => {
+  for (const price of [300, 999.5, 1200, 2000, 4999]) {
+    for (const days of [1, 2, 3]) {
+      for (const commissionPercent of [0, 7.5, 10, 12.5, 30]) {
+        for (const member of [false, true]) {
+          for (const tip of [0, 50, 5000]) {
+            const s = guideSplit({ price, days, commissionPercent, member, tip });
+            assert.equal(s.commission + s.operator + s.tip, s.total, JSON.stringify({ price, days, commissionPercent, member, tip }));
+            assert.ok(s.commission >= 0 && s.operator >= 0);
+            assert.ok(s.operator + s.tip <= s.total, "the transfer fits in the payment");
+          }
+        }
+      }
+    }
+  }
+});
+
+test("a booking's last day, and the guide paid the day after it", () => {
+  assert.equal(lastDayOf("2026-12-30", 1), "2026-12-30");
+  assert.equal(lastDayOf("2026-12-30", 3), "2027-01-01");
+  assert.equal(payoutAt(lastDayOf("2026-12-30", 3)), payoutAt("2027-01-01"));
+});
+
+test("a 3-day order with a tip: ₹50 off, his share and the whole tip held until the day after the last day", async () => {
+  await withRoute(liveGuide(), async (post, orders, calls) => {
+    const r = await post({ accessToken: "good", guideId: liveGuide().id, day: day(5), slot: "full", days: 3, tip: 300, groupSize: 4 });
+
+    assert.equal(r.status, 201);
+    assert.equal(r.body.total, 6250);
+    assert.equal(r.body.daysDiscount, 50);
+    assert.equal(r.body.tip, 300);
+    assert.equal(r.body.days, 3);
+    assert.equal(r.body.lastDay, day(7));
+    assert.equal(orders[0].amount, 625000);
+    assert.equal(orders[0].transfers[0].amount, 570000, "5,400 share + 300 tip");
+    assert.equal(orders[0].transfers[0].on_hold_until, payoutAt(day(7)));
+    assert.ok(Object.keys(orders[0].notes).length <= 15, "Razorpay takes at most 15 notes");
+    assert.equal(orders[0].notes.tripDate, day(5));
+
+    const [, hold] = calls.find(([n]) => n === "guide_hold");
+    assert.deepEqual(
+      [hold.p_days, hold.p_total, hold.p_commission, hold.p_operator, hold.p_discount, hold.p_days_discount, hold.p_tip],
+      [3, 6250, 550, 5400, 50, 50, 300]
+    );
+  });
+});
+
+test("an older app sends no days or tip: one day, no tip, as before", async () => {
+  await withRoute(liveGuide(), async (post, orders, calls) => {
+    const r = await post({ accessToken: "good", guideId: liveGuide().id, day: day(5), slot: "morning", groupSize: 2 });
+    assert.equal(r.status, 201);
+    assert.equal(r.body.total, 1200);
+    assert.equal(orders[0].transfers[0].amount, 108000);
+    const [, hold] = calls.find(([n]) => n === "guide_hold");
+    assert.deepEqual([hold.p_days, hold.p_tip, hold.p_days_discount], [1, 0, 0]);
+  });
+});
+
+test("days and tips are checked before Razorpay is asked", async () => {
+  await withRoute(liveGuide(), async (post, orders) => {
+    const id = liveGuide().id;
+    const ask = (extra) => post({ accessToken: "good", guideId: id, day: day(5), slot: "full", groupSize: 2, ...extra });
+    assert.match((await ask({ days: 4 })).body.message, /1 to 3 days/);
+    assert.match((await ask({ days: 0 })).body.message, /1 to 3 days/);
+    assert.match((await ask({ days: 1.5 })).body.message, /1 to 3 days/);
+    assert.match((await ask({ slot: "morning", days: 2 })).body.message, /half day is one day/);
+    assert.match((await ask({ tip: -10 })).body.message, /tip/);
+    assert.match((await ask({ tip: 10.5 })).body.message, /tip/);
+    assert.match((await ask({ tip: 5001 })).body.message, /tip/);
+    assert.match((await post({ accessToken: "good", guideId: id, day: day(179), slot: "full", days: 3, groupSize: 2 })).body.message, /six months/);
+    assert.equal(orders.length, 0);
+  });
 });

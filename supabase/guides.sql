@@ -30,6 +30,19 @@
 -- The tables are closed to the app, the website and the portals; they
 -- go through the functions below, which decide who may do what.
 
+-- Once guide_days_tips.sql (14 Dec 2026: 1 to 3 days, tips) has run,
+-- this file must not run again: it would put back the 1-day versions of
+-- the booking functions. Stop before anything changes.
+do $$
+begin
+  if exists (select 1 from information_schema.columns
+             where table_schema = 'public' and table_name = 'guide_bookings'
+               and column_name = 'days') then
+    raise exception 'guide_days_tips.sql has already run, so guides.sql must not run again. Nothing was changed.';
+  end if;
+end;
+$$;
+
 -- ============================================================
 -- A GUIDE CAN SIGN UP
 -- ============================================================

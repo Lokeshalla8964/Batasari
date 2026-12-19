@@ -574,6 +574,9 @@
           <div class="field"><label for="g-half">Half day price (₹, leave empty for full days only)</label>
             <input id="g-half" type="number" min="1" max="100000" step="1" placeholder="1200"></div>
         </div>
+        <p class="small muted" style="margin-top:-4px">Travellers can book you for half a day, or for 1, 2 or 3 days at your full-day price.
+          On 3-day bookings they get ₹50 off (₹100 for Premium members): Batasari pays it, and your share stays the same.
+          If a traveller adds a tip, all of it is yours - Batasari never takes any of a tip.</p>
         <div class="field"><label for="g-phone">Phone number travellers call after booking</label>
           <input id="g-phone" type="tel" maxlength="16" placeholder="98765 43210"></div>
         <div id="g-docs" class="hide"></div>
@@ -2449,6 +2452,16 @@ const photoUrl = (path) => path ? db.storage.from("guide-photos").getPublicUrl(p
 const commaList = (text) => String(text ?? "").split(",").map((t) => t.trim()).filter(Boolean);
 const dayText = (d) => d ? new Date(d + "T00:00:00").toLocaleDateString("en-IN", { weekday: "short", day: "numeric", month: "short", year: "numeric" }) : "-";
 
+// "Sat, 19 Dec 2026", or "Sat, 19 Dec 2026 - Mon, 21 Dec 2026" for a booking of more than one day.
+function guideDays(b){
+  const days = Number(b.days || 1);
+  if (days <= 1) return dayText(b.day);
+  const last = new Date(b.day + "T00:00:00");
+  last.setDate(last.getDate() + days - 1);
+  const iso = last.getFullYear() + "-" + String(last.getMonth() + 1).padStart(2, "0") + "-" + String(last.getDate()).padStart(2, "0");
+  return dayText(b.day) + " - " + dayText(iso);
+}
+
 async function drawGuides(){
   const single = partner.category === "guide";
   const edit = canEditPackages();
@@ -2738,11 +2751,11 @@ async function drawGuideBookings(){
   const edit = canEditPackages();
   const STATE = { paid: "Booked", completed: "Done", cancelled: "Cancelled", refunded: "Refunded" };
 
-  $("gb-list").innerHTML = '<table><tr><th>Day</th><th>Traveller</th><th>Paid</th></tr>'
+  $("gb-list").innerHTML = '<table><tr><th>When</th><th>Traveller</th><th>Paid</th></tr>'
     + rows.map((b) =>
       "<tr>"
-      + '<td><div style="font-weight:700">' + esc(dayText(b.day)) + "</div>"
-      +   '<div class="small muted">' + esc(SLOT_TEXT[b.slot] ?? b.slot) + " · " + b.group_size
+      + '<td><div style="font-weight:700">' + esc(guideDays(b)) + "</div>"
+      +   '<div class="small muted">' + esc(Number(b.days || 1) > 1 ? b.days + " days" : (SLOT_TEXT[b.slot] ?? b.slot)) + " · " + b.group_size
       +   (b.group_size === 1 ? " person" : " people")
       +   (partner.category === "activity" ? " · " + esc(b.guide_name) : "") + "</div>"
       +   '<div class="small muted">' + esc(STATE[b.status] ?? b.status)
@@ -2753,6 +2766,7 @@ async function drawGuideBookings(){
       + "</td>"
       + "<td>" + rupees(b.total_amount)
       +   '<div class="small muted">Your share ' + rupees(b.operator_amount) + "</div>"
+      +   (Number(b.tip_amount || 0) > 0 ? '<div class="small" style="color:#047857;font-weight:700">+ Tip ' + rupees(b.tip_amount) + ", all yours</div>" : "")
       +   (edit && b.status === "paid" ? '<button class="mt-14" data-cancel="' + b.id + '" data-amount="' + b.total_amount + '">Cancel and refund</button>' : "")
       + "</td></tr>").join("")
     + "</table>";

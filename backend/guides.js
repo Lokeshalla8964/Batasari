@@ -21,6 +21,16 @@
 // -----------------------------------
 // The app says which guide, which day, which half and how many people.
 // The price, the commission and the amount come from the guides table.
+//
+// HALF A DAY TO 3 DAYS, A 3-DAY SAVING, TIPS (Lokesh, 14 Dec 2026)
+// ----------------------------------------------------------------
+// A guide is booked for half a day, or 1, 2 or 3 full days at his
+// full-day price. 3 days take ₹50 off, or ₹100 for a Premium member
+// (Lokesh: "50 to 100 was fine", Premium a little more), paid by
+// Batasari out of its commission: the guide's share is never touched
+// (guideSplit). A tip,
+// if the traveller adds one, goes to the guide in full with his share;
+// Batasari never takes any of it. Both are refunded with the booking.
 
 const { createClient } = require("@supabase/supabase-js");
 
@@ -44,6 +54,16 @@ const HOLD_MINUTES = 20;
 
 /// Bookings open from tomorrow (a guide needs notice) to six months out.
 const MAX_DAYS_AHEAD = 180;
+
+/// The longest booking, in days (Lokesh: "max 2 to 3 days").
+const MAX_DAYS = 3;
+
+/// Rupees off a 3-day booking, out of Batasari's commission.
+const THREE_DAY_OFF = 50;
+const THREE_DAY_OFF_MEMBER = 100;
+
+/// The biggest tip one booking can carry, in rupees.
+const MAX_TIP = 5000;
 
 function admin() {
   return createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY);
@@ -107,6 +127,39 @@ function priceFor(guide, slot) {
   return Number(guide.price_half_day);
 }
 
+/// The money on a guide booking, in whole rupees. [price] is for one
+/// day (or the half day). Premium's 2% and the 3-day saving both come out
+/// of Batasari's commission, never more than all of it, so the guide's
+/// share is the same whatever the traveller saves; the tip is all his.
+/// commission + operator + tip === total, always. The supabase
+/// browse_guides works out the 3-day saving the same way, for the app.
+function guideSplit({ price, days = 1, commissionPercent, member = false, tip = 0 }) {
+  const base = splitFor({
+    price,
+    commissionPercent,
+    travellers: days,
+    memberDiscountPercent: member ? MEMBER_DISCOUNT_PERCENT : 0,
+  });
+  const daysOff = member ? THREE_DAY_OFF_MEMBER : THREE_DAY_OFF;
+  const daysDiscount = days === 3 ? Math.min(daysOff, base.commission) : 0;
+
+  return {
+    gross: base.gross,
+    memberDiscount: base.discount,
+    daysDiscount,
+    discount: base.discount + daysDiscount,
+    commission: base.commission - daysDiscount,
+    operator: base.operator,
+    tip,
+    total: base.total - daysDiscount + tip,
+  };
+}
+
+/// [days] after [day], minus one: the last day of a booking.
+function lastDayOf(day, days) {
+  return addDays(day, Math.max(1, days) - 1);
+}
+
 /// Refunds a guide booking in full and frees the slot. The guide's held
 /// share comes back from his linked account with the refund
 /// (reverse_all), which is why it is held until after the trip.
@@ -152,6 +205,9 @@ function registerGuides(app, { razorpay, alertOwner = async () => {} }) {
 
     const { accessToken, guideId, day, slot, groupSize } = req.body ?? {};
     const group = Number(groupSize);
+    // Older apps send neither: one day, no tip.
+    const days = req.body?.days == null ? 1 : Number(req.body.days);
+    const tip = req.body?.tip == null ? 0 : Number(req.body.tip);
 
     if (!accessToken || !guideId || !Number.isInteger(group) || group < 1 || group > 50) {
       return res.status(400).json({ success: false, message: "accessToken, guideId and groupSize are required." });
@@ -165,8 +221,25 @@ function registerGuides(app, { razorpay, alertOwner = async () => {} }) {
       return res.status(400).json({ success: false, message: "Choose a full day or a half day." });
     }
 
+    if (!Number.isInteger(days) || days < 1 || days > MAX_DAYS) {
+      return res.status(400).json({ success: false, message: "Choose half a day, or 1 to 3 days." });
+    }
+
+    if (slot !== "full" && days !== 1) {
+      return res.status(400).json({ success: false, message: "A half day is one day. Choose full days for more." });
+    }
+
+    if (!Number.isInteger(tip) || tip < 0 || tip > MAX_TIP) {
+      return res.status(400).json({ success: false, message: "A tip can be up to ₹5,000, in whole rupees." });
+    }
+
     const problem = dayProblem(day);
     if (problem) return res.status(400).json({ success: false, message: problem });
+
+    const lastDay = lastDayOf(day, days);
+    if (dayProblem(lastDay)) {
+      return res.status(400).json({ success: false, message: "Choose days within the next six months." });
+    }
 
     if (!process.env.SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
       return res.status(500).json({ success: false, message: "Server is not configured." });
@@ -228,15 +301,16 @@ function registerGuides(app, { razorpay, alertOwner = async () => {} }) {
       member = false;
     }
 
-    // One price for the group: "travellers" is 1 here.
-    const split = splitFor({
+    // One price for the whole group, for each day.
+    const split = guideSplit({
       price,
+      days,
       commissionPercent: guide.commission_percent,
-      travellers: 1,
-      memberDiscountPercent: member ? MEMBER_DISCOUNT_PERCENT : 0,
+      member,
+      tip,
     });
 
-    // Hold the slot first, so two people can't both reach the payment.
+    // Hold every day first, so two people can't both reach the payment.
     const { data: holdId, error: holdErr } = await db.rpc("guide_hold", {
       p_guide_id: guide.id,
       p_user_id: userId,
@@ -250,6 +324,9 @@ function registerGuides(app, { razorpay, alertOwner = async () => {} }) {
       p_operator: split.operator,
       p_discount: split.discount,
       p_minutes: HOLD_MINUTES,
+      p_days: days,
+      p_days_discount: split.daysDiscount,
+      p_tip: split.tip,
     });
 
     if (holdErr || !holdId) {
@@ -267,25 +344,28 @@ function registerGuides(app, { razorpay, alertOwner = async () => {} }) {
         transfers: [
           {
             account,
-            amount: split.operator * 100,
+            // His share and the whole tip.
+            amount: (split.operator + split.tip) * 100,
             currency: "INR",
-            notes: { guideBookingId: String(holdId), day, slot },
-            // Paid to the guide the day after the trip (see the top).
+            notes: { guideBookingId: String(holdId), day, days: String(days), slot, tip: String(split.tip) },
+            // Paid to the guide the day after the last day (see the top).
             on_hold: true,
-            on_hold_until: payoutAt(day),
+            on_hold_until: payoutAt(lastDay),
           },
         ],
+        // Razorpay takes at most 15 notes; the first day is tripDate.
         notes: {
           kind: "guide",
           guideBookingId: String(holdId),
           guideId: String(guide.id),
           userId,
-          day,
+          days: String(days),
           slot,
           groupSize: String(group),
           total: String(split.total),
           commission: String(split.commission),
           operator: String(split.operator),
+          tip: String(split.tip),
           discount: String(split.discount),
           // What fulfillPayment files on the bookings row.
           travellers: String(group),
@@ -303,7 +383,12 @@ function registerGuides(app, { razorpay, alertOwner = async () => {} }) {
         amount: order.amount,
         total: split.total,
         discount: split.discount,
+        memberDiscount: split.memberDiscount,
+        daysDiscount: split.daysDiscount,
+        tip: split.tip,
         day,
+        days,
+        lastDay,
         slot,
         groupSize: group,
         guideName: String(guide.full_name).trim().split(/\s+/)[0],
@@ -461,6 +546,12 @@ module.exports = {
   refundGuideBooking,
   dayProblem,
   priceFor,
+  guideSplit,
+  lastDayOf,
+  MAX_DAYS,
+  THREE_DAY_OFF,
+  THREE_DAY_OFF_MEMBER,
+  MAX_TIP,
   startOf,
   freeCancelUntil,
   travellerMayCancel,

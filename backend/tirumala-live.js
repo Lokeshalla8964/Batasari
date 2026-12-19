@@ -23,6 +23,16 @@
 // copy, and Vercel's edge gives everyone the same answer for 30
 // seconds. Both are public pages; neither robots.txt shuts them off.
 //
+// 3. TTD News's newest posts, for "TTD news" (Lokesh, 14 Dec 2026: "any
+//    new info given by TTD has to be scrolled there - tickets cancelled
+//    or given, a seva opened or closed"). TTD posts 10-20 items a day,
+//    mostly the day's processions and visits; only the notices that
+//    change a pilgrim's plans are kept (pickNews): tickets, tokens and
+//    quotas, sevas and darshan stopped, cancelled or moved, closures,
+//    and the month's festival list. Each keeps TTD's own headline and
+//    its link - nothing is reworded, so nothing can be said wrong. Read
+//    every 15 minutes, like the bulletin.
+//
 // A source that fails keeps its last good reading, with the time it was
 // read. Nothing is guessed: the bulletin's wording drifts ("Waiting
 // Compartments..31", "Waiting compartments… outside line at Krishna
@@ -42,7 +52,20 @@ const QUOTA_API =
   "?search=quota%20release&orderby=date&order=desc&per_page=4" +
   "&_fields=id,date_gmt,link,title,content";
 
+const NEWS_API =
+  "https://news.tirumala.org/wp-json/wp/v2/posts" +
+  "?orderby=date&order=desc&per_page=100" +
+  "&_fields=id,date_gmt,link,title";
+// TTD posts many times a day, mostly not for pilgrims. With the page
+// before, 200 posts reach back about three weeks (to 19 Nov on 14 Dec
+// 2026), so a notice like a token release stays on show while it matters.
+const NEWS_OLDER = `${NEWS_API}&page=2`;
+
 const SSD_EVERY_MS = 2 * 60 * 1000;
+const NEWS_EVERY_MS = 15 * 60 * 1000;
+// Notices older than this are dropped; at most NEWS_MAX are kept.
+const NEWS_DAYS = 30;
+const NEWS_MAX = 10;
 const BULLETIN_EVERY_MS = 15 * 60 * 1000;
 // The quota notice comes once a month.
 const QUOTA_EVERY_MS = 3 * 60 * 60 * 1000;
@@ -360,6 +383,157 @@ function newestBulletin(posts) {
 }
 
 // ------------------------------------------------------------
+// TTD NEWS: THE NOTICES THAT CHANGE A PILGRIM'S PLANS
+// ------------------------------------------------------------
+
+// What a pilgrim needs to hear about. Tried on TTD's 300 posts from
+// 10 Oct to 13 Dec 2026: it kept the quota releases, the Vaikuntha
+// Dwara Darshan tickets and tokens, "SV Museum to remain closed", the
+// Srinivasa Divya Anugraha Homam suspended, Dhanurmasam (Suprabhatam
+// is replaced), Koil Alwar Tirumanjanam at the Srivari temple (no VIP
+// break that day), recommendation letters not accepted, and the
+// month's festival list - and none of the processions, cultural
+// evenings, donations and visits.
+const NEWS_WANT = new RegExp(
+  "\\b(" +
+    [
+      "quotas?", "tickets?", "tokens?", "darshan\\w*", "dwara",
+      "cancel\\w*", "suspend\\w*", "postpone\\w*", "resum\\w*", "reopen\\w*",
+      "closed", "closure", "recommendation letters?", "online",
+      "accommodation", "rooms?", "srivani", "angapradakshin\\w*", "arjitha",
+      "ssd", "special entry", "break", "footpath", "alipiri", "srivari mettu",
+      "ghat roads?", "koil alwar", "dhanurmas\\w*", "important (?:religious )?events",
+      "rush", "not be (?:allowed|accepted|available|issued)", "no entry", "restrict\\w*",
+      "laddus?",
+    ].join("|") +
+    ")\\b",
+  "i",
+);
+
+const NEWS_SKIP = new RegExp(
+  "\\b(" +
+    [
+      "donat\\w*", "case registered", "honou?r\\w*", "bless\\w*", "cultur\\w*",
+      "books?", "competitions?", "e-auction", "auction", "water level",
+      "recruit\\w*", "employees?", "pilgrims who had darshan", "inspect\\w*",
+      "review\\w*", "meetings?", "minister", "chairman", "mla", "mps?",
+      "offers? prayers", "arrangements?", "pujas?", "abhishek\\w*", "sale",
+      "ensure", "gears? up", "glow\\w*", "lights", "festive", "conclusion",
+      "grand\\w*", "resonates?", "shines?", "programmes?", "vahan\\w*",
+      "procession", "chants?", "devotional", "spiritual", "awareness",
+      "training", "students?", "education", "skills?", "calendars?",
+      "diar(?:y|ies)", "visits?", "exhibition",
+    ].join("|") +
+    ")\\b" +
+    // Something already done is not news for a pilgrim's plans: "held",
+    // "performed" - but "to be performed" is still to come.
+    "|(?<!to be )\\b(?:held|performed)\\b",
+  "i",
+);
+
+// A Telugu-only post: the same notices, in Telugu.
+const NEWS_WANT_TE = /(టికెట్|టోకెన్|కోటా|రద్దు|నిలిపివేత|వైకుంఠ ద్వార|ఆర్జిత|అంగప్రదక్షిణ|శ్రీవాణి|ధనుర్మాస)/;
+
+// Kept in capitals in a headline.
+const UPPER_WORDS = new Set([
+  "SV", "TTD", "SSD", "SED", "VIP", "EO", "JEO", "AEO", "IIT", "NRI", "NRIS",
+  "AP", "SVBC", "SVIMS", "QR", "ID", "UPI", "II", "III", "IV",
+]);
+// Left small inside a headline.
+const SMALL_WORDS = new Set([
+  "a", "an", "and", "as", "at", "by", "for", "from", "in", "into", "of",
+  "on", "or", "the", "to", "with", "till", "upto", "via",
+]);
+
+/// TTD writes most headlines in capitals: "SV MUSEUM TO REMAIN CLOSED
+/// ON DECEMBER 15" -> "SV Museum to Remain Closed on December 15". A
+/// headline TTD wrote in ordinary case is left as it is.
+function headlineCase(text) {
+  const letters = text.match(/[A-Za-z]/g) || [];
+  const capitals = text.match(/[A-Z]/g) || [];
+  if (!letters.length || capitals.length / letters.length < 0.7) return text;
+
+  let first = true;
+  return text.replace(/[A-Za-z][A-Za-z']*/g, (word) => {
+    const upper = word.toUpperCase();
+    const base = upper.replace(/'S$/, "");
+    let out;
+    if (UPPER_WORDS.has(base)) {
+      out = base + (upper.endsWith("'S") ? "'s" : "");
+    } else if (!first && SMALL_WORDS.has(word.toLowerCase())) {
+      out = word.toLowerCase();
+    } else {
+      out = word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    }
+    first = false;
+    return out;
+  });
+}
+
+/// "SV MUSEUM TO REMAIN CLOSED ON DECEMBER 15 _ డిసెంబర్ 15న ..." ->
+/// the English part and the Telugu part (TTD puts either first).
+function splitTitle(raw) {
+  const parts = plainText(raw)
+    .split(/\s+_\s+/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  const latin = (p) => (p.match(/[A-Za-z]/g) || []).length;
+  const telugu = (p) => (p.match(/[\u0C00-\u0C7F]/g) || []).length;
+
+  return {
+    en: parts.find((p) => latin(p) > telugu(p)) ?? null,
+    te: parts.find((p) => telugu(p) >= latin(p) && telugu(p) > 0) ?? null,
+  };
+}
+
+/// Whether a TTD headline is a notice that changes a pilgrim's plans.
+function isPilgrimNotice(en, te) {
+  if (en) {
+    if (!NEWS_WANT.test(en) || NEWS_SKIP.test(en)) return false;
+    // Koil Alwar Tirumanjanam closes darshan for hours - at the Srivari
+    // temple in Tirumala; the same cleaning at other temples doesn't.
+    if (/koil alwar/i.test(en) && !/srivari temple|tirumala/i.test(en)) return false;
+    return true;
+  }
+  return Boolean(te && NEWS_WANT_TE.test(te));
+}
+
+/// TTD News posts (WordPress's JSON) -> the newest pilgrim notices:
+/// [{ id, title, titleTe, postedAt, link }], newest first.
+function pickNews(posts, now = Date.now()) {
+  if (!Array.isArray(posts)) return [];
+
+  const oldest = now - NEWS_DAYS * 24 * 60 * 60 * 1000;
+  const seen = new Set();
+  const out = [];
+
+  for (const p of posts) {
+    const { en, te } = splitTitle(p?.title?.rendered);
+    if (!isPilgrimNotice(en, te)) continue;
+
+    const posted = new Date(`${p?.date_gmt}Z`);
+    if (Number.isNaN(posted.getTime()) || posted.getTime() < oldest) continue;
+
+    // TTD sometimes posts the same notice twice.
+    const key = (en ?? te).toLowerCase().replace(/[^a-z0-9\u0C00-\u0C7F]+/g, " ").trim();
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    out.push({
+      id: p.id ?? null,
+      title: en ? headlineCase(en) : te,
+      titleTe: en ? te : null,
+      postedAt: posted.toISOString(),
+      link: typeof p.link === "string" && /^https:\/\/news\.tirumala\.org\//.test(p.link) ? p.link : NEWS_URL,
+    });
+  }
+
+  return out
+    .sort((a, b) => (a.postedAt < b.postedAt ? 1 : a.postedAt > b.postedAt ? -1 : 0))
+    .slice(0, NEWS_MAX);
+}
+
+// ------------------------------------------------------------
 // FETCHING, AND THE LAST GOOD READINGS
 // ------------------------------------------------------------
 
@@ -384,6 +558,9 @@ const cache = {
   nextBulletinAt: 0,
   quota: null,
   nextQuotaAt: 0,
+  news: null,
+  newsReadAt: null,
+  nextNewsAt: 0,
 };
 let refreshing = null;
 
@@ -445,6 +622,32 @@ function refresh(now = Date.now()) {
     );
   }
 
+  if (now >= cache.nextNewsAt) {
+    cache.nextNewsAt = now + RETRY_MS;
+    jobs.push(
+      Promise.all([
+        fetchText(NEWS_API),
+        // Without the older page, the newest page alone.
+        fetchText(NEWS_OLDER).catch(() => "[]"),
+      ])
+        .then(([text, olderText]) => {
+          const posts = JSON.parse(text);
+          if (!Array.isArray(posts)) throw new Error("TTD News sent no list of posts");
+          let older = [];
+          try {
+            older = JSON.parse(olderText);
+          } catch {
+            older = [];
+          }
+          // No notice this month is a real answer: an empty list.
+          cache.news = pickNews(posts.concat(Array.isArray(older) ? older : []));
+          cache.newsReadAt = new Date().toISOString();
+          cache.nextNewsAt = Date.now() + NEWS_EVERY_MS;
+        })
+        .catch((e) => console.warn(`tirumala-live: TTD News notices - ${e.message}`)),
+    );
+  }
+
   if (!jobs.length) return Promise.resolve();
 
   refreshing = Promise.all(jobs).finally(() => {
@@ -464,7 +667,10 @@ function snapshot() {
     yesterday: b?.yesterday ?? null,
     schedule: cache.schedule ? { ...cache.schedule, readAt: cache.scheduleReadAt } : null,
     quota: cache.quota,
-    sources: { ssd: SSD_URL, bulletin: b?.link ?? NEWS_URL },
+    // TTD's newest notices for pilgrims, newest first; [] when none.
+    news: cache.news ?? [],
+    newsReadAt: cache.newsReadAt,
+    sources: { ssd: SSD_URL, bulletin: b?.link ?? NEWS_URL, news: NEWS_URL },
   };
 }
 
@@ -492,6 +698,9 @@ function resetForTests() {
     nextBulletinAt: 0,
     quota: null,
     nextQuotaAt: 0,
+    news: null,
+    newsReadAt: null,
+    nextNewsAt: 0,
   });
   refreshing = null;
 }
@@ -504,8 +713,13 @@ module.exports = {
   parseBulletin,
   newestBulletin,
   plainText,
+  pickNews,
+  headlineCase,
+  splitTitle,
   resetForTests,
   SSD_URL,
   BULLETIN_API,
   QUOTA_API,
+  NEWS_API,
+  NEWS_OLDER,
 };
