@@ -431,6 +431,20 @@ function queryFor(category, lat, lng, radius, { more = false } = {}) {
       ");out center tags 120;";
   }
 
+  // Stays (Lokesh's notebook, 20 Dec 2026: the hotels nearest you, "even
+  // 100 m"): the map server sends the first places it finds, in no
+  // particular order, so in a busy city all 80 could be 5 km away while
+  // the lodge next door is left out. Three rings, each with its own
+  // limit - 600 m, 2 km, then the whole radius - keep the closest ones
+  // in every list; shape() drops the repeats.
+  if (category === "stays") {
+    const kinds = '["tourism"~"^(hotel|guest_house|hostel|resort|motel)$"]["name"]';
+    const ring = (metres, most) =>
+      `(nwr${kinds}(around:${Math.min(metres, radius)},${lat},${lng}););out center tags ${most};`;
+
+    return `[out:json][timeout:12];${ring(600, 50)}${ring(2000, 60)}${ring(radius, 80)}`;
+  }
+
   if (category === "town") {
     const box = boxAround(lat, lng, radius);
 
@@ -454,9 +468,6 @@ function queryFor(category, lat, lng, radius, { more = false } = {}) {
     // makes the query several times quicker.
     food: [
       `node["amenity"~"^(restaurant|cafe|fast_food)$"]["name"]${around};`,
-    ],
-    stays: [
-      `nwr["tourism"~"^(hotel|guest_house|hostel|resort|motel)$"]["name"]${around};`,
     ],
     emergency: [
       `nwr["amenity"~"^(hospital|clinic|police|pharmacy|fire_station)$"]["name"]${around};`,
@@ -846,7 +857,7 @@ async function keepWorkingLinks(places) {
   return places;
 }
 
-function shape(elements, lat, lng, limit = 60) {
+function shape(elements, lat, lng, limit = 60, { nearestFirst = false } = {}) {
   const byName = new Map();
 
   for (const el of elements || []) {
@@ -902,10 +913,13 @@ function shape(elements, lat, lng, limit = 60) {
   }
 
   // Notable first, then nearest: the fort people travel for belongs
-  // above the café that happens to be a hundred metres closer.
+  // above the café that happens to be a hundred metres closer. A place
+  // to sleep is the other way round: the nearest, famous or not.
   return [...byName.values()]
     .sort((a, b) =>
-      a.notable !== b.notable ? (a.notable ? -1 : 1) : a.distanceM - b.distanceM
+      !nearestFirst && a.notable !== b.notable
+        ? (a.notable ? -1 : 1)
+        : a.distanceM - b.distanceM
     )
     .slice(0, limit);
 }
@@ -1453,6 +1467,9 @@ async function photonFun(lat, lng, radius) {
   return places;
 }
 
+// Lists where the nearest place comes first, famous or not.
+const NEAREST_FIRST = new Set(["stays"]);
+
 /// The map servers' list, or Photon's if it answers first: Photon is
 /// asked once the map servers have been quiet for photon.afterMs, or at
 /// once when they've all failed. { places, from: "map" | "photon" }.
@@ -1509,7 +1526,10 @@ function mapOrPhoton(
     const timer = setTimeout(askPhoton, photon.afterMs);
 
     overpass(queryFor(category, lat, lng, radius), budgetMs, stop.signal).then(
-      (elements) => done(null, { places: shape(elements, lat, lng, limit), from: "map" }),
+      (elements) => done(null, {
+        places: shape(elements, lat, lng, limit, { nearestFirst: NEAREST_FIRST.has(category) }),
+        from: "map",
+      }),
       (error) => {
         if (settled) return;
         mapError = error;
@@ -1779,9 +1799,10 @@ function registerNearby(app) {
     // five big parks a whole city shared for six hours, no go-karting -
     // and before boat rides mapped as jetties.
     // "rest2": rest stops stored before they were free-only (13 Dec 2026:
-    // hostels and dhabas, no toilets or water).
+    // hostels and dhabas, no toilets or water). "stays2": stays stored
+    // before the nearest ones were always included (20 Dec 2026).
     const listName = more ? "sights2+all" : category === "sights" ? "sights2" : category === "fun" ? "fun3"
-      : category === "rest" ? "rest2" : category;
+      : category === "rest" ? "rest2" : category === "stays" ? "stays2" : category;
 
     // Rounded to ~1 km so travellers standing near each other share a
     // cached answer instead of each costing the public server a query.

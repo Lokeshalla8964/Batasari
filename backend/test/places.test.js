@@ -1225,6 +1225,46 @@ test("nearby town: cinemas, malls, markets, gyms - each kind exactly", () => {
   assert.equal(kind("Iron Gym"), "Gym");
 });
 
+// Stays: the nearest always in the list (Lokesh's notebook, 20 Dec 2026:
+// hotels nearest you, "even 100 m")
+// ------------------------------------------------------------
+
+test("nearby stays: three rings, so the closest hotels are never left out", () => {
+  const q = nearby._queryFor("stays", 17.4337, 78.5016, 8000);
+  const rings = [...q.matchAll(/around:(\d+),17\.4337,78\.5016\);\);out center tags (\d+);/g)]
+    .map((m) => [Number(m[1]), Number(m[2])]);
+
+  // 600 m, 2 km and the whole radius, each with its own limit.
+  assert.deepEqual(rings, [[600, 50], [2000, 60], [8000, 80]]);
+  assert.match(q, /\["tourism"~"\^\(hotel\|guest_house\|hostel\|resort\|motel\)\$"\]\["name"\]/);
+
+  // A smaller search never reaches past its own radius.
+  const small = nearby._queryFor("stays", 17.4337, 78.5016, 1500);
+  assert.match(small, /around:600,/);
+  assert.match(small, /around:1500,[^;]*;\);out center tags 60;/);
+  assert.doesNotMatch(small, /around:2000,/);
+});
+
+test("nearby stays: nearest first, famous or not; repeats from the rings dropped", () => {
+  const lat = 17.4337;
+  const lng = 78.5016;
+  const famousFar = { type: "node", id: 1, lat: 17.47, lon: 78.53,
+    tags: { name: "Grand Palace Hotel", tourism: "hotel", wikidata: "Q1" } };
+  const lodge = { type: "node", id: 2, lat: 17.4345, lon: 78.5016, tags: { name: "Station Lodge", tourism: "guest_house" } };
+  const inn = { type: "way", id: 3, center: { lat: 17.4400, lon: 78.5016 }, tags: { name: "City Inn", tourism: "hotel" } };
+
+  // The same lodge comes back from the 600 m, 2 km and 8 km rings.
+  const elements = [lodge, lodge, inn, famousFar, lodge, inn];
+  const stays = nearby._shape(elements, lat, lng, 60, { nearestFirst: true });
+
+  assert.deepEqual(stays.map((p) => p.name), ["Station Lodge", "City Inn", "Grand Palace Hotel"]);
+  assert.ok(stays[0].distanceM < 100);
+
+  // Other lists keep the famous place first.
+  const usual = nearby._shape(elements, lat, lng);
+  assert.equal(usual[0].name, "Grand Palace Hotel");
+});
+
 test("ref links: a map place's own website (if it opens) and WhatsApp", async () => {
   await withNearby(
     async (url, opts) => {
