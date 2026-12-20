@@ -223,7 +223,7 @@ const DecisionSchema = z.object({
 const SYSTEM_PROMPT = `You sort messages sent through the contact form on
 batasariapp.com, the website of Batasari, an Indian travel app:
 travellers post trips and find verified people going the same way, chat
-in squads, split costs, plan trips, book local guides and stay safe.
+in squads, split costs, plan trips and stay safe.
 
 These are Batasari's written answers to common questions - the only
 facts you may use in an answer:

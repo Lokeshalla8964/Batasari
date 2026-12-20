@@ -61,6 +61,16 @@ test("the answers already there keep their questions", () => {
   assert.notEqual(idFor("trip guide for Araku"), "local-guides");
 });
 
+// Lokesh, 20 Dec 2026: guide booking waits until there are more users,
+// "but keep ready". Explore hides Local guides until one is approved, so
+// the answer must be true with no guide live and stay true after.
+test("the guide answer is true before any guide is live", () => {
+  const book = FAQS.find((f) => f.id === "local-guides").answer;
+  assert.doesNotMatch(book, /^Yes\b/);
+  assert.match(book, /once our team has checked and approved them/);
+  assert.match(book, /If you don't see that section, no guide is live yet/);
+});
+
 test("the guide answers say what the server does", () => {
   const book = FAQS.find((f) => f.id === "local-guides").answer;
   const cancel = FAQS.find((f) => f.id === "guide-cancel").answer;

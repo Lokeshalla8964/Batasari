@@ -388,8 +388,10 @@ const FAQS = [
     id: "local-guides",
     question: "Can I book a local guide?",
     answer:
-      "Yes. Explore -> Local guides shows guides our team has checked, " +
-      "with their documents. Open one and pick half a day (morning or " +
+      "Local guides show in Explore -> Local guides once our team has " +
+      "checked and approved them, with their documents. If you don't see " +
+      "that section, no guide is live yet. To book, open a guide and pick " +
+      "half a day (morning or " +
       "afternoon) or 1, 2 or 3 days in a row, then the first day and how " +
       "many are in your group, and pay in the app. The price is for your " +
       "whole group. A 3-day booking costs up to ₹50 less (up to ₹100 for " +
