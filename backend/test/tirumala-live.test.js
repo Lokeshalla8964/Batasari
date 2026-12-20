@@ -360,6 +360,99 @@ test("TTD news: nothing usable gives an empty list, never an error", () => {
   assert.equal(live.pickNews([odd], DEC_14)[0].link, "https://news.tirumala.org/");
 });
 
+// ---- Old notices leave each day (Lokesh, 20 Dec 2026: "everyday date to
+// date news and remove old ones daily"): TTD's notices as they stood on 20
+// Dec 2026, and short parts of their own texts.
+const REAL = [
+  ttdPost(341591, "2026-12-16T13:07:58", "DHANURMASAM BEGINS ON DECEMBER 16 _ నేటి నుండి జనవరి 14వ తేదీ వరకు ధనుర్మాసం"),
+  ttdPost(341522, "2026-12-15T16:14:04", "DHANURMASAM CELEBRATIONS IN TTD LOCAL TEMPLES FROM DECEMBER 16 _ టీటీడీ స్థానిక ఆలయాల్లో డిసెంబరు 16 నుంచి ధనుర్మాస వేడుకలు"),
+  ttdPost(341239, "2026-12-13T11:56:24", "SV MUSEUM TO REMAIN CLOSED ON DECEMBER 15 _ డిసెంబర్ 15న ఎస్వీ మ్యూజియం సందర్శన తాత్కాలికంగా నిలిపివేత"),
+  ttdPost(341050, "2026-12-12T10:13:40", "MARCH 2027 DARSHAN AND ACCOMMODATION QUOTA DETAILS _ మార్చి నెల దర్శన మరియు వసతి కోటా విడుదల వివరాలు"),
+  ttdPost(340793, "2026-12-11T05:17:32", "డిసెంబరు 16 నుండి జనవరి 14వ తేదీ వరకు ధనుర్మాసం _ DHANURMASAM TO COMMENCE FROM DECEMBER 16"),
+  ttdPost(340026, "2026-12-07T10:00:12", "KOIL ALWAR TIRUMANJANAM TO BE PERFORMED AT SRIVARI TEMPLE ON DECEMBER 15 _ డిసెంబర్ 15న శ్రీవారి ఆలయంలో కోయిల్ ఆళ్వార్ తిరుమంజనం"),
+  ttdPost(339477, "2026-12-03T11:13:40", "SRINIVASA DIVYA ANUGRAHA HOMAM TO BE TEMPORARILY SUSPENDED FROM DECEMBER 20 TO 29 _ వైకుంఠ ద్వార దర్శనాల నేపథ్యంలో శ్రీ శ్రీనివాస దివ్య అనుగ్రహ హోమం తాత్కాలిక నిలుపుదల"),
+  ttdPost(339334, "2026-11-30T10:56:29", "IMPORTANT RELIGIOUS EVENTS IN TIRUMALA DURING DECEMBER _ డిసెంబర్ నెలలో తిరుమలలో విశేష పర్వ దినాలు"),
+  ttdPost(339151, "2026-11-27T07:12:14", "VAIKUNTHA DWARA DARSHAN TICKETS AND TOKENS RELEASE SCHEDULE _ వైకుంఠ ద్వార దర్శనాల టికెట్లు, టోకెన్ల విడుదల వివరాలు"),
+];
+const REAL_TEXTS = new Map([
+  [341522, "<p>Tirupati, December 15, 2026: TTD will conduct special Dhanurmasam rituals in its local temples from December 16 to January 14, 2027. From December 17, Tiruppavai recitation will replace Suprabhatam in selected temples.</p>"],
+  [341050, "<p>Tirumala, 12 December 2026: TTD will release the online quota of various darshan tickets and accommodation for the month of March next as detailed below.</p><p>The online quota for Arjitha Sevas will be released on December 19 at 10 AM. Devotees can register online for the electronic dip process until 10 AM on December 21.</p><p>The quota for Special Entry Darshan (SED) tickets will be released online on December 24 at 10 AM and the Accommodation Quota for Tirumala and Tirupati at 3 PM.</p>"],
+  [339334, "<p>Tirumala, 30 November 2026: The details of the important religious events to be observed in Tirumala during December are as follows: December 9: Commencement of Adhyayanotsavams at Srivari Temple. December 16: Commencement of Dhanurmasam. December 20: Vaikuntha Ekadasi. December 29: Pedda Sattumora at Srivari Temple.</p>"],
+  [339151, "<p>Tirumala, 27 November 2026: The release schedule for various darshan tickets and tokens for 10-day Vaikuntha Dwara Darshan, to be conducted at the Sri Venkateswara Swamy Temple in Tirumala from December 20 to 29, is as follows: &#8226; November 28: Srivani Darshan tickets will be released at 10 AM. &#8226; December 1 to 5: Devotees can register for the E-DIP for Slotted Sarva Darshan tokens.</p>"],
+]);
+// A moment, India time.
+const india = (local) => Date.parse(`${local}+05:30`);
+
+test("20 Dec: a notice whose day has gone is not shown; the rest keep their last day", () => {
+  const news = live.pickNews(REAL, Date.parse("2026-12-20T16:50:17Z"), { bodies: REAL_TEXTS });
+
+  assert.deepEqual(
+    news.map((n) => [n.title, n.endsOn]),
+    [
+      // The Telugu headline gives the end: "నేటి నుండి జనవరి 14వ తేదీ వరకు".
+      ["Dhanurmasam Begins on December 16", "2027-01-14"],
+      // "From December 16" has no end; the notice's text has: 14 Jan 2027.
+      ["Dhanurmasam Celebrations in TTD Local Temples from December 16", "2027-01-14"],
+      // No day in the headline; the last release in the notice is 24 Dec.
+      ["March 2027 Darshan and Accommodation Quota Details", "2026-12-24"],
+      ["Dhanurmasam to Commence from December 16", "2027-01-14"],
+      ["Srinivasa Divya Anugraha Homam to Be Temporarily Suspended from December 20 to 29", "2026-12-29"],
+      ["Important Religious Events in Tirumala During December", "2026-12-29"],
+      ["Vaikuntha Dwara Darshan Tickets and Tokens Release Schedule", "2026-12-29"],
+    ],
+    "SV Museum closed on 15 Dec and Koil Alwar Tirumanjanam on 15 Dec are over",
+  );
+});
+
+test("each India midnight takes away the notices whose last day was the day before", () => {
+  const news = live.pickNews(REAL, india("2026-12-20T22:20:00"), { bodies: REAL_TEXTS });
+  const on = (local) => live.currentNews(news, india(local)).length;
+
+  assert.equal(on("2026-12-24T23:59:59"), 7);
+  assert.equal(on("2026-12-25T00:00:00"), 6, "the March quota's last release was 24 Dec");
+  assert.equal(on("2026-12-29T23:59:59"), 6, "the homam stays suspended through the 29th");
+  assert.equal(on("2026-12-30T00:00:00"), 3, "the three Dhanurmasam notices, until 14 Jan");
+  assert.equal(on("2027-01-15T00:00:00"), 0);
+});
+
+test("a notice is never dropped early when TTD's own text can't be read", () => {
+  const news = live.pickNews(REAL, Date.parse("2026-12-20T16:50:17Z"));
+
+  assert.equal(news.length, 7);
+  for (const id of [341050, 339334, 339151]) {
+    assert.equal(news.find((n) => n.id === id).endsOn, null, `${id}: no day in its headline, so the age rule`);
+  }
+});
+
+test("the last day, as TTD words it", () => {
+  const last = (title, posted = "2026-12-01", options) => live.lastDayOf([title], posted, options);
+
+  assert.equal(last("SV MUSEUM TO REMAIN CLOSED ON DECEMBER 15"), "2026-12-15");
+  assert.equal(last("HOMAM SUSPENDED FROM DECEMBER 20 TO 29"), "2026-12-29");
+  assert.equal(last("TOKENS FROM 20 TO 29 DECEMBER"), "2026-12-29");
+  assert.equal(last("ARJITHA SEVAS CANCELLED ON 20TH AND 21ST DECEMBER"), "2026-12-21");
+  assert.equal(last("BREAK DARSHAN CANCELLED ON DECEMBER 15, 16 AND 17"), "2026-12-17");
+  assert.equal(last("VAIKUNTHA DWARA DARSHAN FROM DECEMBER 30 TO JANUARY 8"), "2027-01-08", "into the new year");
+  assert.equal(last("SEVAS ON DECEMBER 30 TO 2"), "2027-01-02");
+  assert.equal(last("SED TICKETS ON DECEMBER 24 AT 10 AM"), "2026-12-24", "10 AM is a time, not a day");
+  assert.equal(last("SEVAS CANCELLED ON DECEMBER 30", "2027-01-02"), "2026-12-30", "the December just gone");
+  assert.equal(last("SSD TOKENS ISSUANCE SUSPENDED TILL JANUARY 2", "2026-12-13"), "2027-01-02");
+  assert.equal(last("డిసెంబర్ 15న ఎస్వీ మ్యూజియం సందర్శన తాత్కాలికంగా నిలిపివేత", "2026-12-13"), "2026-12-15");
+  assert.equal(last("డిసెంబరు 20 నుండి 29 వరకు హోమం టికెట్ల జారీ ఉండదు", "2026-12-03"), "2026-12-29");
+
+  // No end: these stay as long as a notice with no day at all.
+  assert.equal(last("SSD TOKENS FROM DECEMBER 30"), null);
+  assert.equal(last("TIRUPPAVAI FROM DECEMBER 17 ONWARDS"), null);
+  assert.equal(last("NO RECOMMENDATION LETTERS FROM DECEMBER 1 UNTIL FURTHER ORDERS"), null);
+  assert.equal(last("MARCH 2027 DARSHAN AND ACCOMMODATION QUOTA DETAILS"), null, "a month, not a day");
+  assert.equal(last("IMPORTANT RELIGIOUS EVENTS IN TIRUMALA DURING DECEMBER"), null);
+  assert.equal(last(""), null);
+
+  // In a notice's own text, its dateline and what is already past don't count.
+  assert.equal(last("Tirumala, 12 December 2026: the quota will be released today.", "2026-12-12", { laterOnly: true }), null);
+  assert.equal(last("Tirumala, 12 December 2026: released on December 24.", "2026-12-12", { laterOnly: true }), "2026-12-24");
+});
+
 function route() {
   const routes = {};
   live.registerTirumalaLive({ get: (path, handler) => (routes[path] = handler) });
@@ -400,14 +493,21 @@ test("the route gives SSD, queue and yesterday, and reads TTD once", async (t) =
     live.resetForTests();
   });
   live.resetForTests();
+  // The notices are read on 14 Dec, an hour after TTD posted them.
+  let newsTime = DEC_14;
+  live.setNewsClockForTests(() => newsTime);
+  const gmt = (ms) => new Date(ms).toISOString().slice(0, 19);
 
   const asked = stubFetch((url) =>
     url === live.SSD_URL ? ok(`<html>${SSD_BOX}${SCHEDULE_BOX}</html>`)
       : url === live.QUOTA_API ? ok(JSON.stringify([NOV_9, JAN_QUOTA]))
-      : url === live.NEWS_API ? ok(JSON.stringify(NEWS.map((p) => ({ ...p, date_gmt: new Date(Date.now() - 3600e3).toISOString().slice(0, 19) }))))
+      : url === live.NEWS_API ? ok(JSON.stringify(NEWS.map((p) => ({ ...p, date_gmt: gmt(DEC_14 - 3600e3) }))))
       // The page before: one older notice, five days old.
       : url === live.NEWS_OLDER
-        ? ok(JSON.stringify([{ ...ttdPost(99, "2026-12-01T06:00:00", "Vaikuntha Dwara Darshan Tokens From December 30"), date_gmt: new Date(Date.now() - 5 * 864e5).toISOString().slice(0, 19) }]))
+        ? ok(JSON.stringify([{ ...ttdPost(99, "2026-12-01T06:00:00", "Vaikuntha Dwara Darshan Tokens From December 30"), date_gmt: gmt(DEC_14 - 5 * 864e5) }]))
+      // The whole text of the quota notice, whose headline names no day.
+      : url.startsWith(live.NEWS_BODIES)
+        ? ok(JSON.stringify([{ id: 4, content: { rendered: "<p>Tirumala, 12 December 2026: Special Entry Darshan tickets will be released online on December 24 at 10 AM.</p>" } }]))
       : ok(JSON.stringify([NOV_9, NOV_8])),
   );
 
@@ -431,13 +531,29 @@ test("the route gives SSD, queue and yesterday, and reads TTD once", async (t) =
   assert.equal(first.body.news[0].title, "SV Museum to Remain Closed on December 15");
   assert.equal(first.body.news.length, 8, "every notice, now an hour old, and the older page's one; the procession and donation left out");
   assert.equal(first.body.news.at(-1).title, "Vaikuntha Dwara Darshan Tokens From December 30");
+  assert.equal(first.body.news.find((n) => n.id === 4).endsOn, "2026-12-24", "from the notice's own text");
+  assert.equal(first.body.news[0].endsOn, "2026-12-15");
   assert.ok(first.body.newsReadAt);
   assert.equal(first.body.sources.news, "https://news.tirumala.org/");
-  assert.equal(asked.length, 5);
+  // The texts of only the notices whose headline names no last day.
+  const texts = asked.filter((u) => u.startsWith(live.NEWS_BODIES));
+  assert.equal(texts.length, 1);
+  assert.deepEqual(texts[0].slice(live.NEWS_BODIES.length).split(",").map(Number).sort((a, b) => a - b), [4, 13, 15, 17, 99]);
+  assert.equal(asked.length, 6);
 
   // Asked again at once: served from memory, TTD is not asked again.
   await call(handler);
-  assert.equal(asked.length, 5);
+  assert.equal(asked.length, 6);
+
+  // India's midnight into 16 Dec: what was on the 15th is gone, without
+  // TTD being asked again.
+  newsTime = india("2026-12-16T00:00:00");
+  const next = await call(handler);
+  assert.equal(next.body.news.length, 6);
+  assert.ok(!next.body.news.some((n) => /December 15/.test(n.title)));
+  newsTime = india("2026-12-25T00:00:00");
+  assert.ok(!(await call(handler)).body.news.some((n) => n.id === 4), "the quota's last release was 24 Dec");
+  assert.equal(asked.length, 6);
 });
 
 test("TTD down: an empty answer, never an error", async (t) => {

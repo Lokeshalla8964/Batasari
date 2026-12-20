@@ -31,7 +31,10 @@
 //    quotas, sevas and darshan stopped, cancelled or moved, closures,
 //    and the month's festival list. Each keeps TTD's own headline and
 //    its link - nothing is reworded, so nothing can be said wrong. Read
-//    every 15 minutes, like the bulletin.
+//    every 15 minutes, like the bulletin. A notice shows until the last
+//    day it is about, in India time, and is gone the next midnight
+//    (Lokesh, 20 Dec 2026: "everyday date to date news and remove old
+//    ones daily") - see lastDayOf.
 //
 // A source that fails keeps its last good reading, with the time it was
 // read. Nothing is guessed: the bulletin's wording drifts ("Waiting
@@ -60,12 +63,20 @@ const NEWS_API =
 // before, 200 posts reach back about three weeks (to 19 Nov on 14 Dec
 // 2026), so a notice like a token release stays on show while it matters.
 const NEWS_OLDER = `${NEWS_API}&page=2`;
+// The whole text of a few notices, by id: the days a headline leaves out.
+const NEWS_BODIES =
+  "https://news.tirumala.org/wp-json/wp/v2/posts" +
+  "?_fields=id,content&per_page=20&include=";
 
 const SSD_EVERY_MS = 2 * 60 * 1000;
 const NEWS_EVERY_MS = 15 * 60 * 1000;
-// Notices older than this are dropped; at most NEWS_MAX are kept.
+// A notice that names no last day is dropped this many days after it
+// was posted; one that does stays until that day, but never longer than
+// NEWS_DATED_DAYS. At most NEWS_MAX are kept.
 const NEWS_DAYS = 30;
+const NEWS_DATED_DAYS = 60;
 const NEWS_MAX = 10;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const BULLETIN_EVERY_MS = 15 * 60 * 1000;
 // The quota notice comes once a month.
 const QUOTA_EVERY_MS = 3 * 60 * 60 * 1000;
@@ -498,12 +509,279 @@ function isPilgrimNotice(en, te) {
   return Boolean(te && NEWS_WANT_TE.test(te));
 }
 
-/// TTD News posts (WordPress's JSON) -> the newest pilgrim notices:
-/// [{ id, title, titleTe, postedAt, link }], newest first.
-function pickNews(posts, now = Date.now()) {
+// ------------------------------------------------------------
+// THE LAST DAY A NOTICE IS ABOUT
+// ------------------------------------------------------------
+// "SV Museum to Remain Closed on December 15" is about 15 Dec; "suspended
+// from December 20 to 29" about the 29th; "డిసెంబరు 16 నుండి జనవరి 14వ
+// తేదీ వరకు" (16 Dec to 14 Jan) about 14 Jan. A headline with no day
+// ("March 2027 Darshan and Accommodation Quota Details") takes the last
+// day its notice names after the day it was posted (the quota's last
+// release, 24 Dec). Something with no end - "from December 16", "December
+// 17 onwards", "until further orders" - has no last day: it stays like a
+// notice with no day at all, for NEWS_DAYS.
+
+const IST_MS = 330 * 60 * 1000;
+
+/// The day it is in India at a moment: "2026-12-20".
+function indiaDay(ms) {
+  return new Date(ms + IST_MS).toISOString().slice(0, 10);
+}
+
+const EN_MONTH = {
+  jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3, apr: 4, april: 4,
+  may: 5, jun: 6, june: 6, jul: 7, july: 7, aug: 8, august: 8, sep: 9, sept: 9,
+  september: 9, oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12,
+};
+const TE_MONTH = {
+  "జనవరి": 1, "ఫిబ్రవరి": 2, "మార్చి": 3, "ఏప్రిల్": 4, "మే": 5, "జూన్": 6,
+  "జూలై": 7, "జులై": 7, "ఆగస్టు": 8, "ఆగష్టు": 8, "సెప్టెంబరు": 9, "సెప్టెంబర్": 9,
+  "అక్టోబరు": 10, "అక్టోబర్": 10, "నవంబరు": 11, "నవంబర్": 11, "డిసెంబరు": 12, "డిసెంబర్": 12,
+};
+// Between two days of one span: "20 to 29", "20-29", "20 and 21",
+// Telugu "20 నుండి 29".
+const SPAN_WORDS = new Set(["to", "till", "until", "upto", "-", "and", "&", ",", "నుండి", "నుంచి", "మరియు"]);
+// Before a day something starts on and goes on from: "from December 16".
+const START_WORDS = new Set([
+  "from", "starting", "starts", "start", "beginning", "begins", "begin",
+  "commencing", "commences", "commence",
+]);
+// After such a day: "December 17 onwards", Telugu "డిసెంబరు 16 నుంచి".
+const ONWARD_WORDS = new Set(["onwards", "onward", "నుండి", "నుంచి"]);
+// Telugu words that may sit between a day and what follows it: "14వ తేదీ వరకు".
+const TE_DAY_WORDS = new Set(["తేదీ", "తేదీన", "తేదీల"]);
+// A number followed by one of these is a time or an amount, not a day.
+const NOT_DAY_AFTER = new Set([
+  "am", "pm", "noon", "hrs", "hr", "hours", "hour", "minutes", "mins", "lakh",
+  "lakhs", "crore", "crores", "గంటలకు", "గంటల", "గంటలు",
+]);
+const NO_END = /\b(?:until|till)\s+further\s+(?:orders?|notice|intimation)\b|తదుపరి\s+(?:ఉత్తర్వులు|ప్రకటన)/i;
+
+/// Words, numbers ("15", "15th", Telugu "15న") and the marks that join days.
+function dayTokens(text) {
+  return (
+    String(text ?? "")
+      .toLowerCase()
+      .replace(/[\u2013\u2014]/g, "-")
+      .match(/\d+(?:st|nd|rd|th)?[\u0C00-\u0C7F\u200C\u200D]*|[a-z]+|[\u0C00-\u0C7F\u200C\u200D]+|[-,&:]/g) ?? []
+  );
+}
+
+function monthOf(tok) {
+  return (tok != null && (EN_MONTH[tok] ?? TE_MONTH[tok])) || 0;
+}
+
+function yearOf(tok) {
+  if (!/^\d{4}$/.test(tok ?? "")) return 0;
+  const y = Number(tok);
+  return y >= 2000 && y <= 2100 ? y : 0;
+}
+
+/// The day of the month at toks[i], or 0: "10 AM", "7:04" and "Rs.300" are not days.
+function dayAt(toks, i) {
+  const m = /^(\d{1,2})(?!\d)/.exec(toks[i] ?? "");
+  if (!m) return 0;
+  const d = Number(m[1]);
+  if (d < 1 || d > 31) return 0;
+  const next = toks[i + 1];
+  if (NOT_DAY_AFTER.has(next)) return 0;
+  if ((next === "a" || next === "p") && toks[i + 2] === "m") return 0;
+  if (next === ":" && /^\d/.test(toks[i + 2] ?? "")) return 0;
+  if (toks[i - 1] === ":" && /^\d/.test(toks[i - 2] ?? "")) return 0;
+  return d;
+}
+
+/// Past Telugu "తేదీ" after a day: the token that really follows it.
+function afterDay(toks, i) {
+  let j = i + 1;
+  while (TE_DAY_WORDS.has(toks[j])) j++;
+  return j;
+}
+
+/// The days a text names: { ends, opens } as [{ m, d, y, link }], where
+/// opens are days something starts on and goes on from. y is 0 when the
+/// text gives no year; link points to the day of the same span a bare
+/// day ("29" in "December 20 to 29") takes its month and year from.
+function daysIn(text) {
+  const toks = dayTokens(text);
+  const days = [];
+
+  for (let i = 0; i < toks.length; i++) {
+    const m = monthOf(toks[i]);
+    if (!m) continue;
+
+    // "December 15", "December 15, 2026", Telugu "డిసెంబర్ 15న", "2027 జనవరి 14వ".
+    let d = dayAt(toks, i + 1);
+    if (d) {
+      let end = i + 1;
+      let y = 0;
+      if (yearOf(toks[i + 2])) {
+        y = yearOf(toks[i + 2]);
+        end = i + 2;
+      } else if (toks[i + 2] === "," && yearOf(toks[i + 3])) {
+        y = yearOf(toks[i + 3]);
+        end = i + 3;
+      }
+      if (!y && yearOf(toks[i - 1])) y = yearOf(toks[i - 1]);
+      days.push({ m, d, y, start: i, end });
+      continue;
+    }
+
+    // "15 December", "30 November 2026", "15th of December".
+    const at = toks[i - 1] === "of" ? i - 2 : i - 1;
+    d = dayAt(toks, at);
+    if (d && !days.some((x) => x.end >= at)) {
+      let end = i;
+      let y = 0;
+      if (yearOf(toks[i + 1])) {
+        y = yearOf(toks[i + 1]);
+        end = i + 1;
+      } else if (toks[i + 1] === "," && yearOf(toks[i + 2])) {
+        y = yearOf(toks[i + 2]);
+        end = i + 2;
+      }
+      days.push({ m, d, y, start: at, end });
+    }
+  }
+
+  // Spans: a day followed by a span word and another day starts that span.
+  const isStart = new Set();
+  // The last day of a span is its end, even after "from": "from 20 to 29 December".
+  const isEnd = new Set();
+  const extra = [];
+  const taken = (k) => days.some((x) => x.start <= k && k <= x.end);
+  for (let n = 0; n < days.length; n++) {
+    const a = days[n];
+
+    // "December 20 to 29", "December 20 and 21", "డిసెంబరు 20 నుండి 29 వరకు".
+    let prev = a;
+    for (;;) {
+      const j = afterDay(toks, prev.end);
+      if (!SPAN_WORDS.has(toks[j])) break;
+      const nextFull = days.find((x) => x.start === j + 1 || (x.start === j + 2 && toks[j + 1] === "of"));
+      if (nextFull) {
+        isStart.add(prev);
+        isEnd.add(nextFull);
+        break;
+      }
+      const d = dayAt(toks, j + 1);
+      if (!d || taken(j + 1)) break;
+      isStart.add(prev);
+      const bare = { m: a.m, d, y: a.y, start: j + 1, end: j + 1, link: prev, after: true };
+      extra.push(bare);
+      isEnd.add(bare);
+      prev = bare;
+    }
+
+    // "20 to 29 December", "20th and 21st December".
+    const j = a.start - 1;
+    if (SPAN_WORDS.has(toks[j])) {
+      const d = dayAt(toks, j - 1);
+      if (d && !taken(j - 1) && !extra.some((x) => x.start === j - 1)) {
+        const bare = { m: a.m, d, y: a.y, start: j - 1, end: j - 1, link: a, after: false };
+        extra.push(bare);
+        isStart.add(bare);
+        isEnd.add(a);
+      }
+    }
+  }
+
+  const ends = [];
+  const opens = [];
+  for (const x of days.concat(extra)) {
+    if (isStart.has(x)) continue;
+    const before = toks.slice(Math.max(0, x.start - 3), x.start);
+    const onward = ONWARD_WORDS.has(toks[afterDay(toks, x.end)]);
+    const starts = !isEnd.has(x) && (before.some((w) => START_WORDS.has(w)) || onward);
+    (starts ? opens : ends).push(x);
+  }
+  return { ends, opens };
+}
+
+/// A day the text names, as "YYYY-MM-DD", with the year it has or, when
+/// it has none, the one that puts it nearest the day it was posted.
+function resolveDay(x, postedDay) {
+  let y = x.y;
+  let m = x.m;
+  if (x.link) {
+    const base = resolveDay(x.link, postedDay);
+    if (!base) return null;
+    y = Number(base.slice(0, 4));
+    m = x.link.m;
+    // "December 30 to 2" ends in January; "30 to 2 January" starts in December.
+    if (x.after && x.d < Number(base.slice(8, 10))) m += 1;
+    if (!x.after && x.d > Number(base.slice(8, 10))) m -= 1;
+    if (m > 12) {
+      m = 1;
+      y += 1;
+    } else if (m < 1) {
+      m = 12;
+      y -= 1;
+    }
+  } else if (!y) {
+    const posted = Date.parse(`${postedDay}T00:00:00Z`);
+    const py = Number(postedDay.slice(0, 4));
+    let best = null;
+    for (const cand of [py - 1, py, py + 1]) {
+      const t = Date.UTC(cand, m - 1, x.d);
+      if (best == null || Math.abs(t - posted) < Math.abs(best.t - posted)) best = { y: cand, t };
+    }
+    y = best.y;
+  }
+  const t = new Date(Date.UTC(y, m - 1, x.d));
+  if (t.getUTCMonth() !== m - 1 || t.getUTCDate() !== x.d) return null; // 31 November
+  return t.toISOString().slice(0, 10);
+}
+
+/// The last day, in India, that a notice is about - "YYYY-MM-DD" - or
+/// null when it names none or has no end. texts: its English and Telugu
+/// headline, or its whole text. laterOnly: count only days after the day
+/// it was posted, so a notice's own dateline ("Tirumala, 12 December
+/// 2026:") and what has already happened don't count.
+function lastDayOf(texts, postedDay, { laterOnly = false } = {}) {
+  const ends = [];
+  const opens = [];
+  for (const text of texts) {
+    if (!text) continue;
+    if (NO_END.test(text)) return null;
+    const found = daysIn(text);
+    for (const x of found.ends) {
+      const day = resolveDay(x, postedDay);
+      if (day && (!laterOnly || day > postedDay)) ends.push(day);
+    }
+    for (const x of found.opens) {
+      const day = resolveDay(x, postedDay);
+      if (day && (!laterOnly || day > postedDay)) opens.push(day);
+    }
+  }
+  if (!ends.length) return null;
+  const last = ends.reduce((a, b) => (a > b ? a : b));
+  // Something that starts after the last day and goes on has no end.
+  if (opens.some((d) => d > last)) return null;
+  return last;
+}
+
+/// The notices still current on the day it is in India: one whose last
+/// day has gone is dropped at that midnight.
+function currentNews(news, now = Date.now()) {
+  if (!Array.isArray(news)) return [];
+  const today = indiaDay(now);
+  return news.filter((n) => {
+    const posted = Date.parse(n?.postedAt);
+    if (Number.isNaN(posted)) return false;
+    if (n.endsOn) return n.endsOn >= today && posted >= now - NEWS_DATED_DAYS * DAY_MS;
+    return posted >= now - NEWS_DAYS * DAY_MS;
+  });
+}
+
+/// TTD News posts (WordPress's JSON) -> the newest pilgrim notices still
+/// current: [{ id, title, titleTe, postedAt, endsOn, link }], newest
+/// first. bodies: the whole text of some notices, by id, for the last day
+/// of one whose headline names none.
+function pickNews(posts, now = Date.now(), { bodies = null, limit = NEWS_MAX } = {}) {
   if (!Array.isArray(posts)) return [];
 
-  const oldest = now - NEWS_DAYS * 24 * 60 * 60 * 1000;
+  const oldest = now - NEWS_DATED_DAYS * DAY_MS;
   const seen = new Set();
   const out = [];
 
@@ -519,18 +797,23 @@ function pickNews(posts, now = Date.now()) {
     if (seen.has(key)) continue;
     seen.add(key);
 
+    const postedDay = indiaDay(posted.getTime());
+    let endsOn = lastDayOf([en, te], postedDay);
+    const body = bodies && bodies.get(p.id);
+    if (!endsOn && body) endsOn = lastDayOf([plainText(body)], postedDay, { laterOnly: true });
+
     out.push({
       id: p.id ?? null,
       title: en ? headlineCase(en) : te,
       titleTe: en ? te : null,
       postedAt: posted.toISOString(),
+      endsOn,
       link: typeof p.link === "string" && /^https:\/\/news\.tirumala\.org\//.test(p.link) ? p.link : NEWS_URL,
     });
   }
 
-  return out
-    .sort((a, b) => (a.postedAt < b.postedAt ? 1 : a.postedAt > b.postedAt ? -1 : 0))
-    .slice(0, NEWS_MAX);
+  const newest = out.sort((a, b) => (a.postedAt < b.postedAt ? 1 : a.postedAt > b.postedAt ? -1 : 0));
+  return currentNews(newest, now).slice(0, limit);
 }
 
 // ------------------------------------------------------------
@@ -546,6 +829,27 @@ async function fetchText(url) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return res.text();
 }
+
+/// The whole text of TTD News posts by id: Map(id -> HTML). Nothing on
+/// failure - a notice then keeps the age rule, it is never dropped early.
+async function readBodies(ids) {
+  const wanted = ids.filter((id) => Number.isInteger(id) && id > 0).slice(0, 20);
+  const bodies = new Map();
+  if (!wanted.length) return bodies;
+  try {
+    const posts = JSON.parse(await fetchText(`${NEWS_BODIES}${wanted.join(",")}`));
+    for (const p of Array.isArray(posts) ? posts : []) {
+      const html = p?.content?.rendered ?? p?.content;
+      if (Number.isInteger(p?.id) && typeof html === "string") bodies.set(p.id, html);
+    }
+  } catch (e) {
+    console.warn(`tirumala-live: TTD News notice texts - ${e.message}`);
+  }
+  return bodies;
+}
+
+// What time it is for which notices are current. Tests set it.
+let newsNow = () => Date.now();
 
 const cache = {
   ssd: null,
@@ -630,7 +934,7 @@ function refresh(now = Date.now()) {
         // Without the older page, the newest page alone.
         fetchText(NEWS_OLDER).catch(() => "[]"),
       ])
-        .then(([text, olderText]) => {
+        .then(async ([text, olderText]) => {
           const posts = JSON.parse(text);
           if (!Array.isArray(posts)) throw new Error("TTD News sent no list of posts");
           let older = [];
@@ -639,8 +943,13 @@ function refresh(now = Date.now()) {
           } catch {
             older = [];
           }
+          const all = posts.concat(Array.isArray(older) ? older : []);
+          const at = newsNow();
+          // A headline that names no last day: the notice's own text may.
+          const undated = pickNews(all, at, { limit: NEWS_MAX * 2 }).filter((n) => !n.endsOn);
+          const bodies = await readBodies(undated.map((n) => n.id));
           // No notice this month is a real answer: an empty list.
-          cache.news = pickNews(posts.concat(Array.isArray(older) ? older : []));
+          cache.news = pickNews(all, at, { bodies });
           cache.newsReadAt = new Date().toISOString();
           cache.nextNewsAt = Date.now() + NEWS_EVERY_MS;
         })
@@ -667,8 +976,9 @@ function snapshot() {
     yesterday: b?.yesterday ?? null,
     schedule: cache.schedule ? { ...cache.schedule, readAt: cache.scheduleReadAt } : null,
     quota: cache.quota,
-    // TTD's newest notices for pilgrims, newest first; [] when none.
-    news: cache.news ?? [],
+    // TTD's newest notices for pilgrims, newest first; [] when none. One
+    // whose last day has gone leaves at India's midnight, read or not.
+    news: currentNews(cache.news ?? [], newsNow()),
     newsReadAt: cache.newsReadAt,
     sources: { ssd: SSD_URL, bulletin: b?.link ?? NEWS_URL, news: NEWS_URL },
   };
@@ -703,6 +1013,12 @@ function resetForTests() {
     nextNewsAt: 0,
   });
   refreshing = null;
+  newsNow = () => Date.now();
+}
+
+/// Tests only: the time for which notices are current.
+function setNewsClockForTests(clock) {
+  newsNow = typeof clock === "function" ? clock : () => Date.now();
 }
 
 module.exports = {
@@ -714,12 +1030,17 @@ module.exports = {
   newestBulletin,
   plainText,
   pickNews,
+  currentNews,
+  lastDayOf,
+  indiaDay,
   headlineCase,
   splitTitle,
   resetForTests,
+  setNewsClockForTests,
   SSD_URL,
   BULLETIN_API,
   QUOTA_API,
   NEWS_API,
   NEWS_OLDER,
+  NEWS_BODIES,
 };

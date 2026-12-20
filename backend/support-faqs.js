@@ -911,7 +911,8 @@ const FAQS = [
       "totals, today's darshan and seva timings, and TTD news - TTD's " +
       "newest notices about tickets, tokens, quotas, sevas and closures, " +
       "moving across like a TV news ticker. Tap it to see them all, each " +
-      "linked to TTD's own page. Darshan and seva tickets are booked on " +
+      "linked to TTD's own page. A notice leaves once the day it is about " +
+      "is over. Darshan and seva tickets are booked on " +
       "TTD's official website; Batasari doesn't sell them.",
     keywords: [
       "tirumala", "ttd", "darshan", "ssd", "seva", "sevas", "srivari",
