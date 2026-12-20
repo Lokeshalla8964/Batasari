@@ -406,6 +406,12 @@ grant execute on function public.browse_guides(text, integer) to anon, authentic
 grant execute on function public.my_guide_bookings() to authenticated;
 grant execute on function public.partner_guide_bookings() to authenticated;
 
+-- The server holds and confirms a booking with the service role. Dropping
+-- the old guide_hold above dropped its grant too, and new functions here
+-- get no rights by default, so give the server its right back.
+grant execute on function public.guide_hold(uuid, uuid, date, text, integer, text, numeric, numeric, numeric, numeric, numeric, integer, integer, numeric, numeric) to service_role;
+grant execute on function public.guide_confirm(text, text, uuid) to service_role;
+
 notify pgrst, 'reload schema';
 
 commit;
