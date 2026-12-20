@@ -407,6 +407,23 @@ test("suggestions: places in India to pick from, best known first, without stati
   assert.match(famous._placeSparql("Q1437"), /VALUES \?item \{ wd:Q1437 \}/);
 });
 
+test("suggestions: a place found by another of its names says that name", () => {
+  // Lokesh, 21 Dec 2026: "swarnagiri" offered Kanakagiri with nothing to
+  // say why. Wikipedia reached it through its old name, Suvarnagiri.
+  const matches = [
+    { id: "Q6360392", name: "Kanakagiri", description: "Town/taluk in Karnataka, India", alsoCalled: "Suvarnagiri" },
+    // The other name inside the name itself is no news.
+    { id: "Q8", name: "Rajahmundry", description: "city in Andhra Pradesh, India", alsoCalled: "Rajahmundry City" },
+    { id: "Q9", name: "Rajgir", description: "city in Bihar, India", alsoCalled: "raj" },
+  ];
+  const rows = [placeRow("Q6360392", 76.4, 15.55, 12), placeRow("Q8", 81.78, 17.0, 55), placeRow("Q9", 85.42, 25.03, 40)];
+  const places = famous._shapeSuggestions(matches, rows);
+
+  assert.equal(places.find((p) => p.name === "Kanakagiri").alsoCalled, "Suvarnagiri");
+  assert.equal(places.find((p) => p.name === "Rajahmundry").alsoCalled, "Rajahmundry City");
+  assert.ok(!("alsoCalled" in places.find((p) => p.name === "Rajgir")));
+});
+
 test("suggestions: a city's streets and markets, but no highways", () => {
   const matches = [
     { id: "Q985828", name: "Marine Drive", description: "promenade in Mumbai, India" },

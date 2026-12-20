@@ -25,6 +25,7 @@ const ADDED_PLACES = [
     name: "Swarnagiri Temple",
     kind: "Temple",
     town: "Bhongir",
+    state: "Telangana",
     about: "Sri Venkateswara's temple on the Manepally hills, Bhongir",
     lat: 17.49381,
     lng: 78.85106,
@@ -34,6 +35,7 @@ const ADDED_PLACES = [
     name: "Lake Front Park",
     kind: "Park",
     town: "Hyderabad",
+    state: "Telangana",
     about: "HMDA's park by Hussain Sagar",
     lat: 17.435044,
     lng: 78.466085,
@@ -74,4 +76,23 @@ function addedPlacesNear(lat, lng, radius, { kinds = null } = {}) {
     .sort((a, b) => a.distanceM - b.distanceM);
 }
 
-module.exports = { ADDED_PLACES, addedPlacesNear };
+/// The added places whose names have [typed] in them, anywhere in
+/// India - for Home's search, which looks across the whole country
+/// ("swarnagiri" typed in Chennai still finds the temple at Bhongir).
+function addedPlacesNamed(typed) {
+  const t = String(typed || "").toLowerCase().replace(/\s+/g, " ").trim();
+
+  if (t.length < 2) return [];
+
+  return ADDED_PLACES.filter((p) => p.name.toLowerCase().includes(t)).map((p) => ({
+    id: `added/${p.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+    name: p.name,
+    kind: p.kind,
+    area: p.town || null,
+    state: p.state || null,
+    lat: p.lat,
+    lng: p.lng,
+  }));
+}
+
+module.exports = { ADDED_PLACES, addedPlacesNear, addedPlacesNamed };

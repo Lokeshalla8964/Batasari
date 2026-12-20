@@ -289,12 +289,20 @@ async function searchEntities(text, signal) {
 
     const json = await response.json();
 
+    // A page reached through another title: "swarnagiri" finds Kanakagiri
+    // through its old name, Suvarnagiri - said with the place, or it
+    // looks like another place was offered (Lokesh, 21 Dec 2026).
+    const redirectedFrom = new Map(
+      (json.query?.redirects || []).map((r) => [String(r.to || ""), String(r.from || "")])
+    );
+
     return (json.query?.pages || [])
       .sort((a, b) => (a.index ?? 999) - (b.index ?? 999))
       .map((page) => ({
         id: page.pageprops?.wikibase_item,
         name: page.title,
         description: page.description || null,
+        alsoCalled: redirectedFrom.get(page.title) || null,
       }));
   };
 
@@ -312,6 +320,7 @@ async function searchEntities(text, signal) {
       id: e.id,
       name: e.label || e.display?.label?.value || "",
       description: e.description || e.display?.description?.value || null,
+      alsoCalled: e.match?.type === "alias" ? e.match.text || null : null,
     }));
   };
 
@@ -462,10 +471,15 @@ function shapeSuggestions(matches, bindings) {
     if (seen.has(twin)) return;
     seen.add(twin);
 
+    // Found by another of its names: that name goes with it.
+    const other = String(m.alsoCalled || "").trim();
+    const alsoCalled = other && !name.toLowerCase().includes(other.toLowerCase()) ? other : null;
+
     out.push({
       id: m.id,
       name,
       description,
+      ...(alsoCalled ? { alsoCalled } : {}),
       lat: row.point.lat,
       lng: row.point.lng,
       radiusKm: radiusForArea(row.area),

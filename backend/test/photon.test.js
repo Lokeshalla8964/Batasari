@@ -662,6 +662,91 @@ test("search route: a famous temple no free map has is found by name, first", as
   }
 });
 
+// Home's search across India (Lokesh, 21 Dec 2026: "It should work like
+// chrome showing places"): what Photon gives for "swarnagiri".
+const SWARNAGIRI_INDIA = {
+  features: [
+    feature("Swarnagiri Colony", "place", "suburb", 78.78, 17.45, 51, { city: "Ghatkesar", state: "Telangana", countrycode: "IN" }),
+    feature("Swarnagiri Apartments", "landuse", "residential", 74.79, 13.35, 52, { city: "Manipal", state: "Karnataka", countrycode: "IN" }),
+    feature("Swarnagiri Maha Viharaya", "amenity", "place_of_worship", 80.77, 6.97, 53, { city: "Nuwara Eliya", state: "Central Province", countrycode: "LK" }),
+    feature("Shri Swarnagiri Jain Temple", "amenity", "place_of_worship", 72.62, 25.35, 54, { city: "Jalore", state: "Rajasthan", countrycode: "IN" }),
+    // Everyday places: a restaurant near the traveller, another far away.
+    feature("Swarnagiri Tiffins", "amenity", "restaurant", 78.5, 17.42, 55, { city: "Hyderabad", state: "Telangana", countrycode: "IN" }),
+    feature("Swarnagiri Hotel", "amenity", "restaurant", 77.59, 12.97, 56, { city: "Bengaluru", state: "Karnataka", countrycode: "IN" }),
+    // Never: a road and an anganwadi.
+    feature("Swarnagiri Road", "highway", "residential", 78.79, 17.46, 57, { city: "Ghatkesar", state: "Telangana", countrycode: "IN" }),
+    feature("Swarnagiri-1", "amenity", "childcare", 78.8, 17.47, 58, { city: "Ghatkesar", state: "Telangana", countrycode: "IN" }),
+    // Mapped twice: a point and an outline.
+    feature("Shri Swarnagiri Jain Temple", "amenity", "place_of_worship", 72.621, 25.351, 59, { city: "Jalore", state: "Rajasthan", countrycode: "IN" }),
+  ],
+};
+
+test("India search: any place in India by name, Batasari's own first, no roads or shops far away", async () => {
+  const asked = [];
+
+  await withRoutes(
+    async (url) => {
+      asked.push(url);
+      return json(SWARNAGIRI_INDIA);
+    },
+    async (base, get) => {
+      const response = await get(`${base}/api/places/search?q=swarnagiri&scope=india&lat=17.43&lng=78.47`);
+      const body = await response.json();
+
+      assert.equal(body.success, true);
+      assert.deepEqual(
+        body.places.map((p) => [p.name, p.kind, p.area, p.state]),
+        [
+          // On no free map: Batasari's own pin, from his Google Maps link.
+          ["Swarnagiri Temple", "Temple", "Bhongir", "Telangana"],
+          ["Swarnagiri Colony", "Area", "Ghatkesar", "Telangana"],
+          ["Shri Swarnagiri Jain Temple", "Jain temple", "Jalore", "Rajasthan"],
+          ["Swarnagiri Tiffins", "Restaurant", "Hyderabad", "Telangana"],
+        ]
+      );
+      assert.equal(body.places[0].lat, 17.49381);
+      assert.match(response.headers.get("cache-control"), /s-maxage=86400/);
+
+      // Photon was asked across India, nearer the rough position first.
+      const photonUrl = new URL(asked[0]);
+      assert.equal(photonUrl.searchParams.get("q"), "swarnagiri");
+      assert.equal(photonUrl.searchParams.get("bbox"), "68,6,98,37.5");
+      assert.equal(photonUrl.searchParams.get("lat"), "17.4");
+      assert.equal(photonUrl.searchParams.get("lon"), "78.5");
+
+      // The same search from the same rough place comes from memory.
+      await get(`${base}/api/places/search?q=Swarnagiri&scope=india&lat=17.41&lng=78.49`);
+      assert.equal(asked.length, 1);
+    }
+  );
+});
+
+test("India search: with no position (or one abroad), no everyday places, and Photon isn't told one", async () => {
+  const asked = [];
+
+  await withRoutes(
+    async (url) => {
+      asked.push(url);
+      return json(SWARNAGIRI_INDIA);
+    },
+    async (base, get) => {
+      for (const where of ["", "&lat=51.5&lng=-0.12"]) {
+        const body = await (await get(`${base}/api/places/search?q=swarnagiri&scope=india${where}`)).json();
+
+        assert.deepEqual(body.places.map((p) => p.name), [
+          "Swarnagiri Temple", "Swarnagiri Colony", "Shri Swarnagiri Jain Temple",
+        ]);
+      }
+
+      for (const url of asked) {
+        assert.equal(new URL(url).searchParams.get("lat"), null);
+      }
+
+      assert.equal(asked.length, 1);
+    }
+  );
+});
+
 test("search route: too short, or not around a city in India, is refused without a lookup", async () => {
   let asked = 0;
 

@@ -34,7 +34,7 @@ const http = require("http");
 const https = require("https");
 const net = require("net");
 const { createClient } = require("@supabase/supabase-js");
-const { addedPlacesNear } = require("./added-places.js");
+const { addedPlacesNear, addedPlacesNamed } = require("./added-places.js");
 const { withBooking } = require("./official-booking.js");
 const { memoryLimiter, clientIp } = require("./rate-limit.js");
 
@@ -1705,6 +1705,161 @@ function shapePhotonSearch(features, lat, lng) {
   ].slice(0, 8);
 }
 
+// ------------------------------------------------------------
+// HOME'S SEARCH: ANY PLACE IN INDIA, AS A SEARCH ENGINE SHOWS THEM
+// ------------------------------------------------------------
+//
+// Lokesh, 21 Dec 2026: "It should work like chrome showing places".
+// Typed on Home, "swarnagiri" offered only Kanakagiri, a town in
+// Karnataka once called Suvarnagiri - the app's own list and Wikipedia
+// know no more. So Home also asks Photon across all of India
+// (scope=india): villages, temples, forts, lakes, waterfalls, stations,
+// wherever they are, nearer ones first when the app says roughly where
+// the traveller is.
+//
+// Places to go to come from anywhere in India. A restaurant, a hotel, a
+// hospital or a college of that name only from near the traveller, and
+// roads, boundaries, homes and anganwadis never: "lepakshi" would
+// otherwise list a shop in another state, and "kolanupaka" a childcare
+// centre.
+
+/// India's box for Photon (west, south, east, north). It also takes in
+/// parts of the countries around, so each place's country is checked too.
+const INDIA_BBOX = "68,6,98,37.5";
+
+/// Within this of the traveller, everyday places by name are offered too.
+const EVERYDAY_NEAR_M = 30000;
+
+const TRAVEL_TOURISM = {
+  attraction: "Attraction", viewpoint: "Viewpoint", museum: "Museum", zoo: "Zoo",
+  theme_park: "Amusement park", gallery: "Gallery", aquarium: "Aquarium",
+  camp_site: "Campsite", picnic_site: "Picnic spot",
+};
+const TRAVEL_NATURAL = {
+  peak: "Hilltop", hill: "Hill", waterfall: "Waterfall", water: "Lake", beach: "Beach",
+  cave_entrance: "Cave", bay: "Bay", cape: "Cape", spring: "Spring", valley: "Valley",
+  glacier: "Glacier",
+};
+const TRAVEL_LEISURE = {
+  park: "Park", nature_reserve: "Nature reserve", garden: "Garden", water_park: "Water park",
+};
+const EVERYDAY = {
+  amenity: {
+    restaurant: "Restaurant", cafe: "Café", fast_food: "Quick bites", food_court: "Food court",
+    hospital: "Hospital", clinic: "Clinic", police: "Police", pharmacy: "Pharmacy",
+    fuel: "Petrol pump", college: "College", university: "University", cinema: "Cinema",
+    marketplace: "Market",
+  },
+  tourism: { hotel: "Hotel", guest_house: "Guest house", hostel: "Hostel", resort: "Resort", motel: "Motel" },
+  shop: { mall: "Mall", department_store: "Department store" },
+  leisure: { stadium: "Stadium", sports_centre: "Sports centre" },
+};
+
+/// What a place Photon found is, for Home's search - or null when it is
+/// not one to offer. [distanceM] is from the traveller, when known.
+function indiaSearchKind(key, value, name, distanceM) {
+  if (key === "place") {
+    return (
+      {
+        city: "City", town: "Town", village: "Village", hamlet: "Village",
+        suburb: "Area", neighbourhood: "Area", quarter: "Area", locality: "Area",
+        island: "Island", islet: "Island",
+      }[value] || null
+    );
+  }
+
+  if (key === "amenity" && value === "place_of_worship") return worshipKind(name);
+  if (key === "historic") return kindOf({ historic: value });
+  if (key === "tourism" && TRAVEL_TOURISM[value]) return TRAVEL_TOURISM[value];
+  if (key === "natural" && TRAVEL_NATURAL[value]) return TRAVEL_NATURAL[value];
+  if (key === "waterway" && value === "waterfall") return "Waterfall";
+  if (key === "waterway" && value === "dam") return "Dam";
+  if (key === "leisure" && TRAVEL_LEISURE[value]) return TRAVEL_LEISURE[value];
+  if (key === "boundary" && value === "national_park") return "National park";
+  if (key === "boundary" && value === "protected_area") return "Protected area";
+  if (key === "aeroway") return value === "aerodrome" ? "Airport" : null;
+  if (key === "amenity" && value === "bus_station") return "Bus station";
+
+  if (
+    (key === "railway" && ["station", "halt"].includes(value)) ||
+    (key === "public_transport" && value === "station")
+  ) {
+    return searchKind(key, value, name);
+  }
+
+  if (distanceM != null && distanceM <= EVERYDAY_NEAR_M) {
+    return EVERYDAY[key]?.[value] || null;
+  }
+
+  return null;
+}
+
+/// Where in India a found place is, without its state ("Ghansi Bazaar,
+/// Hyderabad"): the state is a field of its own.
+function indiaArea(p, name) {
+  const state = String(p.state || "").trim();
+  const parts = [];
+
+  for (const part of [p.locality || p.district, p.city || p.county]) {
+    const text = String(part || "").trim();
+
+    if (text && text !== name && text !== state && !parts.includes(text)) parts.push(text);
+  }
+
+  return parts.join(", ") || null;
+}
+
+/// Photon's answer -> places in India to offer on Home, in Photon's
+/// order (the best match first; nearer ones ahead when it was told
+/// where the traveller is).
+function shapeIndiaSearch(features, near) {
+  const seen = new Set();
+  const places = [];
+
+  for (const f of features || []) {
+    const p = f.properties || {};
+    const name = String(p.name || "").trim();
+    const [pLng, pLat] = f.geometry?.coordinates || [];
+
+    if (name.length < 2 || typeof pLat !== "number" || typeof pLng !== "number" || !p.osm_id) continue;
+    if (String(p.countrycode || "").toUpperCase() !== "IN") continue;
+    if (/\(u\/c\)|under construction/i.test(name)) continue;
+
+    const distanceM = near ? metresBetween(near.lat, near.lng, pLat, pLng) : null;
+    const kind = indiaSearchKind(p.osm_key, p.osm_value, name, distanceM);
+    if (!kind) continue;
+
+    // One place mapped twice (a temple as a point and as its outline).
+    const key = `${name.toLowerCase()}|${pLat.toFixed(2)}|${pLng.toFixed(2)}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    places.push({
+      id: `${OSM_TYPES[p.osm_type] || "node"}/${p.osm_id}`,
+      name,
+      kind,
+      area: indiaArea(p, name),
+      state: String(p.state || "").trim() || null,
+      lat: pLat,
+      lng: pLng,
+    });
+  }
+
+  return places.slice(0, 8);
+}
+
+/// Places in India whose names match [q], nearer [near] first when given.
+async function photonSearchIndia(q, near) {
+  const params = new URLSearchParams({ q, limit: "20", lang: "en", bbox: INDIA_BBOX });
+
+  if (near) {
+    params.set("lat", near.lat.toFixed(1));
+    params.set("lon", near.lng.toFixed(1));
+  }
+
+  return shapeIndiaSearch((await photonGet(`/api/?${params}`)).features, near);
+}
+
 /// Places whose names match [q], near [lat], [lng] and within about
 /// 50 km of it.
 async function photonSearch(q, lat, lng) {
@@ -1772,6 +1927,46 @@ const ENOUGH_SIGHTS = 8;
 
 function cacheKey(category, lat, lng, radius) {
   return `${category}:${lat.toFixed(2)}:${lng.toFixed(2)}:${radius}`;
+}
+
+/// Home's search across India: Batasari's own added places by name
+/// first (Swarnagiri Temple is on no free map), then Photon's. [near]
+/// is the traveller's rough position (a tenth of a degree), or null.
+async function searchIndia(req, res, q, near) {
+  const key = `india:${q.toLowerCase()}:${near ? `${near.lat}:${near.lng}` : "-"}`;
+  const kept = searchCache.get(key);
+  let places = kept && Date.now() - kept.at < SEARCH_TTL_MS ? kept.places : null;
+
+  if (!places) {
+    if (searchLimited(clientIp(req))) {
+      return res.status(429).json({ success: false, message: "Too many searches. Try again in a minute." });
+    }
+
+    try {
+      places = await photonSearchIndia(q, near);
+
+      if (searchCache.size >= CACHE_MAX) searchCache.delete(searchCache.keys().next().value);
+      searchCache.set(key, { at: Date.now(), places });
+    } catch (error) {
+      console.error("[places] India search failed:", error.message);
+
+      return res.status(502).json({
+        success: false,
+        message: "Place search is unavailable right now. Try again shortly.",
+      });
+    }
+  }
+
+  const added = addedPlacesNamed(q);
+  const addedNames = new Set(added.map((p) => p.name.toLowerCase()));
+
+  res.set("Cache-Control", "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800");
+
+  return res.json({
+    success: true,
+    places: [...added, ...places.filter((p) => !addedNames.has(p.name.toLowerCase()))].slice(0, 8),
+    attribution: "© OpenStreetMap contributors",
+  });
 }
 
 function registerNearby(app) {
@@ -2219,6 +2414,11 @@ function registerNearby(app) {
   });
 
   // GET /api/places/search?q=charm&lat=17.4&lng=78.5
+  // GET /api/places/search?q=swarnagiri&scope=india[&lat=17.4&lng=78.5]
+  //
+  // scope=india is Home's search: any place in India by name (see
+  // HOME'S SEARCH above), nearer the rough position first when it is
+  // sent. The rest of this note is the city search.
   //
   // Places in and around a city whose names match what's typed - a
   // landmark, a mall, a metro station, a temple, an area - for "Where to
@@ -2230,12 +2430,18 @@ function registerNearby(app) {
     const q = String(req.query.q || "").replace(/\s+/g, " ").trim().slice(0, 60);
     const lat = Number(req.query.lat);
     const lng = Number(req.query.lng);
+    const india = req.query.scope === "india";
+    const inIndia =
+      req.query.lat != null && req.query.lng != null &&
+      Number.isFinite(lat) && Number.isFinite(lng) && lat >= 6 && lat <= 37.5 && lng >= 68 && lng <= 98;
 
     if (q.length < 2) {
       return res.status(400).json({ success: false, message: "Type at least two letters." });
     }
 
-    if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < 6 || lat > 37.5 || lng < 68 || lng > 98) {
+    if (india) return searchIndia(req, res, q, inIndia ? { lat: Math.round(lat * 10) / 10, lng: Math.round(lng * 10) / 10 } : null);
+
+    if (!inIndia) {
       return res.status(400).json({ success: false, message: "Places are searched around a city in India." });
     }
 
@@ -2296,6 +2502,8 @@ module.exports = {
   whatsappOf,
   overpass,
   _shape: shape,
+  _shapeIndiaSearch: shapeIndiaSearch,
+  _indiaSearchKind: indiaSearchKind,
   _restPriceOf: restPriceOf,
   _freeRestStops: freeRestStops,
   _restOffersOf: restOffersOf,
