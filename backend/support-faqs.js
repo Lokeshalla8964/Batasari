@@ -72,10 +72,10 @@ const FAQS = [
       "didn't accept. Add \"Where are you going next?\" in Connect so " +
       "travellers going the same way can find you - only the place and " +
       "dates, never where you are. Only travellers with the Verified tick " +
-      "can connect, and you can remove a connection at any time. Choose " +
-      "your own group in Connect - Women, Men or Prefer not to say - and " +
-      "only that group sees you there, can ask to connect with you or sees " +
-      "when you're online.",
+      "can connect, and you can remove a connection at any time. Women, " +
+      "and people who chose Prefer not to say, can keep to their own group " +
+      "in Connect: then only that group sees them there, can ask to " +
+      "connect with them or sees when they're online.",
     keywords: [
       "connection", "connections", "connect request", "connection request",
       "my connections", "accept", "decline", "how many connected",
@@ -83,6 +83,30 @@ const FAQS = [
       "message someone", "private message", "direct message", "dm",
       "one to one", "message the organiser", "message the organizer",
       ["message", "traveller"], ["message", "traveler"], ["message", "free"],
+    ],
+  },
+  {
+    // Connect's Nearby (20 Dec 2026): free, Verified, only when turned
+    // on - see supabase/connect_nearby.sql. Home -> Nearby (places) is
+    // the "nearby" answer below.
+    id: "connect-nearby",
+    question: "How do I see travellers near me?",
+    answer:
+      "In Connect, tap Nearby, then Turn on Nearby (on Android it comes " +
+      "with the next app update). You'll see Verified travellers within " +
+      "10 km who turned it on too, nearest first, with about how far away " +
+      "they are, such as 3 km - never their exact spot or a map, and " +
+      "they see the same about you. It's free. Your rough location is " +
+      "deleted 24 hours after you last open Nearby, or at once when you " +
+      "tap Turn off.",
+    keywords: [
+      "travellers near me", "travelers near me", "people near me",
+      "travellers nearby", "travelers nearby", "people nearby",
+      "nearby travellers", "nearby travelers", "who is near", "whos near",
+      "turn on nearby", "turn off nearby",
+      ["traveller", "near"], ["traveler", "near"], ["people", "near"],
+      ["traveller", "nearby"], ["traveler", "nearby"], ["people", "nearby"],
+      ["connect", "nearby"], ["connect", "near"],
     ],
   },
   {

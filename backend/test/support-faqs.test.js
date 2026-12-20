@@ -77,3 +77,30 @@ test("the guide answers say what the server does", () => {
   assert.match(cancel, /24 hours before the start \(8 AM for a morning or a full day/);
   assert.match(cancel, /2 PM for an afternoon/);
 });
+
+test("travellers near me get Connect's Nearby, places stay with Home", () => {
+  for (const q of [
+    "how do I see travellers near me",
+    "people nearby",
+    "who is near me in connect",
+    "how to turn off nearby",
+    "travellers nearby",
+  ]) {
+    assert.equal(idFor(q), "connect-nearby", q);
+  }
+  for (const q of ["restaurants near me", "what's around me"]) {
+    assert.equal(idFor(q), "nearby", q);
+  }
+});
+
+test("Connect answers say what the app does now", () => {
+  const who = FAQS.find((f) => f.id === "connections").answer;
+  // Men have no group of their own (14 Oct 2026).
+  assert.doesNotMatch(who, /Women, Men/);
+  assert.match(who, /Prefer not to say/);
+
+  const near = FAQS.find((f) => f.id === "connect-nearby").answer;
+  assert.match(near, /Verified travellers within 10 km/);
+  assert.match(near, /24 hours/);
+  assert.match(near, /never their exact spot or a map/);
+});
