@@ -1275,8 +1275,8 @@ app.post("/api/webhook/razorpay", async (req, res) => {
 
 // Wraps a live-provider call so a slow/hung RailRadar or flight API
 // can't stall the request past Flutter's client timeout or the
-// serverless function's own limit - aborts and lets the caller fall
-// back to demo data instead of hanging.
+// serverless function's own limit - aborts and lets the caller answer
+// from a saved lookup, or "couldn't check", instead of hanging.
 function withTimeout(promiseFactory, ms) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
@@ -1288,9 +1288,9 @@ function withTimeout(promiseFactory, ms) {
 // they share the dispatch below. Bus does not - ZuelPay takes plain
 // city names - so it is handled separately, just above that block.
 //
-// Car and cab still have no live provider and always use the demo
-// catalogue: every option in this market requires a business
-// partnership and none is in place.
+// Car and cab have no live provider (every option in this market
+// requires a business partnership, and none is in place): they get an
+// empty list - see the end of the route.
 const LIVE_PROVIDERS = {
   train: railradar,
   flight: flightProvider,
@@ -1375,12 +1375,11 @@ app.get("/api/transport", async (req, res) => {
   // ----------------------------------------------------------
   // LIVE PROVIDER (train/flight only)
   // ----------------------------------------------------------
-  // Falls back to the demo catalogue below on a missing/disabled
-  // key, an unresolvable city, no departureDate, or any live-call
-  // failure (network, timeout, unexpected response). A genuinely
-  // empty live result is returned as-is, not overridden by demo -
-  // a real "no trains today" answer must not be replaced by
-  // misleading demo fares for that specific date.
+  // A missing/disabled key, an unresolvable city or any live-call
+  // failure (network, timeout, unexpected response) answers from a
+  // saved lookup, or with an empty list and X-Fare-Status
+  // "unavailable" - never invented fares. A genuinely empty live
+  // result is returned as-is: a real "no trains today".
 
   // ----------------------------------------------------------
   // BUS - ZuelPay
@@ -1391,8 +1390,8 @@ app.get("/api/transport", async (req, res) => {
   // typed. Folding it into LIVE_PROVIDERS would mean giving it fake
   // codes to satisfy a lookup it does not use.
   //
-  // Unconfigured is the normal state today, and the demo catalogue
-  // carries on exactly as before.
+  // Unconfigured is the normal state today: buses then get an empty
+  // list, and the app offers the real booking sites.
   if (type === "bus" && zuelpay.isConfigured() && departureDate) {
     try {
       const liveBuses = await zuelpay.searchBuses({
@@ -1401,19 +1400,17 @@ app.get("/api/transport", async (req, res) => {
         departureDate,
       });
 
-      // null means the call failed - fall through to demo.
+      // null means the call failed - fall through to the empty list.
       //
       // An empty array does not. That is the provider answering "no
-      // buses on this route that day", and replacing a real sold-out
-      // answer with demo fares would send someone to a bus stand for a
-      // service that is not running. Same rule the train and flight
+      // buses on this route that day". Same rule the train and flight
       // path already follows.
       if (Array.isArray(liveBuses)) {
         console.log(`[bus] ZuelPay returned ${liveBuses.length} services`);
         return res.json(liveBuses);
       }
     } catch (err) {
-      console.warn("[bus] ZuelPay lookup failed, falling back to demo:", err.message);
+      console.warn("[bus] ZuelPay lookup failed:", err.message);
     }
   }
 
@@ -1534,7 +1531,10 @@ app.get("/api/transport", async (req, res) => {
             .slice(0, railradar.LIST_FARES)
             .some((t) => (t.classes || []).length && !t.classes.some((c) => c.fare != null));
 
-        if (!unpriced) await writeFareCache(cacheKey, liveOptions);
+        // Nor is a flight list made without the live search (it failed,
+        // and only Travelpayouts' recent fares came): the next look
+        // asks the live search again.
+        if (!unpriced && !liveOptions.partial) await writeFareCache(cacheKey, liveOptions);
 
         return send(liveOptions, "live");
       } catch (err) {
@@ -1576,7 +1576,14 @@ app.get("/api/transport", async (req, res) => {
     return res.json([]);
   }
 
-  return res.json(getDemoOptions(from, to, type));
+  // Anything else - a train or flight asked without a date, or a type
+  // with no live source (car, cab) - gets nothing rather than a made-up
+  // list (Lokesh, 2026: only real information). The sample catalogue
+  // that answered here, with flights such as "IndiGo 6E-7431, 7:20 AM,
+  // Rs 4,100" that didn't exist, was deleted on 20 Dec 2026. The app
+  // always sends a date, and asks for trains, flights and buses only.
+  if (LIVE_PROVIDERS[type]) res.set("X-Fare-Status", "unavailable");
+  return res.json([]);
 });
 
 // GET /api/transport/train-fares?train=12735&from=SC&to=YPR&date=2026-11-06&classes=3A,CC
@@ -1708,687 +1715,6 @@ app.get("/api/transport/days", async (req, res) => {
     return res.json(stale || []);
   }
 });
-
-// ==============================================================
-// DEMO TRANSPORT CATALOGUE
-// ==============================================================
-// The app offers three destinations but only Ananthagiri had any
-// transport, so Tirupati and Araku returned an empty list and the
-// planner dead-ended with "unable to load transport options" - two
-// thirds of the catalogue unbookable.
-//
-// Kept as data rather than more if-blocks so another destination is
-// a few lines, not another 150.
-//
-// Origins are matched loosely: the old exact-string check on
-// "hyderabad" meant "Secunderabad" or "Hyd" returned nothing.
-//
-// Used as the sole source for Bus/Car (no live provider exists for
-// those) and as the fallback for Train/Flight - see the live-provider
-// block in the route above.
-function getDemoOptions(from, to, type) {
-  const HYDERABAD = [
-    "hyderabad", "hyderabad, telangana", "hyd",
-    "secunderabad", "hitech city", "gachibowli",
-  ];
-
-  const CATALOGUE = [
-    {
-      origins: HYDERABAD,
-      destinations: ["tirupati", "tirumala", "tirupati, andhra pradesh"],
-      bus: [
-        {
-          id: "bus_hyd_tpt_001",
-          provider: "APSRTC",
-          operatorName: "APSRTC Garuda Plus",
-          transportType: "Bus",
-          vehicleType: "AC Sleeper",
-          departure: "6:00 PM",
-          arrival: "6:30 AM",
-          duration: "12h 30m",
-          price: 1250,
-          isGovernment: true,
-          boardingPoints: [
-            { id: "hyd_b1", name: "MGBS Hyderabad", time: "6:00 PM" },
-            { id: "hyd_b2", name: "LB Nagar", time: "6:40 PM" },
-          ],
-          droppingPoints: [
-            { id: "tpt_d1", name: "Tirupati Bus Stand", time: "6:30 AM" },
-          ],
-          routeNote:
-            "Overnight journey. Tirumala is a further 22 km uphill by APSRTC ghat bus or taxi.",
-        },
-        {
-          id: "bus_hyd_tpt_002",
-          provider: "TGSRTC",
-          operatorName: "TGSRTC Rajadhani",
-          transportType: "Bus",
-          vehicleType: "AC Semi-Sleeper",
-          departure: "8:30 PM",
-          arrival: "8:45 AM",
-          duration: "12h 15m",
-          price: 980,
-          isGovernment: true,
-          boardingPoints: [
-            { id: "hyd_b3", name: "MGBS Hyderabad", time: "8:30 PM" },
-            { id: "hyd_b4", name: "Dilsukhnagar", time: "9:00 PM" },
-          ],
-          droppingPoints: [
-            { id: "tpt_d2", name: "Tirupati Bus Stand", time: "8:45 AM" },
-          ],
-          routeNote: "Overnight journey. Carry a light blanket - AC runs cold.",
-        },
-      ],
-      train: [
-        {
-          id: "train_hyd_tpt_001",
-          provider: "Indian Railways",
-          operatorName: "Narayanadri Express (12734)",
-          transportType: "Train",
-          vehicleType: "Sleeper / 3A",
-          departure: "6:05 PM",
-          arrival: "6:20 AM",
-          duration: "12h 15m",
-          price: 545,
-          isGovernment: true,
-          boardingPoints: [
-            { id: "hyd_t1", name: "Secunderabad Junction", time: "6:05 PM" },
-            { id: "hyd_t2", name: "Kacheguda", time: "6:35 PM" },
-          ],
-          droppingPoints: [
-            { id: "tpt_t1", name: "Tirupati Main", time: "6:20 AM" },
-          ],
-          routeNote:
-            "Book well ahead - this route fills fast during festival weeks.",
-        },
-      ],
-      flight: [
-        {
-          id: "flight_hyd_tpt_001",
-          provider: "IndiGo",
-          operatorName: "IndiGo 6E-7431",
-          transportType: "Flight",
-          vehicleType: "Economy",
-          departure: "7:20 AM",
-          arrival: "8:35 AM",
-          duration: "1h 15m",
-          price: 4100,
-          isGovernment: false,
-          boardingPoints: [
-            { id: "hyd_f1", name: "Rajiv Gandhi Intl (HYD)", time: "5:50 AM" },
-          ],
-          droppingPoints: [
-            { id: "tpt_f1", name: "Tirupati Airport (TIR)", time: "8:35 AM" },
-          ],
-          routeNote: "Airport is 15 km from Tirupati town.",
-        },
-      ],
-    },
-    {
-      origins: HYDERABAD,
-      destinations: ["araku", "araku valley", "araku valley, andhra pradesh"],
-      bus: [
-        {
-          id: "bus_hyd_araku_001",
-          provider: "APSRTC",
-          operatorName: "APSRTC Indra AC",
-          transportType: "Bus",
-          vehicleType: "AC Sleeper",
-          departure: "5:30 PM",
-          arrival: "7:00 AM",
-          duration: "13h 30m",
-          price: 1400,
-          isGovernment: true,
-          boardingPoints: [
-            { id: "hyd_ab1", name: "MGBS Hyderabad", time: "5:30 PM" },
-            { id: "hyd_ab2", name: "Uppal", time: "6:10 PM" },
-          ],
-          droppingPoints: [
-            { id: "vtz_d1", name: "Visakhapatnam RTC Complex", time: "7:00 AM" },
-          ],
-          routeNote:
-            "Bus reaches Visakhapatnam. Araku is a further 115 km - the hill train or a taxi covers it in about 3 hours.",
-        },
-      ],
-      train: [
-        {
-          id: "train_hyd_araku_001",
-          provider: "Indian Railways",
-          operatorName: "Godavari Express (12728) + Kirandul Passenger",
-          transportType: "Train",
-          vehicleType: "Sleeper",
-          departure: "5:15 PM",
-          arrival: "1:30 PM",
-          duration: "20h 15m",
-          price: 610,
-          isGovernment: true,
-          boardingPoints: [
-            { id: "hyd_at1", name: "Secunderabad Junction", time: "5:15 PM" },
-          ],
-          droppingPoints: [
-            { id: "araku_t1", name: "Araku Station", time: "1:30 PM" },
-          ],
-          routeNote:
-            "Change at Visakhapatnam for the Kirandul Passenger - 58 tunnels and 84 bridges through the Eastern Ghats. Sit on the left for the best views.",
-        },
-      ],
-      flight: [
-        {
-          id: "flight_hyd_araku_001",
-          provider: "IndiGo",
-          operatorName: "IndiGo 6E-267",
-          transportType: "Flight",
-          vehicleType: "Economy",
-          departure: "9:10 AM",
-          arrival: "10:25 AM",
-          duration: "1h 15m",
-          price: 3850,
-          isGovernment: false,
-          boardingPoints: [
-            { id: "hyd_af1", name: "Rajiv Gandhi Intl (HYD)", time: "7:40 AM" },
-          ],
-          droppingPoints: [
-            { id: "vtz_f1", name: "Visakhapatnam Airport (VTZ)", time: "10:25 AM" },
-          ],
-          routeNote:
-            "Flight lands at Visakhapatnam. Araku is a further 115 km by road, roughly 3 hours.",
-        },
-      ],
-    },
-  ];
-
-  for (const route of CATALOGUE) {
-    const originMatches = route.origins.some((o) => from === o || from.startsWith(o));
-    const destMatches = route.destinations.some((d) => to === d || to.startsWith(d));
-
-    if (originMatches && destMatches) {
-      const options = route[type];
-
-      if (options && options.length) {
-        return options;
-      }
-
-      // The pair is known but not by this mode - say so rather than
-      // returning an empty list the app reads as a failure.
-      return [];
-    }
-  }
-
-  // ==========================================================
-  // HYDERABAD → ANANTHAGIRI HILLS
-  // ==========================================================
-
-  const isHyderabadToAnanthagiri =
-    (from === "hyderabad" || from === "hyderabad, telangana") &&
-    (
-      to === "ananthagiri hills" ||
-      to === "ananthagiri" ||
-      to === "ananthagiri hills, telangana"
-    );
-
-  // ----------------------------------------------------------
-  // BUS
-  // ----------------------------------------------------------
-
-  if (isHyderabadToAnanthagiri && type === "bus") {
-    return [
-      {
-        id: "bus_hyd_vikarabad_001",
-        provider: "TGSRTC",
-        operatorName: "TGSRTC Express",
-        transportType: "Bus",
-        vehicleType: "Express",
-
-        departure: "6:30 AM",
-        arrival: "8:30 AM",
-        duration: "2h 00m",
-
-        price: 180,
-
-        isGovernment: true,
-
-        boardingPoints: [
-          {
-            id: "hyd_board_001",
-            name: "MGBS Hyderabad",
-            time: "6:00 AM",
-          },
-          {
-            id: "hyd_board_002",
-            name: "Mehdipatnam",
-            time: "6:15 AM",
-          },
-          {
-            id: "hyd_board_003",
-            name: "Shamshabad",
-            time: "6:45 AM",
-          },
-        ],
-
-        droppingPoints: [
-          {
-            id: "vikarabad_drop_001",
-            name: "Vikarabad Bus Stand",
-            time: "8:30 AM",
-          },
-        ],
-
-        routeNote:
-          "Bus reaches Vikarabad. An additional local taxi/cab may be required to reach Ananthagiri Hills.",
-      },
-
-      {
-        id: "bus_hyd_vikarabad_002",
-        provider: "TGSRTC",
-        operatorName: "TGSRTC Super Luxury",
-        transportType: "Bus",
-        vehicleType: "Super Luxury",
-
-        departure: "8:00 AM",
-        arrival: "10:00 AM",
-        duration: "2h 00m",
-
-        price: 220,
-
-        isGovernment: true,
-
-        boardingPoints: [
-          {
-            id: "hyd_board_004",
-            name: "MGBS Hyderabad",
-            time: "7:30 AM",
-          },
-          {
-            id: "hyd_board_005",
-            name: "Mehdipatnam",
-            time: "7:45 AM",
-          },
-        ],
-
-        droppingPoints: [
-          {
-            id: "vikarabad_drop_002",
-            name: "Vikarabad Bus Stand",
-            time: "10:00 AM",
-          },
-        ],
-
-        routeNote:
-          "Bus reaches Vikarabad. An additional local taxi/cab may be required to reach Ananthagiri Hills.",
-      },
-
-      {
-        id: "bus_hyd_vikarabad_003",
-        provider: "Private Bus",
-        operatorName: "Vikarabad Express",
-        transportType: "Bus",
-        vehicleType: "AC Seater",
-
-        departure: "10:30 AM",
-        arrival: "12:30 PM",
-        duration: "2h 00m",
-
-        price: 250,
-
-        isGovernment: false,
-
-        boardingPoints: [
-          {
-            id: "hyd_board_006",
-            name: "Mehdipatnam",
-            time: "10:00 AM",
-          },
-          {
-            id: "hyd_board_007",
-            name: "Tolichowki",
-            time: "10:15 AM",
-          },
-        ],
-
-        droppingPoints: [
-          {
-            id: "vikarabad_drop_003",
-            name: "Vikarabad Bus Stand",
-            time: "12:30 PM",
-          },
-        ],
-
-        routeNote:
-          "Bus reaches Vikarabad. An additional local taxi/cab may be required to reach Ananthagiri Hills.",
-      },
-    ];
-  }
-
-  // ==========================================================
-  // HYDERABAD → ANANTHAGIRI HILLS
-  // TRAIN
-  // ==========================================================
-
-  if (isHyderabadToAnanthagiri && type === "train") {
-    return [
-      {
-        id: "train_hyd_vikarabad_001",
-
-        provider: "Indian Railways",
-        operatorName: "Hyderabad → Vikarabad",
-
-        transportType: "Train",
-        vehicleType: "General / Second Sitting",
-
-        departure: "7:00 AM",
-        arrival: "8:30 AM",
-        duration: "1h 30m",
-
-        price: 120,
-
-        isGovernment: true,
-
-        boardingPoints: [
-          {
-            id: "train_board_001",
-            name: "Secunderabad",
-            time: "7:00 AM",
-          },
-        ],
-
-        droppingPoints: [
-          {
-            id: "train_drop_001",
-            name: "Vikarabad Junction",
-            time: "8:30 AM",
-          },
-        ],
-
-        routeNote:
-          "From Vikarabad Junction, local transport may be required to reach Ananthagiri Hills.",
-      },
-    ];
-  }
-
-  // ==========================================================
-  // HYDERABAD → ANANTHAGIRI HILLS
-  // FLIGHT
-  // ==========================================================
-
-  if (isHyderabadToAnanthagiri && type === "flight") {
-    return [];
-  }
-
-  // ==========================================================
-  // HYDERABAD → ANANTHAGIRI HILLS
-  // CAR / CAB
-  // ==========================================================
-
-  if (
-    isHyderabadToAnanthagiri &&
-    (type === "car/cab" || type === "cab" || type === "car")
-  ) {
-    return [
-      {
-        id: "cab_hyd_ananthagiri_001",
-
-        provider: "Batasari",
-        operatorName: "Batasari Cab",
-
-        transportType: "Car/Cab",
-        vehicleType: "Sedan",
-
-        departure: "Flexible",
-        arrival: "Flexible",
-        duration: "Approximately 2h 30m",
-
-        price: 2500,
-
-        isGovernment: false,
-
-        boardingPoints: [],
-        droppingPoints: [],
-
-        routeNote:
-          "Private cab from Hyderabad to Ananthagiri Hills.",
-      },
-
-      {
-        id: "cab_hyd_ananthagiri_002",
-
-        provider: "Batasari",
-        operatorName: "Batasari SUV",
-
-        transportType: "Car/Cab",
-        vehicleType: "SUV",
-
-        departure: "Flexible",
-        arrival: "Flexible",
-        duration: "Approximately 2h 30m",
-
-        price: 3500,
-
-        isGovernment: false,
-
-        boardingPoints: [],
-        droppingPoints: [],
-
-        routeNote:
-          "Private SUV from Hyderabad to Ananthagiri Hills.",
-      },
-    ];
-  }
-
-  // ==========================================================
-  // HYDERABAD → VIJAYAWADA
-  // ==========================================================
-
-  const isHyderabadToVijayawada =
-    (from === "hyderabad" || from === "hyderabad, telangana") &&
-    (
-      to === "vijayawada" ||
-      to === "vijayawada, andhra pradesh"
-    );
-
-  // ----------------------------------------------------------
-  // BUS
-  // ----------------------------------------------------------
-
-  if (isHyderabadToVijayawada && type === "bus") {
-    return [
-      {
-        id: "apsrtc_hyd_vij_001",
-
-        provider: "APSRTC",
-        operatorName: "APSRTC Super Luxury",
-
-        transportType: "Bus",
-        vehicleType: "Super Luxury",
-
-        departure: "8:00 AM",
-        arrival: "1:00 PM",
-        duration: "5h 00m",
-
-        price: 450,
-
-        isGovernment: true,
-
-        boardingPoints: [
-          {
-            id: "apsrtc_board_001",
-            name: "Hyderabad MGBS",
-            time: "7:30 AM",
-          },
-          {
-            id: "apsrtc_board_002",
-            name: "LB Nagar",
-            time: "7:45 AM",
-          },
-          {
-            id: "apsrtc_board_003",
-            name: "Hayathnagar",
-            time: "8:00 AM",
-          },
-        ],
-
-        droppingPoints: [
-          {
-            id: "apsrtc_drop_001",
-            name: "Vijayawada Bus Station",
-            time: "1:00 PM",
-          },
-          {
-            id: "apsrtc_drop_002",
-            name: "Benz Circle",
-            time: "1:15 PM",
-          },
-        ],
-      },
-
-      {
-        id: "tgsrtc_hyd_vij_001",
-
-        provider: "TGSRTC",
-        operatorName: "TGSRTC Express",
-
-        transportType: "Bus",
-        vehicleType: "Express",
-
-        departure: "9:00 AM",
-        arrival: "2:30 PM",
-        duration: "5h 30m",
-
-        price: 500,
-
-        isGovernment: true,
-
-        boardingPoints: [
-          {
-            id: "tgsrtc_board_001",
-            name: "MGBS Hyderabad",
-            time: "8:30 AM",
-          },
-          {
-            id: "tgsrtc_board_002",
-            name: "Kukatpally",
-            time: "8:50 AM",
-          },
-        ],
-
-        droppingPoints: [
-          {
-            id: "tgsrtc_drop_001",
-            name: "Vijayawada Bus Station",
-            time: "2:30 PM",
-          },
-          {
-            id: "tgsrtc_drop_002",
-            name: "Benz Circle",
-            time: "2:45 PM",
-          },
-        ],
-      },
-
-      {
-        id: "orange_hyd_vij_001",
-
-        provider: "Orange Travels",
-        operatorName: "Orange Travels",
-
-        transportType: "Bus",
-        vehicleType: "AC Sleeper",
-
-        departure: "8:30 PM",
-        arrival: "7:00 AM",
-        duration: "10h 30m",
-
-        price: 850,
-
-        isGovernment: false,
-
-        boardingPoints: [
-          {
-            id: "orange_board_001",
-            name: "Kukatpally",
-            time: "7:45 PM",
-          },
-          {
-            id: "orange_board_002",
-            name: "Lakdikapul",
-            time: "8:15 PM",
-          },
-          {
-            id: "orange_board_003",
-            name: "MGBS Hyderabad",
-            time: "8:30 PM",
-          },
-        ],
-
-        droppingPoints: [
-          {
-            id: "orange_drop_001",
-            name: "Vijayawada Bus Station",
-            time: "7:00 AM",
-          },
-          {
-            id: "orange_drop_002",
-            name: "Benz Circle",
-            time: "7:15 AM",
-          },
-        ],
-      },
-
-      {
-        id: "vrl_hyd_vij_001",
-
-        provider: "VRL Travels",
-        operatorName: "VRL Travels",
-
-        transportType: "Bus",
-        vehicleType: "AC Seater",
-
-        departure: "7:00 PM",
-        arrival: "6:30 AM",
-        duration: "11h 30m",
-
-        price: 780,
-
-        isGovernment: false,
-
-        boardingPoints: [
-          {
-            id: "vrl_board_001",
-            name: "Kukatpally",
-            time: "6:15 PM",
-          },
-          {
-            id: "vrl_board_002",
-            name: "Lakdikapul",
-            time: "6:45 PM",
-          },
-        ],
-
-        droppingPoints: [
-          {
-            id: "vrl_drop_001",
-            name: "Vijayawada Bus Station",
-            time: "6:30 AM",
-          },
-          {
-            id: "vrl_drop_002",
-            name: "Benz Circle",
-            time: "6:45 AM",
-          },
-        ],
-      },
-    ];
-  }
-
-  // ==========================================================
-  // UNSUPPORTED ROUTE
-  // ==========================================================
-
-  console.log(
-    `No demo transport available for ${from} → ${to} (${type})`
-  );
-
-  return [];
-}
 
 // ============================================================
 // 404 HANDLER

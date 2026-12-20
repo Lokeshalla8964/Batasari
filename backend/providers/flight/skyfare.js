@@ -51,7 +51,7 @@ const isEnabled = Boolean(API_KEY);
 
 if (!isEnabled) {
   console.warn(
-    "[skyfare] SKYFARE_API_KEY not set - flight search will use demo data only."
+    "[skyfare] SKYFARE_API_KEY not set - flights come from Travelpayouts only."
   );
 }
 
@@ -235,7 +235,13 @@ async function searchFlights({ originCode, destCode, date, signal }) {
   const body = await response.json().catch(() => null);
 
   if (!response.ok || !body || body.status !== "ok") {
-    throw new Error(`SkyFare request failed (${response.status})`);
+    // RapidAPI says why in body.message ("You are not subscribed to this
+    // API.", "You have exceeded the MONTHLY quota..."): kept, cut short,
+    // so the logs show it (it failed unseen from 22 Nov 2026). Never the key.
+    const said = [body?.status && body.status !== "ok" ? `status ${body.status}` : null,
+      typeof body?.message === "string" ? body.message.slice(0, 160) : null].filter(Boolean).join(": ");
+
+    throw new Error(`SkyFare request failed (${response.status})${said ? `: ${said}` : ""}`);
   }
 
   return shapeFlights(body.data?.flights, date);

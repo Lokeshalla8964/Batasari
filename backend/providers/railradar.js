@@ -18,7 +18,7 @@ const isEnabled = Boolean(API_KEY);
 
 if (!isEnabled) {
   console.warn(
-    "[railradar] RAILRADAR_API_KEY not set - train search will use demo data only."
+    "[railradar] RAILRADAR_API_KEY not set - trains can't be looked up."
   );
 }
 

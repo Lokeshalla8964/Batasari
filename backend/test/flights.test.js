@@ -163,3 +163,106 @@ test("Two sources: one flight once, every seller kept, cheapest fare shown", () 
   assert.equal(merged[0].seller, "Aviasales");
   assert.equal(merged[1].flightNumber, "QP 1342");
 });
+
+// ----------------------------------------------------------------
+// A failed live search is never "no flights" (20 Dec 2026: from 22 Nov
+// SkyFare failed unseen, and Travelpayouts' empty answers went out as
+// "no flights that day").
+// ----------------------------------------------------------------
+
+/// Runs [fn] with the two sources answering as given, then puts them back.
+async function withSources({ sky: skyAnswer, tp: tpAnswer }, fn) {
+  const saved = {
+    sky: { isEnabled: skyfare.isEnabled, searchFlights: skyfare.searchFlights },
+    tp: { isEnabled: travelpayouts.isEnabled, searchFlights: travelpayouts.searchFlights },
+  };
+  const answer = (a) => async () => {
+    if (a instanceof Error) throw a;
+    return a;
+  };
+  const warn = console.warn;
+  const warned = [];
+
+  console.warn = (...args) => warned.push(args.join(" "));
+  Object.assign(skyfare, { isEnabled: skyAnswer !== undefined, searchFlights: answer(skyAnswer) });
+  Object.assign(travelpayouts, { isEnabled: tpAnswer !== undefined, searchFlights: answer(tpAnswer) });
+
+  try {
+    await fn(warned);
+  } finally {
+    console.warn = warn;
+    Object.assign(skyfare, saved.sky);
+    Object.assign(travelpayouts, saved.tp);
+  }
+}
+
+const ask = { originCode: "HYD", destCode: "DEL", date: "2026-12-25" };
+const recent = () =>
+  travelpayouts._shapeTickets([tp("6E", "2178", "2026-12-25T19:15:00+05:30", 10938)], "2026-12-25");
+
+test("SkyFare failing and nothing found recently: couldn't check, not no flights", async () => {
+  await withSources({ sky: new Error("SkyFare request failed (403): You are not subscribed to this API."), tp: [] }, async (warned) => {
+    await assert.rejects(flights.searchFlights(ask), /not subscribed/);
+    assert.ok(warned.some((w) => w.includes("[flight] skyfare failed") && w.includes("not subscribed")));
+  });
+});
+
+test("SkyFare failing: recent fares are shown, but marked so they aren't kept", async () => {
+  await withSources({ sky: new Error("SkyFare request failed (429)"), tp: recent() }, async () => {
+    const list = await flights.searchFlights(ask);
+
+    assert.equal(list.length, 1);
+    assert.equal(list[0].flightNumber, "6E 2178");
+    assert.equal(list.partial, true);
+    // Not part of what's sent or kept.
+    assert.equal(JSON.stringify(list).includes("partial"), false);
+  });
+});
+
+test("Only recent fares known (no live search set up) and none found: couldn't check", async () => {
+  await withSources({ tp: [] }, async () => {
+    await assert.rejects(flights.searchFlights(ask));
+  });
+});
+
+test("The live search answering no flights is a real no flights", async () => {
+  await withSources({ sky: [], tp: [] }, async () => {
+    const list = await flights.searchFlights(ask);
+
+    assert.deepEqual(list, []);
+    assert.equal(list.partial, undefined);
+  });
+});
+
+test("The live search answering while Travelpayouts fails is a whole answer", async () => {
+  const live = skyfare._shapeFlights(
+    [sky("trip", "6E 2178", "2026-12-25 19:15:00", "2026-12-25 21:25:00", 10938)],
+    "2026-12-25"
+  );
+
+  await withSources({ sky: live, tp: new Error("Travelpayouts request failed (500)") }, async () => {
+    const list = await flights.searchFlights(ask);
+
+    assert.equal(list.length, 1);
+    assert.equal(list.partial, undefined);
+  });
+});
+
+test("SkyFare says why it failed, without the key", async () => {
+  const realFetch = global.fetch;
+
+  global.fetch = async () => ({
+    ok: false,
+    status: 403,
+    json: async () => ({ message: "You are not subscribed to this API." }),
+  });
+
+  try {
+    await assert.rejects(
+      skyfare.searchFlights({ originCode: "HYD", destCode: "DEL", date: "2026-12-25" }),
+      (err) => err.message === "SkyFare request failed (403): You are not subscribed to this API."
+    );
+  } finally {
+    global.fetch = realFetch;
+  }
+});

@@ -78,17 +78,45 @@ function mergeFlights(lists) {
 
 const sources = [selected, travelpayouts];
 
+const nameOf = (s) =>
+  s === travelpayouts ? "travelpayouts" : Object.keys(adapters).find((k) => adapters[k] === s) || "flight source";
+
+/// The day's flights from every source that answers.
+///
+/// Only a live search (SkyFare, flightapi) can say a day has no flights:
+/// Travelpayouts knows only fares Aviasales' users found in the last two
+/// days. So with no live answer, an empty list is "couldn't check" (it
+/// throws), never "no flights" - from 22 Nov 2026 SkyFare failed unseen,
+/// and Travelpayouts' empty answers went out as "no flights that day",
+/// kept six hours. With no live answer, what Travelpayouts found is still
+/// shown, marked [partial] so it isn't kept, and the next look asks the
+/// live search again.
 async function searchFlights(args) {
   const asked = sources.filter((s) => s.isEnabled);
   const answers = await Promise.allSettled(asked.map((s) => s.searchFlights(args)));
-  const lists = answers.filter((a) => a.status === "fulfilled").map((a) => a.value);
+  const lists = [];
+  let failure = null;
 
-  // Every source failing is a failure; one answering is an answer.
-  if (!lists.length) {
-    throw answers.find((a) => a.status === "rejected")?.reason || new Error("No flight source answered");
+  answers.forEach((a, i) => {
+    if (a.status === "fulfilled") {
+      lists.push(a.value);
+      return;
+    }
+
+    failure = failure || a.reason;
+    console.warn(`[flight] ${nameOf(asked[i])} failed:`, a.reason?.message || a.reason);
+  });
+
+  const liveAnswered = asked.some((s, i) => s !== travelpayouts && answers[i].status === "fulfilled");
+  const flights = mergeFlights(lists);
+
+  if (!lists.length || (!liveAnswered && !flights.length)) {
+    throw failure || new Error("No live flight search answered");
   }
 
-  return mergeFlights(lists);
+  if (!liveAnswered) Object.defineProperty(flights, "partial", { value: true });
+
+  return flights;
 }
 
 module.exports = {

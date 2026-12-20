@@ -19,7 +19,7 @@ const isEnabled = Boolean(API_KEY);
 
 if (!isEnabled) {
   console.warn(
-    "[flightapi] FLIGHTAPI_KEY not set - flight search will use demo data only."
+    "[flightapi] FLIGHTAPI_KEY not set - this flight source is off."
   );
 }
 
