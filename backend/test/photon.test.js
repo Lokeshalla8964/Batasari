@@ -747,6 +747,68 @@ test("India search: with no position (or one abroad), no everyday places, and Ph
   );
 });
 
+// "istakamsherwari": Lokesh's spelling of the temple near Srisailam
+// (21 Dec 2026). The map finds nothing by it, and the temple by the
+// start of the word.
+const ISTAKAMESWARI = {
+  features: [
+    feature("Istakameswari Temple Road (Jeep Access)", "highway", "track", 78.9558, 16.0676, 61, { county: "Dornala Mandal", state: "Andhra Pradesh", countrycode: "IN" }),
+    feature("Sri Istakameswari Devi Temple", "amenity", "place_of_worship", 78.975, 16.0887, 62, { district: "Nekkanti", county: "Dornala Mandal", state: "Andhra Pradesh", countrycode: "IN" }),
+    feature("Istana", "landuse", "residential", 75.98, 11.15, 63, { city: "Kondotty", state: "Kerala", countrycode: "IN" }),
+  ],
+};
+
+test("India search: nothing by that spelling - the places spelt closest, and it says so", async () => {
+  const asked = [];
+  await withRoutes(
+    async (url) => {
+      const q = new URL(url).searchParams.get("q");
+      asked.push(q);
+      return json(q === "istakamsh" ? ISTAKAMESWARI : { features: [] });
+    },
+    async (base, get) => {
+      const body = await (await get(`${base}/api/places/search?q=istakamsherwari&scope=india`)).json();
+      assert.equal(body.didYouMean, true);
+      assert.deepEqual(
+        body.places.map((p) => [p.name, p.kind, p.state]),
+        [["Sri Istakameswari Devi Temple", "Temple", "Andhra Pradesh"]]
+      );
+      assert.deepEqual(asked, ["istakamsherwari", "istakamsh"]);
+
+      // Kept: asked again, the map is not.
+      const again = await (await get(`${base}/api/places/search?q=istakamsherwari&scope=india`)).json();
+      assert.equal(again.didYouMean, true);
+      assert.equal(asked.length, 2);
+
+      // Found as typed: no retry, and no "did you mean".
+      const asTyped = await (await get(`${base}/api/places/search?q=istakamsh&scope=india`)).json();
+      assert.equal(asTyped.didYouMean, undefined);
+      assert.equal(asTyped.places[0].name, "Sri Istakameswari Devi Temple");
+      assert.equal(asked.length, 3);
+
+      // Nothing close at all: nothing offered.
+      const none = await (await get(`${base}/api/places/search?q=zzqxwvbnmk&scope=india`)).json();
+      assert.deepEqual(none.places, []);
+      assert.equal(none.didYouMean, undefined);
+    }
+  );
+});
+
+test("spelling: one name spelt different ways is close; another name is not", () => {
+  const close = (a, b) => nearby._spelledClose(a, b);
+  assert.ok(close("istakamsherwari", "Sri Istakameswari Devi Temple"));
+  assert.ok(close("ishta kameswari", "Sri Istakameswari Devi Temple"));
+  assert.ok(close("Ishtakameshwari temple", "Sri Istakameswari Devi Temple"));
+  assert.ok(close("srisailem", "Srisailam"));
+  assert.ok(close("kolanpak", "Kolanupaka"));
+  assert.ok(!close("istakamsherwari", "Istana"));
+  assert.ok(!close("istakamsherwari", "Istak"));
+  assert.ok(!close("srisailem", "Sri Venkateswara Temple"));
+  assert.deepEqual(nearby._spellingRetries("istakamsherwari"), ["istakamsh"]);
+  assert.deepEqual(nearby._spellingRetries("ishta kameswari"), ["ishtakameswari", "kames"]);
+  assert.deepEqual(nearby._spellingRetries("goa"), []);
+});
+
 test("search route: too short, or not around a city in India, is refused without a lookup", async () => {
   let asked = 0;
 

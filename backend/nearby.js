@@ -1860,6 +1860,96 @@ async function photonSearchIndia(q, near) {
   return shapeIndiaSearch((await photonGet(`/api/?${params}`)).features, near);
 }
 
+// ---- Spellings ------------------------------------------------------------
+// Indian names are written in English many ways: Ishtakameshwari,
+// Istakameswari, Istakamesvari. Lokesh typed "istakamsherwari" for the
+// temple near Srisailam (21 Dec 2026), and the map found nothing.
+
+/// [text] with the spellings that differ between writers made one:
+/// sh and s, w and v, th and t (and the other h's), ee and i, oo and u,
+/// doubled letters once.
+function foldSpelling(text) {
+  return String(text || "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z]/g, "")
+    .replace(/ee/g, "i")
+    .replace(/oo/g, "u")
+    .replace(/sh/g, "s")
+    .replace(/([kgcjtdpb])h/g, "$1")
+    .replace(/w/g, "v")
+    .replace(/([a-z])\1+/g, "$1");
+}
+
+function editDistance(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+
+    for (let j = 1; j <= b.length; j++) {
+      next[j] = Math.min(
+        row[j] + 1,
+        next[j - 1] + 1,
+        row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)
+      );
+    }
+
+    row = next;
+  }
+
+  return row[b.length];
+}
+
+/// How alike two spellings are once folded: 1 the same, 0 nothing alike.
+function spellingLikeness(a, b) {
+  const x = foldSpelling(a);
+  const y = foldSpelling(b);
+
+  if (!x || !y) return 0;
+
+  return 1 - editDistance(x, y) / Math.max(x.length, y.length);
+}
+
+// "istakamsherwari" and "Istakameswari" are 0.86 alike; "Istana" 0.29.
+const CLOSE_SPELLING = 0.7;
+
+/// Whether [name] is spelt close to [typed]: what was typed run
+/// together, or its longest word, against the whole name, one word of
+/// it, or two of its words together.
+function spelledClose(typed, name) {
+  const typedWords = String(typed || "").split(/\s+/).filter(Boolean);
+  const longest = typedWords.reduce((a, b) => (b.length > a.length ? b : a), "");
+  const tries = [typedWords.join(""), longest].filter((t) => foldSpelling(t).length >= 4);
+
+  const words = String(name || "").split(/[\s\-,()./]+/).filter(Boolean);
+  const parts = [name, ...words, ...words.slice(1).map((w, i) => words[i] + w)];
+
+  return tries.some((t) => parts.some((part) => spellingLikeness(t, part) >= CLOSE_SPELLING));
+}
+
+/// What else to ask the map when it finds nothing for [q]: its words
+/// run together ("ishta kameswari"), then the start of its longest word.
+/// The map completes names from their start, so "istakamsh" finds Sri
+/// Istakameswari Devi Temple where "istakamsherwari" finds nothing.
+function spellingRetries(q) {
+  const typed = String(q || "").toLowerCase().trim();
+  const words = typed.split(/\s+/).filter(Boolean);
+  const tries = [];
+
+  if (words.length > 1) tries.push(words.join(""));
+
+  const longest = words.reduce((a, b) => (b.length > a.length ? b : a), "");
+
+  if (longest.length >= 6) {
+    const cut = Math.min(9, Math.max(5, Math.round(longest.length * 0.6)));
+    if (cut < longest.length) tries.push(longest.slice(0, cut));
+  }
+
+  return [...new Set(tries)].filter((t) => t !== typed);
+}
+
 /// Places whose names match [q], near [lat], [lng] and within about
 /// 50 km of it.
 async function photonSearch(q, lat, lng) {
@@ -1935,7 +2025,10 @@ function cacheKey(category, lat, lng, radius) {
 async function searchIndia(req, res, q, near) {
   const key = `india:${q.toLowerCase()}:${near ? `${near.lat}:${near.lng}` : "-"}`;
   const kept = searchCache.get(key);
-  let places = kept && Date.now() - kept.at < SEARCH_TTL_MS ? kept.places : null;
+  const fresh = kept && Date.now() - kept.at < SEARCH_TTL_MS;
+  let places = fresh ? kept.places : null;
+  let didYouMean = fresh ? Boolean(kept.didYouMean) : false;
+  const added = addedPlacesNamed(q);
 
   if (!places) {
     if (searchLimited(clientIp(req))) {
@@ -1945,8 +2038,22 @@ async function searchIndia(req, res, q, near) {
     try {
       places = await photonSearchIndia(q, near);
 
+      // Nothing by that spelling: the places spelt closest to it, said
+      // so ("Did you mean").
+      if (!places.length && !added.length && foldSpelling(q).length >= 6) {
+        for (const retry of spellingRetries(q)) {
+          const close = (await photonSearchIndia(retry, near)).filter((p) => spelledClose(q, p.name));
+
+          if (close.length) {
+            places = close;
+            didYouMean = true;
+            break;
+          }
+        }
+      }
+
       if (searchCache.size >= CACHE_MAX) searchCache.delete(searchCache.keys().next().value);
-      searchCache.set(key, { at: Date.now(), places });
+      searchCache.set(key, { at: Date.now(), places, didYouMean });
     } catch (error) {
       console.error("[places] India search failed:", error.message);
 
@@ -1957,7 +2064,6 @@ async function searchIndia(req, res, q, near) {
     }
   }
 
-  const added = addedPlacesNamed(q);
   const addedNames = new Set(added.map((p) => p.name.toLowerCase()));
 
   res.set("Cache-Control", "public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800");
@@ -1965,6 +2071,7 @@ async function searchIndia(req, res, q, near) {
   return res.json({
     success: true,
     places: [...added, ...places.filter((p) => !addedNames.has(p.name.toLowerCase()))].slice(0, 8),
+    ...(didYouMean ? { didYouMean: true } : {}),
     attribution: "© OpenStreetMap contributors",
   });
 }
@@ -2503,6 +2610,9 @@ module.exports = {
   overpass,
   _shape: shape,
   _shapeIndiaSearch: shapeIndiaSearch,
+  _spelledClose: spelledClose,
+  _spellingRetries: spellingRetries,
+  _foldSpelling: foldSpelling,
   _indiaSearchKind: indiaSearchKind,
   _restPriceOf: restPriceOf,
   _freeRestStops: freeRestStops,
