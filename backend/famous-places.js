@@ -87,6 +87,13 @@ const STORED_PLACES = 80;
 const NEAR_PENALTY_SHARE = 4;
 const SEARCH_PENALTY_SHARE = 1.5;
 
+// Around one sight picked from Home's search (a temple, a fort): the
+// traveller is going to that spot, so what is close to it comes first.
+// 1/12 per km: from Swarnagiri Temple, Bhongir Fort (5 km) and
+// Yadagirigutta (15 km) come before Hyderabad's Charminar (42 km),
+// which near you would lead. Same circle and stored list as near you.
+const PLACE_PENALTY_SHARE = 10;
+
 // A World Heritage Site is worth the trip.
 const HERITAGE_BONUS = 0.5;
 
@@ -1027,6 +1034,28 @@ const AREA_PREFIX = "famous2";
 const areaKey = (lat, lng, radiusKm = NEAR_RADIUS_KM) =>
   `${AREA_PREFIX}:${lat.toFixed(1)}:${lng.toFixed(1)}:${radiusKm}`;
 
+// Around a picked place, a list of its own, kept by closeness (below).
+// Its own prefix, so the fallback that borrows a stored list near you
+// (nearestStoredArea) never takes one of these.
+const PLACE_AREA_PREFIX = "famous2p";
+const placeAreaKey = (lat, lng, radiusKm = NEAR_RADIUS_KM) =>
+  `${PLACE_AREA_PREFIX}:${lat.toFixed(1)}:${lng.toFixed(1)}:${radiusKm}`;
+
+/// The [STORED_PLACES] worth keeping around a picked place: fame less
+/// distance, as it is ranked. Kept by fame alone, the list around
+/// Bhongir was all Hyderabad's, and Bhongir Fort (5 km away, 5
+/// Wikipedia editions) fell out of it.
+function keptAroundPlace(places, lat, lng) {
+  const perKm = PLACE_PENALTY_SHARE / NEAR_RADIUS_KM;
+  const score = (p) => Math.log(1 + p.fame) - (metresBetween(lat, lng, p.lat, p.lng) / 1000) * perKm;
+
+  return places
+    .map((p) => ({ p, s: score(p) }))
+    .sort((a, b) => b.s - a.s)
+    .slice(0, STORED_PLACES)
+    .map(({ p }) => p);
+}
+
 // "v2": searches stored before the radius rule changed (Goa at 40 km)
 // are left to expire unread.
 const searchKey = (term) => `place:v2:${term.toLowerCase()}`;
@@ -1392,10 +1421,19 @@ function registerFamousPlaces(app) {
         place = found.value;
         centre = { lat: place.lat, lng: place.lng, radiusKm: place.radiusKm, penaltyShare: SEARCH_PENALTY_SHARE };
       } else {
-        centre = { ...you, radiusKm: NEAR_RADIUS_KM, penaltyShare: NEAR_PENALTY_SHARE };
+        // around=place: the point is a sight the traveller picked, not
+        // where they stand.
+        const aroundPlace = hasPosition && req.query.around === "place";
+
+        centre = {
+          ...you,
+          radiusKm: NEAR_RADIUS_KM,
+          penaltyShare: aroundPlace ? PLACE_PENALTY_SHARE : NEAR_PENALTY_SHARE,
+          aroundPlace,
+        };
       }
 
-      const key = areaKey(centre.lat, centre.lng, centre.radiusKm);
+      const key = (centre.aroundPlace ? placeAreaKey : areaKey)(centre.lat, centre.lng, centre.radiusKm);
       let list;
 
       try {
@@ -1403,10 +1441,15 @@ function registerFamousPlaces(app) {
           key,
           STORE_TTL_MS,
           canLookUp,
-          async () => ({
-            places: shapeRows(await sparql(sparqlFor(centre.lat, centre.lng, centre.radiusKm)))
-              .slice(0, STORED_PLACES),
-          }),
+          async () => {
+            const found = shapeRows(await sparql(sparqlFor(centre.lat, centre.lng, centre.radiusKm)));
+
+            return {
+              places: centre.aroundPlace
+                ? keptAroundPlace(found, centre.lat, centre.lng)
+                : found.slice(0, STORED_PLACES),
+            };
+          },
           (v) => !v.places.length
         );
       } catch (error) {

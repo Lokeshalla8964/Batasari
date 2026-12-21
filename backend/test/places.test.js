@@ -292,6 +292,68 @@ test("route: ranked places for a point in India, from one Wikidata call", async 
   );
 });
 
+// Around Swarnagiri Temple, near Bhongir: Hyderabad's famous sights
+// are 30-45 km away, Bhongir's own a few km.
+const SWARNAGIRI = { lat: 17.49381, lng: 78.85106 };
+const SWARNAGIRI_ROWS = [
+  row("Q20", "Charminar", 78.4747, 17.3616, 51, "Q32815"),
+  row("Q21", "Ramoji Film City", 78.6808, 17.2543, 23, "Q194195"),
+  row("Q22", "Bhongir Fort", 78.889, 17.5119, 5, "Q1785071"),
+  row("Q23", "Yadagirigutta Temple", 78.9455, 17.5865, 7, "Q842402"),
+];
+
+test("route: around a picked sight, what is close to it comes first; near you is unchanged", async () => {
+  let calls = 0;
+
+  await withRoute(
+    async () => {
+      calls++;
+      return new Response(JSON.stringify({ results: { bindings: SWARNAGIRI_ROWS } }), { status: 200 });
+    },
+    async (base, get) => {
+      const at = `lat=${SWARNAGIRI.lat}&lng=${SWARNAGIRI.lng}`;
+      const names = (body) => body.places.map((p) => p.name);
+
+      const nearYou = await (await get(`${base}/api/places/famous?${at}`)).json();
+      assert.deepEqual(names(nearYou), ["Charminar", "Ramoji Film City", "Bhongir Fort", "Yadagirigutta Temple"]);
+
+      const around = await (await get(`${base}/api/places/famous?${at}&around=place`)).json();
+      assert.equal(around.success, true);
+      assert.deepEqual(names(around), ["Bhongir Fort", "Yadagirigutta Temple", "Ramoji Film City", "Charminar"]);
+      assert.equal(around.radiusKm, 120);
+      assert.equal(around.places[0].distanceKm, 4.5);
+      assert.equal(around.places[0].fromYouKm, undefined);
+
+      // Each kept apart: the picked place's list is chosen by closeness.
+      assert.equal(calls, 2);
+    }
+  );
+});
+
+test("route: a picked place's list keeps what is close to it, however many better-known places are further off", async () => {
+  // 90 of Hyderabad's sights, each better known than Bhongir Fort, all
+  // about 42 km from the temple: kept by fame alone, the fort is cut.
+  const city = Array.from({ length: 90 }, (_, i) =>
+    row(`Q${300 + i}`, `Hyderabad sight ${i + 1}`, 78.4747 + (i % 10) * 0.002, 17.3616 + Math.floor(i / 10) * 0.002, 6 + i, "Q33506")
+  );
+  const fort = row("Q22", "Bhongir Fort", 78.889, 17.5119, 5, "Q1785071");
+
+  await withRoute(
+    async () => new Response(JSON.stringify({ results: { bindings: [...city, fort] } }), { status: 200 }),
+    async (base, get) => {
+      const at = `lat=${SWARNAGIRI.lat}&lng=${SWARNAGIRI.lng}`;
+      const names = (body) => body.places.map((p) => p.name);
+
+      const nearYou = await (await get(`${base}/api/places/famous?${at}`)).json();
+      assert.ok(!names(nearYou).includes("Bhongir Fort"));
+
+      const around = await (await get(`${base}/api/places/famous?${at}&around=place`)).json();
+      assert.equal(around.places[0].name, "Bhongir Fort");
+      assert.equal(around.places[0].distanceKm, 4.5);
+    }
+  );
+});
+
 test("route: outside India and bad input are refused without a lookup", async () => {
   await withRoute(
     async () => assert.fail("must not call Wikidata"),
