@@ -171,6 +171,60 @@ test("a plane heard under a name another flight uses: no route rather than a wro
   assert.equal(leg, null, "flying north, away from Coimbatore");
 });
 
+test("a route list with the right airport but another start: no route, even near the end", async (t) => {
+  // Air India Express's AXB2404 on 27 Dec 2026: the route list said
+  // Bengaluru to Hyderabad, but the plane came in from the east. At
+  // 8:08 PM it was 202 km east of Hyderabad; at 8:21 PM, 62 km.
+  const BLR = { iata: "BLR", icao: "VOBL", name: "Kempegowda International Airport", location: "Bangalore", lat: 13.1979, lon: 77.706299 };
+  const HYD = { iata: "HYD", icao: "VOHS", name: "Rajiv Gandhi International Airport", location: "Hyderabad", lat: 17.231318, lon: 78.429855 };
+  const ROUTE_2404 = { callsign: "AXB2404", airline_code: "AXB", _airport_codes_iata: "BLR-HYD", _airports: [BLR, HYD] };
+  const ix = (extra) => ({ hex: "800c1b", flight: "AXB2404 ", t: "B38M", gs: 308, seen_pos: 0.5, ...extra });
+
+  let where = ix({ lat: 17.1758, lon: 79.0097, alt_baro: 13075, track: 266, baro_rate: -1100 });
+  const asked = stub(t, (url) =>
+    url.includes("vrs-standing-data") ? answer(200, ROUTE_2404) : answer(200, { now: time, ac: [where] }),
+  );
+  let time = NOW;
+  live.resetForTests(() => time);
+  const r = routes();
+
+  let b = (await flightOf(r, "IX 2404")).body;
+  assert.equal(b.success, true);
+  assert.equal(b.route, null, "62 km out, on the far side of Hyderabad from Bengaluru");
+  assert.equal(b.lands, null);
+  assert.equal(b.distanceLeftKm, null);
+
+  // Three minutes on, 25 km out: near enough to be turning to land from
+  // any side, but it was heard off this route, so the list isn't trusted.
+  time += 3 * 60 * 1000;
+  where = ix({ lat: 17.2, lon: 78.665, alt_baro: 6000, track: 268, baro_rate: -900 });
+  b = (await flightOf(r, "IX 2404")).body;
+  assert.equal(asked.filter((u) => u.includes("api.adsb.lol")).length, 2, "asked again: the minute was up");
+  assert.equal(b.route, null, "remembered for the day");
+
+  // The next day's flight, the memory gone: trusted again.
+  time += 7 * 60 * 60 * 1000;
+  where = ix({ lat: 16.697, lon: 78.259, alt_baro: 12000, track: 25, baro_rate: -1000 });
+  b = (await flightOf(r, "IX 2404")).body;
+  assert.equal(b.route.from.code, "BLR", "62 km out on Bengaluru's side: on its way from there");
+});
+
+test("past the turns near each airport, a plane is on its leg's side of both", () => {
+  const BLR = { code: "BLR", lat: 13.1979, lng: 77.7063 };
+  const HYD = { code: "HYD", lat: 17.2313, lng: 78.4299 };
+  const at = (lat, lng, altitudeFt, headingDeg) => ({ lat, lng, onGround: false, altitudeFt, headingDeg });
+
+  assert.equal(flights._legOf([BLR, HYD], at(16.697, 78.259, 12000, 25)).phase, "in-air", "62 km out, Bengaluru's side");
+  assert.equal(flights._legOf([BLR, HYD], at(17.2313, 79.014, 12000, 270)), null, "62 km out, the far side");
+  assert.equal(
+    flights._legOf([BLR, HYD], at(17.2313, 78.713, 5000, 270)).phase,
+    "landing",
+    "30 km out on the far side: turning to land on runway 27",
+  );
+  assert.equal(flights._legOf([BLR, HYD], at(12.477, 77.7063, 12000, 180)), null, "80 km south of Bengaluru, flying south");
+  assert.equal(flights._legOf([BLR, HYD], at(13.45, 77.62, 9000, 200)).phase, "in-air", "28 km out of Bengaluru, still turning");
+});
+
 test("on the ground: not taken off yet, landed, or at a stop on the way", async (t) => {
   const IXA = { iata: "IXA", icao: "VEAT", name: "Agartala Airport", location: "Agartala", lat: 23.886999, lon: 91.240402 };
   const IXB = { iata: "IXB", icao: "VEBD", name: "Bagdogra Airport", location: "Siliguri", lat: 26.6812, lon: 88.328598 };

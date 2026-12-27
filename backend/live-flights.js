@@ -56,6 +56,16 @@ const AT_AIRPORT_KM = 8;
 const LAST_KM = 120;
 const LAST_MINUTES = 18;
 
+// Within this of an airport a plane may be on any side of it: turning to
+// land, or after take-off. Further out, a plane on a leg is on that leg's
+// side of both its airports.
+const NEAR_KM = 50;
+
+// A flight heard off its listed route: that list is another flight's
+// today, and isn't trusted for this one again for this long.
+const OFF_ROUTE_KEEP_MS = 6 * HOUR;
+const OFF_ROUTE_MOST = 1000;
+
 /// The airlines a traveller in India flies, by the code on their ticket:
 /// the code their planes give on the radio, and their name. Codes from
 /// Virtual Radar Server's airline list (CC0), read 27 Dec 2026.
@@ -202,6 +212,8 @@ let pausedUntil = 0;
 const answers = new Map();
 const asking = new Map();
 const routes = new Map();
+// Callsign -> until when its listed route isn't trusted.
+const offRoute = new Map();
 
 const numberOr = (value, otherwise = null) => {
   const n = Number(value);
@@ -425,6 +437,13 @@ function legOf(route, plane) {
   const to = route[leg + 1];
   if (detour > Math.max(150, 0.3 * km(from, to))) return null;
 
+  // Near the end the detour test can't tell where it came from: the side
+  // can (27 Dec 2026: AXB2404's list said Bengaluru to Hyderabad, but the
+  // plane came in from the east; 62 km out it was 94 degrees round from
+  // the way to Bengaluru, past Hyderabad's far side).
+  if (km(plane, to) > NEAR_KM && turnBetween(bearing(to, from), bearing(to, plane)) > 90) return null;
+  if (km(plane, from) > NEAR_KM && turnBetween(bearing(from, to), bearing(from, plane)) > 90) return null;
+
   // Cruising, far from landing: it must be heading that way.
   const left = km(plane, to);
   const cruising = plane.altitudeFt !== null && plane.altitudeFt > 15000;
@@ -457,8 +476,28 @@ function landingAt(plane, to) {
   };
 }
 
-function flightAnswer(flight, plane, route) {
+/// Heard off its listed route today: the list isn't trusted for it, even
+/// when it is near enough to an airport to be on any side of it.
+function offRouteNow(callsign) {
+  const until = offRoute.get(callsign);
+  if (until === undefined) return false;
+  if (until > clock()) return true;
+  offRoute.delete(callsign);
+  return false;
+}
+
+function rememberOffRoute(callsign) {
+  if (offRoute.size >= OFF_ROUTE_MOST) {
+    for (const [cs, until] of offRoute) if (until <= clock()) offRoute.delete(cs);
+    if (offRoute.size >= OFF_ROUTE_MOST) offRoute.clear();
+  }
+  offRoute.set(callsign, clock() + OFF_ROUTE_KEEP_MS);
+}
+
+function flightAnswer(flight, plane, listed) {
+  const route = listed && !offRouteNow(flight.callsign) ? listed : null;
   const leg = route ? legOf(route, plane) : null;
+  if (route && !leg && !plane.onGround) rememberOffRoute(flight.callsign);
   const phase = leg ? leg.phase : plane.onGround ? "on-ground" : "in-air";
   const flying = phase === "in-air" || phase === "landing";
   return {
@@ -512,6 +551,7 @@ function resetForTests(time) {
   answers.clear();
   asking.clear();
   routes.clear();
+  offRoute.clear();
   budget = async () => true;
   pausedUntil = 0;
   clock = typeof time === "function" ? time : () => Date.now();
