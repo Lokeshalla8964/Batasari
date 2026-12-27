@@ -25,6 +25,16 @@
 const API_KEY = process.env.SKYFARE_API_KEY;
 const HOST = "skyfare-api.p.rapidapi.com";
 
+// The sites SkyFare asks (27 Dec 2026). Left to itself it asks 16 sites,
+// and one of them (Pelikan) took 20 s on its own, so a search took 23 s,
+// past this server's 12 s wait: searches failed unseen, while RapidAPI
+// counted every one as a success. Most of the 16 also price in their own
+// money (EUR, USD, CAD, DKK, GBP) whatever currency is asked. These three
+// price Indian flights in rupees, live: Hyderabad -> Delhi took 6.8 s
+// and found 17 flights. Cleartrip was blocked that day but answers in
+// under a second either way. SKYFARE_PROVIDERS changes the list.
+const PROVIDERS = (process.env.SKYFARE_PROVIDERS || "kiwi,happyfares,cleartrip").replace(/[^a-z0-9,_-]/gi, "");
+
 // IATA carrier codes for airlines actually seen on this app's real,
 // tested routes (Hyderabad/Tirupati/Araku/Vijayawada) - not an
 // exhaustive airline database. Unlisted codes just pass through
@@ -67,6 +77,8 @@ const SELLER_NAMES = {
   trip: "Trip.com",
   kiwi: "Kiwi.com",
   jetcost: "Jetcost",
+  happyfares: "HappyFares",
+  cleartrip: "Cleartrip",
 };
 
 // Which upstream sources this aggregator returns varies non-
@@ -99,8 +111,12 @@ function formatDuration(minutes) {
 // server's local time, silently shifting the displayed departure/
 // arrival if the server ever runs in a timezone other than IST. Same
 // approach railradar.js already uses for the same reason.
+// Some sites add the airport's offset ("...T05:05:00+05:30"): the time
+// as written is still the airport's own, so it is read the same way.
+const CLOCK = /(\d{2}):(\d{2}):\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?$/;
+
 function formatTime(timestamp) {
-  const match = /(\d{2}):(\d{2}):\d{2}$/.exec(timestamp || "");
+  const match = CLOCK.exec(timestamp || "");
 
   if (!match) return "";
 
@@ -124,7 +140,7 @@ function resolveBookingUrl(deepLink) {
 /// Minutes after midnight of a "YYYY-MM-DD HH:MM:SS" or ISO timestamp,
 /// read as written (see formatTime) - for sorting by time.
 function minutesOfDay(timestamp) {
-  const match = /(\d{2}):(\d{2}):\d{2}$/.exec(timestamp || "");
+  const match = CLOCK.exec(timestamp || "");
 
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 }
@@ -146,6 +162,10 @@ function shapeFlights(flights, date) {
   const byFlight = new Map();
 
   for (const f of flights || []) {
+    // Rupees asked, but a site can answer in its own money without
+    // converting (27 Dec 2026: 637.99 DKK for an IndiGo flight that
+    // costs Rs.9,049) - shown as rupees, that is a false fare.
+    if (f.currency && String(f.currency).toUpperCase() !== "INR") continue;
     if (!Number.isFinite(f.price) || f.price < MIN_PLAUSIBLE_PRICE) continue;
 
     const rawName = f.airline_names || f.airline_codes || "Airline";
@@ -222,7 +242,8 @@ function shapeFlights(flights, date) {
 async function searchFlights({ originCode, destCode, date, signal }) {
   const url =
     `https://${HOST}/search_flights?origin=${originCode}&destination=${destCode}` +
-    `&depart_date=${date}&adults=1&children=0&infants=0&direct_only=false&currency=INR`;
+    `&depart_date=${date}&adults=1&children=0&infants=0&direct_only=false&currency=INR` +
+    (PROVIDERS ? `&providers=${PROVIDERS}` : "");
 
   const response = await fetch(url, {
     headers: {

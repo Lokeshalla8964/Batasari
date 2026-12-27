@@ -54,6 +54,57 @@ test("SkyFare: the same flight from two sites is one flight, cheapest site first
   assert.equal(express.airline, "Air India Express");
 });
 
+test("SkyFare: a price in another money is left out, not shown as rupees (seen 27 Dec)", () => {
+  const out = skyfare._shapeFlights(
+    [
+      sky("happyfares", "6E709", "2027-01-06T05:05:00", "2027-01-06T07:25:00", 9049, { currency: "INR" }),
+      // The same flight from sites that answered in their own money.
+      sky("flybillet", "6E709", "2027-01-06T05:05:00", "2027-01-06T07:25:00", 637.99, { currency: "DKK" }),
+      sky("gotogate", "6E709", "2027-01-06T05:05:00", "2027-01-06T07:25:00", 92.61, { currency: "USD" }),
+      sky("pelikan", "QP1201", "2027-01-06T06:00:00", "2027-01-06T08:15:00", 1140, { currency: "eur" }),
+    ],
+    "2027-01-06"
+  );
+
+  assert.equal(out.length, 1);
+  assert.equal(out[0].price, 9049);
+  assert.equal(out[0].seller, "HappyFares");
+  assert.deepEqual(out[0].sellers.map((s) => s.name), ["HappyFares"]);
+});
+
+test("SkyFare: a time written with its offset reads as the airport's own time", () => {
+  const [f] = skyfare._shapeFlights(
+    [sky("skiplagged", "6E709", "2027-01-06T05:05:00+05:30", "2027-01-06T07:25:00+05:30", 9100, { currency: "INR" })],
+    "2027-01-06"
+  );
+
+  assert.equal(f.departure, "5:05 AM");
+  assert.equal(f.arrival, "7:25 AM");
+  assert.equal(f.departureMinutes, 305);
+  assert.equal(f.arrivalNextDay, false);
+});
+
+test("SkyFare is asked only the sites that price Indian flights in rupees", async () => {
+  const realFetch = global.fetch;
+  let asked = null;
+
+  global.fetch = async (url) => {
+    asked = new URL(url);
+
+    return { ok: true, status: 200, json: async () => ({ status: "ok", data: { flights: [] } }) };
+  };
+
+  try {
+    const out = await skyfare.searchFlights({ originCode: "HYD", destCode: "DEL", date: "2027-01-06" });
+
+    assert.deepEqual(out, []);
+    assert.equal(asked.searchParams.get("providers"), "kiwi,happyfares,cleartrip");
+    assert.equal(asked.searchParams.get("currency"), "INR");
+  } finally {
+    global.fetch = realFetch;
+  }
+});
+
 test("SkyFare: an overnight flight arrives the next day", () => {
   const [late] = skyfare._shapeFlights(
     [sky("trip", "AI 2752", "2026-11-06 23:30:00", "2026-11-07 04:10:00", 4650, { stops: 1, stop_cities: "MAA" })],

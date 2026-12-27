@@ -1599,7 +1599,9 @@ app.get("/api/transport", async (req, res) => {
           // upstream providers is inherently slower than RailRadar's
           // direct lookup. 12s leaves real headroom above that,
           // within the Flutter client's 20s budget (see
-          // transport_service.dart).
+          // transport_service.dart). Asked for all its sites it took
+          // 23s (27 Dec 2026): it asks three now, 6.8s - see
+          // PROVIDERS in providers/flight/skyfare.js.
           12000
         );
 
