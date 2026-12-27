@@ -1,8 +1,10 @@
 // ============================================================
 // LIVE TRAINS AND BUSES
-//   GET /api/live/train/:number
-//   GET /api/live/buses?fromLat=&fromLng=&toLat=&toLng=
-//   GET /api/live/bus/:plate
+//   GET  /api/live/train/:number
+//   GET  /api/live/train/:number?boardDate=2026-12-30&board=BZA
+//   POST /api/live/pnr                       body { "pnr": "1234567890" }
+//   GET  /api/live/buses?fromLat=&fromLng=&toLat=&toLng=
+//   GET  /api/live/bus/:plate
 // ============================================================
 //
 // Lokesh, 22 Dec 2026: "We just show them in our app ... they will show
@@ -14,11 +16,14 @@
 // railradar.in on 22 Dec 2026: the free plan gives 500 requests a month
 // and 30 a minute, counts every request whatever its answer, and is for
 // "Non-commercial use". So:
-//   - one train's answer is kept for 3 minutes, and Vercel's edge gives
-//     the same answer to everyone who asks in that time;
+//   - one train's answer is kept for 3 minutes in this copy's memory,
+//     for everyone who asks in that time;
+//   - tracking and PNR checks together make at most a set number of
+//     requests a day, shared by every server copy (server.js), and each
+//     signed-in traveller has a few checks a day, more with Premium;
 //   - when RailRadar says fewer than KEEP_FOR_LISTS requests are left
 //     this month, live status stops asking for a while, so the train
-//     list keeps working. The app then shows other sites instead.
+//     list keeps working. The app then shows other ways to check.
 //
 // BUSES - APSRTC's buses, from reclaim.city's open GTFS-Realtime feed
 // (maps.reclaim.city/apsrtc/rt; ODbL 1.0, "Please credit reclaim.city"),
@@ -32,7 +37,22 @@
 // Nothing is guessed: a train RailRadar has no live report for says so,
 // a bus not seen for 20 minutes is left out, and a feed that has
 // stopped says it has.
+//
+// PNR - Lokesh, 27 Dec 2026: "yes" to tracking a train with a PNR, as
+// the Rail Dosth app does. RailRadar's PNR status, GET /v1/pnr/{pnr}:
+// "Every plan includes every endpoint" (railradar.in/pricing, 27 Dec).
+// A PNR is a traveller's own booking, so:
+//   - it comes in a POST body, never in an address that a log or a
+//     cache would keep, and it is never logged;
+//   - its answer is kept 5 minutes in this copy's memory under a hash
+//     of the PNR, then forgotten. The fare is left out of it;
+//   - one address may ask 10 in 10 minutes.
+// A ticket's date is the day the train leaves the boarding station.
+// Far down the line that is a day or two after the run began, and
+// RailRadar names a run by the day it began: the boarding station's
+// day of the run is read from a live answer or the train's timetable.
 
+const crypto = require("node:crypto");
 const { memoryLimiter, clientIp } = require("./rate-limit");
 
 const RAILRADAR = "https://api.railradar.in/v1";
@@ -42,8 +62,16 @@ const FILES = "https://raw.githubusercontent.com/reclaimchennai/apsrtc/main/data
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 
+const DAY = 24 * HOUR;
+
 const TRAIN_KEEP = { live: 3 * MINUTE, notRunning: 30 * MINUTE, unknown: 24 * HOUR };
-const KEEP_FOR_LISTS = 60;
+const PNR_KEEP = { found: 5 * MINUTE, unknown: 10 * MINUTE };
+const STOP_DAYS_KEEP = 7 * DAY;
+
+/// Tracking and PNR checks have their own daily allowance (server.js),
+/// so the month's 500 last: the train list's 3 a day and their 13 come
+/// to 496 in a 31-day month. Under this many left anyway, they stop.
+const KEEP_FOR_LISTS = 15;
 const PAUSE_MS = 6 * HOUR;
 
 const FEED_KEEP_MS = 30 * 1000;
@@ -60,6 +88,7 @@ const MAX_BUSES = 25;
 const MAX_KMH = 90;
 
 const trainLimited = memoryLimiter(10 * MINUTE, 40);
+const pnrLimited = memoryLimiter(10 * MINUTE, 10);
 const busLimited = memoryLimiter(10 * MINUTE, 80);
 
 let clock = () => Date.now();
@@ -75,14 +104,39 @@ const numberOr = (value, otherwise = null) => {
 
 const trainAnswers = new Map();
 const trainAsking = new Map();
+const pnrAnswers = new Map();
+const pnrAsking = new Map();
+
+/// Which day of its run a train leaves each stop on:
+/// number -> { until, days: { BZA: 1, SC: 2 } }.
+const stopDays = new Map();
+
 let pausedUntil = 0;
 
-function keepAnswer(number, answer, keepMs) {
+/// Asked before every RailRadar request. registerLiveTracking sets it to
+/// the daily allowance shared by every server copy.
+let budget = async () => true;
+
+function keepIn(map, key, answer, keepMs) {
   if (keepMs > 0) {
-    trainAnswers.set(number, { until: clock() + keepMs, answer });
-    if (trainAnswers.size > 500) trainAnswers.delete(trainAnswers.keys().next().value);
+    map.set(key, { until: clock() + keepMs, answer });
+    if (map.size > 500) map.delete(map.keys().next().value);
   }
   return answer;
+}
+
+/// Days from one date ("2026-12-27") to another, and a date moved by days.
+const daysBetween = (from, to) =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY);
+const addDays = (date, days) =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
+
+/// A real date ("2026-12-30") within 130 days of today, India time.
+function isNearDate(date) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || "")) return false;
+  if (Number.isNaN(Date.parse(`${date}T00:00:00Z`)) || addDays(date, 0) !== date) return false;
+  const today = new Date(clock() + 5.5 * HOUR).toISOString().slice(0, 10);
+  return Math.abs(daysBetween(today, date)) <= 130;
 }
 
 function place(station) {
@@ -151,20 +205,26 @@ function trainAnswer(data) {
   };
 }
 
-async function askRailRadar(number) {
+const refused = (status, reason) => ({ refused: { status, body: { success: false, reason } } });
+
+/// One RailRadar request. Every request counts against the month,
+/// whatever its answer: none is made while paused or once today's
+/// allowance is used, and few left this month pauses them.
+async function railRadar(path) {
   const key = process.env.RAILRADAR_API_KEY;
-  if (!key) return { status: 503, body: { success: false, reason: "unavailable" } };
-  if (clock() < pausedUntil) return { status: 503, body: { success: false, reason: "busy" } };
+  if (!key) return refused(503, "unavailable");
+  if (clock() < pausedUntil) return refused(503, "busy");
+  if (!(await budget())) return refused(503, "day-used");
 
   let response;
   try {
-    response = await fetch(`${RAILRADAR}/trains/${number}/live?haltsOnly=true&includeCoordinates=true`, {
+    response = await fetch(`${RAILRADAR}${path}`, {
       headers: { Authorization: `Bearer ${key}`, Accept: "application/json" },
       signal: AbortSignal.timeout(12000),
     });
   } catch (error) {
     console.warn("[live-train] RailRadar could not be reached:", error.message);
-    return { status: 502, body: { success: false, reason: "unavailable" } };
+    return refused(502, "unavailable");
   }
 
   const monthLeft = numberOr(response.headers?.get?.("x-ratelimit-remaining-month"));
@@ -177,12 +237,34 @@ async function askRailRadar(number) {
 
   if (response.status === 429) {
     if (clock() >= pausedUntil) pausedUntil = clock() + MINUTE;
-    return { status: 503, body: { success: false, reason: "busy" } };
+    return refused(503, "busy");
   }
+  return { response, body };
+}
+
+/// Learns from a live answer which day of the run each stop is left on.
+function learnStopDays(number, answer) {
+  const days = {};
+  for (const s of answer.stops) {
+    const leaves = s.departs || s.arrives;
+    const day = answer.run && leaves ? daysBetween(answer.run, leaves.slice(0, 10)) + 1 : s.day;
+    if (day >= 1) days[s.code] = day;
+  }
+  if (Object.keys(days).length) stopDays.set(number, { until: clock() + STOP_DAYS_KEEP, days });
+}
+
+async function askTrain(number, date) {
+  const kept = `${number}@${date || ""}`;
+  const asked = await railRadar(
+    `/trains/${number}/live?haltsOnly=true&includeCoordinates=true${date ? `&date=${date}` : ""}`,
+  );
+  if (asked.refused) return asked.refused;
+  const { response, body } = asked;
 
   if (response.status === 404) {
-    return keepAnswer(
-      number,
+    return keepIn(
+      trainAnswers,
+      kept,
       { status: 404, body: { success: false, reason: "unknown-train" } },
       TRAIN_KEEP.unknown,
     );
@@ -196,11 +278,17 @@ async function askRailRadar(number) {
         phase: r.phase || null,
         delayMinutes: numberOr(r.delayMinutes),
       }));
-    return keepAnswer(
-      number,
+    return keepIn(
+      trainAnswers,
+      kept,
       { status: 200, body: { success: false, reason: "not-running", runs } },
       TRAIN_KEEP.notRunning,
     );
+  }
+
+  // A run that began more than 30 days ago: RailRadar keeps no more.
+  if (response.status === 403 && body?.error?.code === "HISTORICAL_NOT_INCLUDED") {
+    return keepIn(trainAnswers, kept, { status: 200, body: { success: false, reason: "past" } }, TRAIN_KEEP.unknown);
   }
 
   if (!response.ok || body?.success !== true || !body.data) {
@@ -208,22 +296,142 @@ async function askRailRadar(number) {
     return { status: 502, body: { success: false, reason: "unavailable" } };
   }
 
-  return keepAnswer(number, { status: 200, body: trainAnswer(body.data) }, TRAIN_KEEP.live);
+  const answer = trainAnswer(body.data);
+  learnStopDays(number, answer);
+  return keepIn(trainAnswers, kept, { status: 200, body: answer }, TRAIN_KEEP.live);
 }
 
-/// One train's live answer: the kept one, or RailRadar asked once
-/// however many people ask at the same moment.
-async function trainLive(number) {
-  const kept = trainAnswers.get(number);
+/// One train's live answer, for its current run or for the run that
+/// began on [date]: the kept one, or RailRadar asked once however many
+/// people ask at the same moment.
+async function trainLive(number, date = null) {
+  const key = `${number}@${date || ""}`;
+  const kept = trainAnswers.get(key);
   if (kept && clock() < kept.until) return kept.answer;
 
-  if (!trainAsking.has(number)) {
+  if (!trainAsking.has(key)) {
     trainAsking.set(
-      number,
-      askRailRadar(number).finally(() => trainAsking.delete(number)),
+      key,
+      askTrain(number, date).finally(() => trainAsking.delete(key)),
     );
   }
-  return trainAsking.get(number);
+  return trainAsking.get(key);
+}
+
+/// The day of its run [number] leaves [board] on, from its timetable
+/// when no live answer has said. Kept a week.
+async function timetableDay(number, board) {
+  const kept = stopDays.get(number);
+  if (kept && clock() < kept.until) return kept.days[board];
+
+  const asked = await railRadar(`/trains/${number}?haltsOnly=true`);
+  if (asked.refused || !asked.response.ok || asked.body?.success !== true) return undefined;
+
+  const days = {};
+  for (const s of asked.body.data?.route || []) {
+    const day = numberOr(s?.departureDay ?? s?.arrivalDay);
+    if (s?.station?.code && day >= 1) days[s.station.code] = day;
+  }
+  stopDays.set(number, { until: clock() + STOP_DAYS_KEEP, days });
+  return days[board];
+}
+
+/// The live answer for a ticket that says [boardDate] at [board]. A
+/// ticket's date is the day the train leaves [board]; RailRadar names a
+/// run by the day it left its first station, which is a day or two
+/// earlier for a station far down the line.
+async function travellerRun(number, boardDate, board) {
+  const known = () => {
+    const kept = stopDays.get(number);
+    return kept && clock() < kept.until ? kept.days[board] : undefined;
+  };
+
+  let day = known();
+  if (day === undefined) {
+    const first = await trainLive(number, boardDate);
+    if (first.body.success) day = known();
+    else if (first.body.reason === "not-running") day = await timetableDay(number, board);
+    else return first;
+
+    if (!day || day === 1) return first;
+  }
+  return trainLive(number, addDays(boardDate, 1 - day));
+}
+
+// ============================================================
+// PNR
+// ============================================================
+
+/// Answers are kept under this, never under the PNR itself.
+const pnrKey = (pnr) => crypto.createHash("sha256").update(`batasari-pnr:${pnr}`).digest("hex");
+
+/// RailRadar's PNR answer, cut down to what the app shows: not the
+/// PNR, and not the fare.
+function pnrAnswer(data) {
+  const train = data.train || {};
+  const journey = data.journey || {};
+  const chart = data.charting || {};
+  const at = (s) =>
+    s?.code ? { code: s.code, name: s.name || s.code, lat: numberOr(s.lat), lng: numberOr(s.lng) } : null;
+
+  return {
+    success: true,
+    train: {
+      number: String(train.number || ""),
+      name: train.name || "",
+      from: at(train.source),
+      to: at(train.destination),
+    },
+    boarding: at(train.boardingPoint) || at(train.source),
+    upto: at(train.reservationUpto) || at(train.destination),
+    journey: { date: journey.date || null, class: journey.class || null, quota: journey.quota || null },
+    chart: { prepared: chart.isPrepared === true, status: chart.status || null },
+    passengers: (Array.isArray(data.passengers) ? data.passengers : []).map((p, i) => ({
+      number: numberOr(p?.passengerNumber, i + 1),
+      booked: p?.bookingStatus || null,
+      now: p?.currentStatus || null,
+      coach: p?.coach || null,
+      berth: numberOr(p?.berthNumber),
+      berthType: p?.berthCode || null,
+      confirmed: p?.isConfirmed === true,
+      rac: p?.isRAC === true,
+      waiting: p?.isWaitlisted === true,
+      cancelled: p?.isCancelled === true,
+    })),
+    source: { name: "RailRadar", url: "https://railradar.in" },
+    readAt: new Date(clock()).toISOString(),
+  };
+}
+
+async function askPnr(pnr, kept) {
+  const asked = await railRadar(`/pnr/${pnr}`);
+  if (asked.refused) return asked.refused;
+  const { response, body } = asked;
+
+  // Never booked, or flushed some time after the journey.
+  if ([400, 404, 422].includes(response.status)) {
+    return keepIn(pnrAnswers, kept, { status: 404, body: { success: false, reason: "unknown-pnr" } }, PNR_KEEP.unknown);
+  }
+  if (!response.ok || body?.success !== true || !body.data) {
+    console.warn(`[live-pnr] RailRadar answered ${response.status}`); // never the PNR
+    return { status: 502, body: { success: false, reason: "unavailable" } };
+  }
+  return keepIn(pnrAnswers, kept, { status: 200, body: pnrAnswer(body.data) }, PNR_KEEP.found);
+}
+
+/// One PNR's status: kept 5 minutes under a hash of it, or asked once.
+async function pnrStatus(pnr) {
+  const kept = pnrKey(pnr);
+  const known = pnrAnswers.get(kept);
+  if (known && clock() < known.until) return known.answer;
+
+  if (!pnrAsking.has(kept)) {
+    pnrAsking.set(
+      kept,
+      askPnr(pnr, kept).finally(() => pnrAsking.delete(kept)),
+    );
+  }
+  return pnrAsking.get(kept);
 }
 
 // ============================================================
@@ -547,20 +755,112 @@ const tooMany = (res) => {
   return res.status(429).json({ success: false, reason: "too-many" });
 };
 
-function registerLiveTracking(app) {
+// Each signed-in traveller has a few train and PNR checks a day, more
+// with Premium (Lokesh, 27 Dec 2026). A check is used only by an answer
+// they got: a train's live status or a PNR's status, kept or new. Not
+// by a failure, a train not running or a PNR not found.
+
+/// Who is asking, and how many of today's checks they have used: set by
+/// registerLiveTracking from the database. Without them (the tests of
+/// other things) anyone may check, without a limit.
+const ANYONE = {
+  whoIs: async () => ({ userId: "anyone", tier: "free" }),
+  used: async () => 0,
+  use: async () => {},
+};
+let people = ANYONE;
+let limits = { free: Infinity, premium: Infinity };
+
+const limitFor = (who) => (who.tier === "premium" ? limits.premium : limits.free);
+const finiteOr = (n) => (Number.isFinite(n) ? n : null);
+
+const checksAnswer = (who, left) => ({
+  left: finiteOr(left),
+  limit: finiteOr(limitFor(who)),
+  premium: who.tier === "premium",
+  premiumLimit: finiteOr(limits.premium),
+});
+
+/// A signed-in traveller with a check left today, or null once the
+/// refusal is sent.
+async function asker(req, res) {
+  const who = await people.whoIs(req);
+  if (!who?.userId) {
+    res.status(401).json({ success: false, reason: "sign-in" });
+    return null;
+  }
+
+  const left = Math.max(0, limitFor(who) - (await people.used(who)));
+  if (left <= 0) {
+    res.status(429).json({ success: false, reason: "no-checks-left", checks: checksAnswer(who, 0) });
+    return null;
+  }
+  return { who, left };
+}
+
+/// An answer the traveller got uses one of their checks.
+async function charged(a, body) {
+  if (!body.success) return body;
+  await people.use(a.who);
+  return { ...body, checks: checksAnswer(a.who, a.left - 1) };
+}
+
+function registerLiveTracking(app, options = {}) {
+  if (typeof options.budget === "function") budget = options.budget;
+  if (options.people) people = options.people;
+  if (options.limits) limits = options.limits;
+
+  // How many checks the signed-in traveller has left today.
+  app.get("/api/live/checks", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const who = await people.whoIs(req);
+    if (!who?.userId) return res.json({ success: true, signedIn: false });
+
+    const left = Math.max(0, limitFor(who) - (await people.used(who)));
+    return res.json({ success: true, signedIn: true, checks: checksAnswer(who, left) });
+  });
+
+  // Each answer is one traveller's: never kept at the edge for others.
   app.get("/api/live/train/:number", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
     const number = String(req.params.number || "").trim();
 
     if (!/^\d{5}$/.test(number)) {
       return res.status(400).json({ success: false, reason: "bad-number" });
     }
+
+    // A traveller's own journey: the date on the ticket and where they get on.
+    const boardDate = req.query.boardDate ? String(req.query.boardDate) : null;
+    const board = req.query.board ? String(req.query.board).trim().toUpperCase() : null;
+    if ((boardDate || board) && !(isNearDate(boardDate) && /^[A-Z]{1,6}$/.test(board || ""))) {
+      return res.status(400).json({ success: false, reason: "bad-journey" });
+    }
     if (trainLimited(clientIp(req))) return tooMany(res);
 
-    const { status, body } = await trainLive(number);
-    if (body.success) shared(res, 180);
-    else if (body.reason === "not-running" || body.reason === "unknown-train") shared(res, 1800);
-    else res.set("Cache-Control", "no-store");
-    return res.status(status).json(body);
+    const a = await asker(req, res);
+    if (!a) return;
+
+    const { status, body } = boardDate
+      ? await travellerRun(number, boardDate, board)
+      : await trainLive(number);
+    return res.status(status).json(await charged(a, body));
+  });
+
+  // The PNR comes in the body: never in an address a log would keep.
+  app.post("/api/live/pnr", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const pnr = String(req.body?.pnr ?? "").replace(/[\s-]/g, "");
+
+    if (!/^\d{10}$/.test(pnr)) {
+      return res.status(400).json({ success: false, reason: "bad-pnr" });
+    }
+    if (pnrLimited(clientIp(req))) return tooMany(res);
+
+    const a = await asker(req, res);
+    if (!a) return;
+
+    const { status, body } = await pnrStatus(pnr);
+    return res.status(status).json(await charged(a, body));
   });
 
   app.get("/api/live/buses", async (req, res) => {
@@ -609,6 +909,12 @@ function registerLiveTracking(app) {
 function resetForTests(time) {
   trainAnswers.clear();
   trainAsking.clear();
+  pnrAnswers.clear();
+  pnrAsking.clear();
+  stopDays.clear();
+  budget = async () => true;
+  people = ANYONE;
+  limits = { free: Infinity, premium: Infinity };
   pausedUntil = 0;
   stops = trips = routes = null;
   filesReadAt = 0;
@@ -626,6 +932,8 @@ module.exports = {
   FEED,
   FILES,
   _trainAnswer: trainAnswer,
+  _pnrAnswer: pnrAnswer,
+  _isNearDate: isNearDate,
   _csvRows: csvRows,
   _busKind: busKind,
 };

@@ -8,9 +8,15 @@ const assert = require("node:assert/strict");
 
 const live = require("../live-tracking.js");
 
-function routes() {
+function routes(options) {
   const r = {};
-  live.registerLiveTracking({ get: (path, handler) => (r[path] = handler) });
+  live.registerLiveTracking(
+    {
+      get: (path, handler) => (r[path] = handler),
+      post: (path, handler) => (r[`POST ${path}`] = handler),
+    },
+    options,
+  );
   return r;
 }
 
@@ -96,7 +102,7 @@ test("a train's live status, cut down, and asked once in 3 minutes", async (t) =
   assert.equal(first.body.stops[1].reported, true);
   assert.equal(first.body.stops[1].platform, "2");
   assert.deepEqual(first.body.notices, ["Train is diverted via Nidadavolu"]);
-  assert.match(first.headers["Cache-Control"], /s-maxage=180/);
+  assert.equal(first.headers["Cache-Control"], "private, no-store", "one traveller's, not the edge's");
   assert.match(asked[0], /\/trains\/12727\/live/);
 
   await call(r, { params: { number: "12727" } });
@@ -139,7 +145,218 @@ test("RailRadar's limit reached: busy, not an error page", async (t) => {
   const out = await call(routes()["/api/live/train/:number"], { params: { number: "12727" } });
   assert.equal(out.status, 503);
   assert.equal(out.body.reason, "busy");
-  assert.equal(out.headers["Cache-Control"], "no-store");
+  assert.equal(out.headers["Cache-Control"], "private, no-store");
+});
+
+test("today's allowance for tracking and PNR used: RailRadar isn't asked", async (t) => {
+  const asked = stub(t, () => answer(200, LIVE_12727));
+  const r = routes({ budget: async () => false });
+
+  const train = await call(r["/api/live/train/:number"], { params: { number: "12727" } });
+  assert.equal(train.status, 503);
+  assert.equal(train.body.reason, "day-used");
+  const pnr = await call(r["POST /api/live/pnr"], { body: { pnr: "4512345678" } });
+  assert.equal(pnr.body.reason, "day-used");
+  assert.equal(asked.length, 0);
+});
+
+// ------------------------------------------------------------
+// A traveller's own train: by PNR, and for the date on the ticket
+// ------------------------------------------------------------
+
+const PNR_12805 = {
+  success: true,
+  data: {
+    pnrNumber: "4512345678",
+    train: {
+      number: "12805",
+      name: "Janmabhoomi Express",
+      source: { code: "VSKP", name: "Visakhapatnam" },
+      destination: { code: "LPI", name: "Lingampalli" },
+      boardingPoint: { code: "BZA", name: "Vijayawada", lat: 16.51, lng: 80.62 },
+      reservationUpto: { code: "SC", name: "Secunderabad" },
+    },
+    journey: { date: "2026-12-30", class: "CC", quota: "GN", bookingFare: "845" },
+    charting: { isPrepared: false, status: "Chart Not Prepared", chartUrl: "https://www.irctc.co.in/online-charts/" },
+    passengers: [
+      { passengerNumber: 1, bookingStatus: "WL/14/GN", currentStatus: "CNF", coach: "C4", berthNumber: 58, berthCode: "WS", isConfirmed: true, isRAC: false, isWaitlisted: false, isCancelled: false },
+      { passengerNumber: 2, bookingStatus: "WL/15/GN", currentStatus: "WL/3", coach: null, berthNumber: null, berthCode: null, isConfirmed: false, isRAC: false, isWaitlisted: true, isCancelled: false },
+    ],
+  },
+};
+
+test("a PNR's status: from the body, cut down, and kept under a hash", async (t) => {
+  const asked = stub(t, () => answer(200, PNR_12805, { "x-ratelimit-remaining-month": "400" }));
+  const r = routes()["POST /api/live/pnr"];
+
+  assert.equal((await call(r, { body: { pnr: "12345" } })).status, 400);
+  assert.equal((await call(r, {})).status, 400);
+
+  const out = await call(r, { body: { pnr: "4512345678" } });
+  assert.equal(out.status, 200);
+  assert.equal(out.headers["Cache-Control"], "private, no-store");
+  assert.equal(out.body.train.number, "12805");
+  assert.equal(out.body.boarding.code, "BZA");
+  assert.equal(out.body.upto.code, "SC");
+  assert.equal(out.body.journey.date, "2026-12-30");
+  assert.equal(out.body.chart.prepared, false);
+  assert.deepEqual(
+    out.body.passengers.map((p) => [p.number, p.now, p.coach, p.berth, p.confirmed, p.waiting]),
+    [
+      [1, "CNF", "C4", 58, true, false],
+      [2, "WL/3", null, null, false, true],
+    ],
+  );
+  const text = JSON.stringify(out.body);
+  assert.equal(text.includes("4512345678"), false, "the PNR isn't sent back");
+  assert.equal(/fare/i.test(text), false, "nor the fare");
+  assert.match(asked[0], /\/v1\/pnr\/4512345678$/);
+
+  const again = await call(r, { body: { pnr: "4512 345 678" } });
+  assert.equal(again.body.train.number, "12805");
+  assert.equal(asked.length, 1, "the kept answer is used");
+});
+
+test("a PNR not found, RailRadar failing, and never a PNR in the log", async (t) => {
+  const logged = [];
+  const realWarn = console.warn;
+  console.warn = (...parts) => logged.push(parts.join(" "));
+  t.after(() => (console.warn = realWarn));
+
+  stub(t, (url) => (url.includes("1111111111") ? answer(404, { success: false }) : answer(500, { success: false })));
+  const r = routes()["POST /api/live/pnr"];
+
+  const unknown = await call(r, { body: { pnr: "1111111111" } });
+  assert.equal(unknown.status, 404);
+  assert.equal(unknown.body.reason, "unknown-pnr");
+  const failed = await call(r, { body: { pnr: "2222222222" } });
+  assert.equal(failed.status, 502);
+  assert.equal(failed.body.reason, "unavailable");
+  assert.equal(logged.length > 0, true);
+  assert.equal(logged.some((line) => /1111111111|2222222222/.test(line)), false);
+});
+
+// Today and the next two days, India time, as the ticket dates below.
+const indiaDay = (plus) => new Date(Date.now() + 5.5 * 3600e3 + plus * 864e5).toISOString().slice(0, 10);
+
+/// 12727's run that began on [start]: Secunderabad is on its second day.
+const runFrom = (start) => {
+  const next = new Date(Date.parse(`${start}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
+  return {
+    success: true,
+    data: {
+      ...LIVE_12727.data,
+      startDate: start,
+      route: [
+        { sequence: 1, stationCode: "VSKP", stationName: "Visakhapatnam", isHalt: true, scheduledDeparture: `${start}T17:20:00+05:30` },
+        { sequence: 9, stationCode: "SC", stationName: "Secunderabad", isHalt: true, scheduledArrival: `${next}T05:25:00+05:30`, scheduledDeparture: `${next}T05:30:00+05:30` },
+      ],
+    },
+  };
+};
+const dateAsked = (url) => new URL(url).searchParams.get("date");
+
+test("a ticket for a stop on the run's second day: the run that began the day before", async (t) => {
+  const [today, tomorrow, after] = [indiaDay(0), indiaDay(1), indiaDay(2)];
+  const asked = stub(t, (url) => answer(200, runFrom(dateAsked(url))));
+  const r = routes()["/api/live/train/:number"];
+
+  const out = await call(r, { params: { number: "12727" }, query: { boardDate: tomorrow, board: "sc" } });
+  assert.equal(out.status, 200);
+  assert.equal(out.body.run, today);
+  assert.deepEqual(asked.map(dateAsked), [tomorrow, today]);
+
+  // Learnt: the next ticket for Secunderabad needs one request, or none.
+  const next = await call(r, { params: { number: "12727" }, query: { boardDate: after, board: "SC" } });
+  assert.equal(next.body.run, tomorrow);
+  assert.equal(asked.length, 2, "that run was asked for already");
+});
+
+test("no run begins on the ticket's date: the timetable says the stop's day", async (t) => {
+  const [today, tomorrow] = [indiaDay(0), indiaDay(1)];
+  const asked = stub(t, (url) => {
+    if (/\/trains\/12727\?haltsOnly/.test(url)) {
+      return answer(200, {
+        success: true,
+        data: { route: [{ station: { code: "VSKP" }, departureDay: 1 }, { station: { code: "SC" }, arrivalDay: 2, departureDay: 2 }] },
+      });
+    }
+    return dateAsked(url) === tomorrow
+      ? answer(422, { success: false, error: { code: "TRAIN_NOT_RUNNING", details: { candidates: [] } } })
+      : answer(200, runFrom(dateAsked(url)));
+  });
+
+  const out = await call(routes()["/api/live/train/:number"], {
+    params: { number: "12727" },
+    query: { boardDate: tomorrow, board: "SC" },
+  });
+  assert.equal(out.body.run, today);
+  assert.equal(asked.length, 3);
+});
+
+test("a journey's date and station must make sense; a run too long ago", async (t) => {
+  stub(t, () => answer(403, { success: false, error: { code: "HISTORICAL_NOT_INCLUDED" } }));
+  const r = routes()["/api/live/train/:number"];
+  const ask = (query) => call(r, { params: { number: "12727" }, query });
+
+  assert.equal((await ask({ boardDate: "2026-02-30", board: "SC" })).status, 400);
+  assert.equal((await ask({ boardDate: indiaDay(0), board: "S C!" })).status, 400);
+  assert.equal((await ask({ boardDate: indiaDay(0) })).status, 400);
+  assert.equal((await ask({ boardDate: "2020-01-01", board: "SC" })).status, 400);
+  assert.equal(live._isNearDate(indiaDay(-20)), true);
+
+  const past = await ask({ boardDate: indiaDay(-20), board: "SC" });
+  assert.equal(past.body.reason, "past");
+});
+
+test("each traveller's checks a day: signed in, more with Premium, used only by an answer", async (t) => {
+  stub(t, (url) => {
+    if (url.includes("/pnr/")) return answer(200, PNR_12805);
+    if (url.includes("/12728/")) {
+      return answer(422, { success: false, error: { code: "TRAIN_NOT_RUNNING", details: { candidates: [] } } });
+    }
+    return answer(200, LIVE_12727);
+  });
+
+  const used = new Map();
+  const people = {
+    whoIs: async (req) =>
+      ({ free: { userId: "u1", tier: "free" }, gold: { userId: "u2", tier: "premium" } })[req.headers.who] || {
+        userId: null,
+        tier: "free",
+      },
+    used: async ({ userId }) => used.get(userId) || 0,
+    use: async ({ userId }) => used.set(userId, (used.get(userId) || 0) + 1),
+  };
+  const r = routes({ people, limits: { free: 2, premium: 5 } });
+  const train = (who, number = "12727") => call(r["/api/live/train/:number"], { headers: { who }, params: { number } });
+
+  const signedOut = await train(undefined);
+  assert.equal(signedOut.status, 401);
+  assert.equal(signedOut.body.reason, "sign-in");
+
+  const first = await train("free");
+  assert.deepEqual(first.body.checks, { left: 1, limit: 2, premium: false, premiumLimit: 5 });
+
+  const notRunning = await train("free", "12728");
+  assert.equal(notRunning.body.reason, "not-running");
+  assert.equal(used.get("u1"), 1, "no answer, no check used");
+
+  const pnr = await call(r["POST /api/live/pnr"], { headers: { who: "free" }, body: { pnr: "4512345678" } });
+  assert.equal(pnr.body.checks.left, 0);
+
+  const over = await train("free");
+  assert.equal(over.status, 429);
+  assert.equal(over.body.reason, "no-checks-left");
+  assert.deepEqual(over.body.checks, { left: 0, limit: 2, premium: false, premiumLimit: 5 });
+
+  const gold = await train("gold");
+  assert.deepEqual(gold.body.checks, { left: 4, limit: 5, premium: true, premiumLimit: 5 });
+
+  const left = await call(r["/api/live/checks"], { headers: { who: "free" } });
+  assert.deepEqual(left.body, { success: true, signedIn: true, checks: { left: 0, limit: 2, premium: false, premiumLimit: 5 } });
+  assert.equal(left.headers["Cache-Control"], "private, no-store");
+  assert.deepEqual((await call(r["/api/live/checks"], {})).body, { success: true, signedIn: false });
 });
 
 // Hyderabad's MGBS, Vijayawada's bus stand, Visakhapatnam's.

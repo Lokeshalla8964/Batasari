@@ -19,7 +19,7 @@ const { hubFor, hubHeader, point } = require("./providers/transportHubs");
 const railradar = require("./providers/railradar");
 const flightProvider = require("./providers/flight");
 const zuelpay = require("./providers/bus/zuelpay");
-const { memoryLimiter, clientIp, overSharedLimit } = require("./rate-limit");
+const { memoryLimiter, clientIp, overSharedLimit, sharedHits } = require("./rate-limit");
 
 // A fresh train or flight lookup spends a free provider's small monthly
 // allowance. One address may start 40 in 10 minutes; saved answers never
@@ -381,10 +381,41 @@ registerFamousPlaces(app);
 const { registerTirumalaLive } = require("./tirumala-live.js");
 registerTirumalaLive(app);
 
-// Where a train or an APSRTC bus is right now, from RailRadar and
-// reclaim.city's open bus feed. /api/live/..., see live-tracking.js.
+// Where a train or an APSRTC bus is right now, and a PNR's status, from
+// RailRadar and reclaim.city's open bus feed. /api/live/..., see
+// live-tracking.js.
+//
+// Train tracking and PNR checks are limited per day (Lokesh, 27 Dec
+// 2026), fewer for a free traveller than for Premium - "free user can
+// check upto 1 or 2 time a day and for premium users can see 4 to 5",
+// given as an example. Every signed-in traveller has LIVE_CHECKS_FREE
+// or LIVE_CHECKS_PREMIUM a day, and all of them together make at most
+// RAILRADAR_LIVE_PER_DAY RailRadar requests a day: with the train
+// list's 3, the free plan's 500 a month last. A day here starts at
+// 00:00 UTC, 5:30 AM India time, as in every shared limit.
+const LIVE_CHECKS = {
+  free: Number(process.env.LIVE_CHECKS_FREE) || 2,
+  premium: Number(process.env.LIVE_CHECKS_PREMIUM) || 5,
+};
+const RAILRADAR_LIVE_PER_DAY = Number(process.env.RAILRADAR_LIVE_PER_DAY) || 13;
+const LIVE_DAY_S = 24 * 60 * 60;
+const liveChecksBucket = (userId) => `live-checks:${userId}`;
+
 const { registerLiveTracking } = require("./live-tracking.js");
-registerLiveTracking(app);
+registerLiveTracking(app, {
+  budget: async () =>
+    !(await overSharedLimit(supabaseAdmin, "railradar:minute", RAILRADAR_PER_MINUTE, 60)) &&
+    !(await overSharedLimit(supabaseAdmin, "railradar-live:day", RAILRADAR_LIVE_PER_DAY, LIVE_DAY_S)),
+  limits: LIVE_CHECKS,
+  people: {
+    whoIs: (req) =>
+      resolveUser(String(req.headers.authorization || "").replace(/^Bearer\s+/i, "") || null),
+    used: ({ userId }) => sharedHits(supabaseAdmin, liveChecksBucket(userId), LIVE_DAY_S),
+    use: async ({ userId, tier }) => {
+      await overSharedLimit(supabaseAdmin, liveChecksBucket(userId), LIVE_CHECKS[tier] || LIVE_CHECKS.free, LIVE_DAY_S);
+    },
+  },
+});
 
 // A photo from Google Maps for a place Wikimedia has none of - only once
 // GOOGLE_PLACES_API_KEY is set. /api/places/photo, see google-photos.js.

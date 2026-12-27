@@ -55,6 +55,36 @@ async function overSharedLimit(db, bucket, limit, windowSeconds) {
   }
 }
 
+/// How many hits [bucket] has had in the current window of
+/// [windowSeconds], across every server copy, without counting one.
+/// The window is the one rate_limit_hit uses. 0 when the database
+/// cannot be read, as overSharedLimit lets a request through then.
+async function sharedHits(db, bucket, windowSeconds) {
+  if (!db) return 0;
+
+  const start = new Date(
+    Math.floor(Date.now() / 1000 / windowSeconds) * windowSeconds * 1000,
+  ).toISOString();
+
+  try {
+    const { data, error } = await db
+      .from("rate_limit_hits")
+      .select("hits")
+      .eq("bucket", bucket.slice(0, 200))
+      .eq("window_start", start)
+      .maybeSingle();
+
+    if (error) {
+      console.error("[rate-limit] read failed:", error.message);
+      return 0;
+    }
+    return Number(data?.hits) || 0;
+  } catch (error) {
+    console.error("[rate-limit] read failed:", error.message);
+    return 0;
+  }
+}
+
 /// A per-address limit kept by this server copy only: the function
 /// answers true once an address has gone over [perWindow] calls in the
 /// last [windowMs]. For lookups that cost a free outside service's
@@ -91,4 +121,4 @@ function clientIp(req) {
   );
 }
 
-module.exports = { overSharedLimit, memoryLimiter, clientIp };
+module.exports = { overSharedLimit, sharedHits, memoryLimiter, clientIp };
