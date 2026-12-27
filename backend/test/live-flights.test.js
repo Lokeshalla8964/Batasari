@@ -209,6 +209,73 @@ test("a route list with the right airport but another start: no route, even near
   assert.equal(b.route.from.code, "BLR", "62 km out on Bengaluru's side: on its way from there");
 });
 
+test("near the airport it lands at: its last minutes say where it came from", async (t) => {
+  const BLR = { iata: "BLR", icao: "VOBL", name: "Kempegowda International Airport", location: "Bangalore", lat: 13.1979, lon: 77.706299 };
+  const HYD = { iata: "HYD", icao: "VOHS", name: "Rajiv Gandhi International Airport", location: "Hyderabad", lat: 17.231318, lon: 78.429855 };
+  const ROUTE_2404 = { callsign: "AXB2404", airline_code: "AXB", _airport_codes_iata: "BLR-HYD", _airports: [BLR, HYD] };
+  // AXB2404 at 8:30 PM, 27 Dec 2026: 13 km from Hyderabad, coming down.
+  const ix = { hex: "801643", flight: "AXB2404 ", t: "B38M", alt_baro: 6125, gs: 236.5, track: 291, baro_rate: -900, lat: 17.1428, lon: 78.3491, seen_pos: 0.4 };
+  // Its recent trace, as adsb.lol gave it: from 95 km east of Hyderabad.
+  const cameFromEast = {
+    icao: "801643",
+    timestamp: NOW / 1000 - 1100,
+    trace: [
+      [294.62, 17.195605, 79.323398, 16425, 309.7, 266.1],
+      [833.7, 17.146213, 78.551658, 8800, 263.7, 265.9],
+    ],
+  };
+  const cameFromBengaluru = {
+    icao: "801643",
+    timestamp: NOW / 1000 - 900,
+    trace: [
+      [0, 16.55, 78.25, 15000, 300, 18],
+      [400, 16.95, 78.36, 9000, 270, 15],
+    ],
+  };
+
+  let trace = answer(200, cameFromEast);
+  let time = NOW;
+  const asked = stub(t, (url) =>
+    url.includes("vrs-standing-data")
+      ? answer(200, ROUTE_2404)
+      : url.includes("/1/trace/recent/")
+        ? trace
+        : answer(200, { now: time, ac: [ix] }),
+  );
+  live.resetForTests(() => time);
+  let r = routes();
+
+  let b = (await flightOf(r, "IX 2404")).body;
+  assert.ok(asked.includes("https://api.adsb.lol/1/trace/recent/801643"), "asked where it came from");
+  assert.equal(b.route, null, "it came in from the east, not from Bengaluru");
+  assert.equal(b.lands, null);
+
+  // A minute on: remembered, and its trace isn't asked again.
+  time += 2 * 60 * 1000;
+  b = (await flightOf(r, "IX 2404")).body;
+  assert.equal(b.route, null);
+  assert.equal(asked.filter((u) => u.includes("/1/trace/")).length, 1);
+
+  // A flight that did come from Bengaluru: its route stands, checked once.
+  live.resetForTests(() => time);
+  r = routes();
+  trace = answer(200, cameFromBengaluru);
+  const before = asked.filter((u) => u.includes("/1/trace/")).length;
+  b = (await flightOf(r, "IX 2404")).body;
+  assert.equal(b.route.from.code, "BLR");
+  assert.equal(b.phase, "landing");
+  time += 2 * 60 * 1000;
+  await flightOf(r, "IX 2404");
+  assert.equal(asked.filter((u) => u.includes("/1/trace/")).length, before + 1, "its trace asked once");
+
+  // No trace to read: the route stands, as it looks now.
+  live.resetForTests(() => time);
+  r = routes();
+  trace = answer(404, { error: "not found" });
+  b = (await flightOf(r, "IX 2404")).body;
+  assert.equal(b.route.from.code, "BLR");
+});
+
 test("past the turns near each airport, a plane is on its leg's side of both", () => {
   const BLR = { code: "BLR", lat: 13.1979, lng: 77.7063 };
   const HYD = { code: "HYD", lat: 17.2313, lng: 78.4299 };

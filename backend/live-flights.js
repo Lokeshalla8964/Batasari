@@ -66,6 +66,10 @@ const NEAR_KM = 50;
 const OFF_ROUTE_KEEP_MS = 6 * HOUR;
 const OFF_ROUTE_MOST = 1000;
 
+// Checked once by its trace, a flight on its route isn't checked again
+// for this long.
+const TRACE_OK_KEEP_MS = 3 * HOUR;
+
 /// The airlines a traveller in India flies, by the code on their ticket:
 /// the code their planes give on the radio, and their name. Codes from
 /// Virtual Radar Server's airline list (CC0), read 27 Dec 2026.
@@ -214,6 +218,8 @@ const asking = new Map();
 const routes = new Map();
 // Callsign -> until when its listed route isn't trusted.
 const offRoute = new Map();
+// Callsign -> until when its trace has shown it on its route.
+const traced = new Map();
 
 const numberOr = (value, otherwise = null) => {
   const n = Number(value);
@@ -306,7 +312,9 @@ const turnBetween = (a, b) => {
 // ------------------------------------------------------------
 
 /// One adsb.lol request: none while paused or once the allowance is used.
-async function adsbLol(path) {
+/// [good] says whether its answer is the kind asked for: planes heard, by
+/// default.
+async function adsbLol(path, good = (body) => Array.isArray(body?.ac)) {
   if (clock() < pausedUntil) return { refused: refused(503, "busy") };
   if (!(await budget())) return { refused: refused(503, "day-used") };
 
@@ -329,7 +337,7 @@ async function adsbLol(path) {
   }
 
   const body = await response.json().catch(() => null);
-  if (!response.ok || !Array.isArray(body?.ac)) {
+  if (!response.ok || !good(body)) {
     console.warn(`[live-flight] adsb.lol answered ${response.status}`);
     return { refused: refused(502, "unavailable") };
   }
@@ -383,14 +391,21 @@ async function routeOf(callsign) {
 // THE ANSWER
 // ------------------------------------------------------------
 
+/// The plane heard most recently under the name asked for, as adsb.lol
+/// gave it. Null when none was heard.
+function heardOf(body) {
+  return (
+    body.ac
+      .filter((a) => Number.isFinite(a?.lat) && Number.isFinite(a?.lon))
+      .sort((a, b) => numberOr(a.seen_pos, 1e9) - numberOr(b.seen_pos, 1e9))[0] || null
+  );
+}
+
 /// The plane heard most recently under the name asked for, cut down to
 /// what a traveller reads. Null when none was heard.
 function planeOf(body) {
   const nowMs = numberOr(body.now, clock());
-  const heard = body.ac
-    .filter((a) => Number.isFinite(a?.lat) && Number.isFinite(a?.lon))
-    .sort((a, b) => numberOr(a.seen_pos, 1e9) - numberOr(b.seen_pos, 1e9));
-  const a = heard[0];
+  const a = heardOf(body);
   if (!a) return null;
 
   const onGround = a.alt_baro === "ground";
@@ -494,10 +509,34 @@ function rememberOffRoute(callsign) {
   offRoute.set(callsign, clock() + OFF_ROUTE_KEEP_MS);
 }
 
-function flightAnswer(flight, plane, listed) {
-  const route = listed && !offRouteNow(flight.callsign) ? listed : null;
-  const leg = route ? legOf(route, plane) : null;
-  if (route && !leg && !plane.onGround) rememberOffRoute(flight.callsign);
+/// Near the airport it lands at, a plane may be on any side of it,
+/// turning to land: where it came from is told by its last quarter of an
+/// hour or so, adsb.lol's recent trace, asked once a flight. True when it
+/// came from the far side of the airport, so not from where the list says
+/// (27 Dec 2026: AXB2404, listed from Bengaluru, came in from the east).
+async function cameAnotherWay(hex, leg, callsign) {
+  const until = traced.get(callsign);
+  if (until !== undefined && until > clock()) return false;
+  if (!/^[0-9a-f]{6}$/i.test(String(hex || ""))) return false;
+
+  const asked = await adsbLol(`/1/trace/recent/${String(hex).toLowerCase()}`, (body) => Array.isArray(body?.trace));
+  const trace = asked.refused ? null : asked.body?.trace;
+  // Not known: the route stands, as it looks now.
+  if (!Array.isArray(trace)) return false;
+
+  const wrong = trace.some((p) => {
+    if (!Array.isArray(p) || !Number.isFinite(p[1]) || !Number.isFinite(p[2])) return false;
+    const at = { lat: p[1], lng: p[2] };
+    return km(at, leg.to) > NEAR_KM && turnBetween(bearing(leg.to, leg.from), bearing(leg.to, at)) > 90;
+  });
+  if (!wrong) {
+    if (traced.size >= OFF_ROUTE_MOST) traced.clear();
+    traced.set(callsign, clock() + TRACE_OK_KEEP_MS);
+  }
+  return wrong;
+}
+
+function flightAnswer(flight, plane, route, leg) {
   const phase = leg ? leg.phase : plane.onGround ? "on-ground" : "in-air";
   const flying = phase === "in-air" || phase === "landing";
   return {
@@ -522,8 +561,19 @@ async function askFlight(flight) {
   if (!plane) {
     return keepIn(answers, flight.callsign, { status: 200, body: { success: false, reason: "not-seen", flight } }, PLANE_KEEP_MS);
   }
-  const route = await routeOf(flight.callsign);
-  return keepIn(answers, flight.callsign, { status: 200, body: flightAnswer(flight, plane, route) }, PLANE_KEEP_MS);
+  const listed = await routeOf(flight.callsign);
+  let route = listed && !offRouteNow(flight.callsign) ? listed : null;
+  let leg = route ? legOf(route, plane) : null;
+  if (route && !leg && !plane.onGround) rememberOffRoute(flight.callsign);
+
+  const flying = leg && (leg.phase === "in-air" || leg.phase === "landing");
+  const nearTheEnd = leg && (leg.phase === "landed" || (flying && km(plane, leg.to) <= NEAR_KM));
+  if (nearTheEnd && (await cameAnotherWay(heardOf(asked.body)?.hex, leg, flight.callsign))) {
+    rememberOffRoute(flight.callsign);
+    route = null;
+    leg = null;
+  }
+  return keepIn(answers, flight.callsign, { status: 200, body: flightAnswer(flight, plane, route, leg) }, PLANE_KEEP_MS);
 }
 
 /// Where [flight] (from parseFlight) is now: the kept answer, or adsb.lol
@@ -552,6 +602,7 @@ function resetForTests(time) {
   asking.clear();
   routes.clear();
   offRoute.clear();
+  traced.clear();
   budget = async () => true;
   pausedUntil = 0;
   clock = typeof time === "function" ? time : () => Date.now();
