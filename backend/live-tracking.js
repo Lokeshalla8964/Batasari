@@ -759,19 +759,30 @@ const tooMany = (res) => {
 // with Premium (Lokesh, 27 Dec 2026). A check is used only by an answer
 // they got: a train's live status or a PNR's status, kept or new. Not
 // by a failure, a train not running or a PNR not found.
+//
+// A try that finds nothing may still have cost a RailRadar request, so
+// every try is counted as well, the moment it starts and once for every
+// server copy: a traveller has their checks and [limits.misses] more
+// tries a day. And each traveller's checks run one at a time on each
+// copy. Otherwise one person typing wrong numbers, or sending many at
+// once, could spend the day's allowance for everyone (security review,
+// 27 Dec 2026).
 
-/// Who is asking, and how many of today's checks they have used: set by
-/// registerLiveTracking from the database. Without them (the tests of
-/// other things) anyone may check, without a limit.
+/// Who is asking, how many of today's checks they have used, and their
+/// tries: set by registerLiveTracking from the database. Without them
+/// (the tests of other things) anyone may check, without a limit.
 const ANYONE = {
   whoIs: async () => ({ userId: "anyone", tier: "free" }),
   used: async () => 0,
   use: async () => {},
+  /// Counts one try; true while it is within [limit] today.
+  attempt: async () => true,
 };
 let people = ANYONE;
-let limits = { free: Infinity, premium: Infinity };
+let limits = { free: Infinity, premium: Infinity, misses: Infinity };
 
 const limitFor = (who) => (who.tier === "premium" ? limits.premium : limits.free);
+const triesFor = (who) => limitFor(who) + (limits.misses ?? Infinity);
 const finiteOr = (n) => (Number.isFinite(n) ? n : null);
 
 const checksAnswer = (who, left) => ({
@@ -781,34 +792,39 @@ const checksAnswer = (who, left) => ({
   premiumLimit: finiteOr(limits.premium),
 });
 
-/// A signed-in traveller with a check left today, or null once the
-/// refusal is sent.
-async function asker(req, res) {
+/// Travellers with a check under way on this copy.
+const checking = new Set();
+
+/// [ask], for a signed-in traveller with a check and a try left today,
+/// one at a time.
+async function forTraveller(req, res, ask) {
   const who = await people.whoIs(req);
-  if (!who?.userId) {
-    res.status(401).json({ success: false, reason: "sign-in" });
-    return null;
-  }
+  if (!who?.userId) return res.status(401).json({ success: false, reason: "sign-in" });
+  if (checking.has(who.userId)) return tooMany(res);
 
-  const left = Math.max(0, limitFor(who) - (await people.used(who)));
-  if (left <= 0) {
-    res.status(429).json({ success: false, reason: "no-checks-left", checks: checksAnswer(who, 0) });
-    return null;
-  }
-  return { who, left };
-}
+  checking.add(who.userId);
+  try {
+    const left = Math.max(0, limitFor(who) - (await people.used(who)));
+    if (left <= 0) {
+      return res.status(429).json({ success: false, reason: "no-checks-left", checks: checksAnswer(who, 0) });
+    }
+    if (!(await people.attempt(who, triesFor(who)))) {
+      return res.status(429).json({ success: false, reason: "too-many-misses", checks: checksAnswer(who, left) });
+    }
 
-/// An answer the traveller got uses one of their checks.
-async function charged(a, body) {
-  if (!body.success) return body;
-  await people.use(a.who);
-  return { ...body, checks: checksAnswer(a.who, a.left - 1) };
+    const { status, body } = await ask();
+    if (!body.success) return res.status(status).json(body);
+    await people.use(who);
+    return res.status(status).json({ ...body, checks: checksAnswer(who, left - 1) });
+  } finally {
+    checking.delete(who.userId);
+  }
 }
 
 function registerLiveTracking(app, options = {}) {
   if (typeof options.budget === "function") budget = options.budget;
-  if (options.people) people = options.people;
-  if (options.limits) limits = options.limits;
+  if (options.people) people = { ...ANYONE, ...options.people };
+  if (options.limits) limits = { misses: Infinity, ...options.limits };
 
   // How many checks the signed-in traveller has left today.
   app.get("/api/live/checks", async (req, res) => {
@@ -837,13 +853,9 @@ function registerLiveTracking(app, options = {}) {
     }
     if (trainLimited(clientIp(req))) return tooMany(res);
 
-    const a = await asker(req, res);
-    if (!a) return;
-
-    const { status, body } = boardDate
-      ? await travellerRun(number, boardDate, board)
-      : await trainLive(number);
-    return res.status(status).json(await charged(a, body));
+    return forTraveller(req, res, () =>
+      boardDate ? travellerRun(number, boardDate, board) : trainLive(number),
+    );
   });
 
   // The PNR comes in the body: never in an address a log would keep.
@@ -856,11 +868,7 @@ function registerLiveTracking(app, options = {}) {
     }
     if (pnrLimited(clientIp(req))) return tooMany(res);
 
-    const a = await asker(req, res);
-    if (!a) return;
-
-    const { status, body } = await pnrStatus(pnr);
-    return res.status(status).json(await charged(a, body));
+    return forTraveller(req, res, () => pnrStatus(pnr));
   });
 
   app.get("/api/live/buses", async (req, res) => {
@@ -912,9 +920,10 @@ function resetForTests(time) {
   pnrAnswers.clear();
   pnrAsking.clear();
   stopDays.clear();
+  checking.clear();
   budget = async () => true;
   people = ANYONE;
-  limits = { free: Infinity, premium: Infinity };
+  limits = { free: Infinity, premium: Infinity, misses: Infinity };
   pausedUntil = 0;
   stops = trips = routes = null;
   filesReadAt = 0;

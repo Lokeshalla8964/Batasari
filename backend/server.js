@@ -19,7 +19,7 @@ const { hubFor, hubHeader, point } = require("./providers/transportHubs");
 const railradar = require("./providers/railradar");
 const flightProvider = require("./providers/flight");
 const zuelpay = require("./providers/bus/zuelpay");
-const { memoryLimiter, clientIp, overSharedLimit, sharedHits } = require("./rate-limit");
+const { memoryLimiter, clientIp, overSharedLimit, underSharedLimit, sharedHits } = require("./rate-limit");
 
 // A fresh train or flight lookup spends a free provider's small monthly
 // allowance. One address may start 40 in 10 minutes; saved answers never
@@ -28,8 +28,10 @@ const fareLookupLimited = memoryLimiter(10 * 60 * 1000, 40);
 
 // RailRadar's own allowance, shared by every server copy and every
 // traveller: asked before each call. Batasari is on its free plan
-// (Lokesh, 25 Oct 2026): 10 a minute, 100 a month - so 8 and 3 a day.
-// The paid plan would be 25 and 900. Over it, trains still list when
+// (Lokesh, 25 Oct 2026), now 30 a minute and 500 a month
+// (railradar.in/pricing, read 27 Dec 2026): 8 a minute and 3 a day for
+// train lists and fares, and 13 a day for live tracking and PNRs (see
+// registerLiveTracking below). Over it, trains still list when
 // their timetable is kept; fares wait, and the app offers the train
 // sites (ixigo, ConfirmTkt, RailYatri, erail) instead.
 const RAILRADAR_PER_MINUTE = Number(process.env.RAILRADAR_PER_MINUTE) || 8;
@@ -50,10 +52,13 @@ function runningOn(trains, date) {
   return trains.filter((t) => !Array.isArray(t.runDays) || !t.runDays.length || t.runDays.includes(day));
 }
 
+// Counted strictly (security review 27 Dec 2026): when the database
+// can't count a request, none is made, so the month's allowance can't
+// run out unseen.
 async function railradarBudget() {
   return (
-    !(await overSharedLimit(supabaseAdmin, "railradar:minute", RAILRADAR_PER_MINUTE, 60)) &&
-    !(await overSharedLimit(supabaseAdmin, "railradar:day", RAILRADAR_PER_DAY, 24 * 60 * 60))
+    (await underSharedLimit(supabaseAdmin, "railradar:minute", RAILRADAR_PER_MINUTE, 60)) &&
+    (await underSharedLimit(supabaseAdmin, "railradar:day", RAILRADAR_PER_DAY, 24 * 60 * 60))
   );
 }
 // ============================================================
@@ -393,20 +398,29 @@ registerTirumalaLive(app);
 // RAILRADAR_LIVE_PER_DAY RailRadar requests a day: with the train
 // list's 3, the free plan's 500 a month last. A day here starts at
 // 00:00 UTC, 5:30 AM India time, as in every shared limit.
+//
+// A try that finds nothing (a PNR not found, a train not running that
+// day) uses no check, but every try is counted as it starts: each
+// traveller has their checks and LIVE_MISSES_PER_DAY more tries a day,
+// so one person can't spend everyone's allowance on wrong numbers or on
+// many at once. And the day's allowance is counted strictly: when the
+// database can't count it, no RailRadar request is made.
 const LIVE_CHECKS = {
   free: Number(process.env.LIVE_CHECKS_FREE) || 2,
   premium: Number(process.env.LIVE_CHECKS_PREMIUM) || 5,
 };
+const LIVE_MISSES = Number(process.env.LIVE_MISSES_PER_DAY) || 3;
 const RAILRADAR_LIVE_PER_DAY = Number(process.env.RAILRADAR_LIVE_PER_DAY) || 13;
 const LIVE_DAY_S = 24 * 60 * 60;
 const liveChecksBucket = (userId) => `live-checks:${userId}`;
+const liveTriesBucket = (userId) => `live-tries:${userId}`;
 
 const { registerLiveTracking } = require("./live-tracking.js");
 registerLiveTracking(app, {
   budget: async () =>
-    !(await overSharedLimit(supabaseAdmin, "railradar:minute", RAILRADAR_PER_MINUTE, 60)) &&
-    !(await overSharedLimit(supabaseAdmin, "railradar-live:day", RAILRADAR_LIVE_PER_DAY, LIVE_DAY_S)),
-  limits: LIVE_CHECKS,
+    (await underSharedLimit(supabaseAdmin, "railradar:minute", RAILRADAR_PER_MINUTE, 60)) &&
+    (await underSharedLimit(supabaseAdmin, "railradar-live:day", RAILRADAR_LIVE_PER_DAY, LIVE_DAY_S)),
+  limits: { ...LIVE_CHECKS, misses: LIVE_MISSES },
   people: {
     whoIs: (req) =>
       resolveUser(String(req.headers.authorization || "").replace(/^Bearer\s+/i, "") || null),
@@ -414,6 +428,10 @@ registerLiveTracking(app, {
     use: async ({ userId, tier }) => {
       await overSharedLimit(supabaseAdmin, liveChecksBucket(userId), LIVE_CHECKS[tier] || LIVE_CHECKS.free, LIVE_DAY_S);
     },
+    // Counted at once for every copy. When the database can't count it
+    // the try goes ahead: the day's allowance above is still strict.
+    attempt: async ({ userId }, limit) =>
+      !(await overSharedLimit(supabaseAdmin, liveTriesBucket(userId), limit, LIVE_DAY_S)),
   },
 });
 

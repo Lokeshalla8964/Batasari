@@ -359,6 +359,97 @@ test("each traveller's checks a day: signed in, more with Premium, used only by 
   assert.deepEqual((await call(r["/api/live/checks"], {})).body, { success: true, signedIn: false });
 });
 
+/// Travellers whose checks and tries are counted in memory, as the
+/// database counts them: a try is counted before its answer.
+function counted(tier = "free") {
+  const used = new Map();
+  const tries = new Map();
+  const add = (map, userId) => map.set(userId, (map.get(userId) || 0) + 1).get(userId);
+  return {
+    used,
+    tries,
+    people: {
+      whoIs: async (req) => (req.headers.who ? { userId: req.headers.who, tier } : { userId: null, tier }),
+      used: async ({ userId }) => used.get(userId) || 0,
+      use: async ({ userId }) => add(used, userId),
+      attempt: async ({ userId }, limit) => add(tries, userId) <= limit,
+    },
+  };
+}
+
+test("a few tries a day that find nothing: wrong numbers can't spend everyone's allowance", async (t) => {
+  let asked = 0;
+  stub(t, (url) => {
+    asked += 1;
+    if (url.includes("/pnr/")) return answer(404, { success: false, error: { code: "PNR_NOT_FOUND" } });
+    return answer(200, LIVE_12727);
+  });
+
+  const { used, tries, people } = counted();
+  const r = routes({ people, limits: { free: 2, premium: 5, misses: 3 } });
+  const pnr = (who, number) => call(r["POST /api/live/pnr"], { headers: { who }, body: { pnr: number } });
+
+  // A free traveller's 2 checks and 3 more tries: 5 tries in all.
+  for (let i = 1; i <= 5; i++) {
+    const out = await pnr("u1", `450000000${i}`);
+    assert.equal(out.body.reason, "unknown-pnr");
+  }
+  assert.equal(used.get("u1") || 0, 0, "a PNR not found uses no check");
+
+  const sixth = await pnr("u1", "4500000006");
+  assert.equal(sixth.status, 429);
+  assert.equal(sixth.body.reason, "too-many-misses");
+  assert.equal(sixth.body.checks.left, 2);
+  assert.equal(asked, 5, "RailRadar isn't asked once the tries are used");
+
+  // No checks left is said before the tries are counted.
+  used.set("u1", 2);
+  const out = await pnr("u1", "4500000007");
+  assert.equal(out.body.reason, "no-checks-left");
+  assert.equal(tries.get("u1"), 6);
+
+  // Not for anyone else.
+  const other = await call(r["/api/live/train/:number"], { headers: { who: "u2" }, params: { number: "12727" } });
+  assert.equal(other.body.success, true);
+  assert.equal(used.get("u2"), 1);
+});
+
+test("one traveller's checks run one at a time: many at once can't get past the limit", async (t) => {
+  let open;
+  const held = new Promise((resolve) => (open = resolve));
+  const asked = stub(t, async () => {
+    await held;
+    return answer(200, LIVE_12727);
+  });
+
+  const { used, people } = counted();
+  const r = routes({ people, limits: { free: 2, premium: 5, misses: 3 } });
+  const train = (who, number) => call(r["/api/live/train/:number"], { headers: { who }, params: { number } });
+
+  const first = train("u1", "12727");
+  await new Promise((resolve) => setImmediate(resolve));
+
+  const atOnce = await Promise.all([train("u1", "12728"), call(r["POST /api/live/pnr"], { headers: { who: "u1" }, body: { pnr: "4512345678" } })]);
+  for (const out of atOnce) {
+    assert.equal(out.status, 429);
+    assert.equal(out.body.reason, "too-many");
+    assert.equal(out.headers["Cache-Control"], "no-store");
+  }
+
+  // Someone else isn't held up.
+  const someoneElse = train("u2", "12729");
+  open();
+  assert.equal((await first).body.success, true);
+  assert.equal((await someoneElse).body.success, true);
+
+  // Free again once the first is answered, and after a refusal too.
+  assert.equal((await train("u1", "12728")).body.checks.left, 0);
+  assert.equal(used.get("u1"), 2);
+  assert.equal((await train("u1", "12730")).body.reason, "no-checks-left");
+  assert.equal((await train("u1", "12730")).body.reason, "no-checks-left", "not too-many: freed");
+  assert.equal(asked.length, 3);
+});
+
 // Hyderabad's MGBS, Vijayawada's bus stand, Visakhapatnam's.
 const STOPS = "stop_id,stop_name,stop_lat,stop_lon\n1,Hyderabad Mgbs,17.3780,78.4860\n2,Vijayawada Pnbs,16.5090,80.6170\n3,Visakhapatnam,17.7230,83.3040\n4,\"Suryapet, Old\",17.1400,79.6200\n";
 const TRIPS = "route_id,service_id,trip_id,trip_short_name,trip_headsign,shape_id,trip_type\nhv,daily,HV_1,1234,Vijayawada,s0,Super Luxury\nvh,daily,VH_1,4321,Hyderabad,s1,Other\n";

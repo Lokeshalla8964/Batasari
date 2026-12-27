@@ -21,7 +21,22 @@ let callsSinceClean = 0;
 /// window of [windowSeconds], counted across every server copy.
 async function overSharedLimit(db, bucket, limit, windowSeconds) {
   if (!db) return false;
+  return (await hit(db, bucket, limit, windowSeconds)) === false;
+}
 
+/// The strict way round, for an allowance that must not run out while it
+/// can't be counted (RailRadar's free requests a month): true only when
+/// the database has counted this hit within [limit]; false when it is
+/// over, and false when the database can't be reached. Without a
+/// database (a copy run on a laptop) there is nothing to count against.
+async function underSharedLimit(db, bucket, limit, windowSeconds) {
+  if (!db) return true;
+  return (await hit(db, bucket, limit, windowSeconds)) === true;
+}
+
+/// Counts one hit: true within the limit, false over it, null when the
+/// database could not say.
+async function hit(db, bucket, limit, windowSeconds) {
   try {
     const { data, error } = await db.rpc("rate_limit_hit", {
       p_bucket: bucket,
@@ -31,7 +46,7 @@ async function overSharedLimit(db, bucket, limit, windowSeconds) {
 
     if (error) {
       console.error("[rate-limit] check failed:", error.message);
-      return false;
+      return null;
     }
 
     // Now and then, clear windows older than a day so the table stays
@@ -48,10 +63,10 @@ async function overSharedLimit(db, bucket, limit, windowSeconds) {
         });
     }
 
-    return data === false;
+    return data === true ? true : data === false ? false : null;
   } catch (error) {
     console.error("[rate-limit] check failed:", error.message);
-    return false;
+    return null;
   }
 }
 
@@ -121,4 +136,4 @@ function clientIp(req) {
   );
 }
 
-module.exports = { overSharedLimit, sharedHits, memoryLimiter, clientIp };
+module.exports = { overSharedLimit, underSharedLimit, sharedHits, memoryLimiter, clientIp };
