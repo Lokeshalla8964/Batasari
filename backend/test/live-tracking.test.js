@@ -354,7 +354,13 @@ test("each traveller's checks a day: signed in, more with Premium, used only by 
   assert.deepEqual(gold.body.checks, { left: 4, limit: 5, premium: true, premiumLimit: 5 });
 
   const left = await call(r["/api/live/checks"], { headers: { who: "free" } });
-  assert.deepEqual(left.body, { success: true, signedIn: true, checks: { left: 0, limit: 2, premium: false, premiumLimit: 5 } });
+  assert.deepEqual(left.body, {
+    success: true,
+    signedIn: true,
+    checks: { left: 0, limit: 2, premium: false, premiumLimit: 5 },
+    // No flight limits given here: flights count without one.
+    flightChecks: { left: null, limit: null, premium: false, premiumLimit: null },
+  });
   assert.equal(left.headers["Cache-Control"], "private, no-store");
   assert.deepEqual((await call(r["/api/live/checks"], {})).body, { success: true, signedIn: false });
 });

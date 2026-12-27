@@ -5,6 +5,7 @@
 //   POST /api/live/pnr                       body { "pnr": "1234567890" }
 //   GET  /api/live/buses?fromLat=&fromLng=&toLat=&toLng=
 //   GET  /api/live/bus/:plate
+//   GET  /api/live/flight/:number          (live-flights.js)
 // ============================================================
 //
 // Lokesh, 22 Dec 2026: "We just show them in our app ... they will show
@@ -54,6 +55,7 @@
 
 const crypto = require("node:crypto");
 const { memoryLimiter, clientIp } = require("./rate-limit");
+const flights = require("./live-flights.js");
 
 const RAILRADAR = "https://api.railradar.in/v1";
 const FEED = "https://maps.reclaim.city/apsrtc/rt";
@@ -90,6 +92,7 @@ const MAX_KMH = 90;
 const trainLimited = memoryLimiter(10 * MINUTE, 40);
 const pnrLimited = memoryLimiter(10 * MINUTE, 10);
 const busLimited = memoryLimiter(10 * MINUTE, 80);
+const flightLimited = memoryLimiter(10 * MINUTE, 40);
 
 let clock = () => Date.now();
 
@@ -779,61 +782,76 @@ const ANYONE = {
   attempt: async () => true,
 };
 let people = ANYONE;
-let limits = { free: Infinity, premium: Infinity, misses: Infinity };
+const NO_LIMITS = { free: Infinity, premium: Infinity, misses: Infinity };
 
-const limitFor = (who) => (who.tier === "premium" ? limits.premium : limits.free);
-const triesFor = (who) => limitFor(who) + (limits.misses ?? Infinity);
+/// Each kind of check has its own a day: "train" for trains and PNRs,
+/// "flight" for flights (Lokesh, 27 Dec 2026: "only use free ones per
+/// day limits only").
+let limits = { train: NO_LIMITS, flight: NO_LIMITS };
+
+const limitsOf = (kind) => limits[kind] || NO_LIMITS;
+const limitFor = (who, kind) => (who.tier === "premium" ? limitsOf(kind).premium : limitsOf(kind).free);
+const triesFor = (who, kind) => limitFor(who, kind) + (limitsOf(kind).misses ?? Infinity);
 const finiteOr = (n) => (Number.isFinite(n) ? n : null);
 
-const checksAnswer = (who, left) => ({
+const checksAnswer = (who, left, kind) => ({
   left: finiteOr(left),
-  limit: finiteOr(limitFor(who)),
+  limit: finiteOr(limitFor(who, kind)),
   premium: who.tier === "premium",
-  premiumLimit: finiteOr(limits.premium),
+  premiumLimit: finiteOr(limitsOf(kind).premium),
 });
 
-/// Travellers with a check under way on this copy.
+/// Travellers with a check of each kind under way on this copy.
 const checking = new Set();
 
-/// [ask], for a signed-in traveller with a check and a try left today,
-/// one at a time.
-async function forTraveller(req, res, ask) {
+/// [ask], for a signed-in traveller with a check of [kind] and a try left
+/// today, one at a time.
+async function forTraveller(req, res, ask, kind = "train") {
   const who = await people.whoIs(req);
   if (!who?.userId) return res.status(401).json({ success: false, reason: "sign-in" });
-  if (checking.has(who.userId)) return tooMany(res);
+  const mine = `${kind}:${who.userId}`;
+  if (checking.has(mine)) return tooMany(res);
 
-  checking.add(who.userId);
+  checking.add(mine);
   try {
-    const left = Math.max(0, limitFor(who) - (await people.used(who)));
+    const left = Math.max(0, limitFor(who, kind) - (await people.used(who, kind)));
     if (left <= 0) {
-      return res.status(429).json({ success: false, reason: "no-checks-left", checks: checksAnswer(who, 0) });
+      return res.status(429).json({ success: false, reason: "no-checks-left", checks: checksAnswer(who, 0, kind) });
     }
-    if (!(await people.attempt(who, triesFor(who)))) {
-      return res.status(429).json({ success: false, reason: "too-many-misses", checks: checksAnswer(who, left) });
+    if (!(await people.attempt(who, triesFor(who, kind), kind))) {
+      return res.status(429).json({ success: false, reason: "too-many-misses", checks: checksAnswer(who, left, kind) });
     }
 
     const { status, body } = await ask();
     if (!body.success) return res.status(status).json(body);
-    await people.use(who);
-    return res.status(status).json({ ...body, checks: checksAnswer(who, left - 1) });
+    await people.use(who, kind);
+    return res.status(status).json({ ...body, checks: checksAnswer(who, left - 1, kind) });
   } finally {
-    checking.delete(who.userId);
+    checking.delete(mine);
   }
 }
 
 function registerLiveTracking(app, options = {}) {
   if (typeof options.budget === "function") budget = options.budget;
+  if (typeof options.flightBudget === "function") flights.setFlightBudget(options.flightBudget);
   if (options.people) people = { ...ANYONE, ...options.people };
-  if (options.limits) limits = { misses: Infinity, ...options.limits };
+  if (options.limits) limits.train = { misses: Infinity, ...options.limits };
+  if (options.flightLimits) limits.flight = { misses: Infinity, ...options.flightLimits };
 
-  // How many checks the signed-in traveller has left today.
+  // How many checks the signed-in traveller has left today: train and PNR
+  // checks, and flight checks.
   app.get("/api/live/checks", async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     const who = await people.whoIs(req);
     if (!who?.userId) return res.json({ success: true, signedIn: false });
 
-    const left = Math.max(0, limitFor(who) - (await people.used(who)));
-    return res.json({ success: true, signedIn: true, checks: checksAnswer(who, left) });
+    const leftOf = async (kind) => Math.max(0, limitFor(who, kind) - (await people.used(who, kind)));
+    return res.json({
+      success: true,
+      signedIn: true,
+      checks: checksAnswer(who, await leftOf("train"), "train"),
+      flightChecks: checksAnswer(who, await leftOf("flight"), "flight"),
+    });
   });
 
   // Each answer is one traveller's: never kept at the edge for others.
@@ -869,6 +887,22 @@ function registerLiveTracking(app, options = {}) {
     if (pnrLimited(clientIp(req))) return tooMany(res);
 
     return forTraveller(req, res, () => pnrStatus(pnr));
+  });
+
+  // Where a flight is now. Public radio data, but each answer carries one
+  // traveller's checks: never kept at the edge for others.
+  app.get("/api/live/flight/:number", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    const text = String(req.params.number || "").trim().slice(0, 12);
+    const flight = flights.parseFlight(text);
+
+    if (!flight) {
+      const reason = flights.looksLikeFlight(text) ? "unknown-airline" : "bad-number";
+      return res.status(400).json({ success: false, reason });
+    }
+    if (flightLimited(clientIp(req))) return tooMany(res);
+
+    return forTraveller(req, res, () => flights.flightLive(flight), "flight");
   });
 
   app.get("/api/live/buses", async (req, res) => {
@@ -923,7 +957,8 @@ function resetForTests(time) {
   checking.clear();
   budget = async () => true;
   people = ANYONE;
-  limits = { free: Infinity, premium: Infinity, misses: Infinity };
+  limits = { train: NO_LIMITS, flight: NO_LIMITS };
+  flights.resetForTests(time);
   pausedUntil = 0;
   stops = trips = routes = null;
   filesReadAt = 0;

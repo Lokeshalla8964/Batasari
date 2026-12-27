@@ -386,9 +386,10 @@ registerFamousPlaces(app);
 const { registerTirumalaLive } = require("./tirumala-live.js");
 registerTirumalaLive(app);
 
-// Where a train or an APSRTC bus is right now, and a PNR's status, from
-// RailRadar and reclaim.city's open bus feed. /api/live/..., see
-// live-tracking.js.
+// Where a train, an APSRTC bus or a flight is right now, and a PNR's
+// status, from RailRadar, reclaim.city's open bus feed and adsb.lol's
+// open flight data. /api/live/..., see live-tracking.js and
+// live-flights.js.
 //
 // Train tracking and PNR checks are limited per day (Lokesh, 27 Dec
 // 2026), fewer for a free traveller than for Premium - "free user can
@@ -412,26 +413,52 @@ const LIVE_CHECKS = {
 const LIVE_MISSES = Number(process.env.LIVE_MISSES_PER_DAY) || 3;
 const RAILRADAR_LIVE_PER_DAY = Number(process.env.RAILRADAR_LIVE_PER_DAY) || 13;
 const LIVE_DAY_S = 24 * 60 * 60;
-const liveChecksBucket = (userId) => `live-checks:${userId}`;
-const liveTriesBucket = (userId) => `live-tries:${userId}`;
+
+// Flights have the same kind of checks, counted on their own (Lokesh,
+// 27 Dec 2026: "only use free ones per day limits only"): where the
+// plane is, from adsb.lol's free open data, which answers 500 requests a
+// day for each address asking - and every server copy may ask from the
+// same one. So all flight checks together make at most
+// ADSBLOL_PER_DAY a day and ADSBLOL_PER_MINUTE a minute, counted
+// strictly as RailRadar's are. adsb.lol's day is a fixed 24 hours of its
+// own; this one starts at 5:30 AM India time.
+const FLIGHT_CHECKS = {
+  free: Number(process.env.FLIGHT_CHECKS_FREE) || 2,
+  premium: Number(process.env.FLIGHT_CHECKS_PREMIUM) || 5,
+};
+const ADSBLOL_PER_DAY = Number(process.env.ADSBLOL_PER_DAY) || 400;
+const ADSBLOL_PER_MINUTE = Number(process.env.ADSBLOL_PER_MINUTE) || 6;
+
+// Today's checks and tries of each kind: trains and PNRs keep the
+// names they had, flights have their own.
+const CHECKS_OF = { train: LIVE_CHECKS, flight: FLIGHT_CHECKS };
+const liveChecksBucket = (userId, kind) =>
+  kind === "flight" ? `flight-checks:${userId}` : `live-checks:${userId}`;
+const liveTriesBucket = (userId, kind) =>
+  kind === "flight" ? `flight-tries:${userId}` : `live-tries:${userId}`;
 
 const { registerLiveTracking } = require("./live-tracking.js");
 registerLiveTracking(app, {
   budget: async () =>
     (await underSharedLimit(supabaseAdmin, "railradar:minute", RAILRADAR_PER_MINUTE, 60)) &&
     (await underSharedLimit(supabaseAdmin, "railradar-live:day", RAILRADAR_LIVE_PER_DAY, LIVE_DAY_S)),
+  flightBudget: async () =>
+    (await underSharedLimit(supabaseAdmin, "adsblol:minute", ADSBLOL_PER_MINUTE, 60)) &&
+    (await underSharedLimit(supabaseAdmin, "adsblol:day", ADSBLOL_PER_DAY, LIVE_DAY_S)),
   limits: { ...LIVE_CHECKS, misses: LIVE_MISSES },
+  flightLimits: { ...FLIGHT_CHECKS, misses: LIVE_MISSES },
   people: {
     whoIs: (req) =>
       resolveUser(String(req.headers.authorization || "").replace(/^Bearer\s+/i, "") || null),
-    used: ({ userId }) => sharedHits(supabaseAdmin, liveChecksBucket(userId), LIVE_DAY_S),
-    use: async ({ userId, tier }) => {
-      await overSharedLimit(supabaseAdmin, liveChecksBucket(userId), LIVE_CHECKS[tier] || LIVE_CHECKS.free, LIVE_DAY_S);
+    used: ({ userId }, kind) => sharedHits(supabaseAdmin, liveChecksBucket(userId, kind), LIVE_DAY_S),
+    use: async ({ userId, tier }, kind) => {
+      const checks = CHECKS_OF[kind] || LIVE_CHECKS;
+      await overSharedLimit(supabaseAdmin, liveChecksBucket(userId, kind), checks[tier] || checks.free, LIVE_DAY_S);
     },
     // Counted at once for every copy. When the database can't count it
     // the try goes ahead: the day's allowance above is still strict.
-    attempt: async ({ userId }, limit) =>
-      !(await overSharedLimit(supabaseAdmin, liveTriesBucket(userId), limit, LIVE_DAY_S)),
+    attempt: async ({ userId }, limit, kind) =>
+      !(await overSharedLimit(supabaseAdmin, liveTriesBucket(userId, kind), limit, LIVE_DAY_S)),
   },
 });
 
