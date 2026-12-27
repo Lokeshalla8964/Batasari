@@ -381,6 +381,11 @@ registerFamousPlaces(app);
 const { registerTirumalaLive } = require("./tirumala-live.js");
 registerTirumalaLive(app);
 
+// Where a train or an APSRTC bus is right now, from RailRadar and
+// reclaim.city's open bus feed. /api/live/..., see live-tracking.js.
+const { registerLiveTracking } = require("./live-tracking.js");
+registerLiveTracking(app);
+
 // A photo from Google Maps for a place Wikimedia has none of - only once
 // GOOGLE_PLACES_API_KEY is set. /api/places/photo, see google-photos.js.
 const { registerGooglePhotos } = require("./google-photos.js");
