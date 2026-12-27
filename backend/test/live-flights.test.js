@@ -88,6 +88,25 @@ const DEL = { name: "Indira Gandhi International Airport", icao: "VIDP", iata: "
 const CJB = { name: "Coimbatore International Airport", icao: "VOCB", iata: "CJB", location: "Coimbatore", lat: 11.03, lon: 77.043404 };
 const ROUTE_2346 = { callsign: "IGO2346", airline_code: "IGO", _airport_codes_iata: "DEL-CJB", _airports: [DEL, CJB] };
 
+/// A plane's path for the day, as adsb.lol's full trace gives it (readsb's
+/// points: seconds, lat, lon, altitude or "ground", speed, track, flags):
+/// from [from] to [to] over [minutes], a point every [every] minutes, the
+/// first marked as the start of a new flight (flag 2).
+function path(hex, from, to, { minutes, every = 10, startAlt = "ground" }) {
+  const n = Math.round(minutes / every);
+  const trace = [];
+  for (let i = 0; i <= n; i++) {
+    const f = i / n;
+    const lat = from.lat + (to.lat - from.lat) * f;
+    const lon = from.lon + (to.lon - from.lon) * f;
+    trace.push([i * every * 60, lat, lon, i === 0 ? startAlt : 33000, 400, 180, i === 0 ? 2 : 0]);
+  }
+  return { icao: hex, timestamp: NOW / 1000 - minutes * 60, trace };
+}
+// 6E 2346's plane today: off the ground at Delhi two hours ago, heard all
+// the way to over Anantapur.
+const PATH_2346 = path("801421", DEL, { lat: 14.007289, lon: 77.668329 }, { minutes: 120 });
+
 const flightOf = (r, number, who) =>
   call(r["/api/live/flight/:number"], { params: { number }, headers: who ? { who } : {} });
 
@@ -107,7 +126,11 @@ test("flight numbers as travellers type them: one radio name each", () => {
 
 test("a flight in the air: where it is, its route, and about when it lands", async (t) => {
   const asked = stub(t, (url) =>
-    url.includes("vrs-standing-data") ? answer(200, ROUTE_2346) : answer(200, heard(plane())),
+    url.includes("vrs-standing-data")
+      ? answer(200, ROUTE_2346)
+      : url.includes("/1/trace/full/")
+        ? answer(200, PATH_2346)
+        : answer(200, heard(plane())),
   );
   const r = routes();
 
@@ -138,10 +161,11 @@ test("a flight in the air: where it is, its route, and about when it lands", asy
 
   assert.match(asked[0], /^https:\/\/api\.adsb\.lol\/v2\/callsign\/IGO2346$/);
   assert.match(asked[1], /^https:\/\/vrs-standing-data\.adsb\.lol\/routes\/IG\/IGO2346\.json$/);
+  assert.equal(asked[2], "https://api.adsb.lol/1/trace/full/801421", "where it took off: Delhi, as the list says");
 
   // Kept a minute, for everyone, whichever way the number is typed.
   await flightOf(r, "IGO2346");
-  assert.equal(asked.length, 2);
+  assert.equal(asked.length, 3);
 });
 
 test("a plane heard under a name another flight uses: no route rather than a wrong one", async (t) => {
@@ -215,7 +239,8 @@ test("near the airport it lands at: its last minutes say where it came from", as
   const ROUTE_2404 = { callsign: "AXB2404", airline_code: "AXB", _airport_codes_iata: "BLR-HYD", _airports: [BLR, HYD] };
   // AXB2404 at 8:30 PM, 27 Dec 2026: 13 km from Hyderabad, coming down.
   const ix = { hex: "801643", flight: "AXB2404 ", t: "B38M", alt_baro: 6125, gs: 236.5, track: 291, baro_rate: -900, lat: 17.1428, lon: 78.3491, seen_pos: 0.4 };
-  // Its recent trace, as adsb.lol gave it: from 95 km east of Hyderabad.
+  // Its last quarter of an hour, as adsb.lol gave it: from 95 km east of
+  // Hyderabad. No flight start is marked: where it took off can't be told.
   const cameFromEast = {
     icao: "801643",
     timestamp: NOW / 1000 - 1100,
@@ -238,7 +263,7 @@ test("near the airport it lands at: its last minutes say where it came from", as
   const asked = stub(t, (url) =>
     url.includes("vrs-standing-data")
       ? answer(200, ROUTE_2404)
-      : url.includes("/1/trace/recent/")
+      : url.includes("/1/trace/full/")
         ? trace
         : answer(200, { now: time, ac: [ix] }),
   );
@@ -246,7 +271,7 @@ test("near the airport it lands at: its last minutes say where it came from", as
   let r = routes();
 
   let b = (await flightOf(r, "IX 2404")).body;
-  assert.ok(asked.includes("https://api.adsb.lol/1/trace/recent/801643"), "asked where it came from");
+  assert.ok(asked.includes("https://api.adsb.lol/1/trace/full/801643"), "asked where it came from");
   assert.equal(b.route, null, "it came in from the east, not from Bengaluru");
   assert.equal(b.lands, null);
 
@@ -290,6 +315,118 @@ test("past the turns near each airport, a plane is on its leg's side of both", (
   );
   assert.equal(flights._legOf([BLR, HYD], at(12.477, 77.7063, 12000, 180)), null, "80 km south of Bengaluru, flying south");
   assert.equal(flights._legOf([BLR, HYD], at(13.45, 77.62, 9000, 200)).phase, "in-air", "28 km out of Bengaluru, still turning");
+});
+
+test("low and still climbing far from where the list says it took off, or coming down far from where it lands: no route", () => {
+  const BBI = { code: "BBI", lat: 20.2444, lng: 85.8178 };
+  const BOM = { code: "BOM", lat: 19.0887, lng: 72.8679 };
+  const HYD = { code: "HYD", lat: 17.2313, lng: 78.4299 };
+  const at = (lat, lng, altitudeFt, headingDeg, vertical) => ({ lat, lng, onGround: false, altitudeFt, headingDeg, vertical });
+
+  // IndiGo's 6E 5127 at 8:37 PM, 27 Dec 2026: listed Bhubaneswar to
+  // Mumbai, climbing through 12,675 ft 30 km from Vijayawada.
+  assert.equal(flights._legOf([BBI, BOM], at(16.6235, 80.5309, 12675, 286, "climbing")), null, "688 km from Bhubaneswar");
+  assert.equal(
+    flights._legOf([BBI, BOM], at(16.6235, 80.5309, 35000, 286, "level")).phase,
+    "in-air",
+    "cruising there, the list can't be told wrong this way",
+  );
+  assert.equal(flights._legOf([BBI, BOM], at(19.9, 84.9, 12675, 280, "climbing")).phase, "in-air", "climbing out of Bhubaneswar");
+
+  // Climbing again 15 km from Hyderabad: going round to land again.
+  assert.equal(flights._legOf([BBI, HYD], at(17.3, 78.55, 4000, 70, "climbing")).phase, "landing");
+
+  // Coming down through 8,000 ft 300 km from Mumbai: landing elsewhere.
+  assert.equal(flights._legOf([BBI, BOM], at(18.4, 75.6, 8000, 280, "descending")), null);
+  assert.equal(flights._legOf([BBI, BOM], at(19.2, 73.6, 8000, 270, "descending")).phase, "in-air", "78 km out of Mumbai");
+});
+
+test("a plane's path for the day: where this flight took off, when it can tell", () => {
+  const BLR = { code: "BLR", lat: 13.1979, lng: 77.7063 };
+  const HYD = { code: "HYD", lat: 17.2313, lng: 78.4299 };
+  const leg = { from: BLR, to: HYD };
+  const p = (s, lat, lng, alt, flags = 0) => [s, lat, lng, alt, 300, 0, flags];
+
+  assert.equal(flights._tookOff([p(0, 13.2, 77.7, "ground", 2), p(600, 14.5, 77.9, 30000)], leg), "here");
+  assert.equal(flights._tookOff([p(0, 13.4, 77.6, 6000, 2), p(600, 14.5, 77.9, 30000)], leg), "here", "first heard low, 25 km out");
+  assert.equal(
+    flights._tookOff([p(0, 12.99, 80.17, 1500, 2), p(600, 14.0, 79.5, 30000)], leg),
+    "elsewhere",
+    "took off at Chennai",
+  );
+  assert.equal(flights._tookOff([p(0, 13.2, 77.7, "ground", 2), p(1800, 14.5, 77.9, 30000)], leg), "unknown", "unheard half an hour");
+  assert.equal(flights._tookOff([p(0, 15.5, 78.1, 36000, 2), p(600, 16.0, 78.2, 30000)], leg), "unknown", "first heard high");
+  assert.equal(flights._tookOff([p(0, 13.2, 77.7, 2000), p(600, 14.5, 77.9, 30000)], leg), "unknown", "no flight's start marked");
+  assert.equal(
+    flights._tookOff([p(0, 12.99, 80.17, "ground", 2), p(900, 14.0, 79.0, 30000), p(1500, 15.2, 78.1, "ground"), p(2400, 16.0, 78.3, 20000)], leg),
+    "unknown",
+    "on the ground on the way: it landed and took off again",
+  );
+  assert.equal(flights._tookOff([p(0, 17.24, 78.4, 2500, 2), p(300, 17.3, 78.3, 4000)], leg), "unknown", "marked beside Hyderabad");
+  // The last start marked is this flight's: the flight before it began
+  // at Chennai.
+  assert.equal(
+    flights._tookOff([p(0, 12.99, 80.17, "ground", 2), p(900, 13.1, 78.5, 9000), p(1200, 13.2, 77.7, "ground", 2), p(1800, 14.5, 77.9, 30000)], leg),
+    "here",
+  );
+});
+
+test("where its path for the day says it took off: the route only when there", async (t) => {
+  const BBI = { iata: "BBI", icao: "VEBS", name: "Biju Patnaik Airport", location: "Bhubaneswar", lat: 20.2444, lon: 85.817802 };
+  const BOM = { iata: "BOM", icao: "VABB", name: "Chhatrapati Shivaji International Airport", location: "Mumbai", lat: 19.088699, lon: 72.867897 };
+  const VGA = { lat: 16.5304, lon: 80.7968 };
+  const ROUTE_5127 = { callsign: "IGO5127", airline_code: "IGO", _airport_codes_iata: "BBI-BOM", _airports: [BBI, BOM] };
+  // Cruising on to Mumbai: from where it is now, the list can't be told
+  // wrong. (The radio code is the test's own.)
+  const now = { lat: 17.8, lon: 76.8 };
+  const cruising = { hex: "8015a0", flight: "IGO5127 ", t: "A320", alt_baro: 35000, gs: 430, track: 290, baro_rate: 0, ...now, seen_pos: 0.5 };
+
+  let trace = answer(200, path("8015a0", VGA, now, { minutes: 50, startAlt: 1500 }));
+  let time = NOW;
+  const asked = stub(t, (url) =>
+    url.includes("vrs-standing-data")
+      ? answer(200, ROUTE_5127)
+      : url.includes("/1/trace/full/")
+        ? trace
+        : answer(200, { now: time, ac: [cruising] }),
+  );
+  live.resetForTests(() => time);
+  let r = routes();
+  const traces = () => asked.filter((u) => u.includes("/1/trace/full/")).length;
+
+  let b = (await flightOf(r, "6E 5127")).body;
+  assert.ok(asked.includes("https://api.adsb.lol/1/trace/full/8015a0"));
+  assert.equal(b.success, true);
+  assert.equal(b.route, null, "it took off at Vijayawada, not Bhubaneswar");
+  assert.equal(b.lands, null);
+  assert.equal(b.plane.altitudeFt, 35000, "where it is still shown");
+
+  // Two minutes on: remembered, its path not asked again.
+  time += 2 * 60 * 1000;
+  b = (await flightOf(r, "6E 5127")).body;
+  assert.equal(b.route, null);
+  assert.equal(traces(), 1);
+
+  // A flight that did take off at Bhubaneswar: its route stands, its path
+  // asked once.
+  live.resetForTests(() => time);
+  r = routes();
+  trace = answer(200, path("8015a0", { lat: 20.2534, lon: 85.816 }, now, { minutes: 80 }));
+  b = (await flightOf(r, "6E 5127")).body;
+  assert.equal(b.route.from.code, "BBI");
+  assert.equal(b.route.to.code, "BOM");
+  time += 2 * 60 * 1000;
+  b = (await flightOf(r, "6E 5127")).body;
+  assert.equal(b.route.from.code, "BBI");
+  assert.equal(traces(), 2);
+
+  // Unheard 25 minutes at a time since Vijayawada: it can't tell, so the
+  // route stands.
+  live.resetForTests(() => time);
+  r = routes();
+  trace = answer(200, path("8015a0", VGA, now, { minutes: 50, every: 25, startAlt: 1500 }));
+  b = (await flightOf(r, "6E 5127")).body;
+  assert.equal(b.route.from.code, "BBI");
 });
 
 test("on the ground: not taken off yet, landed, or at a stop on the way", async (t) => {
@@ -394,7 +531,7 @@ test("adsb.lol failing: unavailable, and not kept", async (t) => {
   const asked = stub(t, (url) => {
     if (url.includes("vrs-standing-data")) return answer(200, ROUTE_2346);
     if (fail) throw new Error("connect ETIMEDOUT");
-    return answer(200, heard(plane()));
+    return answer(200, url.includes("/1/trace/full/") ? PATH_2346 : heard(plane()));
   });
   const r = routes();
 
@@ -404,7 +541,30 @@ test("adsb.lol failing: unavailable, and not kept", async (t) => {
 
   fail = false;
   assert.equal((await flightOf(r, "6E 2346")).body.success, true, "asked again");
-  assert.equal(asked.filter((u) => u.includes("api.adsb.lol")).length, 2);
+  assert.equal(asked.filter((u) => u.includes("/v2/callsign/")).length, 2);
+});
+
+test("its path for the day failing: the route stands, as it looks now", async (t) => {
+  let path = () => {
+    throw new Error("connect ETIMEDOUT");
+  };
+  const asked = stub(t, (url) =>
+    url.includes("vrs-standing-data")
+      ? answer(200, ROUTE_2346)
+      : url.includes("/1/trace/full/")
+        ? path()
+        : answer(200, heard(plane())),
+  );
+  let b = (await flightOf(routes(), "6E 2346")).body;
+  assert.equal(b.success, true);
+  assert.equal(b.route.from.code, "DEL");
+
+  // Answered, but not a path: the same.
+  live.resetForTests(() => NOW);
+  path = () => answer(503, "no healthy upstream");
+  b = (await flightOf(routes(), "6E 2346")).body;
+  assert.equal(b.route.from.code, "DEL");
+  assert.equal(asked.filter((u) => u.includes("/1/trace/full/")).length, 2);
 });
 
 test("flight checks a day, apart from train checks: used only by an answer", async (t) => {

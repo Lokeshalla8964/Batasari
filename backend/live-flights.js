@@ -31,7 +31,10 @@
 // vradarserver/standing-data, CC0 1.0: free for any use), as adsb.lol
 // serves it from vrs-standing-data.adsb.lol, outside adsb.lol's request
 // count. A route is shown only when the plane is on it: a radio name used
-// for another flight that day leaves the route out.
+// for another flight that day leaves the route out. The list can be old,
+// so the plane's own path for the day (adsb.lol's full trace, one more
+// request a flight) is read for where it took off: a flight that took
+// off somewhere else gets no route rather than a wrong one.
 //
 // WHEN IT LANDS - no free source allowed in a paid app has the airlines'
 // timetables. The landing time shown is worked out from the distance left
@@ -69,6 +72,24 @@ const OFF_ROUTE_MOST = 1000;
 // Checked once by its trace, a flight on its route isn't checked again
 // for this long.
 const TRACE_OK_KEEP_MS = 3 * HOUR;
+
+// A plane's path for the day (adsb.lol's full trace) marks where each of
+// its flights began. Heard all the way since, with no gap this long, and
+// first heard on the ground or low, this flight took off within
+// TOOK_OFF_KM of there.
+const TRACE_GAP_S = 20 * 60;
+const TOOK_OFF_FT = 10000;
+const TOOK_OFF_KM = 60;
+// Near the end, where it came in from: its last quarter of an hour.
+const TAIL_S = 15 * 60;
+
+// Still climbing below CLIMB_FT, a plane took off within CLIMB_KM: a jet
+// passes 20,000 ft within about 150 km of take-off. Coming down below
+// DESCENT_FT, it lands within DESCENT_KM: about 100 km at most.
+const CLIMB_FT = 20000;
+const CLIMB_KM = 300;
+const DESCENT_FT = 10000;
+const DESCENT_KM = 150;
 
 /// The airlines a traveller in India flies, by the code on their ticket:
 /// the code their planes give on the radio, and their name. Codes from
@@ -218,8 +239,10 @@ const asking = new Map();
 const routes = new Map();
 // Callsign -> until when its listed route isn't trusted.
 const offRoute = new Map();
-// Callsign -> until when its trace has shown it on its route.
-const traced = new Map();
+// Callsign -> until when its path for the day isn't read again: for where
+// it took off, and near the end for where it came in from.
+const startRead = new Map();
+const endRead = new Map();
 
 const numberOr = (value, otherwise = null) => {
   const n = Number(value);
@@ -466,6 +489,17 @@ function legOf(route, plane) {
     return null;
   }
 
+  // Low and still climbing, it took off near here; low and coming down,
+  // it lands near here (27 Dec 2026: IGO5127's list said Bhubaneswar to
+  // Mumbai, but the plane was climbing through 12,675 ft beside
+  // Vijayawada, 688 km from Bhubaneswar). Climbing again near where it
+  // lands, it may have gone round to land again.
+  const height = plane.altitudeFt;
+  if (plane.vertical === "climbing" && height !== null && height < CLIMB_FT && km(plane, from) > CLIMB_KM && left > 2 * NEAR_KM) {
+    return null;
+  }
+  if (plane.vertical === "descending" && height !== null && height < DESCENT_FT && left > DESCENT_KM) return null;
+
   const low = plane.altitudeFt !== null && plane.altitudeFt < 8000;
   return { from, to, phase: left < 40 && low ? "landing" : "in-air" };
 }
@@ -509,31 +543,77 @@ function rememberOffRoute(callsign) {
   offRoute.set(callsign, clock() + OFF_ROUTE_KEEP_MS);
 }
 
+const isPoint = (p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1]) && Number.isFinite(p[2]);
+const pointAt = (p) => ({ lat: p[1], lng: p[2] });
+
+/// Where this flight took off, told by its plane's path for the day
+/// ([trace], readsb's points: seconds, lat, lon, altitude or "ground",
+/// speed, track, flags): readsb marks the point each new flight begins
+/// (flag 2). "here" when the path since was heard all the way and began
+/// on the ground or low near [leg.from]; "elsewhere" when it began low
+/// somewhere else; "unknown" when the path can't tell.
+function tookOff(trace, leg) {
+  let start = trace.length - 1;
+  while (start >= 0 && !(trace[start][6] & 2)) start--;
+  if (start < 0) return "unknown";
+
+  const first = trace[start];
+  for (let i = start + 1; i < trace.length; i++) {
+    // Unheard a while, it may have landed and taken off again; on the
+    // ground away from where this flight began, it did.
+    if (trace[i][0] - trace[i - 1][0] > TRACE_GAP_S) return "unknown";
+    if (trace[i][3] === "ground" && km(pointAt(trace[i]), pointAt(first)) > TOOK_OFF_KM) return "unknown";
+  }
+  const low = first[3] === "ground" || (Number.isFinite(first[3]) && first[3] < TOOK_OFF_FT);
+  // First heard high, it took off out of hearing; beside the airport it
+  // lands at, it may have gone round to land again.
+  if (!low || km(pointAt(first), leg.to) <= TOOK_OFF_KM) return "unknown";
+  return km(pointAt(first), leg.from) <= TOOK_OFF_KM ? "here" : "elsewhere";
+}
+
 /// Near the airport it lands at, a plane may be on any side of it,
-/// turning to land: where it came from is told by its last quarter of an
-/// hour or so, adsb.lol's recent trace, asked once a flight. True when it
-/// came from the far side of the airport, so not from where the list says
-/// (27 Dec 2026: AXB2404, listed from Bengaluru, came in from the east).
-async function cameAnotherWay(hex, leg, callsign) {
-  const until = traced.get(callsign);
-  if (until !== undefined && until > clock()) return false;
-  if (!/^[0-9a-f]{6}$/i.test(String(hex || ""))) return false;
-
-  const asked = await adsbLol(`/1/trace/recent/${String(hex).toLowerCase()}`, (body) => Array.isArray(body?.trace));
-  const trace = asked.refused ? null : asked.body?.trace;
-  // Not known: the route stands, as it looks now.
-  if (!Array.isArray(trace)) return false;
-
-  const wrong = trace.some((p) => {
-    if (!Array.isArray(p) || !Number.isFinite(p[1]) || !Number.isFinite(p[2])) return false;
-    const at = { lat: p[1], lng: p[2] };
+/// turning to land: its last quarter of an hour says where it came in
+/// from. True when from the far side of the airport, so not from where
+/// the list says (27 Dec 2026: AXB2404, listed from Bengaluru, came in
+/// from the east).
+function cameInFarSide(trace, leg) {
+  const last = trace[trace.length - 1][0];
+  return trace.some((p) => {
+    if (last - p[0] > TAIL_S) return false;
+    const at = pointAt(p);
     return km(at, leg.to) > NEAR_KM && turnBetween(bearing(leg.to, leg.from), bearing(leg.to, at)) > 90;
   });
-  if (!wrong) {
-    if (traced.size >= OFF_ROUTE_MOST) traced.clear();
-    traced.set(callsign, clock() + TRACE_OK_KEEP_MS);
+}
+
+function readUntil(map, callsign) {
+  if (map.size >= OFF_ROUTE_MOST) {
+    for (const [cs, until] of map) if (until <= clock()) map.delete(cs);
+    if (map.size >= OFF_ROUTE_MOST) map.clear();
   }
-  return wrong;
+  map.set(callsign, clock() + TRACE_OK_KEEP_MS);
+}
+
+/// True when the plane's path for the day says it isn't on [leg]: it took
+/// off somewhere else, or near the end came in from the far side. Asked of
+/// adsb.lol once a flight for where it took off, and once near the end.
+/// A path that can't be read, or can't tell, leaves the route standing.
+async function pathSaysOtherwise(hex, leg, callsign, { flying, nearTheEnd }) {
+  const start = flying && !(startRead.get(callsign) > clock());
+  const end = nearTheEnd && !(endRead.get(callsign) > clock());
+  if ((!start && !end) || !/^[0-9a-f]{6}$/i.test(String(hex || ""))) return false;
+
+  const asked = await adsbLol(`/1/trace/full/${String(hex).toLowerCase()}`, (body) => Array.isArray(body?.trace));
+  const trace = asked.refused ? [] : asked.body.trace.filter(isPoint);
+  if (!trace.length) return false;
+
+  const began = start ? tookOff(trace, leg) : null;
+  if (began === "elsewhere") return true;
+  if (end && cameInFarSide(trace, leg)) return true;
+
+  if (start) readUntil(startRead, callsign);
+  // Took off where the list says and heard all the way since: on its route.
+  if (end || began === "here") readUntil(endRead, callsign);
+  return false;
 }
 
 function flightAnswer(flight, plane, route, leg) {
@@ -566,9 +646,12 @@ async function askFlight(flight) {
   let leg = route ? legOf(route, plane) : null;
   if (route && !leg && !plane.onGround) rememberOffRoute(flight.callsign);
 
-  const flying = leg && (leg.phase === "in-air" || leg.phase === "landing");
-  const nearTheEnd = leg && (leg.phase === "landed" || (flying && km(plane, leg.to) <= NEAR_KM));
-  if (nearTheEnd && (await cameAnotherWay(heardOf(asked.body)?.hex, leg, flight.callsign))) {
+  const flying = Boolean(leg) && (leg.phase === "in-air" || leg.phase === "landing");
+  const nearTheEnd = Boolean(leg) && (leg.phase === "landed" || (flying && km(plane, leg.to) <= NEAR_KM));
+  if (
+    (flying || nearTheEnd) &&
+    (await pathSaysOtherwise(heardOf(asked.body)?.hex, leg, flight.callsign, { flying, nearTheEnd }))
+  ) {
     rememberOffRoute(flight.callsign);
     route = null;
     leg = null;
@@ -602,7 +685,8 @@ function resetForTests(time) {
   asking.clear();
   routes.clear();
   offRoute.clear();
-  traced.clear();
+  startRead.clear();
+  endRead.clear();
   budget = async () => true;
   pausedUntil = 0;
   clock = typeof time === "function" ? time : () => Date.now();
@@ -619,6 +703,7 @@ module.exports = {
   AIRLINES,
   CREDIT,
   _legOf: legOf,
+  _tookOff: tookOff,
   _landingAt: landingAt,
   _km: km,
 };
