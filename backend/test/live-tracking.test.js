@@ -163,6 +163,7 @@ function feed(nowS) {
         bus("a", "HV_1", "hv", 17.37, 78.5, nowS - 60),
         bus("b", "VH_1", "vh", 16.5, 80.6, nowS - 60),
         bus("c", "HV_1", "hv", 17.37, 78.5, nowS - 3600),
+        bus("d", "HV_1", "hv", 17.37, 78.5, nowS - 60),
       ],
     },
     updates: {
@@ -170,6 +171,8 @@ function feed(nowS) {
         update("a", [["1", nowS + 600, 300], ["4", nowS + 9000, 300], ["2", nowS + 18000, 300]]),
         update("b", [["2", nowS + 600, 0], ["1", nowS + 18000, 0]]),
         update("c", [["1", nowS + 600, 0], ["2", nowS + 18000, 0]]),
+        // Hyderabad to Vijayawada in 10 minutes: a stop in the wrong place.
+        update("d", [["1", nowS + 600, 0], ["2", nowS + 1200, 0]]),
       ],
     },
   };
@@ -196,7 +199,7 @@ test("the buses still to come through one city on their way to the other", async
   assert.equal(out.status, 200);
   assert.equal(out.body.served, true);
   assert.equal(out.body.stopped, false);
-  assert.equal(out.body.buses.length, 1, "not the one going the other way, nor the one lost an hour ago");
+  assert.equal(out.body.buses.length, 1, "not the one going the other way, the one lost an hour ago, nor the impossible one");
   const bus = out.body.buses[0];
   assert.equal(bus.plate, "AP39Z0654");
   assert.equal(bus.service, "1234");

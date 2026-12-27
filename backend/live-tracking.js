@@ -56,6 +56,9 @@ const BUS_LOST_S = 20 * 60;
 const NEAR_KM = 20;
 const MAX_BUSES = 25;
 
+/// Faster than this between two stops, straight line, and the data is wrong.
+const MAX_KMH = 90;
+
 const trainLimited = memoryLimiter(10 * MINUTE, 40);
 const busLimited = memoryLimiter(10 * MINUTE, 80);
 
@@ -503,6 +506,11 @@ async function busesBetween(from, to) {
       if (d <= reach && d < dropKm) [drop, dropKm] = [i, d];
     }
     if (drop < 0) continue;
+
+    // A stop with a wrong place in the open data can make a city bus look
+    // like an intercity one: no bus covers the distance faster than this.
+    const hours = (Date.parse(ahead[drop].at) - Date.parse(ahead[board].at)) / 3.6e6;
+    if (!(hours > 0) || km(ahead[board], ahead[drop]) / hours > MAX_KMH) continue;
 
     found.push(
       busAnswer(bus, ahead.slice(0, drop + 1), { board: ahead[board], drop: ahead[drop] }),
