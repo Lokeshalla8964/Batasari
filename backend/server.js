@@ -1408,6 +1408,10 @@ async function writeFareCache(key, payload) {
   }
 }
 
+// How long a flight search may wait for SkyFare, in ms: see the
+// /api/transport lookup below.
+const FLIGHT_SEARCH_WAIT_MS = Number(process.env.FLIGHT_SEARCH_WAIT_MS) || 17000;
+
 app.get("/api/transport", async (req, res) => {
   const {
     fromCity,
@@ -1597,12 +1601,14 @@ app.get("/api/transport", async (req, res) => {
           // SkyFare (flights) measured at ~5.2s for a real request on
           // its own - a meta-search aggregator querying multiple
           // upstream providers is inherently slower than RailRadar's
-          // direct lookup. 12s leaves real headroom above that,
-          // within the Flutter client's 20s budget (see
-          // transport_service.dart). Asked for all its sites it took
-          // 23s (27 Dec 2026): it asks three now, 6.8s - see
-          // PROVIDERS in providers/flight/skyfare.js.
-          12000
+          // direct lookup. Asked for all its sites it took 23s (27 Dec
+          // 2026): it asks three now (PROVIDERS in
+          // providers/flight/skyfare.js), 6.8s that day but 12-16s for
+          // a route and day not searched before on 28 Dec. So flights
+          // get 17s, still within the Flutter client's 20s budget (see
+          // transport_service.dart) and this function's 30s
+          // (vercel.json); trains keep 12s.
+          type === "flight" ? FLIGHT_SEARCH_WAIT_MS : 12000
         );
 
         // A train list whose first trains went unpriced (RailRadar's
