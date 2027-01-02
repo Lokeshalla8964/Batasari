@@ -322,6 +322,12 @@ app.use("/api/webhook", express.raw({ type: "application/json" }));
 
 app.use(express.json());
 
+// Place photos go out as direct upload.wikimedia.org links, which the
+// web app can draw itself (commons-photo.js has why: on an iPhone the
+// old redirect links crashed a place's page). Before every route.
+const { directPhotosMiddleware } = require("./commons-photo.js");
+app.use("/api", directPhotosMiddleware);
+
 // ============================================================
 // SUPPORT ASSISTANT
 // ============================================================

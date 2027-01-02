@@ -67,7 +67,7 @@ test("rows become one place each, named by their most specific kind", () => {
   assert.equal(byName["Elephanta Caves"].worldHeritage, true);
   assert.equal(
     byName["Elephanta Caves"].image,
-    "https://commons.wikimedia.org/wiki/Special:FilePath/Elephanta.jpg?width=640"
+    "https://upload.wikimedia.org/wikipedia/commons/thumb/3/3b/Elephanta.jpg/500px-Elephanta.jpg"
   );
   assert.equal(byName["Elephanta Caves"].imagePage, "https://commons.wikimedia.org/wiki/File:Elephanta.jpg");
   assert.equal(byName["Gateway of India"].kind, "Monument");

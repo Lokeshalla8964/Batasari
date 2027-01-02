@@ -62,6 +62,7 @@ const {
   overpass,
 } = require("./nearby.js");
 const { bookingFor } = require("./official-booking.js");
+const { directCommonsPhoto } = require("./commons-photo.js");
 
 const SPARQL_URL = "https://query.wikidata.org/sparql";
 
@@ -528,15 +529,16 @@ async function findSuggestions(text) {
   }
 }
 
-/// A Commons file URL from Wikidata, as a 640-pixel-wide picture and the
-/// file's own page (author and licence).
+/// A Commons file URL from Wikidata, as a direct 500-pixel-wide picture
+/// (commons-photo.js: the Special:FilePath redirect can't be read by the
+/// web app) and the file's own page (author and licence).
 function commonsPhoto(uri) {
   if (!uri) return { image: null, imagePage: null };
 
   const file = lastSegment(uri);
 
   return {
-    image: `https://commons.wikimedia.org/wiki/Special:FilePath/${file}?width=640`,
+    image: directCommonsPhoto(`https://commons.wikimedia.org/wiki/Special:FilePath/${file}`),
     imagePage: `https://commons.wikimedia.org/wiki/File:${file}`,
   };
 }
